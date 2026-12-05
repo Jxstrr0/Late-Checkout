@@ -45,10 +45,11 @@ const LOOKS = {
   grand: { wall: '#f1e6d2', wallBand: '#f8f0e2', lobbyWall: '#e8d6b6', roof: '#4f86a0', slab: '#7a6045', carpet: '#8a3f45' },
 };
 
-// A faint paper grain laid over the whole scene.
-let grain = null;
-function grainPattern(ctx) {
-  if (grain) return grain;
+// A faint paper grain over the whole scene. It never changes, so it is a
+// still picture laid on top of the canvas (a <div> with a tiled background)
+// rather than something painted again every frame: filling the whole screen
+// with it 60 times a second was the most expensive part of drawing.
+function grainLayer(canvas) {
   const c = document.createElement('canvas');
   c.width = c.height = 160;
   const g = c.getContext('2d');
@@ -59,13 +60,21 @@ function grainPattern(ctx) {
     img.data[i + 3] = Math.random() * 40;
   }
   g.putImageData(img, 0, 0);
-  grain = ctx.createPattern(c, 'repeat');
-  return grain;
+  const layer = document.createElement('div');
+  layer.id = 'grain';
+  layer.setAttribute('aria-hidden', 'true');
+  // pointer-events:none lets every tap fall through to the canvas below.
+  layer.style.cssText = `position:fixed;inset:0;pointer-events:none;opacity:0.32;background-image:url(${c.toDataURL()})`;
+  canvas.after(layer);
+  return layer;
 }
 
 export function createRenderer(canvas) {
-  const ctx = canvas.getContext('2d');
+  // The scene covers the whole canvas, so it needs no see-through pixels:
+  // alpha:false lets the browser skip blending it with the page behind.
+  const ctx = canvas.getContext('2d', { alpha: false });
   const view = { scale: 1, ox: 0, oy: 0, dpr: 1 };
+  const grain = grainLayer(canvas);
   const pops = [];
   // Comfort settings: motion (off = no bounces, pulses or wobbles), larger
   // text (small labels drawn bigger), and colour shapes (each guest colour
@@ -77,12 +86,20 @@ export function createRenderer(canvas) {
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     const cw = canvas.clientWidth, ch = canvas.clientHeight;
-    canvas.width = Math.round(cw * dpr);
-    canvas.height = Math.round(ch * dpr);
+    const pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
+    // Setting a canvas's size wipes it, even to the same size, so only do
+    // it when the size really changed.
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
     view.dpr = dpr;
     view.scale = Math.min(cw / W, ch / H);
     view.ox = (cw - W * view.scale) / 2;
     view.oy = (ch - H * view.scale) / 2;
+    // The grain tile is 160 game pixels wide and starts at the scene's corner.
+    grain.style.backgroundSize = `${160 * view.scale}px`;
+    grain.style.backgroundPosition = `${view.ox}px ${view.oy}px`;
   }
 
   const toLogical = (cx, cy) => ({ x: (cx - view.ox) / view.scale, y: (cy - view.oy) / view.scale });
@@ -105,6 +122,12 @@ export function createRenderer(canvas) {
     ctx.fillStyle = C.sky;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const k = view.dpr * view.scale;
+    // When the screen isn't exactly the game's shape there are spare strips
+    // beside or below the scene. Run the bottom bar's colour through them so
+    // the bar reaches the edges of the screen instead of stopping short.
+    const barTop = Math.floor(view.dpr * (view.oy + (H - BOTTOM_BAR) * view.scale));
+    ctx.fillStyle = C.bar;
+    ctx.fillRect(0, barTop, canvas.width, canvas.height - barTop);
     ctx.setTransform(k, 0, 0, k, view.dpr * view.ox, view.dpr * view.oy);
     ctx.save();
     ctx.beginPath();
@@ -121,8 +144,18 @@ export function createRenderer(canvas) {
     const inCar = s.owner.lift && s.owner.lift.phase !== 'call';
     if (!inCar) drawCar(s, true);
     drawPorter(s);
-    drawOwner(s);
-    if (inCar && s.owner.lift.phase === 'ride') drawCar(s, true);
+    if (!inCar) drawOwner(s);
+    else if (s.owner.lift.phase === 'ride') drawCar(s, true); // doors shut: she is out of sight
+    else {
+      // Stepping in or out, her cart is wider than the car: trim her to the
+      // car's width so it doesn't poke out through the side of the building.
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(SHAFT.x0 + 6, 0, SHAFT.x1 - SHAFT.x0 - 12, H);
+      ctx.clip();
+      drawOwner(s);
+      ctx.restore();
+    }
     drawBadges(s);
     drawPops(dt);
     drawSparks(dt);
@@ -137,11 +170,6 @@ export function createRenderer(canvas) {
       const dp = partyById(s, ui.drag.partyId);
       if (dp) drawParty(ui.drag.x, ui.drag.y - 14, dp, 1, true, 0);
     }
-    ctx.save();
-    ctx.globalAlpha = 0.32;
-    ctx.fillStyle = grainPattern(ctx);
-    ctx.fillRect(0, 0, W, H);
-    ctx.restore();
     ctx.restore();
   }
 
