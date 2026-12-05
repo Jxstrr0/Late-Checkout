@@ -62,8 +62,14 @@ export function createAudio() {
       sfxBus = bus(0);
       setEnabled(on);
       if (trackKey) startHotel(trackKey);
+      // iOS stops the sound for a phone call, Siri or an alarm ("interrupted").
+      // Tell the game, so it can pause the shift.
+      ctx.onstatechange = () => {
+        if (ctx.state === 'interrupted' && api.onInterrupt) api.onInterrupt();
+      };
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    // Suspended by the browser, or interrupted by a call: start again on a tap.
+    if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {});
   }
 
   // Hush everything while the game is in a background tab, as the old
@@ -324,5 +330,6 @@ export function createAudio() {
     sfxBus.gain.setTargetAtTime(LEVELS.sfx * v(on.sfxVol), ctx.currentTime, 0.05);
   }
 
-  return { unlock, setMusic, sfx, events, setEnabled, state: on };
+  const api = { unlock, setMusic, sfx, events, setEnabled, state: on, onInterrupt: null };
+  return api;
 }
