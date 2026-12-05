@@ -82,10 +82,9 @@ function bestJob(s, floorCost) {
   if (s.stations.has('kitchen') && !queued('kitchen')) {
     const k = s.kitchen;
     const askers = s.parties.filter((p) => p.state === 'request' && p.want === 'meal');
-    const soon = s.parties.filter((p) => p.state === 'resting' && p.requestsLeft[0] === 'meal').length;
     const supply = o.carry.filter((i) => i.kind === 'meal').length + k.pass + (k.cooking ? 1 : 0);
     const urgent = askers.length ? Math.min(...askers.map((p) => p.hearts)) : 5;
-    if (!k.cooking && k.pass < RULES.passMax && askers.length + soon > supply) add({ kind: 'kitchen' }, urgent - 1.5);
+    if (!k.cooking && k.pass < RULES.passMax && askers.length > supply) add({ kind: 'kitchen' }, urgent - 1.5);
     else if (free > 0 && (k.pass > 0 || k.cooking) && askers.length > o.carry.filter((i) => i.kind === 'meal').length) add({ kind: 'kitchen' }, urgent - 0.5);
   }
 
@@ -113,13 +112,13 @@ function bestJob(s, floorCost) {
       const owner = s.parties.find((p) => p.id === bag.partyId);
       add({ kind: 'rack' }, (owner?.hearts ?? 5) - 0.5);
     }
-    // Linen: what guests are asking for now, then what they will ask for next.
+    // Linen: only what guests are asking for now. The bot sees what a player
+    // sees, so it can't fetch a towel before anyone has asked for one; the
+    // goals it sets stay within reach of someone playing from the screen.
     const onCart = (k) => o.carry.filter((i) => i.kind === k).length + q.filter((j) => j.target.kind === 'linen' && j.target.item === k).length;
     for (const k of ['towel', 'pillow']) {
       const askers = s.parties.filter((p) => p.state === 'request' && p.want === k);
-      const soon = s.parties.filter((p) => p.state === 'resting' && p.requestsLeft[0] === k).length;
       if (askers.length > onCart(k)) add({ kind: 'linen', item: k }, Math.min(...askers.map((p) => p.hearts)) - 0.5);
-      else if (askers.length + soon > onCart(k)) add({ kind: 'linen', item: k }, 5);
     }
   }
   out.sort((a, b) => a.score - b.score);

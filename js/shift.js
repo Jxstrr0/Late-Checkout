@@ -1,10 +1,10 @@
 // Starts a shift and sets its goal and expert lines. The best possible score
 // is estimated by letting a quick bot play the same seed with a few different
-// habits and keeping its best run; the goal is 60% of that and expert 85%
-// (design doc, "Shift generator").
+// habits and keeping its best run; the goal and expert lines are shares of
+// that (design doc, "Shift generator"; the shares are in SHIFT, config.js).
 import { createShift, step, goalsFromBest } from './sim.js';
 import { botTick, HABITS } from './bot.js';
-import { SHIFT } from './config.js';
+import { SHIFT, HOTELS } from './config.js';
 
 export function botScore(plan, habits = HABITS[0], dt = 1 / 30) {
   const s = createShift(plan);
@@ -41,6 +41,20 @@ export function startShift(plan) {
   }
   // Star guests are left out of the estimate, so a star is always a bonus.
   const base = plan.mode === 'daily' ? { ...plan, stars: false } : { ...plan, upgrades: undefined, stars: false };
-  Object.assign(s, goalsFromBest(estimateBest(base)));
+  Object.assign(s, goalsFromBest(estimateBest(base), goalShare(plan)));
   return s;
+}
+
+// The goal's share of the best score. Campaign goals rise across each
+// hotel's shifts (SHIFT.campaignGoal), from gentle on shift 1 to firmer on
+// the last; the test hotel is gentler; everything else uses goalShare.
+export function goalShare(plan) {
+  if (plan.mode === 'campaign' && HOTELS[plan.hotel]) {
+    const [a, b] = SHIFT.campaignGoal;
+    const last = HOTELS[plan.hotel].shifts;
+    const x = (Math.min(Math.max(plan.shiftNo || 1, 1), last) - 1) / Math.max(1, last - 1);
+    return a + (b - a) * x;
+  }
+  if (plan.mode === 'test') return SHIFT.testGoal;
+  return SHIFT.goalShare;
 }

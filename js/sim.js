@@ -156,10 +156,10 @@ function roughBest(parties) {
   return Math.round(parties * per);
 }
 
-export function goalsFromBest(best) {
+export function goalsFromBest(best, share = SHIFT.goalShare) {
   return {
     best,
-    goal: Math.round((best * SHIFT.goalShare) / 10) * 10,
+    goal: Math.round((best * share) / 10) * 10,
     expert: Math.round((best * SHIFT.expertShare) / 10) * 10,
   };
 }

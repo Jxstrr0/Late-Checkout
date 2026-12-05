@@ -10,7 +10,7 @@
 //   node tools/pick-seeds.js starlite   (one hotel; others keep their seeds)
 import { writeFileSync } from 'node:fs';
 import { createShift, step, goalsFromBest } from '../js/sim.js';
-import { estimateBest } from '../js/shift.js';
+import { estimateBest, goalShare } from '../js/shift.js';
 import { botTick } from '../js/bot.js';
 import { HOTELS, HOTEL_KEYS } from '../js/config.js';
 import { campaignPlan } from '../js/generator.js';
@@ -45,7 +45,7 @@ for (const h of HOTEL_KEYS) {
     for (let k = 0; k < CANDIDATES; k++) {
       const seed = k === 0 ? `${h}-${n}` : `${h}-${n}-${k}`;
       const plan = { ...campaignPlan(h, n, undefined, seed), upgrades: undefined };
-      const { goal } = goalsFromBest(estimateBest(plan));
+      const { goal } = goalsFromBest(estimateBest(plan), goalShare(plan));
       const slow = play(plan, 2);
       const mid = play(plan, 1);
       const ratio = slow.score / Math.max(1, goal);

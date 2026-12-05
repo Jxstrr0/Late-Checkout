@@ -132,8 +132,16 @@ export const SHIFT = {
   gap: [13, 18], // seconds between arrivals at a curve intensity of 1, tuning
   firstArrival: 2,
   lastCall: 4, // no arrivals in the final seconds of the clock
+  // Goal and expert lines, as shares of the bot's best score on the shift
+  // (tuned December 2026 with tools/campaign-check.js). A campaign goal
+  // starts low on a hotel's first shift, when there are no upgrades yet and
+  // a new station to learn, and rises to its last shift, when the upgrades
+  // she has bought carry her. Other shifts (Daily, Holiday, the test hotel)
+  // use goalShare.
+  campaignGoal: [0.45, 0.65], // a hotel's first shift, its last
   goalShare: 0.6,
-  expertShare: 0.85,
+  testGoal: 0.5, // the "Try all ten guests" test hotel: every guest and station at once
+  expertShare: 0.95,
   estimateRuns: 3, // bot runs with different habits; the best one sets the goals
 };
 

@@ -7,11 +7,11 @@ import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
 import { freshSave, loadSave, writeSave, recordShift } from '../js/save.js';
 import { startShift } from '../js/shift.js';
-import { HOTELS, UPGRADES, CURVES, SPECIALS, ENDLESS, HOLIDAY } from '../js/config.js';
+import { HOTELS, UPGRADES, CURVES, SPECIALS, ENDLESS, HOLIDAY, SHIFT } from '../js/config.js';
 import { campaignPlan, dailyPlan, endlessPlan, unlockedGuests, unlockedStations, requestKinds, shiftLength, buildSchedule, endlessIntensity, holidayPlan, holidaySeason } from '../js/generator.js';
 import { forSale } from '../js/upgrades.js';
 import { makeRng } from '../js/rng.js';
-import { estimateBest, botScore } from '../js/shift.js';
+import { estimateBest, botScore, goalShare } from '../js/shift.js';
 import { modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, backupCode, readBackup, settingsOf } from '../js/save.js';
 import { CAMPAIGN_SEEDS } from '../js/seeds.js';
 import { tidySave, recordStats, dailyStreak, STAT_KEYS } from '../js/save.js';
@@ -650,6 +650,18 @@ test('endless mode keeps coming, faster, until the third walkout', () => {
 test('goal estimate keeps the best of several bot habits', () => {
   const p = { ...campaignPlan('starlite', 6), upgrades: undefined };
   assert.ok(estimateBest(p) >= botScore(p));
+});
+
+test('campaign goals rise across each hotel, from gentle to firm; the test hotel is gentler', () => {
+  const shares = Array.from({ length: 10 }, (_, i) => goalShare(campaignPlan('marlow', i + 1)));
+  assert.equal(shares[0], SHIFT.campaignGoal[0]);
+  assert.ok(Math.abs(shares[9] - SHIFT.campaignGoal[1]) < 1e-9);
+  for (let i = 1; i < 10; i++) assert.ok(shares[i] > shares[i - 1], 'each shift asks a little more');
+  assert.ok(SHIFT.expertShare > SHIFT.campaignGoal[1], 'expert always sits above the goal');
+  assert.equal(goalShare({ mode: 'test' }), SHIFT.testGoal);
+  assert.equal(goalShare(dailyPlan()), SHIFT.goalShare);
+  const s = startShift(campaignPlan('starlite', 1));
+  assert.equal(s.goal, Math.round((s.best * SHIFT.campaignGoal[0]) / 10) * 10);
 });
 
 test('clearing the Starlite opens the Daily Shift and endless mode', () => {

@@ -4,7 +4,7 @@
 import { step } from '../js/sim.js';
 import { startShift } from '../js/shift.js';
 import { botTick } from '../js/bot.js';
-import { GUEST_KEYS, CURVE_KEYS, HOTELS } from '../js/config.js';
+import { GUEST_KEYS, CURVE_KEYS, HOTELS, EXTRA_STATIONS } from '../js/config.js';
 import { campaignPlan, endlessPlan, unlockedGuests } from '../js/generator.js';
 import { emptyUpgrades } from '../js/upgrades.js';
 
@@ -67,7 +67,7 @@ for (const [name, up] of [['as found', emptyUpgrades()], ['renovated', full]]) {
 console.log('\nTest hotel (all ten guests, 6 rooms)');
 const row = REACTIONS.map((r) => {
   let met = 0;
-  for (let i = 0; i < N; i++) if ((() => { const s = play({ seed: 'bal-all' + i, roomsPerFloor: [2, 2, 2], mix: GUEST_KEYS }, r); return s.score >= s.goal; })()) met++;
+  for (let i = 0; i < N; i++) if ((() => { const s = play({ mode: 'test', seed: 'bal-all' + i, roomsPerFloor: [2, 2, 2], mix: GUEST_KEYS, stations: EXTRA_STATIONS, pace: 1.5 }, r); return s.score >= s.goal; })()) met++;
   return `${met}/${N}`;
 });
 console.log(`  goal met ${row.join('   ')}`);
