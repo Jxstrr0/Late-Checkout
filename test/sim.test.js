@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { newCloudCode, showCode, cleanCode } from '../js/cloud.js';
 import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying } from '../js/sim.js';
-import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS } from '../js/config.js';
+import { STORY } from '../js/story.js';
+import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES } from '../js/config.js';
 import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
 import { freshSave, loadSave, writeSave, recordShift } from '../js/save.js';
@@ -768,6 +769,7 @@ test('guest scripts: a guest type asks for the same things in the same order on 
   // In a real shift, every arrival of a type follows its script.
   const s = createShift(campaignPlan('grand', 10));
   for (const a of s.schedule) {
+    if (a.honour) continue; // the guest of honour keeps a script of their own
     const full = scriptSteps(a.type).map((st) => st.item);
     assert.ok(a.requests.every((k) => full.includes(k)), `${a.type}: ${a.requests}`);
   }
@@ -779,10 +781,15 @@ test('the brief card previews who is checking in, from the schedule, and never s
   plans.push(dailyPlan(new Date('2026-12-20T12:00:00')), holidayPlan());
   for (const plan of plans) {
     const s = createShift(plan);
-    const list = guestPreview(s);
+    const all = guestPreview(s);
+    // A guest of honour (every shift 10) comes first, on their own.
+    const honour = s.schedule.find((a) => a.honour);
+    assert.equal(!!all[0]?.honour, !!honour, `${plan.hotel} ${plan.shiftNo}`);
+    assert.equal(plan.shiftNo === 10, !!honour);
+    const list = all.filter((g) => !g.honour);
     // Every arrival is counted once, under the type it looks like.
     const want = {};
-    for (const a of s.schedule) { const t = GUESTS[a.type].looksLike || a.type; want[t] = (want[t] || 0) + 1; }
+    for (const a of s.schedule) { if (a.honour) continue; const t = GUESTS[a.type].looksLike || a.type; want[t] = (want[t] || 0) + 1; }
     assert.deepEqual(Object.fromEntries(list.map((g) => [g.type, g.count])), want, `${plan.hotel} ${plan.shiftNo}`);
     assert.ok(!list.some((g) => g.type === 'critic'), 'a Critic is never shown');
     for (let i = 1; i < list.length; i++) assert.ok(list[i - 1].count >= list[i].count, 'most common first');
@@ -1121,6 +1128,93 @@ test('the Stickler: something always breaks early in the stay, and never at rand
   let n = 0;
   for (let i = 0; i < 400; i++) if (makeArrival(makeRng(`bd-${i}`), 'tourist', 0, { kinds, breakdowns: true }).breakdown) n++;
   assert.ok(n > 120 && n < 200, `${n} of 400`);
+});
+
+test('guests of honour: every shift 10, one named guest 40% to 50% in, the rest of the shift as it was', () => {
+  for (const h of HOTEL_KEYS) {
+    const plan = campaignPlan(h, 10, undefined);
+    assert.equal(plan.special, 'guestOfHonour');
+    assert.equal(plan.honour, h);
+    assert.equal(campaignPlan(h, 9, undefined).honour, null);
+    const s = createShift(plan);
+    const hon = s.schedule.filter((a) => a.honour);
+    assert.equal(hon.length, 1, h);
+    const H = HONOURS[h];
+    assert.ok(hon[0].at >= 0.4 * plan.length && hon[0].at <= 0.5 * plan.length, `${h} at ${hon[0].at}`);
+    assert.deepEqual(hon[0].requests, H.script.filter((it) => it !== 'repair'), h);
+    assert.equal(hon[0].size, H.size[0]);
+    assert.equal(hon[0].type, H.look);
+    // Their own draw: everyone else arrives exactly as without them.
+    const plain = createShift({ ...plan, honour: null });
+    assert.deepEqual(s.schedule.filter((a) => !a.honour), plain.schedule, h);
+  }
+  // Greta's repair is the heater, early in the stay.
+  const greta = createShift(campaignPlan('larch', 10, undefined)).schedule.find((a) => a.honour);
+  assert.equal(greta.breakdown.kind, 'heat');
+  assert.ok(greta.breakdown.at <= 0.15 * greta.stay + 1e-9);
+  // The keepsakes, one per hotel, and a closing panel for each.
+  assert.deepEqual(HOTEL_KEYS.map((h) => KEEPSAKES[HONOURS[h].keepsake].hotel), HOTEL_KEYS);
+  for (const h of HOTEL_KEYS) assert.ok(STORY[`honour-${h}`]?.[0]?.text.length > 40, h);
+});
+
+test('guests of honour: double tips, a keepsake at four hearts, their own rules', () => {
+  const s = station({ roomsPerFloor: [2, 2] });
+  // Dolores Finch checks out at four hearts: a tip at twice her look's rate, and the keepsake.
+  const d = occupy(s, '101', { type: 'retirees', honour: 'starlite', state: 'checkout', hearts: 4 });
+  queueJob(s, { kind: 'room', id: '101' });
+  runUntil(s, () => d.state !== 'checkout');
+  assert.equal(s.breakdown.tips, Math.round(POINTS.tipBase * HONOURS.starlite.tip * (4 / 5)));
+  assert.equal(HONOURS.starlite.tip, GUESTS.retirees.tip * 2);
+  assert.deepEqual(s.stats.honour, { hotel: 'starlite', hearts: 4, keepsake: true });
+  assert.ok(!s.stats.guests.retirees, 'not counted as a Retiree in the guest book');
+  // At three hearts, no keepsake; a walkout, none either.
+  const t = station({ roomsPerFloor: [2, 2] });
+  const m = occupy(t, '101', { type: 'business', honour: 'marlow', state: 'checkout', hearts: 3 });
+  queueJob(t, { kind: 'room', id: '101' });
+  runUntil(t, () => m.state !== 'checkout');
+  assert.equal(t.stats.honour.keepsake, false);
+  const w = station({ roomsPerFloor: [2, 2] });
+  occupy(w, '101', { type: 'business', honour: 'marlow', state: 'request', want: 'towel', hearts: 0.01 });
+  run(w, 1);
+  assert.deepEqual(w.stats.honour, { hotel: 'marlow', hearts: 0, keepsake: false });
+  // Cornelius Vane: the top floor only, and a Critic's swing, doubled.
+  const g = station({ roomsPerFloor: [2, 2] });
+  const v = guest(g, { type: 'critic', honour: 'grand' });
+  assert.equal(assignParty(g, v.id, '101'), false, 'not below the top floor');
+  assert.ok(assignParty(g, v.id, '201'));
+  const c = station({ roomsPerFloor: [2, 2] });
+  const cv = occupy(c, '201', { type: 'critic', honour: 'grand', state: 'checkout', hearts: 5 });
+  queueJob(c, { kind: 'room', id: '201' });
+  runUntil(c, () => cv.state !== 'checkout');
+  assert.ok(Math.abs(c.criticSwing - 2 * c.rules.criticSwing) < 1e-9, 'a rave counts double');
+  // Walt Pedersen and his grandkids are a party of three: a large room.
+  const st = createShift({ ...campaignPlan('stillwater', 10, undefined), upgrades: undefined });
+  const walt = st.schedule.find((a) => a.honour);
+  assert.equal(walt.size, 3);
+  // The bot serves them like anyone, and the goal counts them.
+  const b = createShift({ ...campaignPlan('marlow', 10, undefined), stars: false });
+  while (b.phase === 'running' && b.t < 900) { botTick(b); step(b, 1 / 30); b.events.length = 0; }
+  assert.ok(b.stats.honour, 'the bot met the guest of honour');
+});
+
+test('keepsakes: earned once on any play of shift 10, kept through the save check, and a trophy for all five', () => {
+  let save = freshSave();
+  const r = recordShift(save, 'starlite', 10, { score: 10, goal: 1000, expert: 2000, stats: { honour: { hotel: 'starlite', hearts: 4, keepsake: true } } });
+  assert.equal(r.met, false);
+  assert.equal(r.newKeepsake, 'vacancy', 'the keepsake is earned even when the goal is missed');
+  assert.deepEqual(r.save.keepsakes, { vacancy: true });
+  const again = recordShift(r.save, 'starlite', 10, { score: 10, goal: 1000, expert: 2000, stats: { honour: { hotel: 'starlite', hearts: 5, keepsake: true } } });
+  assert.equal(again.newKeepsake, null);
+  const none = recordShift(save, 'starlite', 10, { score: 10, goal: 1000, expert: 2000, stats: { honour: { hotel: 'starlite', hearts: 3, keepsake: false } } });
+  assert.equal(none.newKeepsake, null);
+  assert.equal(none.save.keepsakes, undefined);
+  // The save check keeps known keepsakes only, as true.
+  const t = tidySave({ ...freshSave(), keepsakes: { vacancy: true, bell: 'yes', fly: true, crown: true, __proto__: { skis: true } } });
+  assert.deepEqual(t.keepsakes, { vacancy: true, fly: true });
+  assert.equal(tidySave({ ...freshSave(), keepsakes: [true] }).keepsakes, undefined);
+  // All five: the Guests of honour trophy.
+  save = { ...freshSave(), keepsakes: Object.fromEntries(Object.keys(KEEPSAKES).map((id) => [id, true])) };
+  assert.ok(earnTrophies(save, null, '2026-12-05').earned.some((tr) => tr.id === 'guests-of-honour'));
 });
 
 test('the front desk answers a call with a short hold', () => {

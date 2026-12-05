@@ -55,6 +55,7 @@ export const TROPHIES = [
   { id: 'moving-in', name: 'Moving in', note: 'Place the first piece in the owner’s suite.', icon: 'lamp', colour: 'sage', ...count((s) => s.suite?.length || 0, 1) },
   { id: 'home', name: 'Home sweet home', note: 'Furnish the whole owner’s suite.', icon: 'house', colour: 'gold', ...count((s) => s.suite?.length || 0, SUITE.length) },
   { id: 'dressed-up', name: 'Dressed to impress', note: 'Own five styles from the renovate shop.', icon: 'hanger', colour: 'plum', ...count(owned, 5) },
+  { id: 'guests-of-honour', name: 'Guests of honour', note: 'Earn all five keepsakes: send every hotel’s guest of honour home with four hearts or more.', icon: 'frame', colour: 'gold', ...count((s) => Object.keys(s.keepsakes || {}).length, 5) },
   { id: 'holidays', name: 'Home for the holidays', note: 'Meet the goal on the Holiday Shift.', icon: 'snow', colour: 'blue', test: (c) => !!c.save.holiday?.gift },
   { id: 'secrets', name: 'Little secrets', note: 'Find the hidden rose and the hidden cherry.', icon: 'rose', colour: 'terracotta', secret: true,
     test: (c) => !!(c.save.eggs?.rose && c.save.eggs?.cherry) },

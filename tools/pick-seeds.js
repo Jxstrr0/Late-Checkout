@@ -4,7 +4,9 @@
 // and every 2 s, standing in for human players. A seed passes when the 2 s
 // bot still meets the goal and the 1 s bot loses few guests; among passing
 // seeds it keeps the one whose difficulty sits closest to a target that
-// tightens across each hotel's ten shifts. Writes js/seeds.js.
+// tightens across each hotel's ten shifts. On a shift 10 the 1 s bot must
+// also earn the guest of honour's keepsake, and one where the 2 s bot earns
+// it as well is preferred. Writes js/seeds.js.
 //
 //   node tools/pick-seeds.js            (all hotels)
 //   node tools/pick-seeds.js starlite   (one hotel; others keep their seeds)
@@ -53,10 +55,15 @@ for (const h of HOTEL_KEYS) {
       const slow = play(plan, 2);
       const mid = play(plan, 1);
       const ratio = slow.score / Math.max(1, goal);
-      const pass = ratio >= 1 && mid.stats.walkouts <= maxWalkouts(n);
+      // A shift 10 also needs its guest of honour's keepsake to be in reach:
+      // the 1 s bot (which serves them first) sends them home happy.
+      const pass = ratio >= 1 && mid.stats.walkouts <= maxWalkouts(n) && (!plan.honour || !!mid.stats.honour?.keepsake);
       const miss = Math.abs(ratio - target(n));
-      const c = { seed, curve: plan.curve, goal, ratio, walk: mid.stats.walkouts, pass, miss };
-      if (!best || (c.pass && !best.pass) || (c.pass === best.pass && (c.pass ? c.miss < best.miss : c.ratio > best.ratio))) best = c;
+      // Better still if the 2 s bot earns it too (a slower player can).
+      const keep = !plan.honour || !!slow.stats.honour?.keepsake;
+      const c = { seed, curve: plan.curve, goal, ratio, walk: mid.stats.walkouts, pass, miss, keep };
+      const better = !best || (c.pass && !best.pass) || (c.pass === best.pass && (c.pass ? (c.keep && !best.keep) || (c.keep === best.keep && c.miss < best.miss) : c.ratio > best.ratio));
+      if (better) best = c;
     }
     out[h][n] = best.seed;
     const line = `${h} ${String(n).padStart(2)}  ${best.seed.padEnd(16)} ${best.curve.padEnd(10)} goal ${String(best.goal).padStart(5)}  slow bot ${Math.round(best.ratio * 100)}% of goal (target ${Math.round(target(n) * 100)}%)  1 s bot walkouts ${best.walk}${best.pass ? '' : '  (no candidate passed)'}`;

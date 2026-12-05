@@ -1,0 +1,97 @@
+// The guests of honour's keepsakes (config.js HONOURS, KEEPSAKES), drawn in
+// SVG for the owner's suite shelf and the closing comic panels. Each fits a
+// box about 60 x 60 round (x, y), standing on y + 28.
+
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  parent.appendChild(e);
+  return e;
+};
+const INK = '#4e3d31', CREAM = '#f6efe0', GOLD = '#d6a441', BRASS = '#c9a048', WOOD = '#9a6b4b';
+
+// A little wooden frame with a cream mat.
+function frame(g, w, h) {
+  el('rect', { x: -w / 2, y: -h / 2, width: w, height: h, rx: 2, fill: WOOD }, g);
+  el('rect', { x: -w / 2 + 4, y: -h / 2 + 4, width: w - 8, height: h - 8, fill: CREAM }, g);
+}
+
+const ART = {
+  // The Starlite's old neon Vacancy sign, still humming.
+  vacancy: (g) => {
+    el('rect', { x: -28, y: -10, width: 56, height: 22, rx: 5, fill: '#3b2f3a' }, g);
+    el('rect', { x: -26, y: -8, width: 52, height: 18, rx: 4, fill: 'none', stroke: '#e8708a', 'stroke-width': 1.4, opacity: 0.85 }, g);
+    const t = el('text', { x: 0, y: 5, 'text-anchor': 'middle', 'font-size': 8.5, 'font-weight': 800, 'letter-spacing': 0.3, fill: '#ff9db2', 'font-family': 'Fraunces, Georgia, serif' }, g);
+    t.textContent = 'VACANCY';
+    el('rect', { x: -2, y: 12, width: 4, height: 14, fill: '#6f6a6a' }, g);
+    el('rect', { x: -12, y: 25, width: 24, height: 4, rx: 2, fill: '#6f6a6a' }, g);
+  },
+  // Hotel Marlow's brass desk bell.
+  bell: (g) => {
+    el('ellipse', { cx: 0, cy: 25, rx: 20, ry: 4, fill: WOOD }, g);
+    el('path', { d: 'M-16 22 Q-16 2 0 2 Q16 2 16 22 Z', fill: BRASS }, g);
+    el('path', { d: 'M-9 18 Q-9 8 -2 6', fill: 'none', stroke: '#f3dc9a', 'stroke-width': 2, 'stroke-linecap': 'round' }, g);
+    el('rect', { x: -1.5, y: -4, width: 3, height: 7, fill: '#8f6f2a' }, g);
+    el('circle', { cx: 0, cy: -5, r: 3.5, fill: BRASS }, g);
+  },
+  // A fishing fly, tied by Walt's grandkids, framed for the wall.
+  fly: (g) => {
+    frame(g, 44, 48);
+    el('path', { d: 'M4 -12 Q10 -2 2 8 Q-2 12 -4 8', fill: 'none', stroke: '#7d7d7d', 'stroke-width': 1.4, 'stroke-linecap': 'round' }, g);
+    el('path', { d: 'M3 -10 L-10 -16 L-6 -6 Z', fill: '#c96f5a' }, g);
+    el('path', { d: 'M3 -9 L-12 -8 L-3 -2 Z', fill: GOLD }, g);
+    el('path', { d: 'M3 -8 L-8 2 L0 -2 Z', fill: '#7fa287' }, g);
+    el('ellipse', { cx: 4, cy: -9, rx: 3.5, ry: 2.6, fill: INK }, g);
+    el('rect', { x: -8, y: 16, width: 16, height: 3, rx: 1, fill: GOLD }, g);
+  },
+  // Greta's wooden skis, tips curled, leaning together.
+  skis: (g) => {
+    for (const [dx, rot, c] of [[-6, -10, '#b07a4f'], [6, 10, '#9a6b4b']]) {
+      const s = el('g', { transform: `translate(${dx} 0) rotate(${rot})` }, g);
+      el('path', { d: 'M-3.5 28 L-3.5 -20 Q-3.5 -30 3 -32 Q3.5 -27 3.5 -20 L3.5 28 Z', fill: c }, s);
+      el('rect', { x: -3.5, y: 4, width: 7, height: 6, fill: '#5b4a3b' }, s);
+      el('line', { x1: 0, y1: -18, x2: 0, y2: 26, stroke: 'rgba(255,240,220,0.35)', 'stroke-width': 1 }, s);
+    }
+  },
+  // Cornelius Vane's review: five stars, framed.
+  review: (g) => {
+    frame(g, 50, 50);
+    for (let i = 0; i < 5; i++) {
+      const cx = -16 + i * 8, cy = -10;
+      const pts = [];
+      for (let k = 0; k < 10; k++) {
+        const a = (k * Math.PI) / 5 - Math.PI / 2;
+        const r = k % 2 ? 1.6 : 3.6;
+        pts.push(`${(cx + Math.cos(a) * r).toFixed(2)},${(cy + Math.sin(a) * r).toFixed(2)}`);
+      }
+      el('polygon', { points: pts.join(' '), fill: GOLD }, g);
+    }
+    for (const [y, w] of [[-1, 30], [5, 26], [11, 28]]) el('rect', { x: -w / 2, y, width: w, height: 2, rx: 1, fill: '#b8ab98' }, g);
+  },
+};
+
+// Draw keepsake id at (x, y), scaled by s.
+export function drawKeepsake(parent, id, x, y, s = 1) {
+  const g = el('g', { transform: `translate(${x} ${y}) scale(${s})` }, parent);
+  (ART[id] || (() => {}))(g);
+  return g;
+}
+
+// The suite's keepsake shelf: five places on a wall shelf, in hotel order.
+// An empty place shows a faint outline of the shape to come.
+export function drawKeepsakeShelf(svg, ids, owned = {}) {
+  svg.innerHTML = '';
+  el('rect', { x: 0, y: 0, width: 300, height: 76, rx: 8, fill: '#efe3cf' }, svg);
+  el('rect', { x: 8, y: 62, width: 284, height: 6, rx: 2, fill: WOOD }, svg);
+  for (const x of [26, 274]) el('path', { d: `M${x - 4} 68 L${x + 4} 68 L${x} 74 Z`, fill: '#7d5439' }, svg);
+  ids.forEach((id, i) => {
+    const x = 30 + i * 60;
+    if (owned[id]) drawKeepsake(svg, id, x, 34, 0.9);
+    else {
+      const ghost = drawKeepsake(svg, id, x, 34, 0.9);
+      ghost.setAttribute('opacity', '0.13');
+      ghost.setAttribute('style', 'filter: grayscale(1)');
+    }
+  });
+}

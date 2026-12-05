@@ -14,7 +14,7 @@
 // Each skill level is a set of these numbers. Not shipped with the game.
 import { assignParty, queueJob, itemNeeded, targetPos, canRoom, bigParty, guestOf, isNoisy, partyById, deskCallers } from '../js/sim.js';
 import { RULES } from '../js/config.js';
-import { idleBasket, laundryAndDoorCoffee } from '../js/bot.js';
+import { idleBasket, laundryAndDoorCoffee, HONOUR_PRIORITY } from '../js/bot.js';
 import { makeRng } from '../js/rng.js';
 
 export const SKILLS = {
@@ -93,6 +93,8 @@ function candidates(s, k, rng) {
   const free = s.rules.cartSlots - o.carry.length - fetches + (binQueued ? 1 : 0);
   const foresee = rng.next() < k.foresight;
   const out = [];
+  // A guest of honour comes first: their hearts count as fewer than they are.
+  const pri = (p) => p.hearts - (p.honour ? HONOUR_PRIORITY * (0.5 + 0.5 * k.aware) : 0); // the rosette is hard to miss
   const add = (target, urgency) => out.push({ target, score: urgency + floorCost * Math.abs(targetPos(s, target).f - lastFloor) });
 
   const junk = o.carry.find((i) => !itemNeeded(s, i));
@@ -105,8 +107,8 @@ function candidates(s, k, rng) {
       const bag = p.bagsLeft > 0 && o.carry.some((i) => i.kind === 'bag' && i.partyId === p.id);
       const linen = p.state === 'request' && o.carry.some((i) => i.kind === p.want);
       const fix = r.broken && has('toolbox');
-      if (bag || linen || fix) add({ kind: 'room', id: r.id }, p.hearts - 1);
-      else if (p.state === 'checkout') add({ kind: 'room', id: r.id }, p.hearts - 0.5);
+      if (bag || linen || fix) add({ kind: 'room', id: r.id }, pri(p) - 1);
+      else if (p.state === 'checkout') add({ kind: 'room', id: r.id }, pri(p) - 0.5);
     } else if (r.broken && has('toolbox')) {
       add({ kind: 'room', id: r.id }, 4);
     } else if (r.state === 'dirty') {
@@ -117,14 +119,14 @@ function candidates(s, k, rng) {
   }
 
   const callers = deskCallers(s);
-  if (callers.length > queued('desk')) add({ kind: 'desk' }, callers[queued('desk')].hearts - 1);
+  if (callers.length > queued('desk')) add({ kind: 'desk' }, pri(callers[queued('desk')]) - 1);
 
   if (s.stations.has('kitchen') && !queued('kitchen')) {
     const kt = s.kitchen;
     const askers = s.parties.filter((p) => p.state === 'request' && p.want === 'meal');
     const soon = foresee ? s.parties.filter((p) => p.state === 'resting' && p.requestsLeft[0] === 'meal').length : 0;
     const supply = o.carry.filter((i) => i.kind === 'meal').length + kt.pass + (kt.cooking ? 1 : 0);
-    const urgent = askers.length ? Math.min(...askers.map((p) => p.hearts)) : 5;
+    const urgent = askers.length ? Math.min(...askers.map(pri)) : 5;
     if (!kt.cooking && kt.pass < RULES.passMax && askers.length + soon > supply) add({ kind: 'kitchen' }, urgent - 1.5);
     else if (free > 0 && (kt.pass > 0 || kt.cooking) && askers.length > o.carry.filter((i) => i.kind === 'meal').length) add({ kind: 'kitchen' }, urgent - 0.5);
   }
@@ -132,27 +134,27 @@ function candidates(s, k, rng) {
   if (s.stations.has('coffee')) {
     const low = s.parties.filter((p) => (p.state === 'lobby' || p.state === 'arriving') && p.hearts < 3).sort((a, b) => a.hearts - b.hearts)[0];
     const pouring = q.some((j) => j.target.kind === 'party');
-    if (low && has('coffee') && !pouring) add({ kind: 'party', id: low.id }, low.hearts - 0.5);
-    else if (low && free > 0 && !has('coffee') && !queued('coffee')) add({ kind: 'coffee' }, low.hearts);
+    if (low && has('coffee') && !pouring) add({ kind: 'party', id: low.id }, pri(low) - 0.5);
+    else if (low && free > 0 && !has('coffee') && !queued('coffee')) add({ kind: 'coffee' }, pri(low));
   }
 
   if (s.stations.has('maintenance') && !has('toolbox') && !queued('tools') && free > 0) {
     const broken = s.rooms.filter((r) => r.broken);
-    if (broken.length) add({ kind: 'tools' }, Math.min(...broken.map((r) => partyIn(r)?.hearts ?? 5)) - 0.5);
+    if (broken.length) add({ kind: 'tools' }, Math.min(...broken.map((r) => (partyIn(r) ? pri(partyIn(r)) : 5))) - 0.5);
   }
 
   if (free > 0) {
     const rackQueued = q.filter((j) => j.target.kind === 'rack').length;
     const bag = s.rack[rackQueued];
-    if (bag) add({ kind: 'rack' }, (s.parties.find((p) => p.id === bag.partyId)?.hearts ?? 5) - 0.5);
+    if (bag) add({ kind: 'rack' }, ((q0) => (q0 ? pri(q0) : 5))(s.parties.find((p) => p.id === bag.partyId)) - 0.5);
     const onCart = (it) => o.carry.filter((i) => i.kind === it).length + q.filter((j) => j.target.kind === 'linen' && j.target.item === it).length;
     for (const it of ['towel', 'pillow']) {
       const askers = s.parties.filter((p) => p.state === 'request' && p.want === it);
       const soon = foresee ? s.parties.filter((p) => p.state === 'resting' && p.requestsLeft[0] === it).length : 0;
-      if (askers.length > onCart(it)) add({ kind: 'linen', item: it }, Math.min(...askers.map((p) => p.hearts)) - 0.5);
+      if (askers.length > onCart(it)) add({ kind: 'linen', item: it }, Math.min(...askers.map(pri)) - 0.5);
       else if (askers.length + soon > onCart(it)) add({ kind: 'linen', item: it }, 5);
     }
   }
-  laundryAndDoorCoffee(s, add, free);
+  laundryAndDoorCoffee(s, add, free, pri);
   return out;
 }

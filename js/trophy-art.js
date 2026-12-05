@@ -324,6 +324,15 @@ const GLYPHS = {
     c.fillStyle = bg;
     heart(c, 0, 5, 6);
   },
+  frame: (c, bg) => {
+    // A picture frame with a star in it: the guests of honour's keepsakes.
+    rr(c, -14, -13, 28, 26, 3);
+    c.fill();
+    c.fillStyle = bg;
+    c.fillRect(-9, -8, 18, 16);
+    c.fillStyle = c.strokeStyle;
+    star(c, 0, 0.5, 7);
+  },
   hanger: (c) => {
     c.lineWidth = 2.8;
     c.beginPath();

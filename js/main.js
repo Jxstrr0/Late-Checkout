@@ -5,10 +5,11 @@ import { createShift, step, hurrying } from './sim.js';
 import { createRenderer } from './render.js';
 import { attachInput } from './input.js';
 import { botTick } from './bot.js';
-import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS } from './config.js';
+import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS, HONOURS, KEEPSAKES } from './config.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
 import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackup, recordStats, dailyStreak } from './save.js';
-import { GUEST_BOOK, STAR_PAGE, BO_PAGE, firstHotel, guestFacts, guestScript } from './guestbook.js';
+import { GUEST_BOOK, STAR_PAGE, BO_PAGE, firstHotel, guestFacts, guestScript, honourScript } from './guestbook.js';
+import { drawKeepsakeShelf } from './keepsakes.js';
 import { guestPreview } from './preview.js';
 import { VERSION } from './version.js';
 import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad } from './cloud.js';
@@ -200,7 +201,8 @@ function begin(n, m = mode, quick = false) {
   $('briefTitle').textContent = label;
   const sp = SPECIALS[plan.special];
   $('briefSpecial').hidden = !sp;
-  if (sp) $('briefSpecial').innerHTML = `<b>Special shift: ${sp.name}</b>${sp.note}.`;
+  const H = HONOURS[plan.honour];
+  if (sp) $('briefSpecial').innerHTML = H ? `<b>Special shift: ${sp.name}</b>${H.name}, ${H.who}, checks in partway through. Four hearts or more at checkout earns a keepsake.` : `<b>Special shift: ${sp.name}</b>${sp.note}.`;
   $('briefNote').textContent = mode === 'endless'
     ? 'Guests keep coming, a little faster every minute. The shift ends at the third walkout.'
     : `${CURVES[plan.curve || 'steady'].name} arrivals · ${clockText(shift.clock)} on the clock`;
@@ -232,6 +234,25 @@ function showCheckingIn() {
   $('briefGuests').hidden = !list.length;
   const j = save.journal || {};
   for (const g of list) {
+    if (g.honour) {
+      // The guest of honour comes first, in a gold rosette.
+      const H = HONOURS[g.honour];
+      const b = document.createElement('button');
+      b.className = 'head honour';
+      b.dataset.type = `honour:${g.honour}`;
+      b.setAttribute('aria-label', `${H.name}, guest of honour`);
+      b.setAttribute('aria-expanded', 'false');
+      const c = document.createElement('canvas');
+      c.width = 88;
+      c.height = 88;
+      renderer.portrait(c, `honour:${g.honour}`, 'plum', false);
+      b.appendChild(c);
+      b.insertAdjacentHTML('beforeend', '<span class="rosette" aria-hidden="true"></span>');
+      if (g.big) b.insertAdjacentHTML('beforeend', `<span class="big" aria-hidden="true">${RULES.bigParty}+</span>`);
+      b.onclick = () => pickBriefGuest(`honour:${g.honour}`);
+      row.appendChild(b);
+      continue;
+    }
     const page = GUEST_BOOK.find((x) => x.type === g.type);
     if (!page) continue;
     const fresh = !j[g.type]?.served;
@@ -262,6 +283,14 @@ function pickBriefGuest(type) {
   const el = $('briefGuest');
   el.hidden = !briefPick;
   if (!briefPick) return;
+  if (briefPick.startsWith('honour:')) {
+    const key = briefPick.slice(7);
+    const H = HONOURS[key];
+    const rule = H.size[0] >= RULES.bigParty ? ' A party of three, so a large room.' : H.lightSleeper ? ' A light sleeper, so a quiet room.' : H.topFloor ? ' Top floor only, and their review counts double.' : '';
+    el.innerHTML = `<h3>${H.name}</h3>${scriptRow(briefPick)}<p class="small">Guest of honour: ${H.who}. Tips double.${rule} Four hearts or more earns ${KEEPSAKES[H.keepsake].name.toLowerCase()}.</p>`;
+    fillIcons(el);
+    return;
+  }
   const page = GUEST_BOOK.find((x) => x.type === briefPick);
   el.innerHTML = `<h3>${page.name}</h3>${scriptRow(briefPick)}<p class="small">${page.quirk}</p>`;
   fillIcons(el);
@@ -342,7 +371,9 @@ function results() {
     note = `Cash to spend: ${money(save.cash)}`;
     if (r.newHotel) note += ` · ${HOTELS[r.newHotel].name} is open on the map.`;
     if (r.newHotel && hotelKey === 'starlite') note += ' So are the Daily Shift and endless mode.';
-    if (hotelKey === 'grand' && r.save.hotels.grand.cleared && !save.seen?.['story-ending']) endingDue = true;
+    // A first keepsake from a guest of honour: its closing panel after the results.
+    if (r.newKeepsake && !save.seen?.[`story-honour-${hotelKey}`]) storyDue.push(`honour-${hotelKey}`);
+    if (hotelKey === 'grand' && r.save.hotels.grand.cleared && !save.seen?.['story-ending']) storyDue.push('ending');
   } else if (mode === 'daily') {
     const r = recordDaily(save, plan.day, s.score);
     save = r.save;
@@ -397,6 +428,16 @@ function results() {
   const chain = s.stats.bestChain > 1 ? ` · best chain x${s.stats.bestChain}` : '';
   const star = s.stats.stars ? ` · ★ a star guest stayed` : '';
   $('resGuests').textContent = `${s.stats.served} of ${s.stats.arrivals} guests checked out · ${s.stats.walkouts} walked out${chain}${star}`;
+  // A guest of honour's line: their hearts, and the keepsake.
+  const hon = s.stats.honour;
+  $('resHonour').hidden = !hon;
+  if (hon) {
+    const H = HONOURS[hon.hotel];
+    const had = save.keepsakes?.[H.keepsake];
+    $('resHonour').textContent = hon.keepsake
+      ? `${H.name} left with ${hon.hearts} ♥ · keepsake earned: ${KEEPSAKES[H.keepsake].name.toLowerCase()}`
+      : `${H.name} left with ${hon.hearts} ♥ · ${had ? 'their keepsake is already in the suite' : 'four hearts or more earns their keepsake'}`;
+  }
   $('btnNext').hidden = !met || mode === 'daily' || mode === 'holiday' || endless;
   $('btnRetry').textContent = endless ? 'Play again' : 'Retry';
   // A missed goal makes Retry the big button; otherwise Continue leads.
@@ -627,7 +668,7 @@ const keysText = (n) => `${n} gold key${n === 1 ? '' : 's'}`;
 
 // Comic panels open the game and each hotel, once each.
 let story = null;
-let endingDue = false;
+let storyDue = []; // closing panels to show after the results card (a keepsake's, the ending)
 function playStory(key, then, again = false) {
   const seen = (save.seen ||= {});
   if (demo || (!again && seen[`story-${key}`]) || !STORY[key]) return then();
@@ -657,10 +698,14 @@ $('storyNext').onclick = () => {
 $('storySkip').onclick = () => endStory();
 $('storyArt').onclick = () => $('storyNext').click(); // tap the picture to turn the page
 const afterResults = (go) => () => {
-  if (!endingDue) return go();
-  endingDue = false;
-  shift = null;
-  playStory('ending', () => setState('map'));
+  if (!storyDue.length) return go();
+  const key = storyDue.shift();
+  if (key === 'ending') {
+    storyDue = [];
+    shift = null;
+    return playStory('ending', () => setState('map'));
+  }
+  playStory(key, afterResults(go));
 };
 
 // ------------------------------------------------------------ tutorial
@@ -787,6 +832,11 @@ function refreshMap() {
 function refreshSuite() {
   $('suiteKeys').textContent = keysText(save.keys);
   drawSuite($('suiteArt'), save.suite);
+  // The keepsake shelf: one place per hotel's guest of honour.
+  const ks = save.keepsakes || {};
+  drawKeepsakeShelf($('keepsakeArt'), Object.keys(KEEPSAKES), ks);
+  const n = Object.keys(ks).length;
+  $('keepsakeNote').textContent = n ? `${n} of 5 keepsakes · ${Object.keys(KEEPSAKES).filter((id) => ks[id]).map((id) => KEEPSAKES[id].name).join(' · ')}` : 'Send a guest of honour home with four hearts or more to earn their keepsake. Each hotel has one, on shift 10.';
   const list = $('suiteList');
   list.innerHTML = '';
   for (const it of SUITE) {
@@ -882,7 +932,7 @@ function refreshBook() {
 // (the guest book page and the brief card's guest sheet). The canvases are
 // drawn by fillIcons once the row is on the page.
 function scriptRow(type) {
-  const { icons, words } = guestScript(type);
+  const { icons, words } = type.startsWith('honour:') ? honourScript(type.slice(7)) : guestScript(type);
   const pics = icons.map((st) => `<canvas width="80" height="80" data-icon="${st.item}"${st.maybe ? ' data-maybe="1"' : ''} aria-hidden="true"></canvas>`).join('');
   return `<div class="script"><span class="pics">${pics}</span><span class="words"><b>Asks for</b> ${words}</span></div>`;
 }
@@ -1257,6 +1307,11 @@ const COMICS = [
   ['stillwater', 'Stillwater'],
   ['larch', 'Larch Ridge'],
   ['grand', 'Grand Tamarack'],
+  ['honour-starlite', 'Dolores Finch'],
+  ['honour-marlow', 'Abel Marlow'],
+  ['honour-stillwater', 'Walt Pedersen'],
+  ['honour-larch', 'Greta Lindqvist'],
+  ['honour-grand', 'Cornelius Vane'],
   ['ending', 'Ending'],
 ];
 function refreshComics(inShift) {

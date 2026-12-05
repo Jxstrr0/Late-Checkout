@@ -3,6 +3,7 @@
 // Each panel is a small SVG scene plus one caption.
 
 import { drawBoSvg } from './bo.js';
+import { drawKeepsake } from './keepsakes.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs, parent) => {
@@ -61,6 +62,29 @@ function building(g, x, y, w, h, colour, floors, sign, roof = P.terra) {
 function suitcase(g, x, y, c = P.terra) {
   el('path', { d: `M${x + 6} ${y} q0 -7 7 -7 q7 0 7 7`, fill: 'none', stroke: P.ink, 'stroke-width': 2 }, g);
   el('rect', { x, y, width: 26, height: 22, rx: 4, fill: c }, g);
+}
+
+// A guest of honour for the closing panels: a simple figure in their
+// colours. o = { body, hair, legs, hat, glasses, scale }.
+function honoured(g, x, y, o = {}) {
+  const m = el('g', { transform: `translate(${x} ${y}) scale(${o.scale || 1})` }, g);
+  el('rect', { x: -8, y: -30, width: 6, height: 28, rx: 3, fill: o.legs || '#5c4535' }, m);
+  el('rect', { x: 2, y: -30, width: 6, height: 28, rx: 3, fill: o.legs || '#5c4535' }, m);
+  el('rect', { x: -12, y: -62, width: 24, height: 36, rx: 9, fill: o.body || P.plum }, m);
+  el('circle', { cx: 0, cy: -80, r: 17, fill: o.skin || P.skin }, m);
+  el('path', { d: 'M-17 -80 Q-18 -100 0 -100 Q18 -100 17 -80 Q11 -92 0 -92 Q-11 -92 -17 -80 Z', fill: o.hair || '#dcd6cc' }, m);
+  if (o.glasses === 'dark') {
+    for (const gx of [-6.5, 6.5]) el('rect', { x: gx - 5, y: -84, width: 10, height: 6, rx: 2.5, fill: P.ink }, m);
+  } else if (o.glasses) {
+    for (const gx of [-6, 6]) el('circle', { cx: gx, cy: -80, r: 5, fill: 'none', stroke: P.ink, 'stroke-width': 1.5 }, m);
+  }
+  if (!o.glasses || o.glasses !== 'dark') for (const gx of [-6, 6]) el('circle', { cx: gx, cy: -80, r: 1.5, fill: P.ink }, m);
+  el('path', { d: 'M-4 -71 Q0 -67 4 -71', fill: 'none', stroke: P.ink, 'stroke-width': 1.6, 'stroke-linecap': 'round' }, m);
+  if (o.hat) el('path', { d: o.hat, fill: o.hatColour || P.ink }, m);
+  // The gold rosette every guest of honour wears.
+  el('circle', { cx: -6, cy: -52, r: 4, fill: P.mustard }, m);
+  el('path', { d: 'M-8 -49 L-10 -42 L-6 -45 L-2 -42 L-4 -49 Z', fill: '#c96f5a' }, m);
+  return m;
 }
 
 const SCENES = {
@@ -131,6 +155,57 @@ const SCENES = {
     for (const x of [40, 260]) el('circle', { cx: x, cy: 170, r: 12, fill: P.sage }, g);
     maggie(g, 100, 214, 0.85, 'wow');
   },
+  // Closing panels: a guest of honour leaves Maggie their keepsake.
+  'honour-starlite': (g) => {
+    sky(g, '#2f3d55');
+    for (const [x, y] of [[30, 30], [80, 18], [150, 40], [250, 22], [280, 60]]) el('circle', { cx: x, cy: y, r: 1.6, fill: '#fff' }, g);
+    ground(g, '#5d5a56', 180);
+    building(g, 20, 96, 150, 84, '#d8c6a8', 2, 'Starlite Motel', '#b07a62');
+    drawKeepsake(g, 'vacancy', 232, 62, 1.15);
+    honoured(g, 196, 214, { body: '#7890ad', hair: '#e9e4dc', glasses: true, scale: 0.85 });
+    maggie(g, 262, 214, 0.8, 'happy');
+  },
+  'honour-marlow': (g) => {
+    el('rect', { x: 0, y: 0, width: 300, height: 220, fill: '#ecd9d0' }, g);
+    for (let x = 10; x < 300; x += 40) el('rect', { x, y: 0, width: 18, height: 130, fill: '#e3cbc0' }, g);
+    el('rect', { x: 40, y: 140, width: 220, height: 50, rx: 6, fill: '#7d5f8f' }, g); // the front desk
+    el('rect', { x: 34, y: 132, width: 232, height: 10, rx: 4, fill: '#5b4a3b' }, g);
+    el('rect', { x: 0, y: 190, width: 300, height: 30, fill: '#9a6b4b' }, g);
+    drawKeepsake(g, 'bell', 150, 104, 1.1);
+    honoured(g, 80, 170, { body: '#3f4652', legs: '#3f4652', hair: '#cfc8bd', glasses: true, scale: 0.75 });
+    maggie(g, 228, 172, 0.72, 'wow');
+  },
+  'honour-stillwater': (g) => {
+    sky(g, '#f2d3a6');
+    el('circle', { cx: 230, cy: 96, r: 26, fill: '#f6b77a' }, g);
+    el('rect', { x: 0, y: 112, width: 300, height: 56, fill: '#a9c4c9' }, g);
+    el('rect', { x: 0, y: 160, width: 140, height: 14, fill: '#9a6b4b' }, g); // the dock
+    ground(g, '#cfd8b8', 174);
+    drawKeepsake(g, 'fly', 210, 150, 1.1);
+    honoured(g, 60, 212, { body: P.sage, hair: '#e9e4dc', scale: 0.85, hat: 'M-20 -90 Q0 -98 20 -90 L13 -96 L13 -106 Q0 -112 -13 -106 L-13 -96 Z', hatColour: '#7d8a5a' });
+    honoured(g, 100, 212, { body: P.terra, hair: '#7a5236', scale: 0.55 });
+    honoured(g, 126, 212, { body: P.blue, hair: '#b88a4a', scale: 0.5 });
+    maggie(g, 262, 214, 0.8, 'happy');
+  },
+  'honour-larch': (g) => {
+    sky(g, '#dfe6ea');
+    for (let i = 0; i < 18; i++) el('circle', { cx: (i * 53) % 300, cy: (i * 37) % 170, r: 2, fill: '#fff' }, g); // snow
+    el('rect', { x: 60, y: 60, width: 180, height: 120, fill: '#b8a28a' }, g);
+    el('rect', { x: 128, y: 104, width: 44, height: 76, rx: 4, fill: '#5f7d6b' }, g); // a room door
+    ground(g, '#eef2f2', 180);
+    drawKeepsake(g, 'skis', 196, 150, 1.05);
+    honoured(g, 86, 214, { body: '#9b8fc0', hair: '#f1ead9', scale: 0.82, hat: 'M-15 -92 Q0 -112 15 -92 Z', hatColour: '#c96f5a' });
+    maggie(g, 262, 214, 0.8, 'wow');
+  },
+  'honour-grand': (g) => {
+    el('rect', { x: 0, y: 0, width: 300, height: 220, fill: '#efe3cf' }, g);
+    el('rect', { x: 186, y: 40, width: 80, height: 64, rx: 4, fill: '#c7d8d6' }, g); // a window
+    el('rect', { x: 0, y: 180, width: 300, height: 40, fill: '#c9a98a' }, g);
+    el('rect', { x: 120, y: 84, width: 4, height: 96, fill: '#9a6b4b' }, g);
+    drawKeepsake(g, 'review', 122, 70, 1.15);
+    el('rect', { x: 30, y: 168, width: 36, height: 10, rx: 2, fill: P.cream }, g); // the post
+    maggie(g, 230, 214, 0.85, 'wow');
+  },
   ending: (g) => {
     el('rect', { x: 0, y: 0, width: 300, height: 220, fill: '#efe3cf' }, g);
     el('rect', { x: 186, y: 34, width: 80, height: 70, rx: 4, fill: '#2f3d55' }, g);
@@ -153,6 +228,13 @@ export const STORY = {
   stillwater: [{ scene: 'lake', text: 'Stillwater Lodge sits on a lake so calm it feels rude to be busy. The coffee bar helps with that.' }],
   larch: [{ scene: 'mountain', text: 'Up at Larch Ridge the taps freeze, the TVs sulk and the guests can tell. Maggie hires a porter. Just the one.' }],
   grand: [{ scene: 'grand', text: 'The Grand Tamarack. Chandeliers, VIPs and a critic who never takes their sunglasses off. Deep breath.' }],
+  // Closing panels, one per hotel, the first time its guest of honour
+  // leaves a keepsake (captions approved by Kelbo, 5 December 2026).
+  'honour-starlite': [{ scene: 'honour-starlite', text: 'Dolores Finch sold Maggie the Starlite. After one night back, she leaves the old neon Vacancy sign with a note: Keep it lit.' }],
+  'honour-marlow': [{ scene: 'honour-marlow', text: 'Abel Marlow rings the brass desk bell one last time, then slides it across the counter. It only works for people who come running, he says.' }],
+  'honour-stillwater': [{ scene: 'honour-stillwater', text: 'Walt Pedersen has fished Stillwater every summer since 1974. This year the grandkids tied the fly. He leaves it framed, for Maggie.' }],
+  'honour-larch': [{ scene: 'honour-larch', text: 'Greta Lindqvist won her gold on wooden skis. She leaves them by Maggie’s door: Warmest room on the mountain, eventually.' }],
+  'honour-grand': [{ scene: 'honour-grand', text: 'Cornelius Vane never once took off the sunglasses. A week later the review arrives, framed: five stars, and one line. I would check in again.' }],
   ending: [{ scene: 'ending', text: 'Five hotels later, Maggie finally has a room of her own. Checkout is whenever she says it is.' }],
 };
 
