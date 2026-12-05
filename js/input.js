@@ -75,7 +75,7 @@ export function attachInput(canvas, renderer, game) {
     canvas.setPointerCapture(e.pointerId);
     const p = point(e);
 
-    if (inRect(p, 6, 8, 118, 56)) return game.pause();
+    if (inRect(p, 4, 6, 150, 58)) return game.pause(); // pause button and clock
 
     // Tap an item on the cart to send it to the discard bin.
     const slot = renderer.cartSlotAt(p);

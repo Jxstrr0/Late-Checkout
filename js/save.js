@@ -104,3 +104,41 @@ export function recordEndless(save, score, time) {
   if (newBest) next.endless = { best: score, time };
   return { save: next, best: next.endless.best, newBest };
 }
+
+// Settings live in the save. Volumes run 0 to 1; 0 is off.
+export const DEFAULT_SETTINGS = { musicVol: 0.8, ambVol: 0.7, sfxVol: 0.9, motion: true, hints: true };
+
+export function settingsOf(save) {
+  const s = (save.settings ||= {});
+  // Older saves had on/off switches for music and sounds.
+  if ('music' in s) { if (!('musicVol' in s)) { s.musicVol = s.music ? DEFAULT_SETTINGS.musicVol : 0; s.ambVol = s.music ? DEFAULT_SETTINGS.ambVol : 0; } delete s.music; }
+  if ('sfx' in s) { if (!('sfxVol' in s)) s.sfxVol = s.sfx ? DEFAULT_SETTINGS.sfxVol : 0; delete s.sfx; }
+  for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) if (!(k in s)) s[k] = v;
+  return s;
+}
+
+// Back up and restore: the whole save as one line of text, "LC1:" then
+// base64 of its JSON, so it can be copied into a note or kept as a file.
+const CODE = 'LC1:';
+
+export function backupCode(save) {
+  const bytes = new TextEncoder().encode(JSON.stringify(save));
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return CODE + btoa(bin);
+}
+
+// Returns the save in a code, or null if the code is not a Late Checkout save.
+export function readBackup(code) {
+  try {
+    const s = String(code).trim().replace(/\s+/g, '');
+    if (!s.startsWith(CODE)) return null;
+    const bin = atob(s.slice(CODE.length));
+    const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+    if (!data || typeof data !== 'object' || typeof data.cash !== 'number' || !data.hotels || typeof data.hotels !== 'object') return null;
+    const base = freshSave();
+    return { ...base, ...data, hotels: { ...base.hotels, ...data.hotels } };
+  } catch {
+    return null;
+  }
+}
