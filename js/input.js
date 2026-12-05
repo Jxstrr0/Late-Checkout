@@ -20,6 +20,17 @@ export function attachInput(canvas, renderer, game) {
     return s.layout.rooms.find((r) => inRect(p, r.cell.x0, r.cell.y0, r.cell.x1, r.cell.y1));
   }
 
+  // Station hit boxes, padded out to at least 44 px.
+  function stationAt(s, p) {
+    const S = s.layout.stations;
+    const pad = (R, px, py) => inRect(p, R.x0 - px, R.y0 - py, R.x1 + px, R.y1 + 6);
+    if (pad(S.towel.rect, 0, 0)) return { kind: 'linen', item: 'towel' };
+    if (pad(S.pillow.rect, 0, 0)) return { kind: 'linen', item: 'pillow' };
+    if (pad(S.bin.rect, 8, 14)) return { kind: 'bin' };
+    if (pad(S.rack.rect, 4, 30)) return { kind: 'rack' };
+    return null;
+  }
+
   function partyAt(s, p) {
     const y = s.layout.floorY[0];
     let best = null;
@@ -41,6 +52,15 @@ export function attachInput(canvas, renderer, game) {
 
     if (inRect(p, 6, 8, 118, 56)) return game.pause();
 
+    // Tap an item on the cart to send it to the discard bin.
+    const slot = renderer.cartSlotAt(p);
+    if (slot != null) {
+      const it = s.owner.carry[slot];
+      if (it && !s.queue.some((j) => j.target.kind === 'bin' && j.target.itemId === it.id)) {
+        queueJob(s, { kind: 'bin', itemId: it.id });
+      }
+      return;
+    }
     const chip = renderer.chipSpots().find((c) => near(c, p, 19));
     if (chip) return void cancelJob(s, chip.i);
     const badge = renderer.badgeSpots(s).find((b) => near(b, p, 18));
@@ -63,9 +83,9 @@ export function attachInput(canvas, renderer, game) {
       return;
     }
 
-    const R = s.layout.rack;
-    if (inRect(p, R.x0 - 16, R.y0 - 34, R.x1 + 12, R.y1 + 10)) {
-      queueJob(s, { kind: 'rack' });
+    const st = stationAt(s, p);
+    if (st) {
+      queueJob(s, st);
       return;
     }
     ui.selected = null;

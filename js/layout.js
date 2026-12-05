@@ -8,7 +8,7 @@ export const TOP_BAR = 64;
 export const BOTTOM_BAR = 100;
 export const BUILDING = { x0: 16, x1: 374, top: 150, ground: 724 };
 export const SHAFT = { x0: 314, x1: 374, cx: 344 };
-export const LOBBY_H = 250;
+export const LOBBY_H = 210;
 
 export function buildLayout(roomsPerFloor) {
   const floors = roomsPerFloor.length; // guest floors; floor 0 is the lobby
@@ -25,19 +25,21 @@ export function buildLayout(roomsPerFloor) {
     const f = i + 1;
     const cell = span / n;
     for (let r = 0; r < n; r++) {
-      const cx = BUILDING.x0 + cell * (r + 0.5);
+      const c0 = BUILDING.x0 + cell * r;
+      // Doors sit a little left of centre so the request bubble fits to their right.
+      const cx = c0 + cell * (n <= 2 ? 0.4 : 0.5);
       const doorW = Math.min(64, cell - 14);
-      const doorH = Math.min(112, guestH - 70);
+      const doorH = Math.min(100, guestH - 80);
       rooms.push({
         id: `${f}0${r + 1}`,
         f,
         x: cx,
-        cell: { x0: BUILDING.x0 + cell * r, x1: BUILDING.x0 + cell * (r + 1), y0: floorTop[f], y1: floorY[f] },
+        cell: { x0: c0, x1: c0 + cell, y0: floorTop[f], y1: floorY[f] },
         door: { x0: cx - doorW / 2, x1: cx + doorW / 2, y0: floorY[f] - doorH, y1: floorY[f] },
       });
     }
   });
-  const ground = BUILDING.ground;
+  const g = BUILDING.ground;
   return {
     floors,
     floorY,
@@ -45,10 +47,14 @@ export function buildLayout(roomsPerFloor) {
     rooms,
     shaftX: SHAFT.cx,
     entranceX: BUILDING.x0 - 30,
-    // Lobby queue slots, front (nearest the desk) first.
-    lobbySlots: [176, 136, 96, 56],
-    rack: { x: 262, x0: 232, x1: 292, y0: ground - 64, y1: ground },
-    desk: { x0: 196, x1: 226 },
-    ownerStart: { f: 0, x: 262 },
+    // Lobby queue slots, front first.
+    lobbySlots: [140, 106, 72, 38],
+    stations: {
+      bin: { x: 172, rect: { x0: 158, x1: 186, y0: g - 40, y1: g } },
+      towel: { x: 223, rect: { x0: 196, x1: 250, y0: g - 176, y1: g - 126 } },
+      pillow: { x: 223, rect: { x0: 196, x1: 250, y0: g - 122, y1: g - 72 } },
+      rack: { x: 283, rect: { x0: 258, x1: 308, y0: g - 64, y1: g } },
+    },
+    ownerStart: { f: 0, x: 283 },
   };
 }

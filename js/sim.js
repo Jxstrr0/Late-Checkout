@@ -2,7 +2,7 @@
 // browser alike. The renderer reads the state; input calls the actions.
 
 import { makeRng } from './rng.js';
-import { COLOUR_KEYS, GUESTS, RULES, POINTS, SHIFT } from './config.js';
+import { COLOUR_KEYS, GUESTS, LINEN, RULES, POINTS, SHIFT } from './config.js';
 import { buildLayout } from './layout.js';
 
 let nextId = 1;
@@ -10,7 +10,7 @@ const uid = () => nextId++;
 
 // ---------------------------------------------------------------- setup
 
-export function createShift({ seed = 'stage1', roomsPerFloor = [4] } = {}) {
+export function createShift({ seed = 'starlite-1', roomsPerFloor = [2, 2] } = {}) {
   const rng = makeRng(seed);
   const layout = buildLayout(roomsPerFloor);
   const rooms = layout.rooms.map((r, i) => ({
@@ -21,10 +21,8 @@ export function createShift({ seed = 'stage1', roomsPerFloor = [4] } = {}) {
     mult: 1,
     state: 'free', // free | occupied | dirty
     partyId: null,
-    cleanT: 0, // seconds of cleaning done, shown as a progress ring
   }));
   const schedule = buildSchedule(rng);
-  const est = estimateBest(schedule.length);
   return {
     seed,
     layout,
@@ -38,44 +36,51 @@ export function createShift({ seed = 'stage1', roomsPerFloor = [4] } = {}) {
     nextArrival: 0,
     waitingOutside: [], // arrived while the lobby was full
     rack: [], // bags waiting for pickup
+    elevator: { pos: 0 }, // floor the car is at; fractional while moving
     owner: {
       f: layout.ownerStart.f,
       x: layout.ownerStart.x,
       path: [],
       climb: null,
+      lift: null, // { phase: call | board | ride | exit, t, to }
       facing: 1,
-      carry: [], // bags in hand (the cart arrives in stage 2)
-      action: null, // { kind, t, total, targetId }
+      carry: [], // items on the service cart
+      action: null, // { kind, t, total, targetId, itemId }
     },
     queue: [], // jobs; queue[0] is the one being worked
     score: 0,
     breakdown: { service: 0, colour: 0, tips: 0, lost: 0 },
-    stats: { served: 0, walkouts: 0, arrivals: schedule.length },
-    goal: est.goal,
-    expert: est.expert,
-    best: est.best,
+    stats: { served: 0, walkouts: 0, arrivals: schedule.length, discarded: 0 },
+    ...goalsFromBest(roughBest(schedule.length)),
     events: [], // one-frame notices for the renderer (score pops, sounds)
   };
 }
 
-// Stage 1 arrival curve: steady with one rush in the middle.
+// Arrival curve for now: steady with one rush in the middle.
 // The proper curves and generator arrive in stage 6.
 function buildSchedule(rng) {
   const out = [];
   let t = 2;
   while (t < SHIFT.arrivalWindow - 4) {
-    out.push({ at: t, type: 'tourist', colour: rng.pick(COLOUR_KEYS) });
+    const g = GUESTS.tourist;
+    const n = rng.int(g.requests[0], g.requests[1]);
+    out.push({
+      at: t,
+      type: 'tourist',
+      colour: rng.pick(COLOUR_KEYS),
+      requests: Array.from({ length: n }, () => rng.pick(LINEN)),
+      stay: rng.range(g.stay[0], g.stay[1]),
+    });
     const rush = t > SHIFT.rush[0] && t < SHIFT.rush[1];
     t += rush ? rng.range(...SHIFT.rushGap) : rng.range(...SHIFT.gap);
   }
   return out;
 }
 
-// Placeholder until estimateGoals() runs (see shift.js).
-function estimateBest(parties) {
-  const perParty = POINTS.room + POINTS.luggage + POINTS.clean + POINTS.tipBase * GUESTS.tourist.tip;
-  const best = Math.round(parties * perParty);
-  return goalsFromBest(best);
+// Placeholder until shift.js estimates the best score with the bot.
+function roughBest(parties) {
+  const per = POINTS.room + POINTS.luggage + POINTS.request * 1.5 + POINTS.clean + POINTS.tipBase;
+  return Math.round(parties * per);
 }
 
 export function goalsFromBest(best) {
@@ -91,7 +96,6 @@ export function goalsFromBest(best) {
 export const heartsShown = (p) => Math.max(0, Math.ceil(p.hearts - 1e-9));
 export const roomById = (s, id) => s.rooms.find((r) => r.id === id);
 export const partyById = (s, id) => s.parties.find((p) => p.id === id);
-const roomLayout = (s, id) => s.layout.rooms.find((r) => r.id === id);
 
 function addScore(s, pts, bucket, at) {
   s.score += pts;
@@ -99,23 +103,34 @@ function addScore(s, pts, bucket, at) {
   if (at) s.events.push({ kind: 'pop', pts, ...at });
 }
 
-function targetPos(s, target) {
-  if (target.kind === 'rack') return { f: 0, x: s.layout.rack.x };
-  const r = roomById(s, target.id);
-  return { f: r.f, x: r.x };
+export function targetPos(s, target) {
+  if (target.kind === 'room') {
+    const r = roomById(s, target.id);
+    return { f: r.f, x: r.x };
+  }
+  const key = target.kind === 'linen' ? target.item : target.kind;
+  return { f: 0, x: s.layout.stations[key].x };
 }
 
-export function planPath(layout, from, to) {
+// The owner rides the elevator; guests take the back stairs (hidden).
+export function planPath(layout, from, to, mode = 'lift') {
   if (from.f === to.f) return [{ k: 'walk', x: to.x }];
-  return [
-    { k: 'walk', x: layout.shaftX },
-    { k: 'climb', from: from.f, to: to.f },
-    { k: 'walk', x: to.x },
-  ];
+  const change = mode === 'lift' ? { k: 'lift', to: to.f } : { k: 'climb', from: from.f, to: to.f };
+  return [{ k: 'walk', x: layout.shaftX }, change, { k: 'walk', x: to.x }];
+}
+
+// Is a cart item still useful to anyone?
+export function itemNeeded(s, item) {
+  if (item.kind === 'bag') {
+    const p = partyById(s, item.partyId);
+    return !!p && p.state !== 'leaving' && p.bagsLeft > 0;
+  }
+  // Linen counts as needed if a guest wants it now or will ask for it later.
+  return s.parties.some((p) => p.want === item.kind || p.requestsLeft.includes(item.kind));
 }
 
 // Moves a walker along its path. Returns true when the path is finished.
-function advance(m, dt, speed) {
+function advance(s, m, dt, speed) {
   while (dt > 0 && m.path.length) {
     const seg = m.path[0];
     if (seg.k === 'walk') {
@@ -130,7 +145,7 @@ function advance(m, dt, speed) {
         m.x += Math.sign(d) * step;
         dt = 0;
       }
-    } else {
+    } else if (seg.k === 'climb') {
       const total = RULES.stairsTime * Math.abs(seg.to - seg.from);
       m.climb = m.climb || { from: seg.from, to: seg.to, t: 0, total };
       m.climb.t += dt;
@@ -140,9 +155,57 @@ function advance(m, dt, speed) {
         m.climb = null;
         m.path.shift();
       } else dt = 0;
+    } else {
+      dt = rideLift(s, m, seg, dt);
+      if (!m.lift) m.path.shift();
     }
   }
   return m.path.length === 0;
+}
+
+// One elevator trip: call the car, step in, ride, step out. Returns unused dt.
+function rideLift(s, m, seg, dt) {
+  const car = s.elevator;
+  const rate = 1 / RULES.liftPerFloor; // floors per second
+  m.lift = m.lift || { phase: 'call', t: 0, to: seg.to };
+  const L = m.lift;
+  const moveCar = (target) => {
+    const d = target - car.pos;
+    const step = rate * dt;
+    if (Math.abs(d) <= step) {
+      car.pos = target;
+      dt -= Math.abs(d) / rate;
+      return true;
+    }
+    car.pos += Math.sign(d) * step;
+    dt = 0;
+    return false;
+  };
+  const wait = (secs) => {
+    L.t += dt;
+    if (L.t >= secs) {
+      dt = L.t - secs;
+      L.t = 0;
+      return true;
+    }
+    dt = 0;
+    return false;
+  };
+  while (dt > 0 && m.lift) {
+    if (L.phase === 'call') {
+      if (moveCar(m.f)) L.phase = 'board';
+    } else if (L.phase === 'board') {
+      if (wait(RULES.liftDoors)) L.phase = 'ride';
+    } else if (L.phase === 'ride') {
+      if (moveCar(L.to)) {
+        m.f = L.to;
+        L.phase = 'exit';
+      }
+    } else if (wait(RULES.liftDoors)) {
+      m.lift = null;
+    }
+  }
+  return dt;
 }
 
 // ---------------------------------------------------------------- actions
@@ -166,9 +229,9 @@ export function assignParty(s, partyId, roomId) {
   p.multAtRooming = r.mult;
   p.state = 'toRoom';
   p.slot = null;
-  p.path = planPath(s.layout, p, { f: r.f, x: r.x });
+  p.path = planPath(s.layout, p, { f: r.f, x: r.x }, 'climb');
   for (let i = 0; i < p.bags; i++) {
-    s.rack.push({ id: uid(), partyId: p.id, roomId: r.id, colour: p.colour });
+    s.rack.push({ id: uid(), kind: 'bag', partyId: p.id, roomId: r.id, colour: p.colour });
   }
   p.bagsLeft = p.bags;
   addScore(s, POINTS.room, 'service', { f: r.f, x: r.x });
@@ -177,6 +240,8 @@ export function assignParty(s, partyId, roomId) {
 }
 
 // Add a job for a room or station. Returns true if it was queued.
+// Targets: { kind: 'room', id } | { kind: 'rack' } | { kind: 'linen', item }
+//        | { kind: 'bin', itemId? }
 export function queueJob(s, target) {
   if (s.phase !== 'running') return false;
   if (s.queue.length >= RULES.queueMax) {
@@ -197,11 +262,14 @@ export function cancelJob(s, index) {
   return true;
 }
 
+// Stop where she stands, but finish an elevator ride or stair climb in progress.
 function stopOwner(o) {
-  if (o.climb) {
-    // Finish the flight of stairs already started.
-    o.path = [{ k: 'climb', from: o.climb.from, to: o.climb.to }];
-  } else o.path = [];
+  const seg = o.path[0];
+  if (o.lift && o.lift.phase !== 'call') o.path = [seg];
+  else {
+    o.lift = null;
+    o.path = [];
+  }
   o.walkingTo = null;
 }
 
@@ -234,7 +302,12 @@ function arrivals(s) {
       patience: g.patience,
       bags: g.bags,
       bagsLeft: 0,
-      state: 'arriving', // arriving | lobby | toRoom | awaitBags | resting | checkout | leaving | gone
+      requestsLeft: [...a.requests],
+      want: null,
+      wantSince: 0,
+      rest: a.stay / (a.requests.length + 1), // rest before each request and before checkout
+      // arriving | lobby | toRoom | awaitBags | resting | request | checkout | leaving | gone
+      state: 'arriving',
       f: 0,
       x: s.layout.entranceX,
       facing: 1,
@@ -243,7 +316,6 @@ function arrivals(s) {
       slot: null,
       roomId: null,
       timer: 0,
-      stay: s.rng.range(g.stay[0], g.stay[1]),
     };
     s.parties.push(p);
     reflowLobby(s);
@@ -265,12 +337,12 @@ function reflowLobby(s) {
   });
 }
 
-const DRAINS = new Set(['lobby', 'awaitBags', 'checkout']);
+const DRAINS = new Set(['lobby', 'awaitBags', 'request', 'checkout']);
 
 function updateParties(s, dt) {
   for (const p of s.parties) {
     if (p.state === 'gone') continue;
-    if (p.path.length) advance(p, dt, RULES.guestSpeed);
+    if (p.path.length) advance(s, p, dt, RULES.guestSpeed);
 
     if (DRAINS.has(p.state)) {
       p.hearts -= dt / p.patience;
@@ -292,9 +364,17 @@ function updateParties(s, dt) {
         break;
       case 'resting':
         p.timer += dt;
-        if (p.timer >= p.stay) {
-          p.state = 'checkout';
-          s.events.push({ kind: 'ring', roomId: p.roomId });
+        if (p.timer >= p.rest) {
+          p.timer = 0;
+          if (p.requestsLeft.length) {
+            p.state = 'request';
+            p.want = p.requestsLeft.shift();
+            p.wantSince = s.t;
+            s.events.push({ kind: 'request', roomId: p.roomId, item: p.want });
+          } else {
+            p.state = 'checkout';
+            s.events.push({ kind: 'ring', roomId: p.roomId });
+          }
         }
         break;
       case 'leaving':
@@ -316,10 +396,12 @@ function walkout(s, p) {
     r.state = 'dirty';
     r.partyId = null;
   }
+  // Bags still on the rack go with them; bags already on the cart are now
+  // dead weight and need a trip to the discard bin.
   s.rack = s.rack.filter((b) => b.partyId !== p.id);
-  const before = s.owner.carry.length;
-  s.owner.carry = s.owner.carry.filter((b) => b.partyId !== p.id);
-  if (s.owner.carry.length !== before) s.events.push({ kind: 'drop' });
+  p.bagsLeft = 0;
+  p.requestsLeft = [];
+  p.want = null;
   leave(s, p);
 }
 
@@ -327,7 +409,7 @@ function leave(s, p) {
   p.state = 'leaving';
   p.slot = null;
   // Parties only leave while standing still (lobby, room door), never mid-climb.
-  p.path = planPath(s.layout, p, { f: 0, x: s.layout.entranceX });
+  p.path = planPath(s.layout, p, { f: 0, x: s.layout.entranceX }, 'climb');
   reflowLobby(s);
 }
 
@@ -335,7 +417,6 @@ function updateOwner(s, dt) {
   const o = s.owner;
   if (o.action) {
     o.action.t += dt;
-    if (o.action.kind === 'clean') roomById(s, o.action.targetId).cleanT = o.action.t;
     if (o.action.t >= o.action.total) {
       finishAction(s, o.action);
       o.action = null;
@@ -344,17 +425,19 @@ function updateOwner(s, dt) {
     return;
   }
   if (!s.queue.length) {
-    if (o.path.length) advance(o, dt, RULES.walkSpeed); // finishing a cancelled climb
+    if (o.path.length) advance(s, o, dt, RULES.walkSpeed); // finishing a cancelled ride
     return;
   }
   const job = s.queue[0];
   if (o.walkingTo !== job.id) {
     o.walkingTo = job.id;
-    const from = o.climb ? { f: o.climb.to, x: s.layout.shaftX } : o;
-    const pre = o.climb ? [{ k: 'climb', from: o.climb.from, to: o.climb.to }] : [];
+    const riding = o.lift && o.lift.phase !== 'call';
+    if (!riding) o.lift = null;
+    const from = riding ? { f: o.lift.to, x: s.layout.shaftX } : o;
+    const pre = riding ? [o.path[0]] : [];
     o.path = [...pre, ...planPath(s.layout, from, targetPos(s, job.target))];
   }
-  if (advance(o, dt, RULES.walkSpeed)) {
+  if (advance(s, o, dt, RULES.walkSpeed)) {
     o.walkingTo = null;
     const a = chooseAction(s, job.target);
     if (a) o.action = { ...a, t: 0, targetId: job.target.id };
@@ -368,19 +451,36 @@ function updateOwner(s, dt) {
 // What the owner does on reaching a target depends on what is there now.
 function chooseAction(s, target) {
   const o = s.owner;
+  const full = o.carry.length >= RULES.cartSlots;
   if (target.kind === 'rack') {
-    if (o.carry.length >= RULES.cartSlots) return null;
-    const bag = s.rack[0];
-    return bag ? { kind: 'pickup', total: RULES.pickupTime } : null;
+    return !full && s.rack.length ? { kind: 'pickup', total: RULES.pickupTime } : null;
+  }
+  if (target.kind === 'linen') {
+    return full ? null : { kind: 'linen', item: target.item, total: RULES.linenTime };
+  }
+  if (target.kind === 'bin') {
+    const item = pickDiscard(s, target.itemId);
+    return item ? { kind: 'discard', itemId: item.id, total: RULES.discardTime } : null;
   }
   const r = roomById(s, target.id);
   const p = r.partyId && partyById(s, r.partyId);
-  if (p && p.bagsLeft > 0 && o.carry.some((b) => b.roomId === r.id && b.partyId === p.id)) {
+  if (p && p.bagsLeft > 0 && o.carry.some((b) => b.kind === 'bag' && b.partyId === p.id)) {
     return { kind: 'deliver', total: RULES.deliverTime };
+  }
+  if (p && p.state === 'request' && o.carry.some((i) => i.kind === p.want)) {
+    return { kind: 'serve', total: RULES.deliverTime };
   }
   if (p && p.state === 'checkout') return { kind: 'collect', total: RULES.collectTime };
   if (r.state === 'dirty') return { kind: 'clean', total: RULES.cleanTime };
   return null;
+}
+
+// The bin takes the item named by the job, else the first item nobody
+// needs, else the oldest item on the cart.
+function pickDiscard(s, itemId) {
+  const c = s.owner.carry;
+  if (itemId != null) return c.find((i) => i.id === itemId) || null;
+  return c.find((i) => !itemNeeded(s, i)) || c[0] || null;
 }
 
 function finishAction(s, a) {
@@ -391,11 +491,24 @@ function finishAction(s, a) {
     else if (bag) s.rack.unshift(bag);
     return;
   }
+  if (a.kind === 'linen') {
+    if (o.carry.length < RULES.cartSlots) o.carry.push({ id: uid(), kind: a.item });
+    return;
+  }
+  if (a.kind === 'discard') {
+    const i = o.carry.findIndex((x) => x.id === a.itemId);
+    if (i >= 0) {
+      o.carry.splice(i, 1);
+      s.stats.discarded++;
+      s.events.push({ kind: 'discard' });
+    }
+    return;
+  }
   const r = roomById(s, a.targetId);
   const at = { f: r.f, x: r.x };
   const p = r.partyId && partyById(s, r.partyId);
   if (a.kind === 'deliver') {
-    const i = p ? o.carry.findIndex((b) => b.roomId === r.id && b.partyId === p.id) : -1;
+    const i = p ? o.carry.findIndex((b) => b.kind === 'bag' && b.partyId === p.id) : -1;
     if (i < 0) return; // the party walked out mid-delivery
     o.carry.splice(i, 1);
     p.bagsLeft--;
@@ -404,6 +517,15 @@ function finishAction(s, a) {
       p.state = 'resting';
       p.timer = 0;
     }
+  } else if (a.kind === 'serve') {
+    const i = p && p.state === 'request' ? o.carry.findIndex((x) => x.kind === p.want) : -1;
+    if (i < 0) return;
+    o.carry.splice(i, 1);
+    addScore(s, POINTS.request, 'service', at);
+    s.events.push({ kind: 'served', roomId: r.id, item: p.want, secs: s.t - p.wantSince });
+    p.want = null;
+    p.state = 'resting';
+    p.timer = 0;
   } else if (a.kind === 'collect') {
     if (!p || p.state !== 'checkout') return;
     const hearts = heartsShown(p);
@@ -419,7 +541,6 @@ function finishAction(s, a) {
     leave(s, p);
   } else if (a.kind === 'clean') {
     r.state = 'free';
-    r.cleanT = 0;
     addScore(s, POINTS.clean, 'service', at);
   }
 }
