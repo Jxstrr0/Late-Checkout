@@ -9,6 +9,7 @@ import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATI
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
 import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, buySuiteItem, settingsOf, backupCode, readBackup } from './save.js';
 import { VERSION } from './version.js';
+import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad } from './cloud.js';
 import { drawCoast, drawSuite } from './scenes.js';
 import { STORY, drawPanel } from './story.js';
 import { createAudio } from './audio.js';
@@ -42,11 +43,14 @@ let last = performance.now();
 
 const hotelSave = () => save.hotels[hotelKey];
 const upgrades = () => hotelSave().upgrades || emptyUpgrades();
-// Save, and keep the Longlight Passport stamp in step (js/passport.js).
+// Save, keep the Longlight Passport stamp in step (js/passport.js), and
+// send a copy to the cloud a few seconds later (cloud backup, below).
+let cloudReady = false; // set once the cloud backup section below has loaded
 const persist = () => {
   if (demo) return false;
   const ok = writeSave(save);
   syncStamp(save);
+  cloudSoon();
   return ok;
 };
 if (!demo) syncStamp(save); // a career saved before the Passport gets its stamp now
@@ -70,8 +74,8 @@ function keepStorage() {
   navigator.storage.persisted().then((yes) => (yes ? true : navigator.storage.persist())).then((yes) => { storageKept = !!yes; }).catch(() => {});
 }
 keepStorage();
-window.addEventListener('pagehide', () => persist());
-document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
+window.addEventListener('pagehide', () => { writeSave(save); cloudFlush(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !demo) { writeSave(save); cloudFlush(true); } });
 const BACKUP_NUDGE_DAYS = 14;
 const backupDue = () => !isFresh() && (!save.lastBackup || Date.now() - save.lastBackup > BACKUP_NUDGE_DAYS * 864e5);
 const musicFor = () => {
@@ -564,7 +568,7 @@ function refreshSettings() {
   const last = save.lastBackup ? `Last backup ${new Date(save.lastBackup).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}.` : 'No backup yet.';
   $('saveInfo').textContent = isFresh()
     ? `Nothing saved yet. Progress saves on this device as you play. ${where}`
-    : `${money(save.cash)} cash, ${keysText(keys)} earned, ${opened} of ${HOTEL_KEYS.length} hotels open. ${where} ${last}`;
+    : `${money(save.cash)} cash, ${keysText(keys)} earned, ${opened} of ${HOTEL_KEYS.length} hotels open. ${where} ${last} A backup code is a copy you keep yourself, as text or a file.`;
   $('backupBox').hidden = true;
   $('btnReset').dataset.armed = '';
   $('btnReset').textContent = 'Reset all progress';
@@ -573,9 +577,13 @@ function refreshSettings() {
   $('btnStoryAgain').hidden = settingsFrom === 'paused';
   $('btnTutorialAgain').hidden = settingsFrom === 'paused';
   $('btnReset').hidden ||= settingsFrom === 'paused';
+  $('moreGroup').hidden = settingsFrom === 'paused';
   $('versionLine').textContent = `Late Checkout ${VERSION}`;
   // The studio block: the Passport button shows once there's progress to stamp.
   $('btnPassport').hidden = demo || !passportSupported() || !makeStamp(save);
+  $('cloudRestoreBox').hidden = true;
+  $('cloudGroup').hidden = settingsFrom === 'paused' && !cloud().code;
+  refreshCloud();
 }
 
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -673,6 +681,133 @@ $('btnTutorialAgain').onclick = () => {
   (save.seen ||= {}).tutorial = [];
   persist();
   $('btnTutorialAgain').textContent = 'Tutorial reset: it runs on Starlite shift 1';
+};
+
+// ------------------------------------------------------------ cloud backup
+
+// Once there is progress worth keeping, the game makes a private cloud code
+// and keeps a copy of the save online under it, a few seconds after each
+// change. Typing the code into Restore on any device brings the copy back.
+const cloud = () => (save.cloud ||= { code: null, on: true, last: 0 });
+let cloudTimer = null;
+let cloudDirty = false;
+let cloudBusy = false;
+let cloudError = '';
+function cloudSoon() {
+  if (!cloudReady || demo || isFresh() || !cloud().on) return;
+  if (!cloud().code) cloud().code = newCloudCode();
+  cloudDirty = true;
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(() => cloudFlush(false), 4000);
+}
+async function cloudFlush(leaving) {
+  clearTimeout(cloudTimer);
+  if (!cloudDirty || !cloud().code || !cloud().on || demo) return;
+  if (cloudBusy && !leaving) return void (cloudTimer = setTimeout(() => cloudFlush(false), 3000));
+  cloudDirty = false;
+  cloudBusy = true;
+  try {
+    cloud().last = await cloudSave(cloud().code, save, { keepalive: leaving });
+    cloudError = '';
+    writeSave(save);
+  } catch {
+    cloudDirty = true;
+    cloudError = navigator.onLine === false ? 'offline' : 'failed';
+    if (!leaving) cloudTimer = setTimeout(() => cloudFlush(false), 30000);
+  } finally {
+    cloudBusy = false;
+    if (state === 'settings') refreshCloud();
+  }
+}
+window.addEventListener('online', () => cloudFlush(false));
+cloudReady = true;
+
+const ago = (t) => {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} hour${h === 1 ? '' : 's'} ago`;
+  return new Date(t).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+};
+function refreshCloud() {
+  const c = cloud();
+  const code = c.code;
+  $('cloudCodeBox').hidden = !code;
+  if (code) $('cloudCode').textContent = showCode(code);
+  $('cloudOn').checked = c.on;
+  $('cloudNow').hidden = isFresh() || !c.on;
+  const status = !c.on ? 'Automatic backup is off.'
+    : cloudError === 'offline' ? 'Offline: it will back up when you’re connected again.'
+    : cloudError ? 'The last backup didn’t go through. It will try again.'
+    : c.last ? `Last backed up ${ago(c.last)}.` : isFresh() ? 'It starts once you’ve played a shift.' : 'Backing up…';
+  $('cloudInfo').textContent = code
+    ? `Your cloud code is below. Keep it somewhere safe, like a note or a screenshot: it’s the only way to bring this save back on a new phone. ${status}`
+    : `Keeps a copy of your progress online, so it survives a lost phone or a deleted icon. ${status}`;
+}
+$('cloudOn').onchange = () => {
+  cloud().on = $('cloudOn').checked;
+  persist();
+  if (cloud().on) cloudFlush(false);
+  refreshCloud();
+};
+$('cloudNow').onclick = () => {
+  cloudSoon();
+  cloudFlush(false);
+  $('cloudNow').textContent = 'Backing up…';
+  setTimeout(() => ($('cloudNow').textContent = 'Back up now'), 1500);
+};
+$('cloudCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(showCode(cloud().code)); } catch {}
+  $('cloudCopy').textContent = 'Copied';
+  setTimeout(() => ($('cloudCopy').textContent = 'Copy'), 1600);
+};
+$('cloudRestore').onclick = () => {
+  $('cloudRestoreBox').hidden = false;
+  $('cloudInput').value = '';
+  $('cloudHelp').textContent = 'Type the 16-character cloud code from the other device.';
+  $('cloudLoad').textContent = 'Find my save';
+  $('cloudLoad').dataset.armed = '';
+  cloudFound = null;
+  $('cloudInput').focus();
+};
+let cloudFound = null;
+$('cloudLoad').onclick = async () => {
+  const b = $('cloudLoad');
+  if (cloudFound && b.dataset.armed) {
+    save = cloudFound.save;
+    save.cloud = { code: cloudFound.code, on: true, last: cloudFound.savedAt };
+    hotelKey = save.hotel && save.hotels[save.hotel] ? save.hotel : 'starlite';
+    audio.setEnabled(settings());
+    writeSave(save);
+    cloudFound = null;
+    $('cloudRestoreBox').hidden = true;
+    refreshSettings();
+    $('cloudInfo').textContent = 'Save restored from the cloud. ' + $('cloudInfo').textContent;
+    return;
+  }
+  const code = cleanCode($('cloudInput').value);
+  if (!code) {
+    $('cloudHelp').textContent = 'A cloud code has 16 letters and numbers, like K7QF-2MXP-9WCD-HT4R.';
+    return;
+  }
+  b.textContent = 'Looking…';
+  try {
+    const found = await cloudLoad(code);
+    const data = found && readBackup(backupCode(found.save));
+    if (!data) {
+      $('cloudHelp').textContent = 'No save was found for that code. Check each character.';
+      b.textContent = 'Find my save';
+      return;
+    }
+    cloudFound = { code, save: data, savedAt: found.savedAt };
+    b.dataset.armed = '1';
+    b.textContent = 'Tap to load this save';
+    $('cloudHelp').textContent = `Found a save from ${ago(found.savedAt)}: ${money(data.cash)} cash, ${Object.keys(data.hotels).length} hotels open. Loading it replaces the progress on this device.`;
+  } catch {
+    $('cloudHelp').textContent = 'Couldn’t reach the cloud. Check the connection and try again.';
+    b.textContent = 'Find my save';
+  }
 };
 
 // ------------------------------------------------------------ loop

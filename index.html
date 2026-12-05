@@ -19,7 +19,7 @@
      address must be added here in the same PR, or the browser blocks it.
      Inline style attributes are used by the markup, so styles allow them;
      scripts never run inline. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://late-checkout-saves.jxstrr0.workers.dev; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
 <title>Late Checkout</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -168,6 +168,10 @@ button.nudge { background:#f1e2c6; color:var(--ink); font-size:13px; font-weight
 .studio p { margin:0; font-size:12px; opacity:0.75; text-align:center; }
 .studio a { color:inherit; }
 button.passport { background:transparent; color:var(--ink); box-shadow:inset 0 0 0 2px #D97757; font-size:15px; min-height:44px; margin:0 0 10px; }
+.codebox { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:8px 0 4px; padding:6px 6px 6px 14px; border-radius:14px; background:#efe3cf; }
+.codebox span { font:700 15px/1.2 ui-monospace, Menlo, monospace; white-space:nowrap; -webkit-user-select:all; user-select:all; }
+.codebox button { width:auto; margin:0; min-height:44px; padding:0 14px; font-size:15px; }
+.codeinput { width:100%; margin-top:10px; min-height:48px; font:700 18px ui-monospace, Menlo, monospace; text-align:center; letter-spacing:0.06em; border:2px solid #e0d1bb; border-radius:12px; background:#fffaf1; color:var(--ink); text-transform:uppercase; -webkit-user-select:text; user-select:text; }
 </style>
 </head>
 <body>
@@ -286,8 +290,23 @@ button.passport { background:transparent; color:var(--ink); box-shadow:inset 0 0
     <div class="group">
       <label class="switch"><span>Motion<small>Score pops, bounces and screen sway</small></span><input type="checkbox" data-set="motion"><i></i></label>
     </div>
+    <div class="group" id="cloudGroup">
+      <h3>Cloud backup</h3>
+      <p class="small" id="cloudInfo"></p>
+      <div class="codebox" id="cloudCodeBox" hidden><span id="cloudCode"></span><button id="cloudCopy" class="alt">Copy</button></div>
+      <label class="switch"><span>Back up automatically<small>A copy online after every shift and purchase</small></span><input type="checkbox" id="cloudOn"><i></i></label>
+      <div class="row2">
+        <button id="cloudNow" class="alt">Back up now</button>
+        <button id="cloudRestore" class="alt">Restore</button>
+      </div>
+      <div id="cloudRestoreBox" hidden>
+        <input id="cloudInput" class="codeinput" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Cloud code">
+        <p class="small" id="cloudHelp"></p>
+        <button id="cloudLoad">Find my save</button>
+      </div>
+    </div>
     <div class="group">
-      <h3>Your progress</h3>
+      <h3>Backup code</h3>
       <p class="small" id="saveInfo"></p>
       <div class="row2">
         <button id="btnBackup" class="alt">Back up</button>
@@ -302,6 +321,8 @@ button.passport { background:transparent; color:var(--ink); box-shadow:inset 0 0
           <button id="backupLoad" hidden>Load this save</button>
         </div>
       </div>
+    </div>
+    <div class="group" id="moreGroup">
       <div class="row2">
         <button id="btnStoryAgain" class="link">Replay the opening comic</button>
         <button id="btnTutorialAgain" class="link">Replay the tutorial</button>

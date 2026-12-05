@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { newCloudCode, showCode, cleanCode } from '../js/cloud.js';
 import { createShift, step, assignParty, queueJob, cancelJob, roomById } from '../js/sim.js';
 import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
@@ -787,6 +788,20 @@ test('old music and sound switches become volumes', () => {
   assert.equal(fresh.motion, true);
 });
 
+test('cloud codes are 16 unambiguous characters, and typed codes are cleaned', () => {
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    const c = newCloudCode((n) => Uint8Array.from({ length: n }, () => Math.floor(Math.random() * 256)));
+    assert.match(c, /^[2-9A-HJKMNP-Z]{16}$/);
+    seen.add(c);
+  }
+  assert.equal(seen.size, 200);
+  assert.equal(showCode('K7QF2MXP9WCDHT4R'), 'K7QF-2MXP-9WCD-HT4R');
+  assert.equal(cleanCode(' k7qf-2mxp 9wcd-ht4r '), 'K7QF2MXP9WCDHT4R');
+  assert.equal(cleanCode('K7QF-2MXP-9WCD-HT4'), null);
+  assert.equal(cleanCode('O7QF-2MXP-9WCD-HT4R'), null, 'O is never used, so it is a typo');
+});
+
 test('sw.js is up to date with the game files', () => {
   // Run node tools/make-sw.cjs after changing any game file.
   execFileSync(process.execPath, [new URL('../tools/make-sw.cjs', import.meta.url).pathname, '--check'], { stdio: 'pipe' });
@@ -803,6 +818,8 @@ test('a real save comes back from the save check unchanged', () => {
   save.seen = { 'story-intro': true, tutorial: ['room', 'bags'] };
   for (let n = 1; n <= 10; n++) save = recordShift(save, 'starlite', n, { score: 900, goal: 500, expert: 800 }).save;
   save.suite = ['bed'];
+  save.lastBackup = Date.now() - 3 * 864e5;
+  save.cloud = { code: 'K7QF2MXP9WCDHT4R', on: true, last: Date.now() - 60000 };
   assert.deepEqual(tidySave(JSON.parse(JSON.stringify(save))), JSON.parse(JSON.stringify(save)));
 });
 
@@ -832,6 +849,11 @@ test('the save check drops what the game does not have', () => {
   assert.deepEqual(t.seen, { 'story-intro': true, tutorial: ['room'] });
   assert.deepEqual(t.daily, { '2026-12-04': 300 });
   assert.deepEqual(t.endless, { best: null, time: 0 });
+  const odd = tidySave({ cash: 1, hotels: {}, lastBackup: 'soon', cloud: { code: '<script>', on: 'yes', last: 1e99 } });
+  assert.equal(odd.lastBackup, undefined);
+  assert.equal(odd.cloud.code, null);
+  assert.equal(odd.cloud.on, true);
+  assert.ok(odd.cloud.last <= Date.now() + 864e5);
   assert.deepEqual(tidySave(null), freshSave());
   assert.deepEqual(tidySave([1, 2]), freshSave());
 });
