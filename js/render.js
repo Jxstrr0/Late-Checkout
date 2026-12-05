@@ -72,7 +72,7 @@ function grainLayer(canvas) {
 export function createRenderer(canvas) {
   // The scene covers the whole canvas, so it needs no see-through pixels:
   // alpha:false lets the browser skip blending it with the page behind.
-  const ctx = canvas.getContext('2d', { alpha: false });
+  let ctx = canvas.getContext('2d', { alpha: false }); // swapped briefly by portrait()
   const view = { scale: 1, ox: 0, oy: 0, dpr: 1 };
   const grain = grainLayer(canvas);
   const pops = [];
@@ -1578,7 +1578,44 @@ export function createRenderer(canvas) {
     ctx.stroke();
   }
 
+  // A guest drawn on a small canvas of its own, for the guest book. Locked
+  // guests are a plain silhouette.
+  const PORTRAIT_SIZE = { family: 3, honeymooners: 2, retirees: 2, tourGroup: 2 };
+  function portrait(target, type, colourKey, locked) {
+    const keep = ctx;
+    const w = target.width, h = target.height;
+    ctx = target.getContext('2d');
+    try {
+      Object.assign(C, LOOKS.starlite);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const k = h / 92;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      const p = { type, colour: colourKey, size: PORTRAIT_SIZE[type] || 1 };
+      drawParty(w / k / 2, 84, p, 1, false, 0);
+      if (locked) {
+        // Recolour everything just drawn into one soft shadow.
+        ctx.globalCompositeOperation = 'source-in';
+        ctx.fillStyle = 'rgba(78,61,49,0.2)';
+        ctx.fillRect(0, 0, w / k, h / k);
+        ctx.globalCompositeOperation = 'source-over';
+        return;
+      }
+      if (type === 'critic') {
+        // Their secret: the sunglasses they wear for the review.
+        ctx.fillStyle = C.ink;
+        rr(w / k / 2 - 9, 84 - 54, 8, 5, 2);
+        ctx.fill();
+        rr(w / k / 2 + 1, 84 - 54, 8, 5, 2);
+        ctx.fill();
+      }
+    } finally {
+      ctx = keep;
+    }
+  }
+
   return {
+    portrait,
     resize, draw, takeEvents, toLogical, badgeSpots, chipSpots, cartSlotAt, undoAt, posOf, view, TOP_BAR,
     get motion() { return opts.motion; },
     set motion(v) { opts.motion = v !== false; },

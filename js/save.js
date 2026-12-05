@@ -1,7 +1,7 @@
 // Progress saved on the device (localStorage). Every call survives a missing
 // or full storage: the game still runs, it just forgets on reload.
 import { emptyUpgrades } from './upgrades.js';
-import { HOTEL_KEYS, HOTELS, SUITE, UPGRADES, TRACKS } from './config.js';
+import { HOTEL_KEYS, HOTELS, SUITE, UPGRADES, GUEST_KEYS, TRACKS } from './config.js';
 
 const KEY = 'late-checkout-save-v1';
 
@@ -106,10 +106,23 @@ export function tidySave(data) {
   if (isObj(data.settings)) {
     const st = {};
     for (const k of ['musicVol', 'ambVol', 'sfxVol']) if (typeof data.settings[k] === 'number' && Number.isFinite(data.settings[k])) st[k] = num(data.settings[k], 0, 1, 0);
-    for (const k of ['motion', 'bigText', 'shapes', 'hints', 'music', 'sfx']) if (typeof data.settings[k] === 'boolean') st[k] = data.settings[k];
+    for (const k of ['motion', 'bigText', 'shapes', 'dailyBadge', 'hints', 'music', 'sfx']) if (typeof data.settings[k] === 'boolean') st[k] = data.settings[k];
     // Switched-off music and hotel-sound versions, like "music-marlow-2".
     if (Array.isArray(data.settings.mute)) st.mute = [...new Set(data.settings.mute.filter((id) => typeof id === 'string' && MUTE_IDS.has(id)))];
     out.settings = st; // settingsOf fills in the rest and moves old switches over
+  }
+  // Lifetime stats and the guest book (both appear after the first shift).
+  if (isObj(data.stats)) {
+    out.stats = {};
+    for (const k of STAT_KEYS) out.stats[k] = int(data.stats[k], 0, k === 'earned' ? MAX_MONEY : 1e7, 0);
+  }
+  if (isObj(data.journal)) {
+    out.journal = {};
+    for (const k of GUEST_KEYS) if (own(data.journal, k) && isObj(data.journal[k])) {
+      const e = data.journal[k];
+      out.journal[k] = { served: int(e.served, 0, 1e7, 0), five: int(e.five, 0, 1e7, 0) };
+      if (typeof e.first === 'string' && DAY.test(e.first)) out.journal[k].first = e.first;
+    }
   }
   // When a backup code was last made, and the cloud backup's code and last copy.
   const NOW_PLUS = Date.now() + 864e5;
@@ -197,12 +210,55 @@ export function recordEndless(save, score, time) {
   return { save: next, best: next.endless.best, newBest };
 }
 
+// Lifetime stats, and the guest book: every guest type checked out at least
+// once, how many, how many left at five hearts, and the day they first came.
+// Every mode counts except the test hotel.
+export const STAT_KEYS = ['shifts', 'served', 'walkouts', 'perfect', 'fast', 'bestChain', 'earned', 'seconds', 'goals', 'experts'];
+export function recordStats(save, shift, day) {
+  const next = structuredClone(save);
+  const st = (next.stats ||= Object.fromEntries(STAT_KEYS.map((k) => [k, 0])));
+  for (const k of STAT_KEYS) st[k] ||= 0;
+  const x = shift.stats;
+  st.shifts++;
+  st.served += x.served;
+  st.walkouts += x.walkouts;
+  st.perfect += x.perfect || 0;
+  st.fast += x.fastServes;
+  st.bestChain = Math.max(st.bestChain, x.bestChain);
+  st.earned += Math.max(0, Math.round(shift.score));
+  st.seconds += Math.round(shift.t);
+  if (shift.goal != null && shift.score >= shift.goal) st.goals++;
+  if (shift.expert != null && shift.score >= shift.expert) st.experts++;
+  const j = (next.journal ||= {});
+  for (const [type, g] of Object.entries(x.guests || {})) {
+    if (!GUEST_KEYS.includes(type)) continue;
+    const e = (j[type] ||= { served: 0, five: 0, first: day });
+    e.served += g.served;
+    e.five += g.five;
+  }
+  return next;
+}
+
+// Days in a row with a Daily Shift played, up to today (or yesterday, if
+// today's is still waiting). The save keeps 30 days of Daily scores.
+export function dailyStreak(save, today) {
+  const d = new Date(`${today}T12:00:00Z`);
+  const key = (x) => x.toISOString().slice(0, 10);
+  if (save.daily[key(d)] == null) d.setUTCDate(d.getUTCDate() - 1);
+  let n = 0;
+  while (save.daily[key(d)] != null) {
+    n++;
+    d.setUTCDate(d.getUTCDate() - 1);
+  }
+  return n;
+}
+
 // Every version that Settings can switch off: "<kind>-<hotel>-<1, 2 or 3>".
 const MUTE_IDS = new Set(Object.entries(TRACKS).flatMap(([hotel, t]) => ['music', 'amb'].flatMap((kind) => t[kind].map((_, i) => `${kind}-${hotel}-${i + 1}`))));
 
 // Settings live in the save. Volumes run 0 to 1; 0 is off. mute lists the
 // music and hotel-sound versions switched off (see TRACKS in config.js).
-export const DEFAULT_SETTINGS = { musicVol: 0.8, ambVol: 0.7, sfxVol: 0.9, motion: true, bigText: false, shapes: false, hints: true };
+export const DEFAULT_SETTINGS = { musicVol: 0.8, ambVol: 0.7, sfxVol: 0.9, motion: true, bigText: false, shapes: false, dailyBadge: false, hints: true };
 
 export function settingsOf(save) {
   const s = (save.settings ||= {});

@@ -179,6 +179,26 @@ button.nudge { background:#f1e2c6; color:var(--ink); font-size:13px; font-weight
 .chips button.chip[aria-pressed="true"] { background:var(--bar); color:var(--cream); }
 .tracklabel { font-size:13px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; opacity:0.6; margin:8px 0 0; }
 .switch small.now { color:#4f7a5a; opacity:1; font-weight:700; }
+/* Guest book: stats tiles, then a grid of guests; tap one for its page */
+.bookstats { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:4px 0 12px; }
+.bookstats div { background:#efe3cf; border-radius:14px; padding:8px 4px; }
+.bookstats b { display:block; font-size:17px; font-variant-numeric:tabular-nums; line-height:1.2; }
+.bookstats span { font-size:11px; opacity:0.7; line-height:1.2; display:block; }
+.bookguests { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+.bookguests button.guest { margin:0; min-height:44px; padding:6px 8px; display:flex; align-items:center; gap:8px; text-align:left;
+  background:#f1e7d6; color:var(--ink); border-radius:14px; font-size:14px; line-height:1.2; }
+.bookguests button.guest.open { box-shadow:inset 0 0 0 2px var(--mustard); }
+.bookguests canvas { width:48px; height:44px; flex:none; }
+.bookguests b { display:block; }
+.bookguests small { display:block; font-weight:500; font-size:12px; opacity:0.7; }
+.bookpage { text-align:left; margin:10px 0 0; padding:12px 14px; border-radius:14px; background:#f1e2c6; }
+.bookpage h3 { margin:0 0 4px; font-size:18px; }
+.bookpage p { margin:0 0 6px; font-size:15px; }
+.bookpage .small { margin:0 0 2px; }
+html.bigtext .bookstats span, html.bigtext .bookguests small { font-size:13px; }
+html.bigtext .bookguests button.guest { font-size:16px; }
+/* Today's Daily Shift, still waiting, leads on the map */
+button.waiting { background:var(--mustard); color:var(--ink); }
 /* Comfort: Motion off stills the cards too; Larger text lifts the small type */
 html.still *, html.still *::before, html.still *::after { animation:none !important; transition:none !important; }
 html.bigtext body { font-size:18px; }
@@ -215,6 +235,7 @@ button.passport { background:transparent; color:var(--ink); box-shadow:inset 0 0
       <li><span class="dot" style="background:#4e3d31"></span><span>Repeat the same job back to back for a <b>chain</b> bonus, and deliver requests within 5 seconds for <b>fast service</b>.</span></li>
     </ul>
     <p class="small" id="titleProgress"></p>
+    <button id="titleDaily" class="nudge" hidden>Today’s Daily Shift is waiting. <u>Play it</u></button>
     <button id="btnStart">Start shift 1</button>
     <button id="btnReno" class="alt" hidden>World map</button>
     <button id="btnAll" class="alt">Try every guest and station</button>
@@ -234,7 +255,10 @@ button.passport { background:transparent; color:var(--ink); box-shadow:inset 0 0
       <button id="mapEndless" class="alt">Endless</button>
     </div>
     <p class="small" id="mapModes"></p>
-    <button id="mapSuite" class="alt">Owner's suite</button>
+    <div class="row2">
+      <button id="mapSuite" class="alt">Owner's suite</button>
+      <button id="mapBook" class="alt">Guest book</button>
+    </div>
     <button id="mapBackup" class="nudge" hidden>It’s been a while since your last backup. <u>Back up now</u></button>
     <button id="mapTitle" class="link">Title</button>
   </div>
@@ -248,6 +272,17 @@ button.passport { background:transparent; color:var(--ink); box-shadow:inset 0 0
     <div class="suiteList" id="suiteList"></div>
     <p class="small">Beat a shift's expert score to earn its gold key.</p>
     <button id="suiteBack" class="alt">Back</button>
+  </div>
+</section>
+
+<section class="screen" id="book" hidden>
+  <div class="card book">
+    <h2>Guest book</h2>
+    <p class="sub" id="bookCount">0 of 10 guests met</p>
+    <div class="bookstats" id="bookStats"></div>
+    <div class="bookguests" id="bookGuests"></div>
+    <div class="bookpage" id="bookPage" hidden aria-live="polite"></div>
+    <button id="bookBack" class="alt">Back</button>
   </div>
 </section>
 
@@ -356,6 +391,10 @@ button.passport { background:transparent; color:var(--ink); box-shadow:inset 0 0
           <button id="backupLoad" hidden>Load this save</button>
         </div>
       </div>
+    </div>
+    <div class="group" id="badgeGroup" hidden>
+      <label class="switch"><span>Daily Shift badge<small>A badge on the app icon while today’s Daily Shift is waiting</small></span><input type="checkbox" id="dailyBadge"><i></i></label>
+      <p class="small" id="dailyBadgeNote"></p>
     </div>
     <div class="group" id="comicGroup">
       <h3>Read again</h3>
