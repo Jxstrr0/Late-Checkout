@@ -172,6 +172,7 @@ export function createRenderer(canvas) {
     for (const e of events) {
       if (e.kind === 'pop') pops.push({ ...e, y: s.layout.floorY[e.f] - (e.f === 0 ? 96 : 118) - (e.lift || 0) * 22, age: 0 });
       if (e.kind === 'queueFull') flash = 0.4;
+      if (e.kind === 'star') for (let i = 0; i < 14; i++) sparks.push({ x: e.x, y: s.layout.floorY[e.f] - 70, a: (i / 14) * Math.PI * 2, age: 0, colour: i % 2 ? GOLD : C.cream });
       if (e.kind === 'undo' && e.f != null) pops.push({ ...e, pts: 0, label: '\u21b6', colour: C.ink, y: s.layout.floorY[e.f] - 118, age: 0 });
       if (e.kind === 'critic') {
         const pct = Math.round(e.swing * 100);
@@ -1142,6 +1143,7 @@ export function createRenderer(canvas) {
       if (isNoisy(s, r.id)) noise(mx, my);
       else if (g.lightSleeper) { ctx.fillStyle = '#9b8fc0'; rr(mx - 9, my - 3, 18, 6, 3); ctx.fill(); }
       else if (g.vip) crown(mx, my);
+      if (p.star) star(mx, my - (isNoisy(s, r.id) || g.lightSleeper || g.vip ? 16 : 0), 7, GOLD);
     }
   }
 
@@ -1322,7 +1324,7 @@ export function createRenderer(canvas) {
   // A party: one to four figures in the party colour, with a mark for the type
   // (the critic passes for a tourist until checkout).
   function drawParty(x, y, p, alpha, lifted, phase, mood) {
-    const type = guestOf(p).looksLike || p.type;
+    const type = p.star ? 'star' : guestOf(p).looksLike || p.type;
     const walking = ['arriving', 'toRoom', 'leaving'].includes(p.state) && !lifted;
     const n = p.size || 1;
     const kids = type === 'family' ? n - 2 : 0;
@@ -1341,7 +1343,20 @@ export function createRenderer(canvas) {
     const hx = x - ((n - 1) / 2) * spread * 1.4, hy = y - 48;
     if (type === 'honeymooners') heart(x, y - 66, 6, C.heart);
     if (type === 'vip') crown(hx, hy - 14);
+    if (type === 'star') starTwinkles(x, y, phase, n);
     ctx.restore();
+  }
+
+  // A star guest: a few gold twinkles that come and go around them.
+  const GOLD = '#d6a441';
+  function starTwinkles(x, y, phase, n) {
+    const w = 18 + (n - 1) * 6;
+    const spots = [[-w, -58, 0], [w, -44, 1.3], [-w + 4, -22, 2.6], [w - 2, -74, 3.9]];
+    for (const [dx, dy, off] of spots) {
+      const k = motion() ? Math.max(0, Math.sin(phase * 2.2 + off)) : 0.7;
+      if (k < 0.05) continue;
+      star(x + dx, y + dy, 2 + 3.5 * k, GOLD);
+    }
   }
 
   function crown(x, y) {
@@ -1384,7 +1399,7 @@ export function createRenderer(canvas) {
     ctx.translate(x, y);
     ctx.scale(scale, scale);
     // Legs and shoes, stepping when walking.
-    const trousers = type === 'business' ? '#3f4652' : type === 'retirees' ? '#8c8478' : '#5c4535';
+    const trousers = type === 'business' ? '#3f4652' : type === 'retirees' ? '#8c8478' : type === 'star' ? '#efe2c4' : '#5c4535';
     for (const [lx, k] of [[-8, 1], [2, -1]]) {
       const lift = Math.max(0, step * k) * 3;
       ctx.fillStyle = trousers;
@@ -1419,9 +1434,10 @@ export function createRenderer(canvas) {
       ctx.fillStyle = shade(col, -0.16);
       ctx.restore();
     }
-    // Body.
+    // Body (a star guest's is a long coat).
     ctx.fillStyle = col;
-    rr(-12, -40 + bob, 24, 29, 11);
+    if (type === 'star') rr(-13, -40 + bob, 26, 33, 10);
+    else rr(-12, -40 + bob, 24, 29, 11);
     ctx.fill();
     ctx.fillStyle = 'rgba(255,250,240,0.14)';
     rr(-9, -38 + bob, 8, 22, 4);
@@ -1475,6 +1491,54 @@ export function createRenderer(canvas) {
         ctx.lineTo(13, -20);
         ctx.quadraticCurveTo(13, -25, 9, -24);
         ctx.stroke();
+      }
+    } else if (type === 'star') {
+      // Gold buttons, a belt, and a cream fur collar.
+      ctx.fillStyle = shade(col, -0.2);
+      ctx.fillRect(-13, -23 + bob, 26, 3);
+      ctx.fillStyle = GOLD;
+      for (const by of [-33, -27, -16]) { circle(4, by + bob, 1.5); ctx.fill(); }
+      rr(-2, -24 + bob, 5, 5, 1.2);
+      ctx.fill();
+      ctx.fillStyle = '#f6efe0';
+      for (const [fx, fy, fr] of [[-9, -39, 4.6], [-4, -41, 4.8], [2, -41, 4.8], [8, -39, 4.6], [-11, -35, 3.6], [10, -35, 3.6]]) {
+        circle(fx, fy + bob, fr);
+        ctx.fill();
+      }
+      if (o.role === 0 && scale >= 0.9) {
+        // A little cream dog at their feet, tail up (on the side away from
+        // a business traveller's briefcase in the lobby queue).
+        ctx.save();
+        ctx.scale(-0.8, 0.8);
+        ctx.fillStyle = '#efe6d6';
+        ctx.beginPath();
+        ctx.ellipse(-19, -6, 7, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        circle(-25, -11, 4.5);
+        ctx.fill();
+        rr(-23, -4, 2.4, 4, 1);
+        ctx.fill();
+        rr(-16, -4, 2.4, 4, 1);
+        ctx.fill();
+        ctx.strokeStyle = '#efe6d6';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-13, -8);
+        ctx.quadraticCurveTo(-10, -12, -12, -15);
+        ctx.stroke();
+        ctx.fillStyle = '#c9b8a0';
+        ctx.beginPath();
+        ctx.ellipse(-27.5, -10, 2, 3.4, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = C.ink;
+        circle(-26.5, -12, 0.9);
+        ctx.fill();
+        circle(-29.4, -10.4, 1);
+        ctx.fill();
+        ctx.fillStyle = C.heart;
+        ctx.fillRect(-23, -8.5, 4, 1.4);
+        ctx.restore();
       }
     } else if (type === 'tourGroup' && o.role === 0) {
       ctx.strokeStyle = '#7a6858';
@@ -1590,6 +1654,26 @@ export function createRenderer(canvas) {
       ctx.fill();
       ctx.fillStyle = shade(col, 0.1);
       ctx.fillRect(-8, hy - 11, 16, 2.5);
+    } else if (type === 'star') {
+      // A wide, tipped sun hat with a gold band, and dark glasses.
+      ctx.fillStyle = C.ink;
+      rr(-8.5, hy - 1.5, 7, 4.5, 2.2);
+      ctx.fill();
+      rr(1.5, hy - 1.5, 7, 4.5, 2.2);
+      ctx.fill();
+      ctx.fillRect(-2, hy - 0.5, 4, 1.2);
+      ctx.save();
+      ctx.translate(0, hy - 9);
+      ctx.rotate(-0.14);
+      ctx.fillStyle = '#f6efe0';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 20, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      rr(-8.5, -10, 17, 11, 5);
+      ctx.fill();
+      ctx.fillStyle = GOLD;
+      ctx.fillRect(-8.5, -3.5, 17, 3);
+      ctx.restore();
     } else if (type === 'tourGroup') {
       ctx.fillStyle = C.carpet;
       ctx.beginPath();
@@ -2175,10 +2259,11 @@ export function createRenderer(canvas) {
       ctx.save();
       if (p.age < 0) { ctx.restore(); continue; }
       ctx.globalAlpha = Math.min(1, 2 * (1.2 - p.age));
-      const size = p.big ? 24 : p.tip ? 22 : p.chain ? 18 : 16;
+      const size = p.big || p.star ? 24 : p.tip ? 22 : p.chain ? 18 : 16;
       let label = p.label || (p.pts > 0 ? `+${p.pts}` : `${p.pts}`);
       if (p.chain) label = `x${p.chain} ${label}`;
-      const colour = p.colour || (p.pts < 0 ? C.heart : p.chain ? C.ink : p.fast ? '#4f86a0' : C.money);
+      if (p.star) label = `\u2605 ${label}`;
+      const colour = p.colour || (p.star ? '#b8862c' : p.pts < 0 ? C.heart : p.chain ? C.ink : p.fast ? '#4f86a0' : C.money);
       const lift = motion() ? p.age * 30 : 0;
       const pop = motion() && p.age < 0.15 ? 0.7 + 2 * p.age : 1;
       ctx.translate(p.x, p.y - lift);
@@ -2471,7 +2556,7 @@ export function createRenderer(canvas) {
       ctx.clearRect(0, 0, w, h);
       const k = h / 92;
       ctx.setTransform(k, 0, 0, k, 0, 0);
-      const p = { type, colour: colourKey, size: PORTRAIT_SIZE[type] || 1 };
+      const p = type === 'star' ? { type: 'tourist', star: true, colour: colourKey, size: 1 } : { type, colour: colourKey, size: PORTRAIT_SIZE[type] || 1 };
       drawParty(w / k / 2, 84, p, 1, false, 0);
       if (locked) {
         // Recolour everything just drawn into one soft shadow.

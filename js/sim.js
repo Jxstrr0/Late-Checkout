@@ -2,7 +2,7 @@
 // browser alike. The renderer reads the state; input calls the actions.
 
 import { makeRng } from './rng.js';
-import { COLOUR_KEYS, GUESTS, RULES, POINTS, SHIFT, CHAIN_JOBS, QUIRKS, SPECIALS, ENDLESS, REQUESTS, DESK_CALLS } from './config.js';
+import { COLOUR_KEYS, GUESTS, RULES, POINTS, SHIFT, CHAIN_JOBS, QUIRKS, SPECIALS, ENDLESS, REQUESTS, DESK_CALLS, STARS } from './config.js';
 import { buildSchedule, extendEndless } from './generator.js';
 import { buildLayout } from './layout.js';
 import { effects } from './upgrades.js';
@@ -79,13 +79,15 @@ export function createShift(plan = {}) {
     queue: [], // jobs; queue[0] is the one being worked
     score: 0,
     breakdown: { service: 0, colour: 0, fast: 0, tips: 0, lost: 0, critic: 0 },
-    stats: { served: 0, walkouts: 0, arrivals: schedule.length, discarded: 0, bestChain: 0, fastServes: 0, critics: 0, perfect: 0, guests: {} },
+    stats: { served: 0, walkouts: 0, arrivals: schedule.length, discarded: 0, bestChain: 0, fastServes: 0, critics: 0, perfect: 0, stars: 0, raves: 0, bestMult: 1, guests: {} },
     chain: { kind: null, n: 0 },
     undo: null, // the last rooming or bin drop, which can be taken back for a few seconds
     criticSwing: 0, // summed critic verdicts, applied to the score at closing
     ...goalsFromBest(roughBest(schedule.length)),
     events: [], // one-frame notices for the renderer (score pops, sounds)
   };
+  s.starRng = starsOn(plan) ? makeRng(`star:${seed}`) : null;
+  if (s.starRng && !endless) placeStar(s, schedule, length);
   if (sp.fullHouse) fillHouse(s);
   // Power flicker: the kitchen stalls once, somewhere in the middle of the shift.
   if (sp.kitchenStall && stations.has('kitchen')) {
@@ -93,6 +95,27 @@ export function createShift(plan = {}) {
     s.kitchen.stallLeft = sp.kitchenStall;
   }
   return s;
+}
+
+// Star guests come to the real game (campaign, Daily, endless), not to the
+// tests or the goal estimate (plan.stars false), and not to the first
+// Starlite shifts. Their own seeded draw leaves the shift's arrivals as
+// they were.
+function starsOn(plan) {
+  if (plan.stars === false) return false;
+  if (plan.stars === true) return true;
+  if (!['campaign', 'daily', 'endless'].includes(plan.mode)) return false;
+  return !(plan.mode === 'campaign' && plan.hotel === 'starlite' && (plan.shiftNo || 1) < STARS.fromStarlite);
+}
+
+// Maybe make one of these arrivals a star guest.
+function placeStar(s, arrivals, length, chance = STARS.chance, t0 = 0) {
+  const rng = s.starRng;
+  if (rng.next() >= chance) return;
+  const [a, b] = STARS.window;
+  const span = length || 1;
+  const fits = arrivals.filter((x) => STARS.types.includes(x.type) && !x.star && (!length || ((x.at - t0) / span >= a && (x.at - t0) / span <= b)));
+  if (fits.length) rng.pick(fits).star = true;
 }
 
 // Full house: every open room starts occupied, its guests due to check out
@@ -319,6 +342,7 @@ export function assignParty(s, partyId, roomId) {
   r.partyId = p.id;
   if (r.colour === p.colour) {
     r.mult = Math.min(RULES.maxMult, r.mult + 1);
+    s.stats.bestMult = Math.max(s.stats.bestMult, r.mult);
     s.events.push({ kind: 'match', roomId: r.id, mult: r.mult });
   } else {
     r.colour = p.colour;
@@ -456,6 +480,7 @@ function arrivals(s) {
   // Endless mode lays the next wave before the current one runs out.
   if (s.endless && s.endless.nextT < elapsed + 20) {
     const w = extendEndless(s.rng, s.plan, s.endless.nextT);
+    if (s.starRng) placeStar(s, w.arrivals, w.next - s.endless.nextT, STARS.endlessChance, s.endless.nextT);
     s.schedule.push(...w.arrivals);
     s.stats.arrivals += w.arrivals.length;
     s.endless.nextT = w.next;
@@ -499,6 +524,7 @@ function newParty(s, a) {
     timer: 0,
     rested: 0, // seconds rested so far, for breakdowns
     breakdown: a.breakdown || null, // { at, kind }: when in the stay something fails
+    star: !!a.star, // a star guest: tips STARS.tip times over
   };
 }
 
@@ -776,6 +802,7 @@ function criticVerdict(s, hearts, at) {
   const swing = s.rules.criticSwing * ((hearts - 2.5) / 2.5);
   s.criticSwing += swing;
   s.stats.critics++;
+  if (hearts >= RULES.hearts) s.stats.raves++;
   s.events.push({ kind: 'critic', swing, hearts, ...at });
 }
 
@@ -866,13 +893,18 @@ function finishAction(s, a) {
     const g = guestOf(p);
     // Honeymooners double their tip if they never dropped below 4 hearts.
     const honey = g.honeymoon && p.minHearts > QUIRKS.honeymoonFloor - 1 ? 2 : 1;
-    const base = POINTS.tipBase * g.tip * honey * (hearts / 5);
+    const starry = p.star ? STARS.tip : 1;
+    const base = POINTS.tipBase * g.tip * honey * starry * (hearts / 5);
     if (g.critic) criticVerdict(s, hearts, at);
     const tip = Math.round(base * p.multAtRooming);
     s.score += tip;
     s.breakdown.tips += Math.round(base);
     s.breakdown.colour += tip - Math.round(base);
-    s.events.push({ kind: 'pop', pts: tip, tip: true, ...at });
+    s.events.push({ kind: 'pop', pts: tip, tip: true, star: p.star, ...at });
+    if (p.star) {
+      s.stats.stars++;
+      s.events.push({ kind: 'star', ...at });
+    }
     chainJob(s, 'checkout', at);
     s.stats.served++;
     // For the guest book: who checked out, and who left at five hearts.

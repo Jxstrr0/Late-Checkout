@@ -36,6 +36,20 @@ export const HOTEL_GUESTS = [
   ['vip'],
 ];
 
+// Star guests (added December 2026): now and then a guest turns up in a
+// wide hat and a fur collar, and tips several times over. About one shift in
+// three has one, placed by the shift's own seed, so a replay has the same
+// star. Never in the first two Starlite shifts, and never in the goal
+// estimate, so a star is always a bonus. types = who can be a star.
+export const STARS = {
+  chance: 0.3, // share of timed shifts with a star guest
+  endlessChance: 0.15, // share of endless waves with one
+  tip: 3, // the tip is multiplied by this
+  window: [0.2, 0.75], // when in the shift the star can arrive
+  types: ['tourist', 'backpacker', 'business', 'honeymooners', 'retirees', 'lightSleeper'],
+  fromStarlite: 3, // first Starlite shift that can have one
+};
+
 export const QUIRKS = {
   noiseDrain: 1.5, // waiting guests beside a noisy room lose hearts this much faster (tuning)
   lightSleeperDrain: 2, // light sleepers beside a noisy room: twice as fast (doc)

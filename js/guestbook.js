@@ -31,3 +31,12 @@ export function guestFacts(type) {
   const bags = g.bags === 0 ? 'no bags' : g.bags === 1 ? '1 bag' : `${g.bags} bags`;
   return `Tips ×${g.tip.toFixed(1)} · ${req} · ${bags}`;
 }
+
+// The star guest has a page of their own, added to the book the first time
+// one checks out (until then the book doesn't let on that they exist).
+export const STAR_PAGE = {
+  type: 'star',
+  name: 'Star guest',
+  colour: 'plum',
+  note: 'A wide hat, dark glasses and a very small dog. Nobody is quite sure who they are, but they tip three times over. They only turn up now and then.',
+};
