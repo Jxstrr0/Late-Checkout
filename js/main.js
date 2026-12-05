@@ -20,6 +20,8 @@ import { startPwa } from './pwa.js';
 import { makeStamp, syncStamp, openStamp, passportSupported } from './passport.js';
 import { createShop } from './shop.js';
 import { lookFor, optionOf } from './style.js';
+import { TROPHIES, earnTrophies, trophiesEarned } from './trophies.js';
+import { drawTrophy } from './trophy-art.js';
 
 // Open with #demo to watch the bot play (#demo-all for the all-guests hotel).
 // #all-modes opens the Daily Shift and endless mode without clearing the Starlite.
@@ -47,7 +49,7 @@ let last = performance.now();
 // Behind these screens the hotel stands still under a card, so it is painted
 // once and left alone, which saves the phone's battery in menus. Any other
 // screen (a shift, the tutorial, renovating) is painted every frame.
-const STILL = ['title', 'map', 'suite', 'book', 'story', 'brief', 'paused', 'results', 'settings'];
+const STILL = ['title', 'map', 'suite', 'book', 'trophies', 'story', 'brief', 'paused', 'results', 'settings'];
 let stale = true; // the canvas needs painting
 const redraw = () => { stale = true; };
 
@@ -56,14 +58,25 @@ const upgrades = () => hotelSave().upgrades || emptyUpgrades();
 // Save, keep the Longlight Passport stamp in step (js/passport.js), and
 // send a copy to the cloud a few seconds later (cloud backup, below).
 let cloudReady = false; // set once the cloud backup section below has loaded
+const toasts = []; // trophies just earned, waiting to show their note (see Trophies, below)
 const persist = () => {
   if (demo) return false;
+  awardTrophies();
   const ok = writeSave(save);
   syncStamp(save);
   cloudSoon();
   return ok;
 };
 if (!demo) syncStamp(save); // a career saved before the Passport gets its stamp now
+// A career saved before trophies puts the ones it has already earned on the
+// shelf, quietly (no flurry of notes on the first visit).
+if (!demo) {
+  const tr = earnTrophies(save, null, dailyPlan().day);
+  if (tr.earned.length) {
+    save = tr.save;
+    writeSave(save);
+  }
+}
 
 // Sound: music and ambience per hotel, synthesised effects; volumes saved.
 const audio = createAudio();
@@ -127,13 +140,15 @@ function setState(next) {
   redraw();
   document.documentElement.classList.toggle('inshift', ['countdown', 'playing', 'coach', 'paused'].includes(next));
   ui.renovate = next === 'renovate' ? renovateView() : null;
-  show({ title: 'title', map: 'map', suite: 'suiteScreen', book: 'book', story: 'story', coach: 'coach', brief: 'brief', countdown: 'countdown', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
+  show({ title: 'title', map: 'map', suite: 'suiteScreen', book: 'book', trophies: 'trophies', story: 'story', coach: 'coach', brief: 'brief', countdown: 'countdown', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
   if (next === 'paused') refreshPause();
   if (next === 'settings') refreshSettings();
   if (next === 'title') refreshTitle();
   if (next === 'map') refreshMap();
   if (next === 'suite') refreshSuite();
   if (next === 'book') refreshBook();
+  if (next === 'trophies') refreshTrophies();
+  showToast();
   if (next === 'renovate') refreshRenoBar();
 }
 
@@ -281,8 +296,14 @@ function results() {
     title = r.newBest && prev != null ? 'New best!' : 'Shift over';
     note = r.newBest ? `Lasted ${clockText(s.t)}` : `Lasted ${clockText(s.t)} · best ${money(r.best)}`;
   }
+  let trophies = [];
   if (mode !== 'allGuests') {
     save = recordStats(save, s, dailyPlan().day);
+    // Trophies for this shift (and any lifetime ones it tipped over) show on
+    // the results card rather than as a note.
+    const tr = earnTrophies(save, s, dailyPlan().day);
+    save = tr.save;
+    trophies = tr.earned;
     persist();
     updateBadge();
   }
@@ -322,6 +343,7 @@ function results() {
   const prize = $('resKey');
   prize.querySelector('b').textContent = gift ? 'A gift for Maggie' : 'Gold key earned';
   prize.querySelector('span').textContent = gift ? 'A Santa hat and a holiday jumper, in the shop' : 'Spend it in the owner’s suite';
+  showResultTrophies(trophies);
   playResults(s, { met, expert, newKey: newKey || gift, party: gift });
 }
 
@@ -617,6 +639,8 @@ function pickHotel(k) {
 
 function refreshMap() {
   $('mapCash').textContent = `Cash ${money(save.cash)} · ${keysText(save.keys)}`;
+  $('mapTrophyCount').textContent = `${trophiesEarned(save)} of ${TROPHIES.length}`;
+  drawTrophy($('mapTrophies').querySelector('canvas'), { colour: 'gold', icon: 'star' }, trophiesEarned(save) ? 'earned' : 'locked');
   $('mapBackup').hidden = !backupDue();
   keepStorage();
   drawCoast($('coast'), HOTEL_KEYS.map((k) => ({ key: k, open: !!save.hotels[k], here: k === hotelKey, cleared: !!save.hotels[k]?.cleared })), settings().motion, pickHotel);
@@ -757,6 +781,102 @@ function refreshBook() {
       : `<h3>Not met yet</h3><p class="small">This guest first turns up at ${firstHotel(g.type)}.</p>`;
   }
 }
+
+// ------------------------------------------------------------ trophies
+
+// Award any trophy earned now (outside a results screen, so only the ones
+// that don't need a shift: a suite piece, a style, the rose and cherry...)
+// and queue a little note for each, shown once she's out of the shift.
+function awardTrophies() {
+  const tr = earnTrophies(save, null, dailyPlan().day);
+  if (!tr.earned.length) return;
+  save = tr.save;
+  toasts.push(...tr.earned);
+  setTimeout(showToast, 0);
+}
+let toastTimer = 0;
+function showToast() {
+  const el = $('toast');
+  if (!toasts.length || !el.hidden || ['countdown', 'playing', 'coach', 'paused', 'results', 'story'].includes(state)) return;
+  const t = toasts.shift();
+  drawTrophy(el.querySelector('canvas'), t, 'earned');
+  $('toastName').textContent = t.name;
+  el.hidden = false;
+  el.classList.remove('pop');
+  void el.offsetWidth;
+  if (settings().motion) el.classList.add('pop');
+  audio.sfx('match', {});
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; showToast(); }, 2600);
+}
+// A tap on the note opens the shelf at that trophy (not mid-renovation, where
+// the shop sheet may be open).
+$('toast').onclick = () => {
+  clearTimeout(toastTimer);
+  $('toast').hidden = true;
+  if (state === 'renovate') return showToast();
+  trophiesFrom = ['map', 'title', 'suite', 'book'].includes(state) ? state : 'map';
+  setState('trophies');
+};
+
+function showResultTrophies(list) {
+  const el = $('resTrophy');
+  el.hidden = !list.length;
+  if (!list.length) return;
+  drawTrophy(el.querySelector('canvas'), list[0], 'earned');
+  $('resTrophyHead').textContent = list.length > 1 ? `${list.length} trophies earned` : 'Trophy earned';
+  $('resTrophyName').textContent = list.map((t) => t.name).join(' · ');
+  el.classList.remove('pop');
+  void el.offsetWidth;
+  if (settings().motion) el.classList.add('pop');
+}
+
+// The shelf: every trophy as a rosette, earned ones in colour; tap one for
+// how to earn it, the day it was earned, or how far along it is.
+let trophyOpen = null;
+let trophiesFrom = 'map';
+function refreshTrophies() {
+  const got = save.trophies || {};
+  const day = dailyPlan().day;
+  $('trophyCount').textContent = `${trophiesEarned(save)} of ${TROPHIES.length} earned`;
+  const shelf = $('trophyShelf');
+  shelf.innerHTML = '';
+  for (const t of TROPHIES) {
+    const earned = !!got[t.id];
+    const hidden = t.secret && !earned;
+    const b = document.createElement('button');
+    b.className = 'trophy' + (earned ? '' : ' locked') + (trophyOpen === t.id ? ' open' : '');
+    b.setAttribute('aria-label', hidden ? 'A secret trophy' : `${t.name}${earned ? ', earned' : ', not earned yet'}`);
+    const c = document.createElement('canvas');
+    c.width = c.height = 116;
+    drawTrophy(c, t, earned ? 'earned' : hidden ? 'secret' : 'locked');
+    b.appendChild(c);
+    const label = document.createElement('span');
+    label.textContent = hidden ? '?' : t.name;
+    b.appendChild(label);
+    b.onclick = () => {
+      trophyOpen = trophyOpen === t.id ? null : t.id;
+      refreshTrophies();
+      if (trophyOpen) $('trophyPage').scrollIntoView({ block: 'nearest', behavior: settings().motion ? 'smooth' : 'auto' });
+    };
+    shelf.appendChild(b);
+  }
+  const t = TROPHIES.find((x) => x.id === trophyOpen);
+  const page = $('trophyPage');
+  page.hidden = !t;
+  if (!t) return;
+  const earned = got[t.id];
+  if (t.secret && !earned) {
+    page.innerHTML = '<h3>A secret</h3><p>Keep playing. Some things turn up when you least expect them.</p>';
+    return;
+  }
+  const p = !earned && t.progress?.(save, day);
+  const bar = p && p[1] > 1 ? `<div class="progress" aria-hidden="true"><i style="width:${Math.round((100 * p[0]) / p[1])}%"></i></div><p class="small">${p[0].toLocaleString('en-CA')} of ${p[1].toLocaleString('en-CA')}</p>` : '';
+  page.innerHTML = `<h3>${t.name}</h3><p>${t.note}</p>${earned ? `<p class="small trophydate">Earned ${dayText(earned)}</p>` : bar || '<p class="small">Not earned yet</p>'}`;
+}
+$('mapTrophies').onclick = () => { trophiesFrom = 'map'; trophyOpen = null; setState('trophies'); };
+$('trophyBack').onclick = () => setState(trophiesFrom);
+
 
 // ------------------------------------------------------------ pause and settings
 

@@ -110,6 +110,8 @@ Each hotel starts run-down with its own set of upgrades, and it visibly improves
 
 **Owner's suite.** Gold keys from expert scores furnish one showpiece room, item by item: bed, rug, lamps, curtains and about a dozen more at 3 to 5 keys each. It is cosmetic, and it is the reason to replay shifts for expert.
 
+**Trophies** (added December 2026, at Kelbo's request). Twenty-eight little rosettes for long-term goals sit on a trophy shelf, opened from the world map. Some come from a single shift (no walkouts with eight guests or more, every guest out at five hearts, a room at ×4, a critic sent home at five hearts); the rest from the career (a chain of five, 100 fast deliveries, gold keys, each hotel cleared, every guest met, 100 five-heart stays, 500 checkouts, 25 VIPs, star guests, a seven-day Daily streak, five minutes in endless, $100,000 earned, the owner's suite, five styles, the Holiday Shift). Three are secret until earned. Trophies earned in a shift show on the results card; others arrive as a small note once the owner is out of a shift, never during one. Unearned trophies show how to earn them and how far along they are. A save from before trophies shelves the ones it has already earned, quietly.
+
 ## Shift generator
 
 Every shift is built from a seed and three inputs: the hotel, the shift number and an arrival curve.

@@ -29,6 +29,7 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 | `js/shop.js` | The renovate shop sheet: upgrades and styles, tile thumbnails, and the camera zoom onto what is being bought |
 | `js/passport.js`, `js/passport-stamp.js`, `passport-stamp.html` | The Longlight Passport stamp, the studio kit and its bridge page |
 | `js/seeds.js`, `tools/pick-seeds.js` | The 50 campaign seeds and the tool that picks them |
+| `js/trophies.js`, `js/trophy-art.js` | Trophies: the list, when each is earned (pure, tested) and the rosettes drawn for the shelf |
 | `js/scenes.js` | SVG for the world map and the owner's suite |
 | `js/story.js`, `js/tutorial.js` | Comic panels; first-shift coaching |
 | `js/audio.js` | Three music and three ambience versions per hotel (files in `audio/`), taking turns; synthesised sound effects |

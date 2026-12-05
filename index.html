@@ -366,6 +366,33 @@ h1.logo span { display:block; font-style:italic; font-weight:700; font-size:30px
 .confetti { position:absolute; top:-12px; width:8px; height:12px; border-radius:2px; pointer-events:none; animation:fall 1.8s ease-in forwards; }
 @keyframes fall { to { transform:translateY(560px) rotate(540deg); opacity:0; } }
 @media (prefers-reduced-motion: reduce) { .keyprize.pop, .confetti { animation:none; } .confetti { display:none; } }
+/* Trophies: the shelf (from the map), the results card's note and a toast */
+button.trophybtn { display:flex; align-items:center; justify-content:center; gap:8px; }
+button.trophybtn canvas { width:34px; height:34px; flex:none; margin:-6px 0; }
+button.trophybtn small { font-weight:600; opacity:0.7; font-size:13px; }
+.shelf { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:10px 8px 12px; border-radius:18px;
+  background:#f1e7d6; }
+.shelf button.trophy { margin:0; min-height:44px; padding:6px 2px 4px; display:flex; flex-direction:column; align-items:center; gap:2px;
+  background:transparent; color:var(--ink); font-size:12px; line-height:1.15; font-weight:700; border-bottom:4px solid #dccbb0; border-radius:14px 14px 4px 4px; }
+.shelf button.trophy.locked { color:#86735b; font-weight:600; }
+.shelf button.trophy.open { background:#f6efe0; box-shadow:inset 0 0 0 2px var(--mustard); }
+.shelf canvas { width:58px; height:58px; }
+.bookpage .trophydate { color:#7a5a1e; }
+/* An opened page scrolls clear of the sticky Back button */
+.bookpage { scroll-margin-bottom:96px; }
+.progress { height:8px; border-radius:4px; background:#e3d2b8; overflow:hidden; margin:6px 0 2px; }
+.progress i { display:block; height:100%; background:var(--mustard); border-radius:4px; }
+.trophyprize { display:flex; align-items:center; gap:10px; text-align:left; margin:0 0 12px; padding:8px 12px; border-radius:16px; background:#f1e2c6; }
+.trophyprize canvas, .toast canvas { width:48px; height:48px; flex:none; }
+.trophyprize b, .toast b { display:block; font-size:16px; }
+.trophyprize span, .toast span { font-size:14px; opacity:0.85; }
+.trophyprize.pop, .toast.pop { animation:keypop .45s cubic-bezier(.2,.9,.3,1.3); }
+.toast { position:fixed; z-index:30; left:50%; top:max(14px, env(safe-area-inset-top)); transform:translateX(-50%); width:min(320px, calc(100% - 32px));
+  display:flex; align-items:center; gap:10px; text-align:left; padding:10px 14px; border-radius:18px; background:var(--cream); box-shadow:0 10px 26px rgba(60,40,28,0.3); }
+.toast.pop { animation:toastIn .4s cubic-bezier(.2,.9,.3,1.2); }
+@keyframes toastIn { from { opacity:0; transform:translate(-50%, -16px); } }
+@media (prefers-reduced-motion: reduce) { .trophyprize.pop, .toast.pop { animation:none; } }
+html.bigtext .shelf button.trophy { font-size:14px; }
 </style>
 </head>
 <body>
@@ -414,6 +441,7 @@ h1.logo span { display:block; font-style:italic; font-weight:700; font-size:30px
       <button id="mapSuite" class="alt">Owner's suite</button>
       <button id="mapBook" class="alt">Guest book</button>
     </div>
+    <button id="mapTrophies" class="alt trophybtn"><canvas width="88" height="88" aria-hidden="true"></canvas><span>Trophy shelf <small id="mapTrophyCount"></small></span></button>
     <button id="mapBackup" class="nudge" hidden>It’s been a while since your last backup. <u>Back up now</u></button>
     <button id="mapTitle" class="link">Title</button>
   </div>
@@ -440,6 +468,18 @@ h1.logo span { display:block; font-style:italic; font-weight:700; font-size:30px
     <div class="stickyfoot"><button id="bookBack" class="alt">Back</button></div>
   </div>
 </section>
+
+<section class="screen" id="trophies" hidden>
+  <div class="card book">
+    <h2>Trophy shelf</h2>
+    <p class="sub" id="trophyCount">0 of 0 earned</p>
+    <div class="shelf" id="trophyShelf"></div>
+    <div class="bookpage" id="trophyPage" hidden aria-live="polite"></div>
+    <div class="stickyfoot"><button id="trophyBack" class="alt">Back</button></div>
+  </div>
+</section>
+
+<div class="toast" id="toast" hidden role="status" aria-live="polite"><canvas width="96" height="96" aria-hidden="true"></canvas><div><b>Trophy earned</b><span id="toastName"></span></div></div>
 
 <section class="screen" id="brief" hidden>
   <div class="card">
@@ -587,6 +627,7 @@ h1.logo span { display:block; font-style:italic; font-weight:700; font-size:30px
       <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="15" cy="24" r="9" fill="none" stroke="#4e3d31" stroke-width="4.5"/><path d="M23 21.5h20v5h-4v6h-5v-6h-3v4h-5v-4h-3z" fill="#4e3d31"/></svg>
       <div><b>Gold key earned</b><span>Spend it in the owner’s suite</span></div>
     </div>
+    <div class="trophyprize" id="resTrophy" hidden aria-live="polite"><canvas width="96" height="96" aria-hidden="true"></canvas><div><b id="resTrophyHead">Trophy earned</b><span id="resTrophyName"></span></div></div>
     <table><tbody id="resRows"></tbody></table>
     <p class="small" id="resGuests"></p>
     <p class="small" id="resCash"></p>
