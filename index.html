@@ -119,6 +119,42 @@ html.inshift #pwaBar { display:none; }
 #pwaBar button { margin:0; width:auto; min-height:44px; padding:0 16px; font-size:15px; border-radius:13px; background:var(--cream); color:var(--ink); }
 #pwaBar .pwalater { background:transparent; color:#d9cbb6; font-weight:500; min-width:44px; padding:0 10px; }
 @media (prefers-reduced-motion: reduce) { #pwaBar { transition:none; } }
+/* Pause menu and settings */
+.kicker { margin:0 0 2px; font-size:13px; letter-spacing:0.08em; text-transform:uppercase; opacity:0.6; font-weight:700; }
+.pausestats { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:6px 0 8px; }
+.pausestats div { background:#efe3cf; border-radius:14px; padding:8px 4px; }
+.pausestats b { display:block; font-size:18px; font-variant-numeric:tabular-nums; }
+.pausestats span { font-size:12px; opacity:0.7; }
+.settings { text-align:left; }
+.settings h2 { text-align:center; margin-bottom:10px; }
+.settings h3 { font-size:16px; margin:0 0 2px; }
+.settings .group { border-top:1px solid #e6d8c4; padding:10px 0; }
+.settings .group:first-of-type { border-top:0; }
+.slider { display:grid; grid-template-columns:116px 1fr 40px; align-items:center; gap:10px; min-height:44px; font-weight:700; font-size:15px; }
+.slider output { text-align:right; font-size:13px; opacity:0.7; font-variant-numeric:tabular-nums; }
+input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:44px; background:transparent; margin:0; }
+input[type=range]::-webkit-slider-runnable-track { height:8px; border-radius:4px; background:linear-gradient(90deg, var(--sage) var(--p,50%), #e6d8c4 var(--p,50%)); }
+input[type=range]::-moz-range-track { height:8px; border-radius:4px; background:#e6d8c4; }
+input[type=range]::-moz-range-progress { height:8px; border-radius:4px; background:var(--sage); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:26px; height:26px; margin-top:-9px; border-radius:50%; background:var(--bar); box-shadow:0 2px 6px rgba(60,40,28,0.3); }
+input[type=range]::-moz-range-thumb { width:26px; height:26px; border:0; border-radius:50%; background:var(--bar); }
+.switch { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:52px; font-weight:700; font-size:15px; cursor:pointer; }
+.switch small { display:block; font-weight:500; font-size:12px; opacity:0.65; }
+.switch input { position:absolute; opacity:0; pointer-events:none; }
+.switch i { flex:none; width:52px; height:32px; border-radius:16px; background:#e0d1bb; position:relative; transition:background .2s; }
+.switch i::after { content:""; position:absolute; top:3px; left:3px; width:26px; height:26px; border-radius:50%; background:#fffaf1; box-shadow:0 1px 4px rgba(60,40,28,0.3); transition:transform .2s; }
+.switch input:checked + i { background:var(--sage); }
+.switch input:checked + i::after { transform:translateX(20px); }
+.switch input:focus-visible + i { outline:3px solid var(--mustard); outline-offset:2px; }
+#backupText { width:100%; margin-top:10px; font:12px/1.4 ui-monospace, Menlo, monospace; border:2px solid #e0d1bb; border-radius:12px; padding:8px; background:#fffaf1; color:var(--ink); resize:none; -webkit-user-select:text; user-select:text; }
+.row2 > button { padding:0 8px; }
+button.link.danger { color:#a8473d; }
+.version { text-align:center; margin-top:8px; }
+/* Pause button on the canvas is drawn; this keeps the gear on the title card */
+.gear { position:absolute; top:14px; right:14px; width:44px; height:44px; min-height:44px; margin:0; padding:0; border-radius:50%; background:#efe3cf; color:var(--ink); display:grid; place-items:center; }
+.gear svg { width:22px; height:22px; }
+.card { position:relative; }
+button.nudge { background:#f1e2c6; color:var(--ink); font-size:13px; font-weight:500; min-height:44px; padding:8px 12px; line-height:1.3; }
 </style>
 </head>
 <body>
@@ -126,6 +162,7 @@ html.inshift #pwaBar { display:none; }
 
 <section class="screen" id="title" hidden>
   <div class="card">
+    <button class="gear" data-settings aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.6 5-1.7-.5a7 7 0 0 1-.6 1.5l.9 1.6a1 1 0 0 1-.2 1.2l-1.4 1.4a1 1 0 0 1-1.2.2l-1.6-.9a7 7 0 0 1-1.5.6l-.5 1.7a1 1 0 0 1-1 .7h-2a1 1 0 0 1-1-.7l-.5-1.7a7 7 0 0 1-1.5-.6l-1.6.9a1 1 0 0 1-1.2-.2L3.6 17.5a1 1 0 0 1-.2-1.2l.9-1.6a7 7 0 0 1-.6-1.5l-1.7-.5a1 1 0 0 1-.7-1v-2a1 1 0 0 1 .7-1l1.7-.5c.1-.5.4-1 .6-1.5l-.9-1.6a1 1 0 0 1 .2-1.2L5 2.5a1 1 0 0 1 1.2-.2l1.6.9a7 7 0 0 1 1.5-.6l.5-1.7a1 1 0 0 1 1-.7h2a1 1 0 0 1 1 .7l.5 1.7c.5.1 1 .4 1.5.6l1.6-.9a1 1 0 0 1 1.2.2l1.4 1.4a1 1 0 0 1 .2 1.2l-.9 1.6c.3.5.5 1 .6 1.5l1.7.5a1 1 0 0 1 .7 1v2a1 1 0 0 1-.7 1Z"/></svg></button>
     <span class="tag">Stage 7 build</span>
     <h1>Late Checkout</h1>
     <p class="sub">Starlite Motel</p>
@@ -142,19 +179,13 @@ html.inshift #pwaBar { display:none; }
     <button id="btnStart">Start shift 1</button>
     <button id="btnReno" class="alt" hidden>World map</button>
     <button id="btnAll" class="alt">Try every guest and station</button>
-    <div class="row2">
-      <button id="btnHow" class="link" hidden>How to play</button>
-      <button id="btnReset" class="link" hidden>Reset progress</button>
-    </div>
-    <div class="row2">
-      <button class="link" data-toggle="music">Music on</button>
-      <button class="link" data-toggle="sfx">Sounds on</button>
-    </div>
+    <button id="btnHow" class="link" hidden>How to play</button>
   </div>
 </section>
 
 <section class="screen" id="map" hidden>
   <div class="card">
+    <button class="gear" data-settings aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.6 5-1.7-.5a7 7 0 0 1-.6 1.5l.9 1.6a1 1 0 0 1-.2 1.2l-1.4 1.4a1 1 0 0 1-1.2.2l-1.6-.9a7 7 0 0 1-1.5.6l-.5 1.7a1 1 0 0 1-1 .7h-2a1 1 0 0 1-1-.7l-.5-1.7a7 7 0 0 1-1.5-.6l-1.6.9a1 1 0 0 1-1.2-.2L3.6 17.5a1 1 0 0 1-.2-1.2l.9-1.6a7 7 0 0 1-.6-1.5l-1.7-.5a1 1 0 0 1-.7-1v-2a1 1 0 0 1 .7-1l1.7-.5c.1-.5.4-1 .6-1.5l-.9-1.6a1 1 0 0 1 .2-1.2L5 2.5a1 1 0 0 1 1.2-.2l1.6.9a7 7 0 0 1 1.5-.6l.5-1.7a1 1 0 0 1 1-.7h2a1 1 0 0 1 1 .7l.5 1.7c.5.1 1 .4 1.5.6l1.6-.9a1 1 0 0 1 1.2.2l1.4 1.4a1 1 0 0 1 .2 1.2l-.9 1.6c.3.5.5 1 .6 1.5l1.7.5a1 1 0 0 1 .7 1v2a1 1 0 0 1-.7 1Z"/></svg></button>
     <h2>Tamarack Coast</h2>
     <p class="sub" id="mapCash">Cash $0 · 0 gold keys</p>
     <svg class="coast" id="coast" viewBox="0 0 300 150" aria-hidden="true"></svg>
@@ -165,6 +196,7 @@ html.inshift #pwaBar { display:none; }
     </div>
     <p class="small" id="mapModes"></p>
     <button id="mapSuite" class="alt">Owner's suite</button>
+    <button id="mapBackup" class="nudge" hidden>It’s been a while since your last backup. <u>Back up now</u></button>
     <button id="mapTitle" class="link">Title</button>
   </div>
 </section>
@@ -218,15 +250,53 @@ html.inshift #pwaBar { display:none; }
 
 <section class="screen" id="pause" hidden>
   <div class="card">
+    <p class="kicker" id="pauseHotel">Starlite Motel</p>
     <h2>Paused</h2>
     <p class="sub" id="shiftLabel">Shift 1</p>
+    <div class="pausestats" id="pauseStats"></div>
     <button id="btnResume">Resume</button>
-    <button id="btnRestart" class="alt">Restart shift</button>
-    <button id="btnQuit" class="alt">Quit to title</button>
     <div class="row2">
-      <button class="link" data-toggle="music">Music on</button>
-      <button class="link" data-toggle="sfx">Sounds on</button>
+      <button id="btnRestart" class="alt">Restart</button>
+      <button id="btnPauseSettings" class="alt">Settings</button>
     </div>
+    <button id="btnQuit" class="link">Leave shift</button>
+  </div>
+</section>
+<section class="screen" id="settings" hidden>
+  <div class="card settings">
+    <h2>Settings</h2>
+    <div class="group">
+      <label class="slider"><span>Music</span><input type="range" min="0" max="100" step="5" data-vol="musicVol" aria-label="Music volume"><output></output></label>
+      <label class="slider"><span>Hotel sounds</span><input type="range" min="0" max="100" step="5" data-vol="ambVol" aria-label="Hotel sounds volume"><output></output></label>
+      <label class="slider"><span>Effects</span><input type="range" min="0" max="100" step="5" data-vol="sfxVol" aria-label="Sound effects volume"><output></output></label>
+    </div>
+    <div class="group">
+      <label class="switch"><span>Motion<small>Score pops, bounces and screen sway</small></span><input type="checkbox" data-set="motion"><i></i></label>
+    </div>
+    <div class="group">
+      <h3>Your progress</h3>
+      <p class="small" id="saveInfo"></p>
+      <div class="row2">
+        <button id="btnBackup" class="alt">Back up</button>
+        <button id="btnRestore" class="alt">Restore</button>
+      </div>
+      <div id="backupBox" hidden>
+        <textarea id="backupText" rows="4" spellcheck="false" autocomplete="off" aria-label="Backup code"></textarea>
+        <p class="small" id="backupHelp"></p>
+        <div class="row2">
+          <button id="backupCopy" class="alt">Copy</button>
+          <button id="backupSaveFile" class="alt">Save file</button>
+          <button id="backupLoad" hidden>Load this save</button>
+        </div>
+      </div>
+      <div class="row2">
+        <button id="btnStoryAgain" class="link">Replay the opening comic</button>
+        <button id="btnTutorialAgain" class="link">Replay the tutorial</button>
+      </div>
+      <button id="btnReset" class="link danger">Reset all progress</button>
+    </div>
+    <button id="settingsBack">Done</button>
+    <p class="small version" id="versionLine"></p>
   </div>
 </section>
 
