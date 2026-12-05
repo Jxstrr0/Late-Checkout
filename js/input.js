@@ -1,7 +1,7 @@
 // Touch and mouse input. Tap a room or station to queue a job, tap a badge to
 // cancel it, drag a waiting party onto a room (or tap the party, then the room).
 
-import { assignParty, queueJob, cancelJob, partyById } from './sim.js';
+import { assignParty, queueJob, cancelJob, partyById, undoLast } from './sim.js';
 
 const DRAG_START = 8; // logical px before a press becomes a drag
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= r * r;
@@ -60,6 +60,7 @@ export function attachInput(canvas, renderer, game) {
     let best = null;
     for (const g of s.parties) {
       if (g.state !== 'lobby' && g.state !== 'arriving') continue;
+      if (g.f !== 0 || g.climb) continue; // still on the way back down after an undo
       if (Math.abs(g.x - p.x) < 22 && p.y > y - 72 && p.y < y + 8) {
         if (!best || Math.abs(g.x - p.x) < Math.abs(best.x - p.x)) best = g;
       }
@@ -76,6 +77,10 @@ export function attachInput(canvas, renderer, game) {
     const p = point(e);
 
     if (inRect(p, 4, 6, 150, 58)) return game.pause(); // pause button and clock
+    if (renderer.undoAt(p)) {
+      ui.selected = null;
+      return void undoLast(s);
+    }
 
     // Tap an item on the cart to send it to the discard bin.
     const slot = renderer.cartSlotAt(p);

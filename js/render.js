@@ -4,7 +4,7 @@
 
 import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT } from './layout.js';
 import { COLOURS, RULES, ENDLESS, HOTELS } from './config.js';
-import { heartsShown, roomById, partyById, itemNeeded, canRoom, guestOf, isNoisy, deskCallers } from './sim.js';
+import { heartsShown, roomById, partyById, itemNeeded, canRoom, guestOf, isNoisy, deskCallers, undoOffer } from './sim.js';
 
 const C = {
   sky: '#e3e7df',
@@ -108,6 +108,7 @@ export function createRenderer(canvas) {
     for (const e of events) {
       if (e.kind === 'pop') pops.push({ ...e, y: s.layout.floorY[e.f] - (e.f === 0 ? 96 : 118) - (e.lift || 0) * 22, age: 0 });
       if (e.kind === 'queueFull') flash = 0.4;
+      if (e.kind === 'undo' && e.f != null) pops.push({ ...e, pts: 0, label: '\u21b6', colour: C.ink, y: s.layout.floorY[e.f] - 118, age: 0 });
       if (e.kind === 'critic') {
         const pct = Math.round(e.swing * 100);
         pops.push({ ...e, pts: 0, label: `\u2605 ${pct >= 0 ? '+' : ''}${pct}%`, colour: pct >= 0 ? C.money : C.heart, y: s.layout.floorY[e.f] - 140, age: -0.3 });
@@ -163,6 +164,7 @@ export function createRenderer(canvas) {
     else {
       drawTopBar(s, dt);
       drawBottomBar(s, dt);
+      drawUndo(s);
     }
     if (ui.drag?.active) {
       const dp = partyById(s, ui.drag.partyId);
@@ -1127,6 +1129,44 @@ export function createRenderer(canvas) {
     return Array.from({ length: RULES.queueMax }, (_, i) => ({ x: 172 + i * 36, y: H - BOTTOM_BAR / 2, i }));
   }
 
+  // Undo: a round button under the score for a few seconds after a rooming
+  // or a bin drop, its ring running down with the time left.
+  const UNDO = { x: 352, y: 98, r: 22 };
+  let undoShown = false;
+  function drawUndo(s) {
+    const u = undoOffer(s);
+    undoShown = !!u;
+    if (!u) return;
+    const left = 1 - (s.t - u.at) / RULES.undoWindow;
+    const { x, y, r } = UNDO;
+    ctx.fillStyle = 'rgba(60,40,28,0.18)';
+    circle(x, y + 2, r);
+    ctx.fill();
+    ctx.fillStyle = C.cream;
+    circle(x, y, r);
+    ctx.fill();
+    ring(x, y, r - 3, left, C.mustard);
+    // The undo arrow: a hook that comes back round, its head pointing left.
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - 6, y - 5);
+    ctx.lineTo(x + 1, y - 5);
+    ctx.arc(x + 1, y + 2, 7, -Math.PI / 2, Math.PI / 2);
+    ctx.lineTo(x - 5, y + 9);
+    ctx.stroke();
+    ctx.fillStyle = C.ink;
+    ctx.beginPath();
+    ctx.moveTo(x - 12, y - 5);
+    ctx.lineTo(x - 5, y - 11);
+    ctx.lineTo(x - 5, y + 1);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const undoAt = (p) => undoShown && (p.x - UNDO.x) ** 2 + (p.y - UNDO.y) ** 2 <= (UNDO.r + 4) ** 2;
+
   function drawBottomBar(s, dt) {
     const y0 = H - BOTTOM_BAR;
     ctx.fillStyle = C.bar;
@@ -1539,7 +1579,7 @@ export function createRenderer(canvas) {
   }
 
   return {
-    resize, draw, takeEvents, toLogical, badgeSpots, chipSpots, cartSlotAt, posOf, view, TOP_BAR,
+    resize, draw, takeEvents, toLogical, badgeSpots, chipSpots, cartSlotAt, undoAt, posOf, view, TOP_BAR,
     get motion() { return opts.motion; },
     set motion(v) { opts.motion = v !== false; },
     get bigText() { return opts.bigText; },

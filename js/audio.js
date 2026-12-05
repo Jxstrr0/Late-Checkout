@@ -312,6 +312,7 @@ export function createAudio() {
       if (e.kind === 'pop') name = e.tip ? 'tip' : e.chain ? 'chain' : e.fast ? 'fast' : null;
       else if (SFX[e.kind]) name = e.kind;
       else if (e.kind === 'served') name = 'pop';
+      else if (e.kind === 'undo') name = 'tap';
       if (name) {
         sfx(name, e);
         n++;

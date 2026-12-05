@@ -78,6 +78,7 @@ export const RULES = {
   liftDoors: 0.2, // seconds to board or step out, tuning
   guestSpeed: 110, // tuning
   lobbySlots: 4,
+  undoWindow: 4, // seconds to take back a rooming or a bin drop
   maxMult: 4,
   holdTime: 1.2, // front desk: the short hold to answer a call (tuning)
   cookTime: 6, // kitchen: a meal cooks for 6 seconds (doc)
