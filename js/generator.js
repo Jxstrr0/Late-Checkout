@@ -1,0 +1,179 @@
+// Shift generator. Every shift is built from a seed and three inputs: the
+// hotel, the shift number and an arrival curve (design doc, "Shift
+// generator"). Pure functions over config, so they run under Node.
+//
+// A plan is the full recipe for one shift. createShift() turns a plan into a
+// running shift, and buildSchedule() lays its arrivals.
+import { makeRng } from './rng.js';
+import { COLOUR_KEYS, GUESTS, LINEN, SHIFT, CURVES, CURVE_KEYS, SPECIALS, HOTELS, HOTEL_GUESTS, ENDLESS, DAILY } from './config.js';
+
+// The campaign plays fixed seeds, so a failed shift replays exactly the same.
+// Stage 7 swaps in seeds picked and play-checked from the generator.
+export const CAMPAIGN_SEEDS = {};
+export const campaignSeed = (hotelKey, n) => CAMPAIGN_SEEDS[hotelKey]?.[n] ?? `${hotelKey}-${n}`;
+
+// Guests unlocked by a hotel's shift n: every guest from earlier hotels, plus
+// this hotel's new guests one shift at a time (the Starlite brings Tourists
+// on shift 1, Backpackers on 2 and Business travellers from 3).
+export function unlockedGuests(hotelKey, n) {
+  const h = HOTELS[hotelKey];
+  const earlier = HOTEL_GUESTS.slice(0, h.guests).flat();
+  const fresh = HOTEL_GUESTS[h.guests].slice(0, Math.max(1, n));
+  return [...earlier, ...fresh];
+}
+
+// Shift length grows across a hotel's ten shifts, in whole 10 s steps.
+export function shiftLength(hotelKey, n) {
+  const h = HOTELS[hotelKey];
+  const [a, b] = h.length;
+  const x = (Math.min(n, h.shifts) - 1) / Math.max(1, h.shifts - 1);
+  return Math.round((a + (b - a) * x) / 10) * 10;
+}
+
+// A campaign shift: the hotel's layout and upgrades, its unlocked guests, a
+// curve picked by the seed (shift 1 is always steady) and any special shift.
+export function campaignPlan(hotelKey, n, upgrades) {
+  const h = HOTELS[hotelKey];
+  const seed = campaignSeed(hotelKey, n);
+  const special = h.specials?.[n] || null;
+  const sp = SPECIALS[special] || {};
+  const pick = makeRng(`curve:${seed}`);
+  const plan = {
+    mode: 'campaign',
+    seed,
+    hotel: hotelKey,
+    shiftNo: n,
+    roomsPerFloor: h.roomsPerFloor,
+    upgrades,
+    mix: unlockedGuests(hotelKey, n),
+    weights: null,
+    curve: n === 1 ? 'steady' : pick.pick(CURVE_KEYS),
+    length: shiftLength(hotelKey, n),
+    special,
+  };
+  if (sp.mix) plan.mix = [...new Set([...plan.mix, ...sp.mix])];
+  if (sp.weights) plan.weights = sp.weights;
+  return plan;
+}
+
+// The Daily Shift takes the date as its seed, so every player gets the same
+// shift that day. It runs live, without special shifts, on the Starlite with
+// every room open and no other upgrades (the same for everyone).
+export function dailyPlan(date = new Date()) {
+  const day = dateKey(date);
+  const seed = `daily-${day}`;
+  const pick = makeRng(`curve:${seed}`);
+  const h = HOTELS[DAILY.hotel];
+  return {
+    mode: 'daily',
+    day,
+    seed,
+    hotel: DAILY.hotel,
+    roomsPerFloor: h.roomsPerFloor,
+    upgrades: DAILY.openAll ? { stars: {}, lobby: 0, shoes: 0, cart: 0, elevator: 0, opened: [...h.boarded] } : undefined,
+    mix: unlockedGuests(DAILY.hotel, h.shifts),
+    weights: null,
+    curve: pick.pick(CURVE_KEYS),
+    length: DAILY.length,
+    special: null,
+  };
+}
+
+// Local calendar date, so the Daily Shift turns over at the player's midnight.
+export function dateKey(d = new Date()) {
+  const p = (v) => String(v).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+// Endless mode generates live: waves of arrivals that speed up until the
+// third walkout. It plays the player's own renovated hotel.
+export function endlessPlan(hotelKey, upgrades, seed = `endless-${Date.now()}`) {
+  const h = HOTELS[hotelKey];
+  return {
+    mode: 'endless',
+    seed,
+    hotel: hotelKey,
+    roomsPerFloor: h.roomsPerFloor,
+    upgrades,
+    mix: unlockedGuests(hotelKey, h.shifts),
+    weights: null,
+    curve: 'steady',
+    length: Infinity,
+    special: null,
+    endless: true,
+  };
+}
+
+// ------------------------------------------------------------ arrivals
+
+function pickType(rng, mix, weights) {
+  const w = (k) => weights?.[k] ?? GUESTS[k].weight;
+  const total = mix.reduce((t, k) => t + w(k), 0);
+  let x = rng.next() * total;
+  for (const k of mix) if ((x -= w(k)) < 0) return k;
+  return mix[mix.length - 1];
+}
+
+export function makeArrival(rng, type, at, stayMul = 1) {
+  const g = GUESTS[type];
+  const n = rng.int(g.requests[0], g.requests[1]);
+  return {
+    at,
+    type,
+    colour: rng.pick(COLOUR_KEYS),
+    size: rng.int(g.size[0], g.size[1]),
+    requests: Array.from({ length: n }, () => rng.pick(LINEN)),
+    stay: rng.range(g.stay[0], g.stay[1]) * stayMul,
+  };
+}
+
+// Lays arrivals from time t0 up to t1 at the given intensity (a function of
+// time). A tour group is four parties at once, so the next gap doubles.
+// Returns the arrivals and the time the next one would come.
+export function layArrivals(rng, { mix, weights, stayMul = 1 }, t0, t1, intensity) {
+  const out = [];
+  let t = t0;
+  while (t < t1) {
+    const type = pickType(rng, mix, weights);
+    const group = GUESTS[type].group || 1;
+    for (let i = 0; i < group; i++) out.push(makeArrival(rng, type, t, stayMul));
+    t += (rng.range(...SHIFT.gap) / intensity(t)) * (group > 1 ? 2 : 1);
+  }
+  return { arrivals: out, next: t };
+}
+
+// The whole arrival list for a timed shift.
+export function buildSchedule(rng, plan) {
+  const len = plan.length ?? SHIFT.arrivalWindow;
+  const curve = CURVES[plan.curve] || CURVES.steady;
+  const sp = SPECIALS[plan.special] || {};
+  const opts = { mix: plan.mix, weights: plan.weights, stayMul: sp.stay || 1 };
+  const start = SHIFT.firstArrival + (sp.fullHouse ? 12 : 0); // a full house checks out first
+  const k = sp.parties || 1;
+  const { arrivals } = layArrivals(rng, opts, start, len - SHIFT.lastCall, (t) => curve.intensity(t / len) * k);
+
+  // Tour bus: one coach drops several parties a moment apart.
+  if (curve.bus) {
+    const b = curve.bus;
+    const at = rng.range(b.at[0], b.at[1]) * len;
+    const n = rng.int(b.parties[0], b.parties[1]);
+    const solo = plan.mix.filter((t) => !GUESTS[t].group);
+    for (let i = 0; i < n; i++) arrivals.push(makeArrival(rng, pickType(rng, solo.length ? solo : plan.mix, plan.weights), at + i * b.spacing, opts.stayMul));
+  }
+
+  // Critic in town: a Critic is guaranteed, arriving in the middle of the shift.
+  if (sp.critic && !arrivals.some((a) => GUESTS[a.type].critic)) {
+    const mid = arrivals.filter((a) => a.at > len * 0.25 && a.at < len * 0.75 && !GUESTS[a.type].group);
+    const a = mid.length ? rng.pick(mid) : arrivals[Math.floor(arrivals.length / 2)];
+    Object.assign(a, makeArrival(rng, 'critic', a.at, opts.stayMul));
+  }
+  return arrivals.sort((a, b) => a.at - b.at);
+}
+
+// Endless pace: each wave is a little busier, up to a ceiling.
+export const endlessIntensity = (t) => Math.min(ENDLESS.maxIntensity, 1 + ENDLESS.paceUp * Math.floor(t / ENDLESS.wave));
+
+// Arrivals for endless mode, laid one wave ahead of the clock.
+export function extendEndless(rng, plan, from) {
+  return layArrivals(rng, { mix: plan.mix, weights: plan.weights }, from, from + ENDLESS.wave, endlessIntensity);
+}
