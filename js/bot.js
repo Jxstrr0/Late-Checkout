@@ -127,5 +127,19 @@ function bestJob(s, floorCost) {
     }
   }
   out.sort((a, b) => a.score - b.score);
-  return out[0]?.target || null;
+  return out[0]?.target || idleBasket(s) || null;
+}
+
+// Welcome baskets: only in a quiet moment, with nothing else to do, while
+// guests are still to come (a basket pays at the next rooming).
+export function idleBasket(s) {
+  if (!s.baskets || s.queue.length) return null;
+  const o = s.owner;
+  const comeLater = s.nextArrival < s.schedule.length || s.waitingOutside.length || s.endless;
+  if (!comeLater) return null;
+  const spot = s.rooms.filter((r) => r.state === 'free' && !r.basket).sort((a, b) => Math.abs(a.f - o.f) - Math.abs(b.f - o.f))[0];
+  if (!spot) return null;
+  if (o.carry.some((i) => i.kind === 'basket')) return { kind: 'room', id: spot.id };
+  if (s.baskets.stock > 0 && o.carry.length < s.rules.cartSlots) return { kind: 'baskets' };
+  return null;
 }

@@ -41,6 +41,7 @@ export function createShift(plan = {}) {
     partyId: null,
     broken: null, // tap | tv | heat, until fixed with the toolbox
     brokenSince: 0,
+    basket: false, // a welcome basket waiting by the door
   }));
   const schedule = endless ? [] : buildSchedule(rng, { ...plan, mix, length });
   const rackX = layout.stations.rack.x;
@@ -70,6 +71,7 @@ export function createShift(plan = {}) {
     elevator: { pos: 0 }, // floor the car is at; fractional while moving
     stations, // extra stations open this shift: desk, kitchen, coffee, maintenance
     kitchen: { cooking: null, pass: 0, stallAt: null, stallLeft: 0 },
+    baskets: stations.has('baskets') ? { stock: RULES.basketShelf, timer: 0 } : null, // the welcome basket shelf
     porter: plan.porter && rules.porter ? { f: 0, x: rackX + 12, path: [], climb: null, facing: -1, state: 'idle', timer: 0, bag: null } : null,
     owner: {
       f: layout.ownerStart.f,
@@ -84,7 +86,7 @@ export function createShift(plan = {}) {
     queue: [], // jobs; queue[0] is the one being worked
     score: 0,
     breakdown: { service: 0, colour: 0, fast: 0, tips: 0, lost: 0, critic: 0 },
-    stats: { served: 0, walkouts: 0, arrivals: schedule.length, discarded: 0, bestChain: 0, fastServes: 0, critics: 0, perfect: 0, stars: 0, raves: 0, bestMult: 1, guests: {} },
+    stats: { served: 0, walkouts: 0, arrivals: schedule.length, discarded: 0, bestChain: 0, fastServes: 0, critics: 0, perfect: 0, stars: 0, raves: 0, bestMult: 1, baskets: 0, guests: {} },
     chain: { kind: null, n: 0 },
     undo: null, // the last rooming or bin drop, which can be taken back for a few seconds
     criticSwing: 0, // summed critic verdicts, applied to the score at closing
@@ -254,6 +256,7 @@ export function itemNeeded(s, item) {
   }
   if (item.kind === 'coffee') return s.parties.some((p) => inLobby(p) && p.hearts < RULES.hearts);
   if (item.kind === 'toolbox') return s.rooms.some((r) => r.broken);
+  if (item.kind === 'basket') return s.rooms.some((r) => r.state !== 'boarded' && !r.basket);
   // Linen and meals count as needed if a guest wants one now or will ask later.
   return s.parties.some((p) => p.want === item.kind || p.requestsLeft.includes(item.kind));
 }
@@ -371,6 +374,13 @@ export function assignParty(s, partyId, roomId) {
   }
   p.bagsLeft = p.bags;
   addScore(s, POINTS.room, 'service', { f: r.f, x: r.x });
+  // A welcome basket by the door pays now, and is used up.
+  if (r.basket) {
+    r.basket = false;
+    s.undo.basket = true;
+    addScore(s, POINTS.basket, 'service', { f: r.f, x: r.x, lift: 1 }, { basket: true });
+    s.stats.baskets = (s.stats.baskets || 0) + 1;
+  }
   reflowLobby(s);
   return true;
 }
@@ -385,7 +395,7 @@ export function queueJob(s, target) {
   // her on a wasted trip.
   if (target.kind === 'room') {
     const r = roomById(s, target.id);
-    if (!r || r.state === 'boarded' || (r.state === 'free' && !r.broken)) {
+    if (!r || r.state === 'boarded' || (r.state === 'free' && !r.broken && !basketFor(s, r))) {
       s.events.push({ kind: 'fizzle', ...(r ? { f: r.f, x: r.x } : {}) });
       return false;
     }
@@ -396,6 +406,16 @@ export function queueJob(s, target) {
   }
   s.queue.push({ id: uid(), target });
   return true;
+}
+
+// A free, clean room can take a welcome basket when one is on the cart or
+// on its way (a shelf pickup queued) and the room has none yet, and no other
+// basket job is already headed there.
+function basketFor(s, r) {
+  if (r.basket || !s.baskets) return false;
+  const coming = s.owner.carry.filter((i) => i.kind === 'basket').length + s.queue.filter((j) => j.target.kind === 'baskets').length;
+  const placing = s.queue.filter((j) => j.target.kind === 'room' && roomById(s, j.target.id)?.state === 'free').length;
+  return coming > placing && !s.queue.some((j) => j.target.kind === 'room' && j.target.id === r.id);
 }
 
 // Cancel a queued job by its position. The job being worked can be cancelled
@@ -446,6 +466,13 @@ export function undoLast(s) {
   r.mult = u.mult;
   s.score -= POINTS.room;
   s.breakdown.service -= POINTS.room;
+  if (u.basket) {
+    // The basket goes back by the door, and its pay with it.
+    r.basket = true;
+    s.score -= POINTS.basket;
+    s.breakdown.service -= POINTS.basket;
+    s.stats.baskets--;
+  }
   p.roomId = null;
   p.multAtRooming = 1;
   // Back to the lobby, the way they came: down the back stairs if they had
@@ -482,6 +509,7 @@ export function step(s, dt) {
   s.clock = s.endless ? s.t : Math.max(0, s.clock - dt);
   arrivals(s);
   updateKitchen(s, dt);
+  updateBaskets(s, dt);
   updateParties(s, dt);
   updateOwner(s, dt);
   updatePorter(s, dt);
@@ -638,6 +666,17 @@ function updateKitchen(s, dt) {
   }
 }
 
+// The basket shelf restocks one basket at a time, up to its size.
+function updateBaskets(s, dt) {
+  const b = s.baskets;
+  if (!b || b.stock >= RULES.basketShelf) return;
+  b.timer += dt;
+  if (b.timer >= RULES.basketRestock) {
+    b.timer = 0;
+    b.stock++;
+  }
+}
+
 // The porter (Hotels 4 and 5) carries bags from the rack to rooms, on the
 // back stairs like the guests. Luggage only, and no chains.
 function updatePorter(s, dt) {
@@ -768,6 +807,7 @@ function chooseAction(s, target) {
   }
   if (target.kind === 'coffee') return full ? null : { kind: 'coffee', total: RULES.coffeeTime };
   if (target.kind === 'tools') return full ? null : { kind: 'tools', total: RULES.toolTime };
+  if (target.kind === 'baskets') return !full && s.baskets?.stock > 0 ? { kind: 'basket', total: RULES.basketTime } : null;
   if (target.kind === 'party') {
     const p = partyById(s, target.id);
     const cup = o.carry.some((i) => i.kind === 'coffee');
@@ -784,6 +824,7 @@ function chooseAction(s, target) {
   if (r.broken && o.carry.some((i) => i.kind === 'toolbox')) return { kind: 'fix', total: RULES.fixTime };
   if (p && p.state === 'checkout') return { kind: 'collect', total: RULES.collectTime };
   if (r.state === 'dirty') return { kind: 'clean', total: s.rules.cleanTime };
+  if (r.state === 'free' && !r.basket && o.carry.some((i) => i.kind === 'basket')) return { kind: 'leaveBasket', total: RULES.basketDrop };
   return null;
 }
 
@@ -844,6 +885,13 @@ function finishAction(s, a) {
   }
   if (a.kind === 'coffee' || a.kind === 'tools') {
     if (o.carry.length < s.rules.cartSlots) o.carry.push({ id: uid(), kind: a.kind === 'coffee' ? 'coffee' : 'toolbox' });
+    return;
+  }
+  if (a.kind === 'basket') {
+    if (s.baskets?.stock > 0 && o.carry.length < s.rules.cartSlots) {
+      s.baskets.stock--;
+      o.carry.push({ id: uid(), kind: 'basket' });
+    }
     return;
   }
   if (a.kind === 'pour') {
@@ -930,6 +978,14 @@ function finishAction(s, a) {
     r.state = 'dirty';
     r.partyId = null;
     leave(s, p);
+  } else if (a.kind === 'leaveBasket') {
+    // Neutral: it neither builds nor breaks a chain, and earns nothing until
+    // the next party is roomed here.
+    const i = o.carry.findIndex((x) => x.kind === 'basket');
+    if (i < 0 || r.state !== 'free' || r.basket) return;
+    o.carry.splice(i, 1);
+    r.basket = true;
+    s.events.push({ kind: 'basketLeft', roomId: r.id });
   } else if (a.kind === 'clean') {
     r.state = 'free';
     addScore(s, POINTS.clean, 'service', at);

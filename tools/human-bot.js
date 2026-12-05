@@ -14,15 +14,16 @@
 // Each skill level is a set of these numbers. Not shipped with the game.
 import { assignParty, queueJob, itemNeeded, targetPos, canRoom, bigParty, guestOf, isNoisy, partyById, deskCallers } from '../js/sim.js';
 import { RULES } from '../js/config.js';
+import { idleBasket } from '../js/bot.js';
 import { makeRng } from '../js/rng.js';
 
 export const SKILLS = {
   // Plays now and then, taps one thing at a time, still learning the stations.
-  casual: { reaction: 1.5, depth: 2, noise: 1.0, colourCare: 0.6, aware: 0.3, slip: 0.08, lapse: 4, lapseLen: [2, 5], foresight: 0, floorCost: 0.6 },
+  casual: { reaction: 1.5, depth: 2, noise: 1.0, colourCare: 0.6, aware: 0.3, slip: 0.08, lapse: 4, lapseLen: [2, 5], foresight: 0, floorCost: 0.6, baskets: 0 },
   // Has the hang of it: quicker looks, keeps three jobs going, watches colours.
-  decent: { reaction: 1.0, depth: 3, noise: 0.6, colourCare: 0.85, aware: 0.7, slip: 0.04, lapse: 2, lapseLen: [1.5, 3.5], foresight: 0.2, floorCost: 0.6 },
+  decent: { reaction: 1.0, depth: 3, noise: 0.6, colourCare: 0.85, aware: 0.7, slip: 0.04, lapse: 2, lapseLen: [1.5, 3.5], foresight: 0.2, floorCost: 0.6, baskets: 0.2 },
   // A practised player: fast and tidy, guesses the next request sometimes.
-  good: { reaction: 0.65, depth: 3, noise: 0.3, colourCare: 0.95, aware: 0.9, slip: 0.02, lapse: 1, lapseLen: [1, 2], foresight: 0.5, floorCost: 0.6 },
+  good: { reaction: 0.65, depth: 3, noise: 0.3, colourCare: 0.95, aware: 0.9, slip: 0.02, lapse: 1, lapseLen: [1, 2], foresight: 0.5, floorCost: 0.6, baskets: 0.65 },
 };
 
 export function makeHuman(skill, seed) {
@@ -45,7 +46,12 @@ export function makeHuman(skill, seed) {
       }
       if (s.queue.length >= k.depth) return;
       const jobs = candidates(s, k, rng);
-      if (!jobs.length) return;
+      if (!jobs.length) {
+        // A quiet moment: a good player sometimes sets out a welcome basket.
+        const b = k.baskets > 0 && s.baskets && rng.next() < k.baskets ? idleBasket(s) : null;
+        if (b) queueJob(s, b);
+        return;
+      }
       jobs.forEach((j) => (j.score += gauss() * k.noise));
       jobs.sort((a, b) => a.score - b.score);
       const pick = rng.next() < k.slip ? rng.pick(jobs) : jobs[0];

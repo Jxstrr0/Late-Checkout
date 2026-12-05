@@ -118,6 +118,12 @@ export const RULES = {
   porterSpeed: 130,
   porterPickup: 0.4,
   bigParty: 3, // a party this size or bigger needs a large room (Hotels 3 to 5)
+  // Welcome baskets (Hotels 2 to 5): a shelf of them restocks slowly; one
+  // left by a free room's door pays at the next rooming there.
+  basketShelf: 2, // baskets the shelf holds
+  basketRestock: 30, // seconds to restock one
+  basketTime: 0.15, // taking one from the shelf
+  basketDrop: 0.35, // leaving it by a door
   hurry: 4, // fast finish: how much faster the end of a shift runs while nobody needs her
   closeBeat: 0.8, // seconds between the last guest leaving and the results
 };
@@ -127,6 +133,7 @@ export const POINTS = {
   luggage: 30,
   request: 40,
   clean: 20,
+  basket: 40, // a welcome basket waiting in the room, paid at rooming
   walkout: -100,
   tipBase: 100,
   fast: 10, // request delivered within fastWindow seconds (the default;
@@ -229,7 +236,7 @@ export const HOTELS = {
     shifts: 10,
     length: [180, 180],
     guests: 1,
-    stations: { kitchen: 1 },
+    stations: { kitchen: 1, baskets: 3 },
     specials: { 4: 'wedding', 8: 'longWeekend' },
   },
   stillwater: {
@@ -283,7 +290,7 @@ export const HOTELS = {
 export const HOTEL_KEYS = Object.keys(HOTELS);
 
 // Stations beyond the core seven's lobby, rack, cart, elevator, linen and bin.
-export const EXTRA_STATIONS = ['desk', 'kitchen', 'coffee', 'maintenance'];
+export const EXTRA_STATIONS = ['desk', 'kitchen', 'coffee', 'maintenance', 'baskets'];
 
 // Upgrades bought between shifts. Prices and effect sizes are tuning; the doc
 // sets the kinds and tiers. Upgrades stay with their hotel; cash carries over.

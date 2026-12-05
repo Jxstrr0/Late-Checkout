@@ -53,8 +53,11 @@ export function attachInput(canvas, renderer, game) {
     if (pad(S.towel.rect, 0, 0)) return { kind: 'linen', item: 'towel' };
     if (pad(S.pillow.rect, 0, 0)) return { kind: 'linen', item: 'pillow' };
     if (pad(S.bin.rect, 8, 14)) return { kind: 'bin' };
-    if (pad(S.rack.rect, 4, 30)) return { kind: 'rack' };
     const st = s.stations || new Set();
+    // The basket shelf sits between the kitchen and the luggage rack, so it
+    // is checked first and the rack's padding only reaches up to it.
+    if (st.has('baskets') && inRect(p, S.baskets.rect.x0 - 2, S.baskets.rect.y0 + 4, S.baskets.rect.x1 + 2, S.baskets.rect.y1)) return { kind: 'baskets' };
+    if (pad(S.rack.rect, 4, 30)) return { kind: 'rack' };
     if (st.has('desk') && pad(S.desk.rect, 0, 4)) return { kind: 'desk' };
     if (st.has('coffee') && pad(S.coffee.rect, 0, 4)) return { kind: 'coffee' };
     if (st.has('maintenance') && pad(S.tools.rect, 0, 4)) return { kind: 'tools' };
