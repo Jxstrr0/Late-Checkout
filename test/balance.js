@@ -4,9 +4,10 @@
 import { step } from '../js/sim.js';
 import { startShift } from '../js/shift.js';
 import { botTick } from '../js/bot.js';
-import { GUEST_KEYS, CURVE_KEYS, HOTELS, EXTRA_STATIONS } from '../js/config.js';
+import { GUEST_KEYS, CURVE_KEYS, HOTELS, HOTEL_KEYS, EXTRA_STATIONS, ENDLESS, ENDLESS_LEVELS, UPGRADES } from '../js/config.js';
 import { campaignPlan, endlessPlan, unlockedGuests } from '../js/generator.js';
-import { emptyUpgrades } from '../js/upgrades.js';
+import { emptyUpgrades, buy } from '../js/upgrades.js';
+import { makeHuman } from '../tools/human-bot.js';
 
 const DT = 1 / 60;
 const N = 12;
@@ -62,6 +63,49 @@ for (const [name, up] of [['as found', emptyUpgrades()], ['renovated', full]]) {
     return `${Math.round(t / 6)}s`;
   });
   console.log(`  ${name.padEnd(12)} ${row.join('   ')}`);
+}
+
+// The fifteen endless boards: each hotel at each level, fully renovated,
+// played by the human-like bots from tools/human-bot.js. Start targets for
+// "decent": 4 minutes or more in Off-season, 2 to 4 in High season, 1 to
+// 2.5 in Peak week.
+function renovated(hotelKey) {
+  let u = emptyUpgrades();
+  const h = HOTELS[hotelKey];
+  const rooms = h.roomsPerFloor.flatMap((n, f) => Array.from({ length: n }, (_, r) => `${f + 1}0${r + 1}`));
+  for (let changed = true; changed;) {
+    changed = false;
+    const buys = [...Object.keys(UPGRADES).filter((k) => k !== 'room' && k !== 'star').map((k) => [k]), ...h.boarded.map((id) => ['room', id]), ...rooms.map((id) => ['star', id])];
+    for (const [kind, id] of buys) {
+      const r = buy(Infinity, u, kind, id, hotelKey);
+      if (r.ok) { u = r.upgrades; changed = true; }
+    }
+  }
+  return u;
+}
+function humanRun(plan, skill, seed) {
+  const s = startShift(plan);
+  const human = makeHuman(skill, seed);
+  while (s.phase === 'running' && s.t < 1800) {
+    human.tick(s);
+    step(s, DT);
+    s.events.length = 0;
+  }
+  return s;
+}
+const RUNS = 4;
+const SKILL_COLS = ['casual', 'decent', 'good'];
+const mmss = (t) => { const r = Math.round(t); return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`; };
+console.log(`\nEndless boards, fully renovated: time lasted (mean of ${RUNS}) for ${SKILL_COLS.join(' / ')}`);
+console.log(`  ${''.padEnd(12)} ${ENDLESS_LEVELS.map((l) => ENDLESS.levels[l].name.padEnd(24)).join('')}`);
+for (const k of HOTEL_KEYS) {
+  const up = renovated(k);
+  const cells = ENDLESS_LEVELS.map((l) => SKILL_COLS.map((skill) => {
+    let t = 0;
+    for (let i = 0; i < RUNS; i++) t += humanRun(endlessPlan(k, up, `bal-board-${k}-${l}-${i}`, l), skill, `bal-board-${skill}-${i}`).t;
+    return mmss(t / RUNS);
+  }).join(' / ').padEnd(24));
+  console.log(`  ${k.padEnd(12)} ${cells.join('')}`);
 }
 
 console.log('\nTest hotel (all ten guests, 6 rooms)');

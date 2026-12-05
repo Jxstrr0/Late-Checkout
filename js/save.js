@@ -1,7 +1,7 @@
 // Progress saved on the device (localStorage). Every call survives a missing
 // or full storage: the game still runs, it just forgets on reload.
 import { emptyUpgrades } from './upgrades.js';
-import { HOTEL_KEYS, HOTELS, SUITE, UPGRADES, GUEST_KEYS, TRACKS, KEEPSAKES, HONOURS } from './config.js';
+import { HOTEL_KEYS, HOTELS, SUITE, UPGRADES, GUEST_KEYS, TRACKS, KEEPSAKES, HONOURS, ENDLESS_LEVELS } from './config.js';
 import { tidyStyle } from './style.js';
 import { TROPHY_IDS } from './trophies.js';
 
@@ -17,7 +17,7 @@ export function freshSave() {
     suite: [], // owner's suite items bought
     seen: {}, // story panels and tutorial steps already shown
     daily: {}, // best Daily Shift score by date
-    endless: { best: null, time: 0 },
+    endless: {}, // best score and longest time per board: { starlite: { high: { best, time } } }
     hotels: { starlite: hotelEntry() }, // an entry appears when a hotel opens
     // style: { owned, maggie, hotels } appears with the first style bought (js/style.js)
     // keepsakes: { vacancy: true, ... } appears with the first guest of honour sent home happy
@@ -109,8 +109,20 @@ export function tidySave(data) {
     const hb = data.holiday.best;
     out.holiday = { best: typeof hb === 'number' && Number.isFinite(hb) ? num(hb, -MAX_MONEY, MAX_MONEY, 0) : null, gift: data.holiday.gift === true };
   }
-  if (isObj(data.endless) && typeof data.endless.best === 'number' && Number.isFinite(data.endless.best)) {
-    out.endless = { best: num(data.endless.best, -MAX_MONEY, MAX_MONEY, 0), time: num(data.endless.time, 0, 1e6, 0) };
+  // Endless: one best score and longest time per hotel and level. A save
+  // from before the five boards kept one { best, time }, from the Starlite
+  // at today's High season numbers, so it moves there.
+  if (isObj(data.endless)) {
+    const board = (b) => isObj(b) && typeof b.best === 'number' && Number.isFinite(b.best) ? { best: num(b.best, -MAX_MONEY, MAX_MONEY, 0), time: num(b.time, 0, 1e6, 0) } : null;
+    const old = board(data.endless);
+    if (old) out.endless.starlite = { high: old };
+    for (const h of HOTEL_KEYS) {
+      if (!isObj(data.endless[h])) continue;
+      for (const l of ENDLESS_LEVELS) {
+        const b = board(data.endless[h][l]);
+        if (b) (out.endless[h] ||= {})[l] = b;
+      }
+    }
   }
   // Styles (js/style.js): only known, owned looks, for hotels this save has.
   if (isObj(data.style)) out.style = tidyStyle(data.style, out);
@@ -233,8 +245,19 @@ export function buySuiteItem(save, id) {
 }
 
 // Clearing the Starlite (the goal on its last shift) unlocks the Daily Shift
-// and endless mode.
+// and endless mode. Each hotel's endless board opens with its own shift 10.
 export const modesUnlocked = (save) => !!save.hotels.starlite?.cleared;
+export const endlessOpen = (save, hotel) => !!save.hotels[hotel]?.cleared;
+
+// Endless boards: one { best, time } per hotel and level, or null before the
+// first run there. endlessBest and endlessTime look across every board.
+export const endlessBoard = (save, hotel, level) => save.endless?.[hotel]?.[level] || null;
+const boards = (save) => Object.values(save.endless || {}).flatMap((h) => Object.values(h));
+export function endlessBest(save) {
+  const all = boards(save).map((b) => b.best);
+  return all.length ? Math.max(...all) : null;
+}
+export const endlessTime = (save) => Math.max(0, ...boards(save).map((b) => b.time));
 
 // The Daily Shift and endless mode keep a best score but pay no cash, so the
 // campaign's upgrade economy stays as tuned.
@@ -249,12 +272,16 @@ export function recordDaily(save, day, score) {
   return { save: next, best: next.daily[day], newBest };
 }
 
-export function recordEndless(save, score, time) {
+// Endless keeps a best score and a longest time for each board. Every run
+// leaves its board in the save, so a played board is one that is there.
+export function recordEndless(save, hotel, level, score, time) {
   const next = structuredClone(save);
-  const prev = next.endless.best;
-  const newBest = prev == null || score > prev;
-  if (newBest) next.endless = { best: score, time };
-  return { save: next, best: next.endless.best, newBest };
+  const prev = endlessBoard(next, hotel, level);
+  const newBest = prev == null || score > prev.best;
+  const newTime = prev == null || time > prev.time;
+  const b = { best: newBest ? score : prev.best, time: newTime ? time : prev.time };
+  (next.endless[hotel] ||= {})[level] = b;
+  return { save: next, best: b.best, time: b.time, newBest, newTime: newTime && prev != null };
 }
 
 // The Holiday Shift keeps a best score and pays no cash. Meeting its goal

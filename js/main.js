@@ -5,9 +5,9 @@ import { createShift, step, hurrying } from './sim.js';
 import { createRenderer } from './render.js';
 import { attachInput } from './input.js';
 import { botTick } from './bot.js';
-import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS, HONOURS, KEEPSAKES } from './config.js';
+import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, endlessLevel } from './config.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
-import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackup, recordStats, dailyStreak } from './save.js';
+import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackup, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest } from './save.js';
 import { GUEST_BOOK, STAR_PAGE, BO_PAGE, firstHotel, guestFacts, guestScript, honourScript } from './guestbook.js';
 import { drawKeepsakeShelf } from './keepsakes.js';
 import { guestPreview } from './preview.js';
@@ -43,6 +43,8 @@ let shift = null;
 let preview = null; // the hotel drawn while renovating
 let shiftNo = 1;
 let mode = 'campaign'; // campaign | daily | endless | holiday | allGuests (a test hotel with every guest type)
+// The endless board picked last: a hotel and a level (off | high | peak).
+const board = { hotel: 'starlite', level: 'high' };
 let plan = null;
 let state = 'title'; // title | map | suite | book | story | renovate | brief | countdown | playing | coach | paused | results | settings
 let acc = 0;
@@ -155,11 +157,12 @@ function setState(next) {
   redraw();
   document.documentElement.classList.toggle('inshift', ['countdown', 'playing', 'coach', 'paused'].includes(next));
   ui.renovate = next === 'renovate' ? renovateView() : null;
-  show({ title: 'title', map: 'map', suite: 'suiteScreen', book: 'book', trophies: 'trophies', story: 'story', coach: 'coach', brief: 'brief', countdown: 'countdown', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
+  show({ title: 'title', map: 'map', endless: 'endlessPick', suite: 'suiteScreen', book: 'book', trophies: 'trophies', story: 'story', coach: 'coach', brief: 'brief', countdown: 'countdown', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
   if (next === 'paused') refreshPause();
   if (next === 'settings') refreshSettings();
   if (next === 'title') refreshTitle();
   if (next === 'map') refreshMap();
+  if (next === 'endless') refreshEndless();
   if (next === 'suite') refreshSuite();
   if (next === 'book') refreshBook();
   if (next === 'trophies') refreshTrophies();
@@ -174,12 +177,16 @@ function setState(next) {
 function shiftPlan(n) {
   if (mode === 'daily') return dailyPlan();
   if (mode === 'holiday') return holidayPlan();
-  if (mode === 'endless') return endlessPlan('starlite', save.hotels.starlite.upgrades);
+  if (mode === 'endless') return endlessPlan(board.hotel, save.hotels[board.hotel]?.upgrades, undefined, board.level);
   if (mode === 'allGuests') return { mode: 'test', seed: `all-guests-${n}`, roomsPerFloor: [2, 2, 2], large: ['101', '201', '301'], mix: GUEST_KEYS, stations: EXTRA_STATIONS, pace: 1.5 };
   return campaignPlan(hotelKey, n, upgrades());
 }
 
 const LABELS = { daily: 'Daily Shift', endless: 'Endless', holiday: 'Holiday Shift', allGuests: 'All guests' };
+const WALKOUT_NTH = { 2: 'second', 3: 'third', 5: 'fifth' };
+// Where a shift's Back, Leave and Map buttons go: the title for the test
+// hotel, the endless picker for endless, otherwise the map.
+const homeState = () => (mode === 'allGuests' ? 'title' : mode === 'endless' ? 'endless' : 'map');
 const clockText = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
 
@@ -196,15 +203,15 @@ function begin(n, m = mode, quick = false) {
   const label = mode === 'campaign' ? `Shift ${n}` : mode === 'allGuests' ? `All guests ${n}` : LABELS[mode];
   $('shiftLabel').textContent = label;
   // Each shift shows its goal and expert score before it starts.
-  const hotelName = HOTELS[hotelKey].name;
+  const hotelName = HOTELS[plan.hotel || hotelKey].name;
   $('briefHotel').textContent = { allGuests: 'Test hotel · every guest and station', daily: `${hotelName} · ${dayText(plan.day || '')}`, holiday: `${HOTELS[HOLIDAY.hotel].name} · Christmas Eve` }[mode] || hotelName;
-  $('briefTitle').textContent = label;
+  $('briefTitle').textContent = mode === 'endless' ? `Endless · ${endlessLevel(plan.level).name}` : label;
   const sp = SPECIALS[plan.special];
   $('briefSpecial').hidden = !sp;
   const H = HONOURS[plan.honour];
   if (sp) $('briefSpecial').innerHTML = H ? `<b>Special shift: ${sp.name}</b>${H.name}, ${H.who}, checks in partway through. Four hearts or more at checkout earns a keepsake.` : `<b>Special shift: ${sp.name}</b>${sp.note}.`;
   $('briefNote').textContent = mode === 'endless'
-    ? 'Guests keep coming, a little faster every minute. The shift ends at the third walkout.'
+    ? `Guests keep coming, a little faster every minute. The shift ends at the ${WALKOUT_NTH[endlessLevel(plan.level).walkouts]} walkout.`
     : `${CURVES[plan.curve || 'steady'].name} arrivals · ${clockText(shift.clock)} on the clock`;
   showCheckingIn();
   $('briefLines').hidden = mode === 'endless';
@@ -214,7 +221,7 @@ function begin(n, m = mode, quick = false) {
   }
   $('briefExpert').previousElementSibling.innerHTML = mode === 'campaign' ? 'Expert <span class="small">(earns a gold key)</span>' : 'Expert';
   $('briefBest').textContent = bestLine();
-  $('btnBriefBack').textContent = mode === 'campaign' ? 'Back' : mode === 'allGuests' ? 'Title' : 'Map';
+  $('btnBriefBack').textContent = mode === 'campaign' || mode === 'endless' ? 'Back' : mode === 'allGuests' ? 'Title' : 'Map';
   if (demo) setState('playing');
   else if (quick) countIn();
   else setState('brief');
@@ -339,8 +346,8 @@ function bestLine() {
     return 'Meet the goal for a little gift for Maggie.';
   }
   if (mode === 'endless') {
-    const e = save.endless;
-    return e.best != null ? `Your best: ${money(e.best)} (lasted ${clockText(e.time)})` : '';
+    const e = endlessBoard(save, plan.hotel, plan.level);
+    return e ? `Your best: ${money(e.best)} · longest ${clockText(e.time)}` : '';
   }
   return '';
 }
@@ -385,10 +392,10 @@ function results() {
     if (met) title = 'Merry Christmas!';
     note = r.newBest ? `Your best: ${money(r.best)}` : `Your best is still ${money(r.best)}`;
   } else if (mode === 'endless') {
-    const prev = save.endless.best;
-    const r = recordEndless(save, s.score, Math.round(s.t));
+    const prev = endlessBoard(save, plan.hotel, plan.level);
+    const r = recordEndless(save, plan.hotel, plan.level, s.score, Math.round(s.t));
     save = r.save;
-    title = r.newBest && prev != null ? 'New best!' : 'Shift over';
+    title = r.newBest && prev ? 'New best!' : r.newTime ? 'Longest yet!' : 'Shift over';
     note = r.newBest ? `Lasted ${clockText(s.t)}` : `Lasted ${clockText(s.t)} · best ${money(r.best)}`;
   }
   let trophies = [];
@@ -403,15 +410,15 @@ function results() {
     updateBadge();
   }
   $('resTitle').textContent = title;
-  $('resKicker').textContent = mode === 'campaign' ? `${HOTELS[hotelKey].name} · Shift ${shiftNo}` : mode === 'allGuests' ? 'Test hotel' : LABELS[mode];
-  drawMaggieBadge($('resMaggie'), expert ? 'wow' : met || (mode === 'endless' && title === 'New best!') ? 'happy' : mode === 'daily' || mode === 'endless' ? 'calm' : 'tired', maggieTint());
+  $('resKicker').textContent = mode === 'campaign' ? `${HOTELS[hotelKey].name} · Shift ${shiftNo}` : mode === 'allGuests' ? 'Test hotel' : mode === 'endless' ? `${HOTELS[plan.hotel].name} · ${endlessLevel(plan.level).name}` : LABELS[mode];
+  drawMaggieBadge($('resMaggie'), expert ? 'wow' : met || (mode === 'endless' && title !== 'Shift over') ? 'happy' : mode === 'daily' || mode === 'endless' ? 'calm' : 'tired', maggieTint());
   $('resKey').hidden = true;
   $('resCash').textContent = note;
 
   // Meter: positive parts stacked, shrunk by what lost guests cost, with goal and expert lines.
   const gross = PARTS.reduce((t, [k]) => t + Math.max(0, b[k]), 0);
   const endless = mode === 'endless';
-  const line = endless ? save.endless.best ?? 0 : s.expert;
+  const line = endless ? endlessBoard(save, plan.hotel, plan.level)?.best ?? 0 : s.expert;
   const max = Math.max(line * 1.12, gross, 1);
   const keep = gross > 0 ? Math.max(0, s.score) / gross : 0;
   const segs = PARTS.map(([k, , c]) => `<div class="seg" style="width:${((Math.max(0, b[k]) * keep) / max) * 100}%;background:${c}"></div>`).join('');
@@ -440,6 +447,7 @@ function results() {
   }
   $('btnNext').hidden = !met || mode === 'daily' || mode === 'holiday' || endless;
   $('btnRetry').textContent = endless ? 'Play again' : 'Retry';
+  $('btnMenu').textContent = endless ? 'Endless' : 'Map';
   // A missed goal makes Retry the big button; otherwise Continue leads.
   $('btnRetry').className = $('btnNext').hidden ? '' : 'alt';
   $('btnNext').textContent = mode === 'campaign' ? 'Renovate' : 'Next shift';
@@ -817,7 +825,8 @@ function refreshMap() {
   const open = allModes || modesUnlocked(save);
   $('mapDaily').disabled = $('mapEndless').disabled = !open;
   const today = save.daily[dailyPlan().day];
-  const bests = [today != null && `Today's best ${money(today)}`, save.endless.best != null && `Endless best ${money(save.endless.best)}`].filter(Boolean);
+  const eb = endlessBest(save); // the best across all fifteen boards
+  const bests = [today != null && `Today's best ${money(today)}`, eb != null && `Endless best ${money(eb)}`].filter(Boolean);
   $('mapModes').textContent = open ? bests.join(' · ') : 'Clear the Starlite Motel to open the Daily Shift and endless mode.';
   // Today's Daily Shift, still waiting: its button leads, with a streak to keep.
   const waiting = dailyWaiting();
@@ -825,6 +834,46 @@ function refreshMap() {
   const streak = dailyStreak(save, dailyPlan().day);
   if (open && waiting) $('mapModes').textContent = streak > 1 ? `Today’s Daily Shift is waiting · ${streak}-day streak` : 'Today’s Daily Shift is waiting';
   else if (open && streak > 1) $('mapModes').textContent += ` · ${streak}-day streak`;
+}
+
+// ------------------------------------------------------------ endless picker
+
+// Map, then Endless: the five hotels (each opens with its own shift 10), then
+// the three levels for the hotel picked, each with its best score and
+// longest time. #all-modes opens every board for testing.
+function refreshEndless() {
+  const open = (k) => allModes || endlessOpen(save, k);
+  if (!open(board.hotel)) board.hotel = HOTEL_KEYS.find(open) || 'starlite';
+  const list = $('endlessHotels');
+  list.innerHTML = '';
+  for (const k of HOTEL_KEYS) {
+    const ok = open(k);
+    const li = document.createElement('li');
+    if (k === board.hotel && ok) li.className = 'here';
+    const btn = document.createElement('button');
+    btn.disabled = !ok;
+    const bests = ENDLESS_LEVELS.map((l) => endlessBoard(save, k, l)).filter(Boolean).map((b) => b.best);
+    const status = !ok ? 'Clear shift 10' : bests.length ? `Best ${money(Math.max(...bests))}` : 'Not played yet';
+    btn.innerHTML = `<svg class="hicon" viewBox="-16 -32 32 36" aria-hidden="true"></svg><span class="hinfo"><b>${HOTELS[k].name}</b><span class="small">${status}</span></span>`;
+    btn.setAttribute('aria-pressed', String(k === board.hotel && ok));
+    hotelIcon(btn.querySelector('svg'), k, 0, 0, 1, !ok);
+    btn.onclick = () => { board.hotel = k; refreshEndless(); };
+    li.appendChild(btn);
+    list.appendChild(li);
+  }
+  $('endlessFor').textContent = open(board.hotel) ? `${HOTELS[board.hotel].name}: pick a season` : 'Clear a hotel’s shift 10 to open its endless board.';
+  const levels = $('endlessLevels');
+  levels.innerHTML = '';
+  for (const l of ENDLESS_LEVELS) {
+    const L = endlessLevel(l);
+    const b = endlessBoard(save, board.hotel, l);
+    const btn = document.createElement('button');
+    btn.className = l === 'high' ? 'levelbtn' : 'levelbtn alt';
+    btn.disabled = !open(board.hotel);
+    btn.innerHTML = `<b>${L.name}</b><span class="small">${L.note}</span><span class="small best">${b ? `Best ${money(b.best)} · longest ${clockText(b.time)}` : 'No best yet'}</span>`;
+    btn.onclick = () => { board.level = l; begin(1, 'endless'); };
+    levels.appendChild(btn);
+  }
 }
 
 // ------------------------------------------------------------ owner's suite
@@ -1525,7 +1574,8 @@ $('btnReno').onclick = () => setState('map');
 $('btnAll').onclick = () => begin(1, 'allGuests');
 $('mapDaily').onclick = () => begin(1, 'daily');
 $('mapHoliday').onclick = () => begin(1, 'holiday');
-$('mapEndless').onclick = () => begin(1, 'endless');
+$('mapEndless').onclick = () => setState('endless');
+$('endlessBack').onclick = () => setState('map');
 $('mapSuite').onclick = () => { suiteFrom = 'map'; setState('suite'); };
 $('mapBook').onclick = () => setState('book');
 $('bookBack').onclick = () => setState('map');
@@ -1533,7 +1583,7 @@ $('mapTitle').onclick = () => setState('title');
 $('suiteBack').onclick = () => setState(suiteFrom);
 $('btnHow').onclick = () => { howOpen = !howOpen; refreshTitle(); };
 $('btnGo').onclick = () => setState('playing');
-$('btnBriefBack').onclick = () => (mode === 'campaign' ? enterRenovate(shiftNo) : ((shift = null), setState(mode === 'allGuests' ? 'title' : 'map')));
+$('btnBriefBack').onclick = () => (mode === 'campaign' ? enterRenovate(shiftNo) : ((shift = null), setState(homeState())));
 $('btnResume').onclick = () => countIn();
 // Restart sits beside Settings, so a shift already under way asks twice.
 $('btnRestart').onclick = () => {
@@ -1545,11 +1595,11 @@ $('btnQuit').onclick = () => {
   const b = $('btnQuit');
   if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to leave (this shift won’t count)'; return; }
   shift = null;
-  setState(mode === 'allGuests' ? 'title' : 'map');
+  setState(homeState());
 };
 $('btnRetry').onclick = () => begin(shiftNo, mode, true);
 $('btnNext').onclick = afterResults(() => (mode === 'campaign' ? enterRenovate(shiftNo + 1) : begin(shiftNo + 1)));
-$('btnMenu').onclick = afterResults(() => { shift = null; setState(mode === 'allGuests' ? 'title' : 'map'); });
+$('btnMenu').onclick = afterResults(() => { shift = null; setState(homeState()); });
 $('renoPrev').onclick = () => { shiftNo = Math.max(1, shiftNo - 1); refreshRenoBar(); };
 $('renoNext').onclick = () => { shiftNo = Math.min(hotelSave().unlocked, shiftNo + 1); refreshRenoBar(); };
 $('renoGo').onclick = () => begin(shiftNo, 'campaign');
