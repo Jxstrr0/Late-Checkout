@@ -8,6 +8,7 @@ import { heartsShown, roomById, partyById, itemNeeded, canRoom, guestOf, isNoisy
 import { lookFor } from './style.js';
 import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonSky, drawSeasonRoof, drawSeasonGround, drawMaggie, drawCartBody } from './style-draw.js';
 import { createBo, drawBoPortrait, BO_SPOT } from './bo.js';
+import { houseOf, houseBackdrop, houseSky, houseFront, openSky, houseRoof, roofLine, houseWall, houseShaft, houseSlabs, houseFloor, houseDoorFrame, houseLamp, houseEntrance, houseLobby, houseClockFace, clockPendulum, houseOutside, liftDial } from './hotel-art.js';
 
 const C = {
   sky: '#e3e7df',
@@ -39,13 +40,17 @@ const C = {
 };
 const FONT = '"Fraunces", Georgia, "Times New Roman", serif';
 
-// Each hotel's own colours: walls, roof, floors and carpet.
+// Each hotel's own colours: walls, roof, floors and carpet. The Starlite and
+// the Marlow share one plain building; from the Stillwater on, each hotel
+// also has its own architecture (js/hotel-art.js): honey logs and forest
+// green, white plaster and dark timber with alpine red, cream stone and
+// gilt with wine red.
 export const LOOKS = {
   starlite: { wall: '#efdfc2', wallBand: '#f4e9d6', lobbyWall: '#e9d3af', roof: '#c96f5a', slab: '#8c6b52', carpet: '#b5584b' },
   marlow: { wall: '#ecd9d0', wallBand: '#f4e7e1', lobbyWall: '#e2c7ba', roof: '#7d5f8f', slab: '#6f5a66', carpet: '#7a5f8a' },
-  stillwater: { wall: '#ead7b8', wallBand: '#f2e4cc', lobbyWall: '#d9bb93', roof: '#7d5439', slab: '#7a5a3e', carpet: '#5f7d6b' },
-  larch: { wall: '#e4ddcc', wallBand: '#efe9dc', lobbyWall: '#d7cbb1', roof: '#5f7d6b', slab: '#6b5a48', carpet: '#9b5b45' },
-  grand: { wall: '#f1e6d2', wallBand: '#f8f0e2', lobbyWall: '#e8d6b6', roof: '#4f86a0', slab: '#7a6045', carpet: '#8a3f45' },
+  stillwater: { wall: '#ecd8b0', wallBand: '#f2e4cc', lobbyWall: '#e3c898', roof: '#86563a', slab: '#7a5a3e', carpet: '#567a66' },
+  larch: { wall: '#f2ecdf', wallBand: '#f8f4ea', lobbyWall: '#ece4d2', roof: '#587868', slab: '#6b4f3a', carpet: '#a8473d' },
+  grand: { wall: '#f4ead8', wallBand: '#f8f0e2', lobbyWall: '#efe0c6', roof: '#4f86a0', slab: '#7a6045', carpet: '#8a3f45' },
 };
 
 // Each hotel's interior: wallpaper, wainscot, picture frames and the
@@ -53,10 +58,13 @@ export const LOOKS = {
 const STYLE = {
   starlite: { pattern: 'stars', wains: 'boards', frame: '#9a6b4b', art: ['sun', 'cactus', 'road', 'sea'], lamp: 'dome', prop: 'antenna' },
   marlow: { pattern: 'stripes', wains: 'panels', frame: '#b8862c', art: ['city', 'vase', 'portrait', 'moon'], lamp: 'drum', prop: 'tank' },
-  stillwater: { pattern: 'planks', wains: 'boards', frame: '#7a5a3e', art: ['lake', 'pine', 'canoe', 'sun'], lamp: 'lantern', prop: 'vane' },
-  larch: { pattern: 'planks', wains: 'panels', frame: '#6b5a48', art: ['peak', 'pine', 'lake', 'moon'], lamp: 'lantern', prop: 'cupola' },
+  stillwater: { pattern: 'planks', wains: 'boards', frame: '#8a6240', art: ['lake', 'pine', 'canoe', 'sun'], lamp: 'lantern', prop: 'vane' },
+  larch: { pattern: 'planks', wains: 'panels', frame: '#4e3a2c', art: ['peak', 'pine', 'lake', 'moon'], lamp: 'lantern', prop: 'cupola' },
   grand: { pattern: 'diamonds', wains: 'panels', frame: '#c9a227', art: ['sea', 'lighthouse', 'portrait', 'vase'], lamp: 'bell', prop: 'flag', inlay: true },
 };
+
+// The lift cables, against each house's own shaft (stone, glass, a dark well).
+const CABLE = { stillwater: '#8f8577', larch: '#5b6a70', grand: '#d2ad5a' };
 
 // Mix a colour toward white (k > 0) or toward black (k < 0).
 function shade(hex, k) {
@@ -113,6 +121,10 @@ export function createRenderer(canvas) {
   const motion = () => opts.motion;
   let flash = 0; // queue-full flash timer
   let festive = false; // the Holiday Shift: guests in Santa hats
+  // The hotel being drawn, and its house art if it has any (js/hotel-art.js:
+  // the Stillwater, Larch Ridge and the Grand each have their own building).
+  let hotelKey = 'starlite';
+  let house = null;
 
   // The camera: `base` fits the whole 390 x 844 screen; while the shop sheet
   // is open, focus() eases the view onto one part of the hotel (a logical
@@ -208,8 +220,10 @@ export function createRenderer(canvas) {
     ctx.rect(0, 0, W, H);
     ctx.clip();
 
-    Object.assign(C, LOOKS[s.plan?.hotel] || LOOKS.starlite);
-    look = lookOf(s.plan?.hotel || 'starlite') || DEFAULT_LOOK;
+    hotelKey = s.plan?.hotel || 'starlite';
+    house = houseOf(hotelKey);
+    Object.assign(C, LOOKS[hotelKey] || LOOKS.starlite);
+    look = lookOf(hotelKey) || DEFAULT_LOOK;
     tt = motion() ? performance.now() / 1000 : 0;
     const walls = wallColours(look);
     if (walls) Object.assign(C, walls);
@@ -269,7 +283,10 @@ export function createRenderer(canvas) {
     ctx.fill();
     rr(66, 72, 56, 18, 9);
     ctx.fill();
-    drawSeasonSky(ctx, look.season.id, W, H, tt);
+    // A house draws its own sky (a mountain range, gulls) here, and its
+    // season over the still picture instead (see drawBuilding).
+    if (house) houseSky(ctx, hotelKey, tt);
+    else drawSeasonSky(ctx, look.season.id, W, H, tt);
   }
 
   // The roof, walls, lobby window, doorways and the paintings over the doors only
@@ -278,6 +295,7 @@ export function createRenderer(canvas) {
   // and copied in each frame. While the shop's camera glides they are drawn
   // directly, so a moving view never rebuilds the picture.
   let still = null, stillKey = '';
+  const skyOf = {}; // per house: where the season's flakes may fall
   function drawStill(s) {
     const k = view.dpr * view.scale;
     const moving = view.scale !== base.scale || view.ox !== base.ox || view.oy !== base.oy;
@@ -286,7 +304,7 @@ export function createRenderer(canvas) {
     const key = [s.plan?.hotel, lookVersion, look.paper.id, look.door.id, look.carpet.id, C.roof, C.wall, C.lobbyWall, C.carpet, (s.upgrades?.elevator || 0) >= 1, canvas.width, canvas.height, k, view.ox, view.oy,
       L.floors, L.floorTop.join(), L.floorY.join(), !!(s.stations?.has('desk') || s.stations?.has('coffee')),
       L.rooms.map((lr) => { const r = roomById(s, lr.id); return (r.state === 'boarded' ? 'b' : '') + (s.upgrades?.stars?.[r.id] || 0); }).join(),
-      !!s.upgrades].join('|');
+      !!s.upgrades, house ? `${(s.upgrades?.lobby || 0) >= 1}${look.season.id}` : ''].join('|');
     if (key !== stillKey) {
       stillKey = key;
       if (!still) still = document.createElement('canvas');
@@ -307,7 +325,18 @@ export function createRenderer(canvas) {
   function paintStill(s) {
     const L = s.layout;
     const { x0, x1, top, ground } = BUILDING;
-    // Roof: soft rows of shingles and a chimney.
+    const st = STYLE[s.plan?.hotel] || STYLE.starlite;
+    if (house) {
+      houseBackdrop(ctx, hotelKey);
+      houseRoof(ctx, hotelKey, C, { snow: look.season.id === 'none' || look.season.id === 'winter' });
+    } else paintRoof(st);
+    paintInside(s, st);
+  }
+
+  // The plain roof of the first two hotels: soft rows of shingles, a brick
+  // chimney and a prop on the ridge.
+  function paintRoof(st) {
+    const { x0, x1, top } = BUILDING;
     ctx.fillStyle = C.roof;
     ctx.beginPath();
     ctx.moveTo(x0 - 10, top);
@@ -363,20 +392,33 @@ export function createRenderer(canvas) {
     ctx.fillRect(x1 - 65, top - 49, 22, 5);
     ctx.fillStyle = shade(C.roof, -0.12);
     ctx.fillRect(x1 - 65, top - 49, 22, 1);
-    const st = STYLE[s.plan?.hotel] || STYLE.starlite;
     roofProp(st.prop, x0 + 52, top - 35);
+  }
+
+  // Everything under the roof that stands still.
+  function paintInside(s, st) {
+    const L = s.layout;
+    const { x0, x1, top, ground } = BUILDING;
     // Guest floors, then the lobby: paint, wallpaper, the wavy band, a
-    // wainscot and mouldings.
+    // wainscot and mouldings (or the house's own walls).
     const paper = paperPattern(ctx, look.paper.id, C.wall);
-    for (let f = 1; f <= L.floors; f++) drawWall(x0, SHAFT.x0, L.floorTop[f], L.floorY[f], C.wall, st, f, paper, 40, 14);
     const lobbyPaper = paperPattern(ctx, look.paper.id, C.lobbyWall);
-    drawWall(x0, SHAFT.x0, L.floorTop[0], ground, C.lobbyWall, st, 0, lobbyPaper, 110, 18);
+    if (house) {
+      for (let f = 1; f <= L.floors; f++) houseWall(ctx, hotelKey, C, x0, SHAFT.x0, L.floorTop[f], L.floorY[f], C.wall, f, paper);
+      houseWall(ctx, hotelKey, C, x0, SHAFT.x0, L.floorTop[0], ground, C.lobbyWall, 0, lobbyPaper);
+    } else {
+      for (let f = 1; f <= L.floors; f++) drawWall(x0, SHAFT.x0, L.floorTop[f], L.floorY[f], C.wall, st, f, paper, 40, 14);
+      drawWall(x0, SHAFT.x0, L.floorTop[0], ground, C.lobbyWall, st, 0, lobbyPaper, 110, 18);
+    }
     // Lobby window (the desk and coffee bar take that wall in later hotels).
-    if (s.stations?.has('desk') || s.stations?.has('coffee')) {
+    const backWall = s.stations?.has('desk') || s.stations?.has('coffee');
+    if (house) houseLobby(ctx, hotelKey, C, L, { transom: backWall, lit: (s.upgrades?.lobby || 0) >= 1 || !s.upgrades });
+    else if (backWall) {
       ctx.fillStyle = '#c7d8d6';
       rr(196, L.floorTop[0] + 16, 54, 20, 6);
       ctx.fill();
-    } else {
+    }
+    if (!backWall) {
       const wy = L.floorTop[0] + 28;
       ctx.fillStyle = shade(C.lobbyWall, -0.2);
       rr(31, wy - 5, 114, 72, 13);
@@ -395,26 +437,36 @@ export function createRenderer(canvas) {
       rr(28, wy + 62, 120, 6, 3);
       ctx.fill();
     }
-    entrance(st, ground);
-    for (const lr of L.rooms) drawDoorway(s, lr, roomById(s, lr.id));
-    // A ceiling lamp between neighbouring rooms, in the hotel's own style.
+    if (house) houseEntrance(ctx, hotelKey, ground);
+    else entrance(st, ground);
+    // Between neighbouring rooms: a ceiling lamp in the hotel's own style
+    // (or what the house puts there: a window, a pilaster and its sconce).
+    // Painted before the doorways, whose frames can reach into the gap.
     for (let f = 1; f <= L.floors; f++) {
       const row = L.rooms.filter((lr) => lr.f === f);
       const glow = Math.min(34, (L.floorY[f] - L.floorTop[f]) * 0.3);
-      for (let i = 1; i < row.length; i++) ceilingLamp(st.lamp, row[i].cell.x0, L.floorTop[f] + 10, glow);
+      for (let i = 1; i < row.length; i++) {
+        const x = row[i].cell.x0;
+        if (house && houseLamp(ctx, hotelKey, x, L.floorTop[f], L.floorY[f], row[i].door.x0 - row[i - 1].door.x1)) continue;
+        ceilingLamp(st.lamp, x, L.floorTop[f] + (hotelKey === 'stillwater' ? 15 : 10), glow);
+      }
     }
+    for (const lr of L.rooms) drawDoorway(s, lr, roomById(s, lr.id));
     // Elevator shaft: panelled walls, cables on their brackets, and a brass
     // floor plate by each call light. The car is drawn later.
-    ctx.fillStyle = C.shaft;
-    ctx.fillRect(SHAFT.x0, top, SHAFT.x1 - SHAFT.x0, ground - top);
-    ctx.fillStyle = 'rgba(70,80,76,0.045)';
-    for (let y = top + 34; y < ground; y += 34) ctx.fillRect(SHAFT.x0, y, SHAFT.x1 - SHAFT.x0, 1);
-    ctx.fillStyle = 'rgba(70,80,76,0.12)';
-    ctx.fillRect(SHAFT.x0, top, 4, ground - top);
-    ctx.fillStyle = C.shaftDark;
+    if (house) houseShaft(ctx, hotelKey, C, L);
+    else {
+      ctx.fillStyle = C.shaft;
+      ctx.fillRect(SHAFT.x0, top, SHAFT.x1 - SHAFT.x0, ground - top);
+      ctx.fillStyle = 'rgba(70,80,76,0.045)';
+      for (let y = top + 34; y < ground; y += 34) ctx.fillRect(SHAFT.x0, y, SHAFT.x1 - SHAFT.x0, 1);
+      ctx.fillStyle = 'rgba(70,80,76,0.12)';
+      ctx.fillRect(SHAFT.x0, top, 4, ground - top);
+    }
+    ctx.fillStyle = house ? CABLE[hotelKey] : C.shaftDark;
     ctx.fillRect(SHAFT.cx - 9, top, 2, ground - top);
     ctx.fillRect(SHAFT.cx + 7, top, 2, ground - top);
-    ctx.fillStyle = shade(C.shaftDark, -0.15);
+    ctx.fillStyle = shade(house ? CABLE[hotelKey] : C.shaftDark, -0.15);
     for (let y = top + 40; y < ground; y += 102) {
       ctx.fillRect(SHAFT.cx - 11, y, 6, 3);
       ctx.fillRect(SHAFT.cx + 5, y, 6, 3);
@@ -457,11 +509,14 @@ export function createRenderer(canvas) {
     // The runner's woven edge.
     ctx.fillStyle = shade(C.carpet, 0.3);
     for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0 + 6, L.floorY[f] - 5, SHAFT.x0 - x0 - 12, 0.8);
-    drawFloorStrip(ctx, look.carpet, x0, x1, ground, H - BOTTOM_BAR, C.carpet);
+    if (house) houseSlabs(ctx, hotelKey, C, L);
+    if (house && look.carpet.id === 'hotel') houseFloor(ctx, hotelKey, C, ground, H - BOTTOM_BAR);
+    else drawFloorStrip(ctx, look.carpet, x0, x1, ground, H - BOTTOM_BAR, C.carpet);
     // A doormat inside the entrance.
     ctx.fillStyle = shade(C.carpet, -0.28);
     rr(x0 + 1, ground - 1, 34, 4, 2);
     ctx.fill();
+    if (house) return houseOutside(ctx, hotelKey, C, L);
     // Corner boards, and a downpipe from the gutter.
     ctx.fillStyle = shade(C.slab, 0.12);
     ctx.fillRect(x0 - 3, top, 3, ground - top);
@@ -684,22 +739,28 @@ export function createRenderer(canvas) {
     const L = s.layout;
     const { x0, x1, top, ground } = BUILDING;
     drawStill(s);
-    // A lazy curl of chimney smoke.
-    if (motion()) {
+    if (house) {
+      houseFront(ctx, hotelKey, tt);
+      if (look.season.id !== 'none') drawSeasonSky(ctx, look.season.id, W, H, tt, (skyOf[hotelKey] ||= openSky(hotelKey)));
+    }
+    // A lazy curl of chimney smoke (each house has its chimney elsewhere,
+    // and the Grand has none).
+    const smoke = house ? house.smoke : { x: x1 - 54, y: top - 52 };
+    if (motion() && smoke) {
       const t = performance.now() / 1000;
       for (let i = 0; i < 3; i++) {
         const u = (t * 0.35 + i / 3) % 1;
         ctx.globalAlpha = 0.5 * (1 - u);
         ctx.fillStyle = '#f4f2ec';
-        circle(x1 - 54 + Math.sin(u * 5 + i) * 4 + u * 10, top - 52 - u * 26, 4 + u * 5);
+        circle(smoke.x + Math.sin(u * 5 + i) * 4 + u * 10, smoke.y - u * 26, 4 + u * 5);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
     }
     // The Grand's pennant stirs on its pole.
-    if (s.plan?.hotel === 'grand') {
+    if (house?.flag) {
       const t = motion() ? performance.now() / 1000 : 0;
-      const fx = x0 + 53, fy = top - 56;
+      const fx = house.flag.x + 1, fy = house.flag.y - 4;
       ctx.fillStyle = C.carpet;
       ctx.beginPath();
       ctx.moveTo(fx, fy);
@@ -708,7 +769,8 @@ export function createRenderer(canvas) {
       ctx.closePath();
       ctx.fill();
     }
-    drawSeasonRoof(ctx, look.season.id, x0, x1, top, top - 34);
+    drawSeasonRoof(ctx, look.season.id, x0, x1, top, top - 34, house ? roofLine(hotelKey) : null);
+    if (house) liftDial(ctx, hotelKey, L, s.elevator.pos);
     const sign = HOTELS[s.plan?.hotel]?.name || 'Test Hotel';
     signWidth = drawSign(ctx, look.sign.id, sign, 195, top - 4, FONT, tt);
     drawLobbyDecor(s);
@@ -1520,6 +1582,7 @@ export function createRenderer(canvas) {
     const st = STYLE[s.plan?.hotel] || STYLE.starlite;
     // A soft shadow and a wooden frame in the door's own shape.
     const door = r.state === 'boarded' ? 'panel' : look.door.id;
+    if (house && houseDoorFrame(ctx, hotelKey, d, door !== 'arch')) return;
     ctx.fillStyle = 'rgba(60,40,28,0.12)';
     doorPath(ctx, { x0: d.x0 - 4, y0: d.y0 - 3, x1: d.x1 + 7, y1: d.y1 }, door);
     ctx.fill();
@@ -1569,32 +1632,40 @@ export function createRenderer(canvas) {
     const g = L.floorY[0], top = L.floorTop[0];
     const tier = s.upgrades?.lobby || 0;
     if (tier === 0) {
+      // A water stain (each house keeps it clear of its own wall pieces).
+      const sx = (house?.stain ?? 118) - 118;
       ctx.fillStyle = 'rgba(140,107,82,0.16)';
       ctx.beginPath();
-      ctx.ellipse(118, top + 12, 24, 9, 0.15, 0, Math.PI * 2);
+      ctx.ellipse(118 + sx, top + 12, 24, 9, 0.15, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.ellipse(132, top + 19, 10, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(132 + sx, top + 19, 10, 6, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    // A wall clock that keeps the shift's own time.
+    // A wall clock that keeps the shift's own time (in a case of the
+    // house's own from Hotel 3 on).
     if (!s.stations?.has('tools')) {
-      const cx = 172, cy = top + 22;
-      ctx.fillStyle = shade(C.lobbyWall, -0.3);
-      circle(cx, cy, 11);
-      ctx.fill();
-      ctx.fillStyle = '#fbf6ea';
-      circle(cx, cy, 8.5);
-      ctx.fill();
+      let cx = 172, cy = top + 22, long = 6, short = 4;
+      if (house) {
+        clockPendulum(ctx, hotelKey, cx, cy, tt);
+        ({ x: cx, y: cy, long, short } = houseClockFace(hotelKey, cx, cy));
+      } else {
+        ctx.fillStyle = shade(C.lobbyWall, -0.3);
+        circle(cx, cy, 11);
+        ctx.fill();
+        ctx.fillStyle = '#fbf6ea';
+        circle(cx, cy, 8.5);
+        ctx.fill();
+      }
       const t = (s.clock || 0) / 10;
       ctx.strokeStyle = C.ink;
       ctx.lineCap = 'round';
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = house ? 1.4 : 1.6;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.sin(-t) * 6, cy - Math.cos(-t) * 6);
+      ctx.lineTo(cx + Math.sin(-t) * long, cy - Math.cos(-t) * long);
       ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.sin(-t / 12 + 1) * 4, cy - Math.cos(-t / 12 + 1) * 4);
+      ctx.lineTo(cx + Math.sin(-t / 12 + 1) * short, cy - Math.cos(-t / 12 + 1) * short);
       ctx.stroke();
     }
     if (tier >= 1) {

@@ -21,9 +21,9 @@ const PINS = [
 const HOTEL_TINT = {
   starlite: { roof: '#c96f5a', wall: '#efdfc2' },
   marlow: { roof: '#7d5f8f', wall: '#ecd9d0' },
-  stillwater: { roof: '#7d5439', wall: '#ead7b8' },
-  larch: { roof: '#5f7d6b', wall: '#e4ddcc' },
-  grand: { roof: '#4f86a0', wall: '#f1e6d2' },
+  stillwater: { roof: '#86563a', wall: '#e8cfa2' },
+  larch: { roof: '#587868', wall: '#f2ecdf' },
+  grand: { roof: '#4f86a0', wall: '#f4ead8' },
 };
 // The shoreline, north-east to south-west, and the land it bounds.
 const COAST = 'M300 24 C272 40 262 72 238 90 C216 106 206 140 180 156 C152 172 122 154 98 168 C76 180 42 180 24 190';
@@ -53,16 +53,41 @@ export function hotelIcon(g, key, x, y, s = 1, locked = false) {
   const h = el('g', { transform: `translate(${x} ${y}) scale(${s})` }, g);
   el('ellipse', { cx: 0, cy: 1, rx: 13, ry: 3, fill: 'rgba(60,50,30,0.18)' }, h);
   if (key === 'grand') {
+    // A grand hotel: a mansard roof and a domed lift tower with a gold spike.
+    const gold = locked ? '#cfc8ba' : '#d2ad5a';
     el('rect', { x: -12, y: -18, width: 24, height: 18, rx: 1.5, fill: wall }, h);
-    el('path', { d: 'M-14 -18 L0 -27 L14 -18 Z', fill: roof }, h);
-    el('rect', { x: -1, y: -31, width: 2, height: 6, fill: roof }, h);
+    el('path', { d: 'M-13.5 -18 L-11 -24.5 L5 -24.5 L5 -18 Z', fill: roof }, h);
+    el('rect', { x: 5, y: -25, width: 8, height: 8, fill: wall }, h);
+    el('path', { d: 'M4.2 -25 Q8.9 -35 13.6 -25 Z', fill: roof }, h);
+    el('rect', { x: 8.5, y: -33.4, width: 0.9, height: 3.6, fill: gold }, h);
+    el('rect', { x: -13.5, y: -18.7, width: 27.2, height: 1.3, rx: 0.6, fill: gold }, h);
+    el('rect', { x: -5, y: -23, width: 2.4, height: 3, rx: 1.2, fill: lit }, h);
+    el('rect', { x: 7.8, y: -23.4, width: 2.4, height: 3.6, rx: 1.2, fill: lit }, h);
     for (const wy of [-15, -9]) for (const wx of [-9, -4, 2, 7]) el('rect', { x: wx, y: wy, width: 2.6, height: 3.2, rx: 0.6, fill: lit }, h);
+  } else if (key === 'stillwater') {
+    // A log lodge: a low roof, a log gable in the middle and a stone chimney.
+    el('rect', { x: 6.4, y: -24, width: 3.6, height: 8, rx: 0.6, fill: locked ? '#c4bdb0' : '#a39a8c' }, h);
+    el('rect', { x: -10, y: -14, width: 20, height: 14, rx: 1.5, fill: wall }, h);
+    el('path', { d: 'M-12 -14 L-8.5 -19 L8.5 -19 L12 -14 Z', fill: roof }, h);
+    el('path', { d: 'M-7.5 -17 L0 -25.5 L7.5 -17 Z', fill: roof }, h);
+    el('path', { d: 'M-4.6 -17 L0 -22.2 L4.6 -17 Z', fill: wall }, h);
+    el('circle', { cx: 0, cy: -18.6, r: 1.1, fill: lit }, h);
+    for (const wy of [-11, -6]) for (let wx = -7; wx < 7; wx += 5) el('rect', { x: wx, y: wy, width: 2.8, height: 3.2, rx: 0.6, fill: lit }, h);
+  } else if (key === 'larch') {
+    // An alpine chalet: a wide roof with snow on the ridge and a balcony.
+    el('rect', { x: -10, y: -14, width: 20, height: 14, rx: 1.5, fill: wall }, h);
+    el('path', { d: 'M-14.5 -12.5 L0 -25.5 L14.5 -12.5 Z', fill: roof }, h);
+    el('path', { d: 'M-8.6 -13 L0 -20.8 L8.6 -13 Z', fill: wall }, h);
+    el('path', { d: 'M-6.4 -19.8 L0 -25.5 L6.4 -19.8 Q4.6 -21.4 3 -20.2 Q1.4 -21.6 0 -20.2 Q-1.6 -21.6 -3 -20.2 Q-4.6 -21.4 -6.4 -19.8 Z', fill: locked ? '#e9e4da' : '#fbf9f4' }, h);
+    el('rect', { x: -1.3, y: -17.6, width: 2.6, height: 3, rx: 0.6, fill: lit }, h);
+    for (const wy of [-11.6, -5.6]) for (let wx = -7; wx < 7; wx += 5) el('rect', { x: wx, y: wy, width: 2.8, height: 3.2, rx: 0.6, fill: lit }, h);
+    el('rect', { x: -11, y: -7.6, width: 22, height: 1.3, rx: 0.6, fill: locked ? '#a8a195' : '#6b4f3a' }, h);
   } else if (key === 'marlow') {
     el('rect', { x: -8, y: -22, width: 16, height: 22, rx: 1.5, fill: wall }, h);
     el('rect', { x: -9, y: -25, width: 18, height: 4, rx: 1.5, fill: roof }, h);
     for (const wy of [-19, -13, -7]) for (const wx of [-5, 2]) el('rect', { x: wx, y: wy, width: 3, height: 3.4, rx: 0.6, fill: lit }, h);
   } else {
-    // Low and wide: motel, lodge, resort.
+    // Low and wide: the motel.
     const w = key === 'starlite' ? 22 : 20, hh = key === 'starlite' ? 11 : 14;
     el('rect', { x: -w / 2, y: -hh, width: w, height: hh, rx: 1.5, fill: wall }, h);
     if (key === 'larch') el('path', { d: `M${-w / 2 - 2} ${-hh} L0 ${-hh - 11} L${w / 2 + 2} ${-hh} Z`, fill: roof }, h);

@@ -9,6 +9,7 @@
 - Canadian spelling in player-facing text and docs (colour, traveller, centre).
 - Merge PRs with squash.
 - Bo Berry, the hotel dog (`js/bo.js`), sleeps on his bed in front of the corner under the linen closet in every lobby, drawn after Maggie and the guests so he is always in view. He is scenery only (no rules, no score). Keep new lobby furniture, stations and tap targets clear of his bed, and give a new hotel a bed in `BED_OF`.
+- Hotels 1 and 2 (Starlite, Marlow) are the intro hotels and share the plain building in `js/render.js`. Hotels 3 to 5 each have their own building in `js/hotel-art.js` (log lodge on a lake, snowy alpine chalet, grand hotel), drawn through the `house...` hooks in `render.js`, all inside the Crisp Gouache style. Their roof, walls, shaft, floors and backdrop sit in the cached still layer; only small things move per frame (gondola, gulls, loon, pendulum, lift dial). The hooks read door and floor positions from the layout, so keep it that way, and keep renovate shop looks applying on top.
 - After changing any game file, run `node tools/make-sw.cjs` so `sw.js` gets a new cache name and installed copies show "New version ready". The sim test fails if you forget.
 
 ## Longlight studio setup (added 5 December 2026)

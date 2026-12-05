@@ -822,13 +822,17 @@ export function drawStringLights(ctx, opt, x0, x1, y, t = 0, spacing = 46) {
 
 // Falling snow, petals or leaves, behind the building (they show in the sky
 // and down the sides), plus a branch in the corner for spring and autumn.
-export function drawSeasonSky(ctx, id, W, H, t = 0) {
+// `open(x, y)`, when given, says where a flake may show: a house with its
+// own backdrop (js/hotel-art.js) draws the season over its still picture and
+// keeps the flakes off the building this way.
+export function drawSeasonSky(ctx, id, W, H, t = 0, open = null) {
   if (!id || id === 'none') return;
   const n = id === 'winter' ? 46 : 22;
   for (let i = 0; i < n; i++) {
     const sp = id === 'winter' ? 18 + rand(i, 1) * 16 : 22 + rand(i, 1) * 14;
     const y = (rand(i, 2) * H + t * sp) % H;
     const x = (rand(i, 3) * W + Math.sin(t * 0.8 + i) * 10 + t * (id === 'winter' ? 3 : 8)) % W;
+    if (open && !open(x, y)) continue;
     if (id === 'winter') fillCircle(ctx, x, y, 1.3 + rand(i, 4) * 1.6, 'rgba(255,255,255,0.9)');
     else {
       const c = id === 'spring' ? (i % 2 ? '#f2b8c2' : '#f7d3d9') : ['#d6843e', '#c2563f', '#d6a441'][i % 3];
@@ -868,8 +872,11 @@ function branch(ctx, id) {
 
 // What the season leaves on the roof: a snow cap, blossom or fallen leaves
 // along the ridge and eaves. The roof runs (x0, top) up to the ridge.
-export function drawSeasonRoof(ctx, id, x0, x1, top, ridge) {
+// A house roof with its own shape (js/hotel-art.js) passes its top edge as
+// `line`, eave to eave, and the season settles along that instead.
+export function drawSeasonRoof(ctx, id, x0, x1, top, ridge, line = null) {
   if (!id || id === 'none') return;
+  if (line) return seasonOnLine(ctx, id, line, x0, x1, top);
   if (id === 'winter') {
     ctx.fillStyle = '#fbfaf6';
     ctx.beginPath();
@@ -905,6 +912,59 @@ export function drawSeasonRoof(ctx, id, x0, x1, top, ridge) {
     if (u < 0.15) { const v = u / 0.15; x = x0 - 8 + (44) * v; y = top - 2 - 34 * v; }
     else if (u > 0.85) { const v = (u - 0.85) / 0.15; x = x1 - 34 + 44 * v; y = ridge - 2 + 34 * v; }
     else { x = x0 + 34 + (x1 - x0 - 68) * ((u - 0.15) / 0.7); y = ridge - 2; }
+    if (id === 'spring') fillCircle(ctx, x, y, 2.2 + rand(i, 6) * 1.2, i % 3 ? '#f5c7cf' : '#fbe0e4');
+    else ellipse(ctx, x, y, 3.4, 2, i, ['#d6843e', '#c2563f', '#d6a441'][i % 3]);
+  }
+}
+
+function seasonOnLine(ctx, id, line, x0, x1, top) {
+  if (id === 'winter') {
+    // A soft cap of snow following the roof's edge, thicker on the flats.
+    ctx.strokeStyle = '#fbfaf6';
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    line.forEach(([x, y], i) => (i ? ctx.lineTo(x, y - 2.5) : ctx.moveTo(x, y - 2.5)));
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+    ctx.fillStyle = '#fbfaf6';
+    for (let i = 0; i < line.length - 1; i++) {
+      const [ax, ay] = line[i], [bx, by] = line[i + 1];
+      if (Math.abs(by - ay) > 4 || bx - ax < 30) continue;
+      for (let x = ax + 8; x < bx - 6; x += 14) {
+        ctx.beginPath();
+        ctx.ellipse(x, ay + 1, 7, 3.2 + rand(x, 7) * 2, 0, 0, Math.PI);
+        ctx.fill();
+      }
+    }
+    ctx.fillStyle = 'rgba(235,244,248,0.95)';
+    for (let x = x0 - 4; x < x1 + 6; x += 17) {
+      const len = 4 + rand(x, 5) * 6;
+      ctx.beginPath();
+      ctx.moveTo(x - 2, top);
+      ctx.lineTo(x + 2, top);
+      ctx.lineTo(x, top + len);
+      ctx.closePath();
+      ctx.fill();
+    }
+    return;
+  }
+  // Blossom or leaves scattered along the edge, evenly by length.
+  const lens = [];
+  let total = 0;
+  for (let i = 0; i < line.length - 1; i++) {
+    const l = Math.hypot(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]);
+    lens.push(l);
+    total += l;
+  }
+  const n = 30;
+  for (let i = 0; i < n; i++) {
+    let d = (total * (i + 0.5)) / n, k = 0;
+    while (k < lens.length - 1 && d > lens[k]) d -= lens[k++];
+    const u = d / lens[k];
+    const x = line[k][0] + (line[k + 1][0] - line[k][0]) * u;
+    const y = line[k][1] + (line[k + 1][1] - line[k][1]) * u - 2;
     if (id === 'spring') fillCircle(ctx, x, y, 2.2 + rand(i, 6) * 1.2, i % 3 ? '#f5c7cf' : '#fbe0e4');
     else ellipse(ctx, x, y, 3.4, 2, i, ['#d6843e', '#c2563f', '#d6a441'][i % 3]);
   }
