@@ -14,7 +14,8 @@ import { makeRng } from '../js/rng.js';
 import { estimateBest, botScore } from '../js/shift.js';
 import { modesUnlocked, recordDaily, recordEndless, buySuiteItem, backupCode, readBackup, settingsOf } from '../js/save.js';
 import { CAMPAIGN_SEEDS } from '../js/seeds.js';
-import { tidySave } from '../js/save.js';
+import { tidySave, recordStats, dailyStreak, STAT_KEYS } from '../js/save.js';
+import { GUEST_BOOK, guestFacts, firstHotel } from '../js/guestbook.js';
 import { VERSION as GAME_VERSION } from '../js/version.js';
 import { stampFields, STAMP_KEY } from '../js/passport.js';
 import { nextStep, hintFor, STEPS } from '../js/tutorial.js';
@@ -868,6 +869,65 @@ test('undo puts a binned item back on the cart', () => {
   assert.equal(s.stats.discarded, 0);
 });
 
+test('the shift counts checkouts by guest type and five-heart stays', () => {
+  const s = quiet('book');
+  const p = guest(s, { type: 'business', state: 'checkout', roomId: '101', f: 1, x: s.rooms[0].x });
+  const r = roomById(s, '101');
+  r.state = 'occupied';
+  r.partyId = p.id;
+  p.multAtRooming = 1;
+  queueJob(s, { kind: 'room', id: '101' });
+  runUntil(s, () => s.stats.served === 1, 20);
+  assert.equal(s.stats.served, 1);
+  assert.deepEqual(s.stats.guests.business, { served: 1, five: 1 });
+  assert.equal(s.stats.perfect, 1);
+});
+
+test('lifetime stats and the guest book add up across shifts', () => {
+  const shift = (score, guests) => ({ score, goal: 500, expert: 800, t: 120, stats: { served: 3, walkouts: 1, perfect: 1, fastServes: 2, bestChain: 3, guests } });
+  let save = freshSave();
+  save = recordStats(save, shift(900, { tourist: { served: 3, five: 1 } }), '2026-12-05');
+  save = recordStats(save, shift(-50, { tourist: { served: 1, five: 0 }, vip: { served: 2, five: 2 }, nobody: { served: 9, five: 9 } }), '2026-12-06');
+  assert.equal(save.stats.shifts, 2);
+  assert.equal(save.stats.served, 6);
+  assert.equal(save.stats.earned, 900, 'a negative shift earns nothing');
+  assert.equal(save.stats.goals, 1);
+  assert.equal(save.stats.experts, 1);
+  assert.equal(save.stats.seconds, 240);
+  assert.deepEqual(save.journal.tourist, { served: 4, five: 1, first: '2026-12-05' });
+  assert.deepEqual(save.journal.vip, { served: 2, five: 2, first: '2026-12-06' });
+  assert.ok(!('nobody' in save.journal));
+  const evil = tidySave({ ...save, stats: { shifts: -4, served: 'x', earned: 1e99 }, journal: { tourist: { served: 2, five: 'a', first: '<b>' }, __proto__: { x: 1 }, ghost: { served: 1 } } });
+  assert.equal(evil.stats.shifts, 0);
+  assert.equal(evil.stats.served, 0);
+  assert.ok(evil.stats.earned <= 1e9);
+  assert.deepEqual(evil.journal, { tourist: { served: 2, five: 0 } });
+  assert.deepEqual(Object.keys(evil.stats).sort(), [...STAT_KEYS].sort());
+});
+
+test('the Daily streak counts days in a row up to today or yesterday', () => {
+  const save = freshSave();
+  assert.equal(dailyStreak(save, '2026-12-05'), 0);
+  save.daily = { '2026-12-02': 1, '2026-12-03': 5, '2026-12-04': 9 };
+  assert.equal(dailyStreak(save, '2026-12-05'), 3, "today's still waiting");
+  save.daily['2026-12-05'] = 2;
+  assert.equal(dailyStreak(save, '2026-12-05'), 4);
+  assert.equal(dailyStreak(save, '2026-12-07'), 0, 'a missed day ends it');
+  save.daily = { '2026-12-31': 1, '2027-01-01': 1 };
+  assert.equal(dailyStreak(save, '2027-01-01'), 2, 'across the new year');
+});
+
+test('the guest book has a page for every guest type', () => {
+  assert.deepEqual(GUEST_BOOK.map((g) => g.type).sort(), [...GUEST_KEYS].sort());
+  for (const g of GUEST_BOOK) {
+    assert.ok(g.note.length > 20 && g.name);
+    assert.match(guestFacts(g.type), /^Tips ×\d\.\d · /);
+  }
+  assert.equal(firstHotel('vip'), 'The Grand Tamarack');
+  assert.equal(firstHotel('tourist'), 'Starlite Motel');
+  assert.equal(guestFacts('backpacker'), 'Tips ×0.6 · up to 1 request · no bags');
+});
+
 test('sw.js is up to date with the game files', () => {
   // Run node tools/make-sw.cjs after changing any game file.
   execFileSync(process.execPath, [new URL('../tools/make-sw.cjs', import.meta.url).pathname, '--check'], { stdio: 'pipe' });
@@ -875,7 +935,7 @@ test('sw.js is up to date with the game files', () => {
 
 test('a real save comes back from the save check unchanged', () => {
   let save = freshSave();
-  save.settings = { musicVol: 0.5, ambVol: 0, sfxVol: 0.9, motion: false, bigText: true, shapes: true, hints: true };
+  save.settings = { musicVol: 0.5, ambVol: 0, sfxVol: 0.9, motion: false, bigText: true, shapes: true, dailyBadge: true, hints: true };
   save = recordShift(save, 'starlite', 1, { score: 900, goal: 500, expert: 800 }).save;
   save = recordDaily(save, '2026-12-05', 420).save;
   save = recordEndless(save, 1300, 95).save;
@@ -884,6 +944,7 @@ test('a real save comes back from the save check unchanged', () => {
   save.seen = { 'story-intro': true, tutorial: ['room', 'bags'] };
   for (let n = 1; n <= 10; n++) save = recordShift(save, 'starlite', n, { score: 900, goal: 500, expert: 800 }).save;
   save.suite = ['bed'];
+  save = recordStats(save, { score: 900, goal: 500, expert: 800, t: 150.4, stats: { served: 6, walkouts: 1, perfect: 2, fastServes: 3, bestChain: 4, guests: { tourist: { served: 4, five: 2 }, business: { served: 2, five: 0 } } } }, '2026-12-05');
   save.lastBackup = Date.now() - 3 * 864e5;
   save.cloud = { code: 'K7QF2MXP9WCDHT4R', on: true, last: Date.now() - 60000 };
   assert.deepEqual(tidySave(JSON.parse(JSON.stringify(save))), JSON.parse(JSON.stringify(save)));

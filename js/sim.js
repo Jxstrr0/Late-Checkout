@@ -79,7 +79,7 @@ export function createShift(plan = {}) {
     queue: [], // jobs; queue[0] is the one being worked
     score: 0,
     breakdown: { service: 0, colour: 0, fast: 0, tips: 0, lost: 0, critic: 0 },
-    stats: { served: 0, walkouts: 0, arrivals: schedule.length, discarded: 0, bestChain: 0, fastServes: 0, critics: 0 },
+    stats: { served: 0, walkouts: 0, arrivals: schedule.length, discarded: 0, bestChain: 0, fastServes: 0, critics: 0, perfect: 0, guests: {} },
     chain: { kind: null, n: 0 },
     undo: null, // the last rooming or bin drop, which can be taken back for a few seconds
     criticSwing: 0, // summed critic verdicts, applied to the score at closing
@@ -865,6 +865,13 @@ function finishAction(s, a) {
     s.events.push({ kind: 'pop', pts: tip, tip: true, ...at });
     chainJob(s, 'checkout', at);
     s.stats.served++;
+    // For the guest book: who checked out, and who left at five hearts.
+    const g5 = (s.stats.guests[p.type] ||= { served: 0, five: 0 });
+    g5.served++;
+    if (hearts >= RULES.hearts) {
+      g5.five++;
+      s.stats.perfect++;
+    }
     r.state = 'dirty';
     r.partyId = null;
     leave(s, p);

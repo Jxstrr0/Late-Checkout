@@ -7,7 +7,8 @@ import { attachInput } from './input.js';
 import { botTick } from './bot.js';
 import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE } from './config.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
-import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, buySuiteItem, settingsOf, backupCode, readBackup } from './save.js';
+import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, buySuiteItem, settingsOf, backupCode, readBackup, recordStats, dailyStreak } from './save.js';
+import { GUEST_BOOK, firstHotel, guestFacts } from './guestbook.js';
 import { VERSION } from './version.js';
 import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad } from './cloud.js';
 import { drawCoast, drawSuite } from './scenes.js';
@@ -37,7 +38,7 @@ let preview = null; // the hotel drawn while renovating
 let shiftNo = 1;
 let mode = 'campaign'; // campaign | daily | endless | allGuests (a test hotel with every guest type)
 let plan = null;
-let state = 'title'; // title | map | suite | story | renovate | brief | countdown | playing | coach | paused | results | settings
+let state = 'title'; // title | map | suite | book | story | renovate | brief | countdown | playing | coach | paused | results | settings
 let acc = 0;
 let last = performance.now();
 
@@ -105,12 +106,13 @@ function setState(next) {
   state = next;
   document.documentElement.classList.toggle('inshift', ['countdown', 'playing', 'coach', 'paused'].includes(next));
   ui.renovate = next === 'renovate' ? renovateView() : null;
-  show({ title: 'title', map: 'map', suite: 'suiteScreen', story: 'story', coach: 'coach', brief: 'brief', countdown: 'countdown', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
+  show({ title: 'title', map: 'map', suite: 'suiteScreen', book: 'book', story: 'story', coach: 'coach', brief: 'brief', countdown: 'countdown', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
   if (next === 'paused') refreshPause();
   if (next === 'settings') refreshSettings();
   if (next === 'title') refreshTitle();
   if (next === 'map') refreshMap();
   if (next === 'suite') refreshSuite();
+  if (next === 'book') refreshBook();
   if (next === 'renovate') refreshRenoBar();
 }
 
@@ -244,7 +246,11 @@ function results() {
     title = r.newBest && prev != null ? 'New best!' : 'Shift over';
     note = r.newBest ? `Lasted ${clockText(s.t)}` : `Lasted ${clockText(s.t)} · best ${money(r.best)}`;
   }
-  if (mode !== 'allGuests') persist();
+  if (mode !== 'allGuests') {
+    save = recordStats(save, s, dailyPlan().day);
+    persist();
+    updateBadge();
+  }
   $('resTitle').textContent = title;
   $('resScore').textContent = money(s.score);
   $('resKey').hidden = !newKey;
@@ -395,7 +401,26 @@ function refreshTitle() {
   $('tagline').hidden = howOpen;
   $('btnHow').hidden = false;
   $('btnHow').textContent = howOpen ? 'Hide how to play' : 'How to play';
+  $('titleDaily').hidden = !dailyWaiting();
 }
+
+// ------------------------------------------------------------ Daily Shift reminder
+
+// A gentle nudge: once the Daily Shift is open, the title card and the map
+// say when today's is still waiting. With the badge setting on (and the
+// phone's permission), the app icon also shows a badge while it waits; the
+// badge is set whenever the game is open or put away, so it can only be as
+// fresh as the last visit.
+const dailyWaiting = () => !demo && (allModes || modesUnlocked(save)) && save.daily[dailyPlan().day] == null;
+const badgeSupported = () => 'setAppBadge' in navigator && (!ios() || standalone());
+function updateBadge() {
+  if (!badgeSupported()) return;
+  try {
+    const p = settings().dailyBadge && dailyWaiting() ? navigator.setAppBadge(1) : navigator.clearAppBadge();
+    p?.catch?.(() => {});
+  } catch {}
+}
+$('titleDaily').onclick = () => begin(1, 'daily');
 $('btnPassport').onclick = () => openStamp(save);
 let howOpen = false;
 const keysText = (n) => `${n} gold key${n === 1 ? '' : 's'}`;
@@ -511,6 +536,12 @@ function refreshMap() {
   const today = save.daily[dailyPlan().day];
   const bests = [today != null && `Today's best ${money(today)}`, save.endless.best != null && `Endless best ${money(save.endless.best)}`].filter(Boolean);
   $('mapModes').textContent = open ? bests.join(' · ') : 'Clear the Starlite Motel to open the Daily Shift and endless mode.';
+  // Today's Daily Shift, still waiting: its button leads, with a streak to keep.
+  const waiting = dailyWaiting();
+  $('mapDaily').className = waiting ? 'waiting' : 'alt';
+  const streak = dailyStreak(save, dailyPlan().day);
+  if (open && waiting) $('mapModes').textContent = streak > 1 ? `Today’s Daily Shift is waiting · ${streak}-day streak` : 'Today’s Daily Shift is waiting';
+  else if (open && streak > 1) $('mapModes').textContent += ` · ${streak}-day streak`;
 }
 
 // ------------------------------------------------------------ owner's suite
@@ -539,6 +570,62 @@ function refreshSuite() {
   }
 }
 let suiteFrom = 'map';
+
+// ------------------------------------------------------------ guest book
+
+// Lifetime stats, then a page for every guest type: drawn, named and
+// described once a party of that type has checked out, a shadow until then.
+let bookOpen = null; // the guest whose page is open
+function refreshBook() {
+  const st = save.stats || {};
+  const n = (v) => (v || 0).toLocaleString('en-CA');
+  const hours = Math.floor((st.seconds || 0) / 3600), mins = Math.floor(((st.seconds || 0) % 3600) / 60);
+  const tiles = [
+    [n(st.shifts), 'Shifts worked'],
+    [n(st.served), 'Checkouts'],
+    [n(st.perfect), 'Five-heart stays'],
+    [n(st.fast), 'Fast deliveries'],
+    [st.bestChain > 1 ? `x${st.bestChain}` : '–', 'Best chain'],
+    [n(st.walkouts), 'Walkouts'],
+    [money(st.earned || 0), 'Cash earned'],
+    [hours ? `${hours}h ${mins}m` : `${mins}m`, 'On shift'],
+    [n(dailyStreak(save, dailyPlan().day)), 'Daily streak'],
+  ];
+  $('bookStats').innerHTML = tiles.map(([v, label]) => `<div><b>${v}</b><span>${label}</span></div>`).join('');
+  const j = save.journal || {};
+  const met = GUEST_BOOK.filter((g) => j[g.type]?.served).length;
+  $('bookCount').textContent = `${met} of ${GUEST_BOOK.length} guests met`;
+  const grid = $('bookGuests');
+  grid.innerHTML = '';
+  for (const g of GUEST_BOOK) {
+    const e = j[g.type];
+    const b = document.createElement('button');
+    b.className = 'guest' + (bookOpen === g.type ? ' open' : '');
+    b.setAttribute('aria-label', e ? g.name : 'A guest not met yet');
+    const c = document.createElement('canvas');
+    c.width = 120;
+    c.height = 110;
+    renderer.portrait(c, g.type, g.colour, !e);
+    b.appendChild(c);
+    const label = document.createElement('span');
+    label.innerHTML = e ? `<b>${g.name}</b><small>${n(e.served)} checked out</small>` : '<b>?</b><small>Not met yet</small>';
+    b.appendChild(label);
+    b.onclick = () => {
+      bookOpen = bookOpen === g.type ? null : g.type;
+      refreshBook();
+      if (bookOpen) $('bookPage').scrollIntoView({ block: 'nearest', behavior: settings().motion ? 'smooth' : 'auto' });
+    };
+    grid.appendChild(b);
+  }
+  const g = GUEST_BOOK.find((x) => x.type === bookOpen);
+  const e = g && j[g.type];
+  $('bookPage').hidden = !g;
+  if (g) {
+    $('bookPage').innerHTML = e
+      ? `<h3>${g.name}</h3><p>${g.note}</p><p class="small">${guestFacts(g.type)}</p><p class="small">${n(e.served)} checked out · ${n(e.five)} at five hearts${e.first ? ` · first stayed ${dayText(e.first)}` : ''}</p>`
+      : `<h3>Not met yet</h3><p class="small">This guest first turns up at ${firstHotel(g.type)}.</p>`;
+  }
+}
 
 // ------------------------------------------------------------ pause and settings
 
@@ -598,6 +685,21 @@ for (const input of document.querySelectorAll('[data-set]')) {
     persist();
   };
 }
+// The app icon badge needs the phone's notification permission on iPhone.
+// The game never sends a notification; it only sets the badge.
+$('dailyBadge').onchange = async () => {
+  const box = $('dailyBadge');
+  let on = box.checked;
+  if (on && 'Notification' in window && Notification.permission !== 'granted') {
+    try { on = (await Notification.requestPermission()) === 'granted'; } catch { on = false; }
+  }
+  box.checked = on;
+  settings().dailyBadge = on;
+  $('dailyBadgeNote').textContent = on || !box.dataset.tried ? '' : 'The phone said no. You can allow it in Settings › Notifications › Late Checkout.';
+  box.dataset.tried = '1';
+  persist();
+  updateBadge();
+};
 applyComfort();
 
 function refreshSettings() {
@@ -606,6 +708,8 @@ function refreshSettings() {
     paintSlider(input);
   }
   for (const input of document.querySelectorAll('[data-set]')) input.checked = !!settings()[input.dataset.set];
+  $('badgeGroup').hidden = !badgeSupported() || settingsFrom === 'paused';
+  $('dailyBadge').checked = !!settings().dailyBadge;
   const opened = Object.keys(save.hotels).length;
   const keys = Object.values(save.hotels).reduce((n, h) => n + Object.keys(h.expert || {}).length, 0);
   const where = standalone()
@@ -924,6 +1028,8 @@ $('btnAll').onclick = () => begin(1, 'allGuests');
 $('mapDaily').onclick = () => begin(1, 'daily');
 $('mapEndless').onclick = () => begin(1, 'endless');
 $('mapSuite').onclick = () => { suiteFrom = 'map'; setState('suite'); };
+$('mapBook').onclick = () => setState('book');
+$('bookBack').onclick = () => setState('map');
 $('mapTitle').onclick = () => setState('title');
 $('suiteBack').onclick = () => setState(suiteFrom);
 $('btnHow').onclick = () => { howOpen = !howOpen; refreshTitle(); };
@@ -959,7 +1065,10 @@ $('shopClose').onclick = () => { $('shop').hidden = true; refreshRenoBar(); };
 const autoPause = () => {
   if (state === 'playing' || state === 'countdown') setState('paused');
 };
-document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) autoPause();
+  updateBadge();
+});
 window.addEventListener('blur', autoPause);
 window.addEventListener('pagehide', autoPause);
 audio.onInterrupt = autoPause;
@@ -981,4 +1090,5 @@ setState('title');
 if (demo) begin(1, location.hash === '#demo-all' ? 'allGuests' : 'campaign');
 requestAnimationFrame(frame);
 startPwa();
+updateBadge();
 if (document.fonts) document.fonts.load('700 20px Fraunces').catch(() => {});
