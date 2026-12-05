@@ -56,7 +56,7 @@ export function createRenderer(canvas) {
 
   function takeEvents(s, events) {
     for (const e of events) {
-      if (e.kind === 'pop') pops.push({ ...e, y: s.layout.floorY[e.f] - (e.f === 0 ? 96 : 118), age: 0 });
+      if (e.kind === 'pop') pops.push({ ...e, y: s.layout.floorY[e.f] - (e.f === 0 ? 96 : 118) - (e.lift || 0) * 22, age: 0 });
       if (e.kind === 'queueFull') flash = 0.4;
     }
   }
@@ -570,9 +570,11 @@ export function createRenderer(canvas) {
       }
       ctx.save();
       ctx.globalAlpha = Math.min(1, 2 * (1.2 - p.age));
-      const size = p.tip ? 22 : 16;
-      const label = p.pts > 0 ? `+${p.pts}` : `${p.pts}`;
-      text(label, p.x, p.y - p.age * 30, size, p.pts < 0 ? C.heart : C.money, 'center', '800', C.cream);
+      const size = p.tip ? 22 : p.chain ? 18 : 16;
+      let label = p.pts > 0 ? `+${p.pts}` : `${p.pts}`;
+      if (p.chain) label = `x${p.chain} ${label}`;
+      const colour = p.pts < 0 ? C.heart : p.chain ? C.ink : p.fast ? '#4f86a0' : C.money;
+      text(label, p.x, p.y - p.age * 30, size, colour, 'center', '800', C.cream);
       ctx.restore();
     }
   }

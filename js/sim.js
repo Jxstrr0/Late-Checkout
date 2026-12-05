@@ -2,7 +2,7 @@
 // browser alike. The renderer reads the state; input calls the actions.
 
 import { makeRng } from './rng.js';
-import { COLOUR_KEYS, GUESTS, LINEN, RULES, POINTS, SHIFT } from './config.js';
+import { COLOUR_KEYS, GUESTS, LINEN, RULES, POINTS, SHIFT, CHAIN_JOBS } from './config.js';
 import { buildLayout } from './layout.js';
 
 let nextId = 1;
@@ -49,8 +49,9 @@ export function createShift({ seed = 'starlite-1', roomsPerFloor = [2, 2] } = {}
     },
     queue: [], // jobs; queue[0] is the one being worked
     score: 0,
-    breakdown: { service: 0, colour: 0, tips: 0, lost: 0 },
-    stats: { served: 0, walkouts: 0, arrivals: schedule.length, discarded: 0 },
+    breakdown: { service: 0, colour: 0, fast: 0, tips: 0, lost: 0 },
+    stats: { served: 0, walkouts: 0, arrivals: schedule.length, discarded: 0, bestChain: 0, fastServes: 0 },
+    chain: { kind: null, n: 0 },
     ...goalsFromBest(roughBest(schedule.length)),
     events: [], // one-frame notices for the renderer (score pops, sounds)
   };
@@ -97,10 +98,27 @@ export const heartsShown = (p) => Math.max(0, Math.ceil(p.hearts - 1e-9));
 export const roomById = (s, id) => s.rooms.find((r) => r.id === id);
 export const partyById = (s, id) => s.parties.find((p) => p.id === id);
 
-function addScore(s, pts, bucket, at) {
+function addScore(s, pts, bucket, at, extra) {
   s.score += pts;
   s.breakdown[bucket] += pts;
-  if (at) s.events.push({ kind: 'pop', pts, ...at });
+  if (at) s.events.push({ kind: 'pop', pts, ...at, ...extra });
+}
+
+// A finished owner job extends the chain if it repeats the last one.
+// Returns the chain bonus (0 for the first link).
+function chainJob(s, kind, at) {
+  if (!CHAIN_JOBS.includes(kind)) return 0;
+  const c = s.chain;
+  if (c.kind === kind) c.n++;
+  else {
+    c.kind = kind;
+    c.n = 1;
+  }
+  s.stats.bestChain = Math.max(s.stats.bestChain, c.n);
+  if (c.n < 2) return 0;
+  const bonus = POINTS.chainStep * (c.n - 1);
+  addScore(s, bonus, 'service', { ...at, lift: 1 }, { chain: c.n });
+  return bonus;
 }
 
 export function targetPos(s, target) {
@@ -513,6 +531,7 @@ function finishAction(s, a) {
     o.carry.splice(i, 1);
     p.bagsLeft--;
     addScore(s, POINTS.luggage, 'service', at);
+    chainJob(s, 'luggage', at);
     if (p.bagsLeft === 0 && p.state === 'awaitBags') {
       p.state = 'resting';
       p.timer = 0;
@@ -522,7 +541,13 @@ function finishAction(s, a) {
     if (i < 0) return;
     o.carry.splice(i, 1);
     addScore(s, POINTS.request, 'service', at);
-    s.events.push({ kind: 'served', roomId: r.id, item: p.want, secs: s.t - p.wantSince });
+    const secs = s.t - p.wantSince;
+    if (secs <= POINTS.fastWindow) {
+      addScore(s, POINTS.fast, 'fast', { ...at, lift: 2 }, { fast: true });
+      s.stats.fastServes++;
+    }
+    chainJob(s, 'request', at);
+    s.events.push({ kind: 'served', roomId: r.id, item: p.want, secs });
     p.want = null;
     p.state = 'resting';
     p.timer = 0;
@@ -535,6 +560,7 @@ function finishAction(s, a) {
     s.breakdown.tips += Math.round(base);
     s.breakdown.colour += tip - Math.round(base);
     s.events.push({ kind: 'pop', pts: tip, tip: true, ...at });
+    chainJob(s, 'checkout', at);
     s.stats.served++;
     r.state = 'dirty';
     r.partyId = null;
@@ -542,6 +568,7 @@ function finishAction(s, a) {
   } else if (a.kind === 'clean') {
     r.state = 'free';
     addScore(s, POINTS.clean, 'service', at);
+    chainJob(s, 'clean', at);
   }
 }
 

@@ -44,6 +44,14 @@ td { padding:5px 2px; text-align:left; }
 td:last-child { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; font-weight:700; }
 tr.line td { border-top:1px solid #e6d8c4; }
 .small { font-size:13px; opacity:0.7; margin:4px 0 6px; }
+.meter { position:relative; height:22px; border-radius:11px; background:#e9dcc6; margin:0 0 30px; display:flex; overflow:visible; }
+.meter .seg { height:100%; min-width:0; }
+.meter .seg:first-child { border-radius:11px 0 0 11px; }
+.meter .mark { position:absolute; top:-5px; bottom:-5px; width:3px; border-radius:2px; }
+.meter .mark span { position:absolute; top:30px; left:50%; transform:translateX(-50%); font-size:12px; white-space:nowrap; font-weight:700; }
+.lines { margin:10px 0 14px; }
+.tag.key { background:#d6a441; color:#4e3d31; font-weight:700; }
+.dot.sq { border-radius:5px; width:12px; height:12px; margin-top:5px; }
 .tag { display:inline-block; font-size:13px; background:#e9dcc6; border-radius:99px; padding:3px 10px; margin-bottom:12px; }
 </style>
 </head>
@@ -52,7 +60,7 @@ tr.line td { border-top:1px solid #e6d8c4; }
 
 <section class="screen" id="title" hidden>
   <div class="card">
-    <span class="tag">Stage 2 grey-box build</span>
+    <span class="tag">Stage 3 grey-box build</span>
     <h1>Late Checkout</h1>
     <p class="sub">Starlite Motel · Tourists only</p>
     <ul class="how">
@@ -61,8 +69,22 @@ tr.line td { border-top:1px solid #e6d8c4; }
       <li><span class="dot" style="background:#8fbcc4"></span><span>Guests ask for a <b>towel or pillow</b>. Tap the linen closet, then their room. Tap the bin (or an item on your cart) to drop a wrong pickup.</span></li>
       <li><span class="dot" style="background:#cf8466"></span><span>When a room shows <b>$</b>, tap it to check them out. Then tap the dusty room to clean it. The elevator is slow, so group jobs by floor.</span></li>
       <li><span class="dot" style="background:#d6a441"></span><span>Every tap joins a queue of up to six jobs. Tap a numbered badge to cancel it.</span></li>
+      <li><span class="dot" style="background:#4e3d31"></span><span>Repeat the same job back to back for a <b>chain</b> bonus, and deliver requests within 5 seconds for <b>fast service</b>.</span></li>
     </ul>
     <button id="btnStart">Start shift</button>
+  </div>
+</section>
+
+<section class="screen" id="brief" hidden>
+  <div class="card">
+    <p class="sub" id="briefHotel">Starlite Motel</p>
+    <h2 id="briefTitle">Shift 1</h2>
+    <table class="lines"><tbody>
+      <tr><td>Goal</td><td id="briefGoal">$0</td></tr>
+      <tr><td>Expert <span class="small">(earns a gold key)</span></td><td id="briefExpert">$0</td></tr>
+    </tbody></table>
+    <button id="btnGo">Open the doors</button>
+    <button id="btnBriefBack" class="alt">Title</button>
   </div>
 </section>
 
@@ -78,11 +100,13 @@ tr.line td { border-top:1px solid #e6d8c4; }
 
 <section class="screen" id="results" hidden>
   <div class="card">
+    <span class="tag key" id="resKey" hidden>Gold key earned</span>
     <h2 id="resTitle">Goal met</h2>
     <div class="score" id="resScore">$0</div>
+    <div class="meter" id="resMeter" aria-hidden="true"></div>
     <table><tbody id="resRows"></tbody></table>
     <p class="small" id="resGuests"></p>
-    <button id="btnNext">Next shift</button>
+    <button id="btnNext">Continue</button>
     <button id="btnRetry" class="alt">Retry</button>
     <button id="btnMenu" class="alt">Title</button>
   </div>
