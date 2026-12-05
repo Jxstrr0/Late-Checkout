@@ -33,6 +33,9 @@ export function attachInput(canvas, renderer, game) {
     const o = s.owner;
     if (Math.abs(p.x - o.x) < 30 && p.y > L.floorY[o.f] - 110 && p.y < L.floorY[o.f] + 6) return game.shop({ kind: 'gear' });
     if (p.x >= 314 && p.y >= L.floorTop[L.floors] && p.y <= L.floorY[0]) return game.shop({ kind: 'elevator' });
+    const st = stationAt(s, p);
+    if (st?.kind === 'kitchen') return game.shop({ kind: 'kitchen' });
+    if (st?.kind === 'rack' && game.porterForSale?.()) return game.shop({ kind: 'porter' });
     if (p.y >= L.floorTop[0] && p.y <= L.floorY[0]) return game.shop({ kind: 'lobby' });
   }
 
@@ -44,6 +47,11 @@ export function attachInput(canvas, renderer, game) {
     if (pad(S.pillow.rect, 0, 0)) return { kind: 'linen', item: 'pillow' };
     if (pad(S.bin.rect, 8, 14)) return { kind: 'bin' };
     if (pad(S.rack.rect, 4, 30)) return { kind: 'rack' };
+    const st = s.stations || new Set();
+    if (st.has('desk') && pad(S.desk.rect, 0, 4)) return { kind: 'desk' };
+    if (st.has('coffee') && pad(S.coffee.rect, 0, 4)) return { kind: 'coffee' };
+    if (st.has('maintenance') && pad(S.tools.rect, 0, 4)) return { kind: 'tools' };
+    if (st.has('kitchen') && pad(S.kitchen.rect, 0, 4)) return { kind: 'kitchen' };
     return null;
   }
 
@@ -129,7 +137,12 @@ export function attachInput(canvas, renderer, game) {
       const room = roomAt(s, { x: ui.drag.x, y: ui.drag.y - 14 }) || roomAt(s, ui.drag);
       if (room) assignParty(s, press.partyId, room.id);
     } else if (e.type === 'pointerup') {
-      ui.selected = ui.selected === press.partyId ? null : press.partyId;
+      // With a coffee on the cart (or on its way), a tap on a waiting party
+      // pours it for them; otherwise a tap selects the party for rooming.
+      const cup = s.owner.carry.some((i) => i.kind === 'coffee') || s.queue.some((j) => j.target.kind === 'coffee');
+      const pouring = s.queue.some((j) => j.target.kind === 'party' && j.target.id === press.partyId);
+      if (cup && !pouring) queueJob(s, { kind: 'party', id: press.partyId });
+      else ui.selected = ui.selected === press.partyId ? null : press.partyId;
     }
     ui.drag = null;
     press = null;

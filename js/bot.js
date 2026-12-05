@@ -1,8 +1,8 @@
 // A greedy player used by the tests and to estimate each shift's best score.
 // Each tick it keeps two jobs queued, picking the most urgent one (fewest
 // hearts left) and preferring jobs on the floor it will already be on.
-import { assignParty, queueJob, itemNeeded, targetPos, canRoom, guestOf, isNoisy, partyById } from './sim.js';
-import { RULES } from './config.js';
+import { assignParty, queueJob, itemNeeded, targetPos, canRoom, guestOf, isNoisy, partyById, deskCallers } from './sim.js';
+import { RULES, DESK_CALLS } from './config.js';
 
 // Habits: how much a floor of travel is worth in hearts of urgency, and how
 // many jobs to keep queued. Goal estimates try a few and keep the best.
@@ -42,6 +42,8 @@ function bestJob(s, floorCost) {
   const q = s.queue;
   const lastFloor = q.length ? targetPos(s, q[q.length - 1].target).f : o.f;
   const queuedRoom = (id) => q.some((j) => j.target.kind === 'room' && j.target.id === id);
+  const queued = (kind) => q.filter((j) => j.target.kind === kind).length;
+  const has = (kind) => o.carry.some((i) => i.kind === kind);
   const partyIn = (r) => s.parties.find((p) => p.id === r.partyId);
   const fetches = q.filter((j) => j.target.kind === 'rack' || j.target.kind === 'linen').length;
   const binQueued = q.some((j) => j.target.kind === 'bin');
@@ -59,12 +61,48 @@ function bestJob(s, floorCost) {
     if (p) {
       const bag = p.bagsLeft > 0 && o.carry.some((i) => i.kind === 'bag' && i.partyId === p.id);
       const linen = p.state === 'request' && o.carry.some((i) => i.kind === p.want);
-      if (bag || linen) add({ kind: 'room', id: r.id }, p.hearts - 1);
+      const fix = r.broken && has('toolbox');
+      if (bag || linen || fix) add({ kind: 'room', id: r.id }, p.hearts - 1);
       else if (p.state === 'checkout') add({ kind: 'room', id: r.id }, p.hearts - 0.5);
+    } else if (r.broken && has('toolbox')) {
+      add({ kind: 'room', id: r.id }, 4);
     } else if (r.state === 'dirty') {
       const waiting = s.parties.some((p) => p.state === 'lobby');
       const freeRooms = s.rooms.some((x) => x.state === 'free');
       add({ kind: 'room', id: r.id }, waiting && !freeRooms ? 2.5 : 5.5);
+    }
+  }
+
+  // Front desk: answer calls (no cart slot needed).
+  const callers = deskCallers(s);
+  if (callers.length > queued('desk')) add({ kind: 'desk' }, callers[queued('desk')].hearts - 1);
+
+  // Kitchen: order when meals are wanted beyond what is cooking or ready, and
+  // collect from the pass when someone is waiting.
+  if (s.stations.has('kitchen') && !queued('kitchen')) {
+    const k = s.kitchen;
+    const askers = s.parties.filter((p) => p.state === 'request' && p.want === 'meal');
+    const soon = s.parties.filter((p) => p.state === 'resting' && p.requestsLeft[0] === 'meal').length;
+    const supply = o.carry.filter((i) => i.kind === 'meal').length + k.pass + (k.cooking ? 1 : 0);
+    const urgent = askers.length ? Math.min(...askers.map((p) => p.hearts)) : 5;
+    if (!k.cooking && k.pass < RULES.passMax && askers.length + soon > supply) add({ kind: 'kitchen' }, urgent - 1.5);
+    else if (free > 0 && (k.pass > 0 || k.cooking) && askers.length > o.carry.filter((i) => i.kind === 'meal').length) add({ kind: 'kitchen' }, urgent - 0.5);
+  }
+
+  // Coffee bar: a cup for the least patient party in the lobby.
+  if (s.stations.has('coffee')) {
+    const low = s.parties.filter((p) => (p.state === 'lobby' || p.state === 'arriving') && p.hearts < 3).sort((a, b) => a.hearts - b.hearts)[0];
+    const pouring = q.some((j) => j.target.kind === 'party');
+    if (low && has('coffee') && !pouring) add({ kind: 'party', id: low.id }, low.hearts - 0.5);
+    else if (low && free > 0 && !has('coffee') && !queued('coffee')) add({ kind: 'coffee' }, low.hearts);
+  }
+
+  // Maintenance: fetch the toolbox for a broken room.
+  if (s.stations.has('maintenance') && !has('toolbox') && !queued('tools') && free > 0) {
+    const broken = s.rooms.filter((r) => r.broken);
+    if (broken.length) {
+      const hearts = broken.map((r) => partyIn(r)?.hearts ?? 5);
+      add({ kind: 'tools' }, Math.min(...hearts) - 0.5);
     }
   }
 
