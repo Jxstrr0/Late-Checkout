@@ -9,3 +9,17 @@
 - Canadian spelling in player-facing text and docs (colour, traveller, centre).
 - Merge PRs with squash.
 - After changing any game file, run `node tools/make-sw.cjs` so `sw.js` gets a new cache name and installed copies show "New version ready". The sim test fails if you forget.
+
+## Longlight studio setup (added 5 December 2026)
+
+- **Hidden on longlight.games for now.** The page carries `<meta name="robots" content="noindex">`; take it off when Kelbo lists the game.
+- **Privacy:** the repo is public. Use the name Kelbo only, never a real name, initials or email, in files, commits or PR text. Commits are authored as `Jxstrr0 <322161611+Jxstrr0@users.noreply.github.com>`. No keys or tokens.
+- **Branches:** work on a branch, open a PR into `main`, squash-merge once the **Tests** check is green. Never push straight to `main`.
+- **Version:** `VERSION` in `js/version.js`, four numbers (Major.Minor.Patch.Build). Bump it in any PR players will notice. A changed version on `main` publishes a GitHub Release (`.github/workflows/publish-release.yml`), which the studio site reads.
+- **Storage:** every localStorage key starts `late-checkout-` (`late-checkout-save-v1`, and `late-checkout-passport`, the Longlight Passport stamp). Wrap every access in try/catch; never `localStorage.clear()` or touch another prefix.
+- **Save safety:** a save can come from anyone, so `loadSave` passes it through `tidySave` (`js/save.js`), which rebuilds it field by field. A new field in the save needs a line there and in its test.
+- **Page policy:** `index.html` has a Content-Security-Policy meta tag. It allows the game's own files, Google Fonts and Cloudflare's cookieless visit counter (the last script in the page). A new outside address must be added there in the same PR.
+- **Longlight Passport:** `js/passport.js` builds the stamp from the save on every save; the "Add to Longlight Passport" button is in the studio block at the foot of Settings. `js/passport-stamp.js` and `passport-stamp.html` are the studio kit: change nothing in them but the page's key.
+- **Workflows:** every action pinned to a full commit hash, `permissions: contents: read`, `persist-credentials: false`. Dependabot proposes action updates monthly (`.github/dependabot.yml`).
+- **Studio catalogue:** `LONGLIGHT-STUDIO.md` covers every Longlight game. Don't edit the copy here; the master is `.github/LONGLIGHT-STUDIO.md` in `Jxstrr0/Kelbo.Website`.
+- **Studio pieces** (the credit line, the Passport button, any link back to https://longlight.games/) follow the Longlight brand: "Longlight Interactive" in full, "© year Kelbo / Longlight Interactive". The game keeps its own look everywhere else.
