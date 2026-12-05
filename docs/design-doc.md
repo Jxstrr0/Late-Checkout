@@ -187,12 +187,12 @@ Each hotel includes one or two special shifts, placed after shift 3. Endless mod
 
 | | Off-season | High season | Peak week |
 | --- | --- | --- | --- |
-| Starting arrival intensity | 1.6 | 2.5 | 4 |
-| Faster every 60 s wave by | 0.3 | 0.5 | 0.8 |
-| Top intensity | 4 | 5.5 | 8 |
+| Starting arrival intensity | 1.4 | 2.1 | 3.2 |
+| Faster every 60 s wave by | 0.25 | 0.4 | 0.65 |
+| Top intensity | 3.6 | 5 | 7 |
 | Walkouts that end the run | 5 | 3 | 2 |
 
-The handoff's first numbers (0.8 to 1.25 at the start, High season matching the original endless mode) let a decent player last 6 to 26 minutes. Kelbo chose to tighten them (5 December 2026), so a decent player in a renovated hotel now lasts about 6 minutes in Off-season, 3 in High season and 2 in Peak week. A save's old endless best moves to the Starlite's High season board. Map, then Endless, opens a picker: the five hotels (a locked one says "Clear shift 10"), then the three levels, each with its best score and longest time. The map's "Endless best" line and the Longlight Passport stamp show the best across all boards.
+The handoff's first numbers (0.8 to 1.25 at the start, High season matching the original endless mode) let a decent player last 6 to 26 minutes. Kelbo chose to tighten them, then to loosen them a touch (both 5 December 2026), so a decent player in a renovated hotel now lasts about 7 minutes in Off-season, 3½ in High season and 2½ in Peak week. A save's old endless best moves to the Starlite's High season board. Map, then Endless, opens a picker: the five hotels (a locked one says "Clear shift 10"), then the three levels, each with its best score and longest time. The map's "Endless best" line and the Longlight Passport stamp show the best across all boards.
 
 Story is light: a few comic panels open the game and each hotel, following Maggie from the Starlite Motel to The Grand Tamarack. Maggie's look is sketch M1 on the art style canvas: auburn hair in a top bun, big round glasses, a mustard cardigan over a cream tee, rolled jeans and white sneakers, with a big head on a slim body.
 
