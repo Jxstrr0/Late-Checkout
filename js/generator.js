@@ -6,7 +6,7 @@
 // running shift, and buildSchedule() lays its arrivals.
 import { makeRng } from './rng.js';
 import { CAMPAIGN_SEEDS } from './seeds.js';
-import { COLOUR_KEYS, GUESTS, SHIFT, CURVES, CURVE_KEYS, SPECIALS, HOTELS, HOTEL_KEYS, HOTEL_GUESTS, ENDLESS, DAILY, HOLIDAY, REQUESTS, RULES, BREAKDOWNS, HONOURS, HONOUR } from './config.js';
+import { COLOUR_KEYS, GUESTS, SHIFT, CURVES, CURVE_KEYS, SPECIALS, HOTELS, HOTEL_KEYS, HOTEL_GUESTS, ENDLESS, endlessLevel, DAILY, HOLIDAY, REQUESTS, RULES, BREAKDOWNS, HONOURS, HONOUR } from './config.js';
 
 // The campaign plays fixed seeds, so a failed shift replays exactly the same.
 // tools/pick-seeds.js picks them from the generator and play-checks them.
@@ -138,13 +138,15 @@ export function dateKey(d = new Date()) {
 }
 
 // Endless mode generates live: waves of arrivals that speed up until the
-// third walkout. It plays the player's own renovated hotel.
-export function endlessPlan(hotelKey, upgrades, seed = `endless-${Date.now()}`) {
+// level's last walkout. It plays the player's own renovated hotel, with
+// every guest and station that hotel opens, and no special shifts.
+export function endlessPlan(hotelKey, upgrades, seed = `endless-${Date.now()}`, level = 'high') {
   const h = HOTELS[hotelKey];
   return {
     mode: 'endless',
     seed,
     hotel: hotelKey,
+    level: ENDLESS.levels[level] ? level : 'high',
     roomsPerFloor: h.roomsPerFloor,
     upgrades,
     mix: unlockedGuests(hotelKey, h.shifts),
@@ -282,11 +284,15 @@ export function buildSchedule(rng, plan) {
   return arrivals.sort((a, b) => a.at - b.at);
 }
 
-// Endless pace: each wave is a little busier, up to a ceiling.
-export const endlessIntensity = (t) => Math.min(ENDLESS.maxIntensity, 1 + ENDLESS.paceUp * Math.floor(t / ENDLESS.wave));
+// Endless pace: each wave is a little busier, up to the level's ceiling,
+// where it holds.
+export function endlessIntensity(t, level = 'high') {
+  const l = endlessLevel(level);
+  return Math.min(l.maxIntensity, l.start + l.paceUp * Math.floor(t / ENDLESS.wave));
+}
 
 // Arrivals for endless mode, laid one wave ahead of the clock.
 export function extendEndless(rng, plan, from) {
   const pace = plan.pace || 1;
-  return layArrivals(rng, { mix: plan.mix, weights: plan.weights, kinds: requestKinds(plan.stations), breakdowns: !!plan.stations?.includes('maintenance') }, from, from + ENDLESS.wave, (t) => endlessIntensity(t) / pace);
+  return layArrivals(rng, { mix: plan.mix, weights: plan.weights, kinds: requestKinds(plan.stations), breakdowns: !!plan.stations?.includes('maintenance') }, from, from + ENDLESS.wave, (t) => endlessIntensity(t, plan.level) / pace);
 }

@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { newCloudCode, showCode, cleanCode } from '../js/cloud.js';
 import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying } from '../js/sim.js';
 import { STORY } from '../js/story.js';
-import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES } from '../js/config.js';
+import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
 import { freshSave, loadSave, writeSave, recordShift } from '../js/save.js';
@@ -16,7 +16,7 @@ import { estimateBest, botScore, goalShare } from '../js/shift.js';
 import { modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, backupCode, readBackup, settingsOf } from '../js/save.js';
 import { CAMPAIGN_SEEDS } from '../js/seeds.js';
 import { guestPreview } from '../js/preview.js';
-import { tidySave, recordStats, dailyStreak, STAT_KEYS } from '../js/save.js';
+import { tidySave, recordStats, dailyStreak, STAT_KEYS, endlessBest, endlessTime, endlessBoard, endlessOpen } from '../js/save.js';
 import { GUEST_BOOK, BO_PAGE, guestFacts, guestScript, firstHotel } from '../js/guestbook.js';
 import { createBo, drawBoPortrait, drawBoSvg, BO_NAME, BO_SPOT } from '../js/bo.js';
 import { VERSION as GAME_VERSION } from '../js/version.js';
@@ -669,7 +669,7 @@ test('endless mode keeps coming, faster, until the third walkout', () => {
   assert.equal(s.goal, null);
   run(s, 60 * 20); // nobody serves, so guests walk out
   assert.equal(s.phase, 'ended');
-  assert.equal(s.stats.walkouts, ENDLESS.walkouts);
+  assert.equal(s.stats.walkouts, ENDLESS.levels.high.walkouts);
   const b = createShift(endlessPlan('starlite', emptyUpgrades(), 'e2'));
   run(b, 300, botTick);
   assert.ok(b.schedule.length > 20 && b.t >= 200, `a bot lasts a while (${b.t.toFixed(0)}s)`);
@@ -705,8 +705,101 @@ test('clearing the Starlite opens the Daily Shift and endless mode', () => {
   assert.equal(r.best, 900);
   assert.equal(r.newBest, false);
   assert.equal(r.save.cash, save.cash, 'the Daily Shift pays no cash');
-  const e = recordEndless(save, 1200, 245);
-  assert.deepEqual(e.save.endless, { best: 1200, time: 245 });
+  const e = recordEndless(save, 'starlite', 'high', 1200, 245);
+  assert.deepEqual(e.save.endless, { starlite: { high: { best: 1200, time: 245 } } });
+  assert.equal(e.save.cash, save.cash, 'endless pays no cash');
+});
+
+test('endless: three levels set the pace and the walkouts', () => {
+  const L = ENDLESS.levels;
+  assert.deepEqual(ENDLESS_LEVELS, ['off', 'high', 'peak']);
+  assert.deepEqual([L.off.name, L.high.name, L.peak.name], ['Off-season', 'High season', 'Peak week']);
+  // The handoff's numbers; High season is the original endless mode.
+  assert.deepEqual([L.off.start, L.high.start, L.peak.start], [0.8, 1, 1.25]);
+  assert.deepEqual([L.off.paceUp, L.high.paceUp, L.peak.paceUp], [0.08, 0.12, 0.16]);
+  assert.deepEqual([L.off.maxIntensity, L.high.maxIntensity, L.peak.maxIntensity], [2.2, 2.6, 3.2]);
+  assert.deepEqual([L.off.walkouts, L.high.walkouts, L.peak.walkouts], [5, 3, 2]);
+  for (const l of ENDLESS_LEVELS) {
+    assert.equal(endlessIntensity(0, l), L[l].start);
+    assert.ok(Math.abs(endlessIntensity(ENDLESS.wave * 2 + 5, l) - (L[l].start + 2 * L[l].paceUp)) < 1e-9);
+    assert.equal(endlessIntensity(ENDLESS.wave * 100, l), L[l].maxIntensity, 'past the top the pace holds');
+    const s = startShift(endlessPlan('marlow', emptyUpgrades(), `lv-${l}`, l));
+    assert.equal(s.endless.walkouts, L[l].walkouts);
+    run(s, 60 * 20); // nobody serves
+    assert.equal(s.phase, 'ended');
+    assert.equal(s.stats.walkouts, L[l].walkouts, l);
+  }
+  assert.equal(endlessPlan('starlite', emptyUpgrades(), 'x').level, 'high', 'High season by default');
+  assert.equal(endlessPlan('starlite', emptyUpgrades(), 'x', 'nope').level, 'high');
+  // Peak week brings more guests in the first five minutes than Off-season.
+  const count = (l) => { const s = createShift(endlessPlan('larch', emptyUpgrades(), 'cmp', l)); s.endless.lives = 99; s.endless.walkouts = 99; run(s, 300); return s.schedule.length; };
+  assert.ok(count('peak') > count('off'));
+});
+
+test('endless: every hotel has a board, with its own guests and stations and no specials', () => {
+  for (const k of HOTEL_KEYS) {
+    const p = endlessPlan(k, emptyUpgrades(), `b-${k}`, 'off');
+    const h = HOTELS[k];
+    assert.equal(p.hotel, k);
+    assert.deepEqual(p.mix, unlockedGuests(k, h.shifts));
+    assert.deepEqual(p.stations, unlockedStations(k, h.shifts));
+    assert.equal(p.special, null);
+    const s = createShift(p);
+    assert.equal(s.honour, undefined);
+    s.endless.lives = s.endless.walkouts = 99;
+    run(s, 400, botTick);
+    assert.ok(!s.parties.some((x) => x.honour) && !s.stats.honour, 'no guest of honour');
+    assert.ok(s.schedule.length > 10, `${k}: guests keep coming`);
+  }
+  // The Grand's board has its laundry press, the Stillwater's its baskets.
+  assert.ok(createShift(endlessPlan('grand', emptyUpgrades(), 'g')).laundry);
+  assert.ok(createShift(endlessPlan('stillwater', emptyUpgrades(), 's')).baskets);
+  assert.ok(!createShift(endlessPlan('starlite', emptyUpgrades(), 's')).baskets);
+});
+
+test('endless: fifteen boards, each with a best score and a longest time', () => {
+  let save = freshSave();
+  assert.deepEqual(save.endless, {});
+  assert.equal(endlessBest(save), null);
+  assert.equal(endlessTime(save), 0);
+  assert.equal(endlessOpen(save, 'marlow'), false);
+  let r = recordEndless(save, 'marlow', 'peak', 800, 70);
+  assert.equal(r.newBest, true);
+  assert.equal(r.newTime, false, 'a first run is a best, not a longest');
+  r = recordEndless(r.save, 'marlow', 'peak', 600, 130);
+  assert.equal(r.newBest, false);
+  assert.equal(r.newTime, true);
+  assert.deepEqual(endlessBoard(r.save, 'marlow', 'peak'), { best: 800, time: 130 });
+  r = recordEndless(r.save, 'grand', 'off', 2400, 300);
+  assert.equal(endlessBest(r.save), 2400);
+  assert.equal(endlessTime(r.save), 300);
+  assert.equal(endlessBoard(r.save, 'grand', 'high'), null);
+  // Night owl counts on any board; Still standing only on Peak week.
+  const ids = (sv) => earnTrophies(sv, null, '2026-12-05').earned.map((t) => t.id);
+  assert.ok(ids(r.save).includes('night-owl'));
+  assert.ok(!ids(r.save).includes('still-standing'));
+  assert.ok(ids(recordEndless(r.save, 'larch', 'peak', 900, 301).save).includes('still-standing'));
+  // Night rounds: a run in every hotel.
+  let all = r.save;
+  for (const k of ['starlite', 'stillwater', 'larch']) all = recordEndless(all, k, 'high', 100, 20).save;
+  assert.ok(!ids(r.save).includes('night-rounds'));
+  assert.ok(ids(all).includes('night-rounds'));
+  // A board opens when its hotel's shift 10 is cleared.
+  save = recordShift(save, 'starlite', 10, { score: 250, goal: 200, expert: 300 }).save;
+  assert.equal(endlessOpen(save, 'starlite'), true);
+  assert.equal(endlessOpen(save, 'marlow'), false);
+  // The passport's Endless best is the best across boards.
+  const stamp = stampFields(recordShift(all, 'starlite', 1, { score: 900, goal: 500, expert: 800 }).save);
+  assert.equal(stamp.stats.find((x) => x.id === 'endless_best').value, 2400);
+});
+
+test('endless: an old save’s best moves to the Starlite, High season', () => {
+  const t = tidySave({ ...freshSave(), endless: { best: 1450, time: 212 } });
+  assert.deepEqual(t.endless, { starlite: { high: { best: 1450, time: 212 } } });
+  assert.deepEqual(tidySave({ ...freshSave(), endless: { best: null, time: 0 } }).endless, {});
+  // Junk boards, levels and numbers are dropped.
+  const j = tidySave({ ...freshSave(), endless: { grand: { peak: { best: 900, time: 'x' }, extreme: { best: 5, time: 5 } }, nowhere: { high: { best: 1, time: 1 } }, larch: { off: { best: 'lots' } }, marlow: 7 } });
+  assert.deepEqual(j.endless, { grand: { peak: { best: 900, time: 0 } } });
 });
 
 // ------------------------------------------------------------ stage 7: stations
@@ -1646,7 +1739,8 @@ test('a real save comes back from the save check unchanged', () => {
   save.settings = { musicVol: 0.5, ambVol: 0, sfxVol: 0.9, motion: false, bigText: true, shapes: true, dailyBadge: true, hints: true, mute: ['music-starlite-2', 'amb-grand-3'] };
   save = recordShift(save, 'starlite', 1, { score: 900, goal: 500, expert: 800 }).save;
   save = recordDaily(save, '2026-12-05', 420).save;
-  save = recordEndless(save, 1300, 95).save;
+  save = recordEndless(save, 'starlite', 'high', 1300, 95).save;
+  save = recordEndless(save, 'grand', 'peak', 900, 140).save;
   save.hotels.starlite.upgrades = buy(5000, save.hotels.starlite.upgrades, 'room', '103').upgrades;
   save.hotels.starlite.upgrades.stars['101'] = 2;
   save.seen = { 'story-intro': true, tutorial: ['room', 'bags'] };
@@ -1683,7 +1777,7 @@ test('the save check drops what the game does not have', () => {
   assert.deepEqual(h.upgrades.opened, ['103']);
   assert.deepEqual(t.seen, { 'story-intro': true, tutorial: ['room'] });
   assert.deepEqual(t.daily, { '2026-12-04': 300 });
-  assert.deepEqual(t.endless, { best: null, time: 0 });
+  assert.deepEqual(t.endless, {});
   const odd = tidySave({ cash: 1, hotels: {}, lastBackup: 'soon', cloud: { code: '<script>', on: 'yes', last: 1e99 } });
   assert.equal(odd.lastBackup, undefined);
   assert.equal(odd.cloud.code, null);

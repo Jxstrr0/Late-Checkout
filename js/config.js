@@ -243,10 +243,22 @@ export const SPECIALS = {
   christmasEve: { name: 'Christmas Eve', note: 'Families and newlyweds home for the holidays, and the snow keeps everyone in a little longer', weights: { family: 4, honeymooners: 3 }, stay: 1.2 },
 };
 
-// Endless mode: arrivals keep coming, a little faster each wave, until the
-// third walkout. Daily Shift: one shift a day from the date, the same for
-// every player, so it runs on the hotel as it starts (no upgrades).
-export const ENDLESS = { walkouts: 3, wave: 60, paceUp: 0.12, maxIntensity: 2.6 };
+// Endless mode: every hotel has a board, opened by clearing its shift 10, in
+// three difficulties. Arrivals keep coming, a little faster each 60 s wave,
+// up to a top intensity where the pace holds, until a set number of
+// walkouts ends the run. High season is the original endless mode.
+// Daily Shift: one shift a day from the date, the same for every player, so
+// it runs on the hotel as it starts (no upgrades).
+export const ENDLESS = {
+  wave: 60,
+  levels: {
+    off: { name: 'Off-season', note: 'Five walkouts, an easy pace', start: 0.8, paceUp: 0.08, maxIntensity: 2.2, walkouts: 5 },
+    high: { name: 'High season', note: 'Three walkouts, the classic pace', start: 1, paceUp: 0.12, maxIntensity: 2.6, walkouts: 3 },
+    peak: { name: 'Peak week', note: 'Two walkouts, busy from the start', start: 1.25, paceUp: 0.16, maxIntensity: 3.2, walkouts: 2 },
+  },
+};
+export const ENDLESS_LEVELS = Object.keys(ENDLESS.levels);
+export const endlessLevel = (level) => ENDLESS.levels[level] || ENDLESS.levels.high;
 export const DAILY = { hotel: 'starlite', length: 180, openAll: true };
 
 // The Holiday Shift: a snowy Christmas Eve at the Starlite, open from

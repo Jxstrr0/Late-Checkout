@@ -333,6 +333,29 @@ const GLYPHS = {
     c.fillStyle = c.strokeStyle;
     star(c, 0, 0.5, 7);
   },
+  doors: (c, bg) => {
+    // Five doors in a row, one a hotel, rising like the campaign: endless in
+    // every hotel.
+    for (let i = 0; i < 5; i++) {
+      const h = 14 + i * 2.5, x = -15.5 + i * 6.5;
+      rr(c, x, 13 - h, 5, h, 1.5);
+      c.fill();
+    }
+    c.fillStyle = bg;
+    for (let i = 0; i < 5; i++) {
+      circle(c, -12 + i * 6.5, 6, 0.9);
+      c.fill();
+    }
+  },
+  hourglass: (c, bg) => {
+    // An hourglass, sand still running: five minutes in Peak week.
+    c.fillRect(-11, -16, 22, 3.5);
+    c.fillRect(-11, 12.5, 22, 3.5);
+    poly(c, [[-9, -12.5], [9, -12.5], [9, -10], [1.8, 0], [9, 10], [9, 12.5], [-9, 12.5], [-9, 10], [-1.8, 0], [-9, -10]]);
+    c.fillStyle = bg;
+    poly(c, [[-5.5, -10], [5.5, -10], [0.8, -2], [-0.8, -2]]);
+    poly(c, [[-0.6, 1], [0.6, 1], [0.6, 6], [5.5, 10.5], [-5.5, 10.5], [-0.6, 6]]);
+  },
   hanger: (c) => {
     c.lineWidth = 2.8;
     c.beginPath();

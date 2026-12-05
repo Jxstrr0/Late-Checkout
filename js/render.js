@@ -3,7 +3,7 @@
 // faint paper grain, all drawn in code. Draws from sim state only.
 
 import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT } from './layout.js';
-import { COLOURS, RULES, ENDLESS, HOTELS, HONOURS } from './config.js';
+import { COLOURS, RULES, endlessLevel, HOTELS, HONOURS } from './config.js';
 import { heartsShown, roomById, partyById, itemNeeded, canRoom, bigParty, guestOf, isNoisy, deskCallers, undoOffer, hurrying } from './sim.js';
 import { lookFor } from './style.js';
 import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonSky, drawSeasonRoof, drawSeasonGround, drawMaggie, drawCartBody } from './style-draw.js';
@@ -2791,13 +2791,16 @@ export function createRenderer(canvas) {
 
   const markX = (s, v) => 172 + (196 * v) / (s.expert * 1.12);
 
-  // Endless mode: three walkouts end the shift, drawn as small doors that
-  // close one by one.
+  // Endless mode: the level's walkouts (five, three or two) end the run,
+  // drawn as small doors that close one by one, under the level's name.
   function drawLives(s) {
-    const n = ENDLESS.walkouts;
-    text('walkouts', 262, 46, 11, C.barSoft, 'left', '700');
+    const n = s.endless.walkouts;
+    const step = n > 3 ? 18 : 20;
+    const x0 = 358 - (n - 1) * step;
+    text(endlessLevel(s.endless.level).name, 371, 27, 11, C.barSoft, 'right', '700');
+    text('walkouts', x0 - 6, 46, 11, C.barSoft, 'right', '700');
     for (let i = 0; i < n; i++) {
-      const x = 318 + i * 20, y = 34;
+      const x = x0 + i * step, y = 34;
       const open = i < s.endless.lives;
       ctx.fillStyle = open ? C.heart : '#d8cab4';
       rr(x, y, 13, 17, 3);

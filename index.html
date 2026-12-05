@@ -189,6 +189,13 @@ html:not(.inshift) .turnshift { display:none; }
 @keyframes turnfade { 0%, 15% { opacity:0.25; } 40%, 70% { opacity:1; } 100% { opacity:0.25; } }
 @media (prefers-reduced-motion: reduce) { .turnphone, .turnarrow { animation:none; } }
 .nudge.holiday { background:#f3dcd6; }
+/* Endless picker: three level buttons, each with its best score and time. */
+.levels { display:flex; flex-direction:column; gap:8px; margin:4px 0 6px; }
+.levels .levelbtn { display:block; text-align:left; margin:0; padding:9px 14px; min-height:44px; }
+.levels .levelbtn b { display:block; font-size:17px; }
+.levels .levelbtn .small { display:block; margin:0; color:inherit; opacity:0.85; }
+.levels .levelbtn .best { font-weight:700; }
+#endlessFor { margin:10px 0 4px; font-weight:700; }
 .holidaybtn { display:flex; align-items:center; gap:12px; text-align:left; background:#b8463f; color:#fbf6ea; padding:10px 14px; }
 .holidaybtn .flake { flex:none; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:rgba(251,246,234,0.18); font-size:20px; }
 .holidaybtn b { display:block; font-size:17px; }
@@ -491,6 +498,17 @@ html.bigtext .shelf button.trophy { font-size:14px; }
     <button id="mapTrophies" class="alt trophybtn"><canvas width="88" height="88" aria-hidden="true"></canvas><span>Trophy shelf <small id="mapTrophyCount"></small></span></button>
     <button id="mapBackup" class="nudge" hidden>It’s been a while since your last backup. <u>Back up now</u></button>
     <button id="mapTitle" class="link">Title</button>
+  </div>
+</section>
+
+<section class="screen" id="endlessPick" hidden>
+  <div class="card">
+    <h2>Endless</h2>
+    <p class="sub">Guests keep coming, a little faster every minute, until the walkouts run out. No cash, just your best.</p>
+    <ul class="hotels" id="endlessHotels"></ul>
+    <p class="small" id="endlessFor"></p>
+    <div class="levels" id="endlessLevels"></div>
+    <button id="endlessBack" class="link">Map</button>
   </div>
 </section>
 

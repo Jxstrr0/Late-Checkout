@@ -16,6 +16,7 @@
 // does nothing in Node tests or a browser without it.
 import { HOTELS, HOTEL_KEYS } from './config.js';
 import { VERSION } from './version.js';
+import { endlessBest } from './save.js';
 
 export const STAMP_KEY = 'late-checkout-passport';
 let last = '';
@@ -43,7 +44,7 @@ export function stampFields(save) {
     ['gold_keys', 'Gold keys earned', keys],
     ['best_shift', 'Best shift', best, '$'],
     ['suite_items', 'Suite items', save.suite?.length],
-    ['endless_best', 'Endless best', save.endless?.best, '$'],
+    ['endless_best', 'Endless best', endlessBest(save), '$'], // the best across all fifteen boards
   ];
   for (const [id, label, v, unit] of more) if (whole(v)) stats.push(unit ? { id, label, value: whole(v), unit } : { id, label, value: whole(v) });
   const headline = done ? 'Owner of The Grand Tamarack' : `Now at ${here.name}`;

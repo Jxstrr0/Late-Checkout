@@ -2,7 +2,7 @@
 // browser alike. The renderer reads the state; input calls the actions.
 
 import { makeRng } from './rng.js';
-import { COLOUR_KEYS, GUESTS, RULES, POINTS, SHIFT, CHAIN_JOBS, QUIRKS, SPECIALS, ENDLESS, REQUESTS, DESK_CALLS, STARS, HOTELS, HONOURS, HONOUR } from './config.js';
+import { COLOUR_KEYS, GUESTS, RULES, POINTS, SHIFT, CHAIN_JOBS, QUIRKS, SPECIALS, endlessLevel, REQUESTS, DESK_CALLS, STARS, HOTELS, HONOURS, HONOUR } from './config.js';
 import { buildSchedule, extendEndless } from './generator.js';
 import { buildLayout } from './layout.js';
 import { effects } from './upgrades.js';
@@ -52,7 +52,7 @@ export function createShift(plan = {}) {
     mode: plan.mode || 'test', // campaign | daily | endless | test
     plan: { ...plan, mix, length },
     special,
-    endless: endless ? { nextT: SHIFT.firstArrival, lives: ENDLESS.walkouts } : null,
+    endless: endless ? { nextT: SHIFT.firstArrival, level: plan.level || 'high', walkouts: endlessLevel(plan.level).walkouts, lives: endlessLevel(plan.level).walkouts } : null,
     layout,
     rng,
     rules, // walk speed, elevator, cart slots and drain cuts from upgrades
@@ -1153,7 +1153,7 @@ const arrivalsOver = (s) => s.nextArrival >= s.schedule.length && s.waitingOutsi
 function checkEnd(s) {
   // Endless mode closes on the third walkout.
   if (s.endless) {
-    s.endless.lives = Math.max(0, ENDLESS.walkouts - s.stats.walkouts);
+    s.endless.lives = Math.max(0, s.endless.walkouts - s.stats.walkouts);
     if (s.endless.lives > 0) return;
     s.phase = 'ended';
     s.events.push({ kind: 'end' });

@@ -14,7 +14,7 @@
 import assert from 'node:assert/strict';
 import { step, hurrying } from '../js/sim.js';
 import { startShift } from '../js/shift.js';
-import { HOTELS, HOTEL_KEYS, UPGRADES, HOLIDAY } from '../js/config.js';
+import { HOTELS, HOTEL_KEYS, UPGRADES, HOLIDAY, ENDLESS_LEVELS } from '../js/config.js';
 import { campaignPlan, dailyPlan, endlessPlan, holidayPlan } from '../js/generator.js';
 import { nextPrice, buy, forSale } from '../js/upgrades.js';
 import { freshSave, loadSave, writeSave, recordShift, recordStats, recordDaily, recordEndless, recordHoliday, modesUnlocked } from '../js/save.js';
@@ -186,12 +186,16 @@ if (import.meta.url === `file://${process.argv[1]}`) for (const skill of skills.
       x = bank(recordDaily(x, dp.day, s.score).save, s, d);
       console.log(`Daily ${d} (${dp.curve}): ${s.score} vs goal ${s.goal} (${pct(s.score, s.goal)}), ${s.stats.walkouts} out`);
     }
-    const ends = [];
-    for (let i = 0; i < 3; i++) {
-      s = playShift(endlessPlan('starlite', save.hotels.starlite.upgrades, `${skill}-end-${i}`), skill, `${skill}-end-${i}`);
-      x = bank(recordEndless(x, s.score, Math.round(s.t)).save, s);
-      ends.push(`${Math.round(s.t)}s/$${s.score}`);
+    // Endless: one run on every board, in the player's own renovated hotels.
+    for (const k of HOTEL_KEYS) {
+      if (!save.hotels[k]?.cleared) continue;
+      const ends = [];
+      for (const l of ENDLESS_LEVELS) {
+        s = playShift(endlessPlan(k, save.hotels[k].upgrades, `${skill}-end-${k}-${l}`, l), skill, `${skill}-end-${k}-${l}`);
+        x = bank(recordEndless(x, k, l, s.score, Math.round(s.t)).save, s);
+        ends.push(`${Math.round(s.t)}s/$${s.score}`);
+      }
+      console.log(`Endless ${k} (off, high, peak): ${ends.join(', ')}`);
     }
-    console.log(`Endless (renovated Starlite): ${ends.join(', ')}`);
   }
 }
