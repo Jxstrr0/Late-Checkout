@@ -786,6 +786,8 @@ test('old music and sound switches become volumes', () => {
   assert.ok(!('music' in off) && !('sfx' in off));
   const fresh = settingsOf({});
   assert.equal(fresh.motion, true);
+  assert.equal(fresh.bigText, false);
+  assert.equal(fresh.shapes, false);
 });
 
 test('cloud codes are 16 unambiguous characters, and typed codes are cleaned', () => {
@@ -809,7 +811,7 @@ test('sw.js is up to date with the game files', () => {
 
 test('a real save comes back from the save check unchanged', () => {
   let save = freshSave();
-  save.settings = { musicVol: 0.5, ambVol: 0, sfxVol: 0.9, motion: false, hints: true };
+  save.settings = { musicVol: 0.5, ambVol: 0, sfxVol: 0.9, motion: false, bigText: true, shapes: true, hints: true };
   save = recordShift(save, 'starlite', 1, { score: 900, goal: 500, expert: 800 }).save;
   save = recordDaily(save, '2026-12-05', 420).save;
   save = recordEndless(save, 1300, 95).save;

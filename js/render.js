@@ -76,7 +76,10 @@ export function createRenderer(canvas) {
   const view = { scale: 1, ox: 0, oy: 0, dpr: 1 };
   const grain = grainLayer(canvas);
   const pops = [];
-  const opts = { motion: true };
+  // Comfort settings: motion (off = no bounces, pulses or wobbles), larger
+  // text (small labels drawn bigger), and colour shapes (each guest colour
+  // also has a shape, on doors, guests and bags, for colour-blind players).
+  const opts = { motion: true, bigText: false, shapes: false };
   const motion = () => opts.motion;
   let flash = 0; // queue-full flash timer
 
@@ -313,7 +316,7 @@ export function createRenderer(canvas) {
       phone(cx, (R.y0 + R.y1) / 2 + 2, 26);
       const calls = deskCallers(s).length;
       if (calls) {
-        const wob = Math.sin(performance.now() / 70) * 2;
+        const wob = motion() ? Math.sin(performance.now() / 70) * 2 : 0;
         ctx.fillStyle = C.heart;
         circle(R.x1 - 2 + wob, R.y0 + 2, 10);
         ctx.fill();
@@ -386,7 +389,7 @@ export function createRenderer(canvas) {
     // Drop highlight while rooming a party.
     if (dragParty && canRoom(s, dragParty, r)) {
       const match = r.colour === dragParty.colour;
-      const pulse = match ? 0.6 + 0.4 * Math.sin(performance.now() / 160) : 1;
+      const pulse = match && motion() ? 0.6 + 0.4 * Math.sin(performance.now() / 160) : 1;
       ctx.save();
       ctx.globalAlpha = pulse;
       ctx.fillStyle = match ? col : C.cream;
@@ -431,6 +434,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = C.cream;
     circle(d.x1 - 9, (d.y0 + d.y1) / 2 + 4, 3.5);
     ctx.fill();
+    if (opts.shapes) colourShape(r.colour, d.x0 + 8 + pw / 2, d.y0 + 8 + ph / 2, 9, 'rgba(246,239,224,0.9)');
 
     // Dirty room: dusty overlay.
     if (r.state === 'dirty') {
@@ -700,7 +704,7 @@ export function createRenderer(canvas) {
     ctx.beginPath();
     ctx.ellipse(x, y + (lifted ? 18 : 1), 13 * scale, 3.5 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
-    const bob = Math.sin(phase * 9) * 0.8;
+    const bob = motion() ? Math.sin(phase * 9) * 0.8 : 0;
     ctx.translate(x, y);
     ctx.scale(scale, scale);
     ctx.fillStyle = '#5c4535';
@@ -723,6 +727,7 @@ export function createRenderer(canvas) {
       rr(11, -19, 12, 9, 2);
       ctx.fill();
     }
+    if (opts.shapes) colourShape(colourKey, 0, -18 + bob, 5, 'rgba(246,239,224,0.92)');
     const hy = -52 + bob;
     ctx.fillStyle = C.skin;
     circle(0, hy, 12);
@@ -1175,7 +1180,8 @@ export function createRenderer(canvas) {
 
   // Tutorial hint: a hand that taps a target, or drags from one place to another.
   function drawHand(h) {
-    const t = (performance.now() / 1000) % 1.8;
+    // With Motion off the hand holds still: at the start of a drag, or on the target.
+    const t = motion() ? (performance.now() / 1000) % 1.8 : 0.25;
     let x, y, press;
     if (h.kind === 'drag') {
       const u = Math.min(1, Math.max(0, (t - 0.3) / 1.1));
@@ -1197,7 +1203,7 @@ export function createRenderer(canvas) {
       ({ x, y } = h.at);
       press = t % 0.9 < 0.3;
       ctx.save();
-      ctx.globalAlpha = 0.5 * (1 - (t % 0.9) / 0.9);
+      ctx.globalAlpha = motion() ? 0.5 * (1 - (t % 0.9) / 0.9) : 0;
       ctx.strokeStyle = C.mustard;
       ctx.lineWidth = 4;
       circle(x, y, 14 + 22 * ((t % 0.9) / 0.9));
@@ -1268,6 +1274,7 @@ export function createRenderer(canvas) {
     ctx.arc(x, y, r, 0, Math.PI * 2);
   }
   function text(str, x, y, size, colour, align = 'left', weight = '700', halo) {
+    if (opts.bigText && size < 18) size = Math.round(size * 1.25);
     ctx.font = `${weight} ${size}px ${FONT}`;
     ctx.textAlign = align;
     if (halo) {
@@ -1278,6 +1285,24 @@ export function createRenderer(canvas) {
     }
     ctx.fillStyle = colour;
     ctx.fillText(str, x, y);
+  }
+  // Colour shapes: plum diamond, terracotta triangle, sage circle, blue square.
+  function colourShape(key, x, y, r, fill) {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    if (key === 'plum') {
+      ctx.moveTo(x, y - r * 1.15);
+      ctx.lineTo(x + r * 0.9, y);
+      ctx.lineTo(x, y + r * 1.15);
+      ctx.lineTo(x - r * 0.9, y);
+    } else if (key === 'terracotta') {
+      ctx.moveTo(x, y - r * 1.05);
+      ctx.lineTo(x + r * 1.05, y + r * 0.8);
+      ctx.lineTo(x - r * 1.05, y + r * 0.8);
+    } else if (key === 'sage') ctx.arc(x, y, r * 0.95, 0, Math.PI * 2);
+    else ctx.rect(x - r * 0.85, y - r * 0.85, r * 1.7, r * 1.7);
+    ctx.closePath();
+    ctx.fill();
   }
   function wave(x0, x1, y, h) {
     ctx.beginPath();
@@ -1308,6 +1333,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = col;
     rr(x, y + size * 0.18, size, size * 0.82, size * 0.2);
     ctx.fill();
+    if (opts.shapes && COLOURS[colourKey]) colourShape(colourKey, x + size / 2, y + size * 0.6, size * 0.22, 'rgba(246,239,224,0.92)');
     void label;
   }
   // Cart items: bags in their party's colour, towels and pillows.
@@ -1516,5 +1542,9 @@ export function createRenderer(canvas) {
     resize, draw, takeEvents, toLogical, badgeSpots, chipSpots, cartSlotAt, posOf, view, TOP_BAR,
     get motion() { return opts.motion; },
     set motion(v) { opts.motion = v !== false; },
+    get bigText() { return opts.bigText; },
+    set bigText(v) { opts.bigText = !!v; },
+    get shapes() { return opts.shapes; },
+    set shapes(v) { opts.shapes = !!v; },
   };
 }
