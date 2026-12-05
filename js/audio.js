@@ -413,6 +413,8 @@ export function createAudio() {
     delight: () => [988, 1319, 1568].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.06, dur: 0.3, vol: 0.1 })),
     end: () => [523, 659, 784, 1047].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.12, dur: 0.5, type: 'triangle', vol: 0.14 })),
     tap: () => tone(sfxBus, { f: 1200, dur: 0.04, type: 'sine', vol: 0.05 }),
+    // A star guest's big tip: a bright little run of chimes on top of the coins.
+    star: () => [1047, 1319, 1568, 2093, 2637].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + 0.1 + i * 0.06, dur: 0.4, vol: 0.09 })),
   };
 
   function sfx(name, e = {}) {

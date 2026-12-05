@@ -5,10 +5,10 @@ import { createShift, step, hurrying } from './sim.js';
 import { createRenderer } from './render.js';
 import { attachInput } from './input.js';
 import { botTick } from './bot.js';
-import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY } from './config.js';
+import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS } from './config.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
 import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackup, recordStats, dailyStreak } from './save.js';
-import { GUEST_BOOK, firstHotel, guestFacts } from './guestbook.js';
+import { GUEST_BOOK, STAR_PAGE, firstHotel, guestFacts } from './guestbook.js';
 import { VERSION } from './version.js';
 import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad } from './cloud.js';
 import { drawCoast, drawSuite, hotelIcon } from './scenes.js';
@@ -310,7 +310,8 @@ function results() {
   $('medGoalV').textContent = money(s.goal ?? 0);
   $('medExpertV').textContent = money(s.expert ?? 0);
   const chain = s.stats.bestChain > 1 ? ` · best chain x${s.stats.bestChain}` : '';
-  $('resGuests').textContent = `${s.stats.served} of ${s.stats.arrivals} guests checked out · ${s.stats.walkouts} walked out${chain}`;
+  const star = s.stats.stars ? ` · ★ a star guest stayed` : '';
+  $('resGuests').textContent = `${s.stats.served} of ${s.stats.arrivals} guests checked out · ${s.stats.walkouts} walked out${chain}${star}`;
   $('btnNext').hidden = !met || mode === 'daily' || mode === 'holiday' || endless;
   $('btnRetry').textContent = endless ? 'Play again' : 'Retry';
   // A missed goal makes Retry the big button; otherwise Continue leads.
@@ -723,8 +724,11 @@ function refreshBook() {
   $('bookCount').textContent = `${met} of ${GUEST_BOOK.length} guests met`;
   const grid = $('bookGuests');
   grid.innerHTML = '';
-  for (const g of GUEST_BOOK) {
-    const e = j[g.type];
+  // The star guest's page joins the book once one has checked out.
+  const pages = st.stars ? [...GUEST_BOOK, STAR_PAGE] : GUEST_BOOK;
+  const entry = (type) => (type === 'star' ? { served: st.stars } : j[type]);
+  for (const g of pages) {
+    const e = entry(g.type);
     const b = document.createElement('button');
     b.className = 'guest' + (bookOpen === g.type ? ' open' : '');
     b.setAttribute('aria-label', e ? g.name : 'A guest not met yet');
@@ -743,10 +747,11 @@ function refreshBook() {
     };
     grid.appendChild(b);
   }
-  const g = GUEST_BOOK.find((x) => x.type === bookOpen);
-  const e = g && j[g.type];
+  const g = pages.find((x) => x.type === bookOpen);
+  const e = g && entry(g.type);
   $('bookPage').hidden = !g;
-  if (g) {
+  if (g?.type === 'star') $('bookPage').innerHTML = `<h3>${g.name}</h3><p>${g.note}</p><p class="small">Tips ×${STARS.tip} · ${n(e.served)} checked out</p>`;
+  else if (g) {
     $('bookPage').innerHTML = e
       ? `<h3>${g.name}</h3><p>${g.note}</p><p class="small">${guestFacts(g.type)}</p><p class="small">${n(e.served)} checked out · ${n(e.five)} at five hearts${e.first ? ` · first stayed ${dayText(e.first)}` : ''}</p>`
       : `<h3>Not met yet</h3><p class="small">This guest first turns up at ${firstHotel(g.type)}.</p>`;

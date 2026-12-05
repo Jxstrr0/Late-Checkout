@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { newCloudCode, showCode, cleanCode } from '../js/cloud.js';
 import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying } from '../js/sim.js';
-import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS } from '../js/config.js';
+import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
 import { freshSave, loadSave, writeSave, recordShift } from '../js/save.js';
@@ -168,6 +168,45 @@ test('fast finish never runs in endless mode, or before the last arrival', () =>
   run(s, 1);
   assert.equal(s.parties.length, 0);
   assert.ok(!hurrying(s), 'guests are still to come');
+});
+
+test('star guests: now and then, seeded, never in the goal estimate or the first Starlite shifts', () => {
+  const starOf = (plan) => createShift(plan).schedule.filter((a) => a.star);
+  const plan = campaignPlan('marlow', 3, emptyUpgrades());
+  assert.deepEqual(starOf(plan), starOf(plan), 'a replay has the same star');
+  // The star's own draw leaves the arrivals as they were.
+  const strip = (list) => list.map(({ star, ...a }) => a);
+  assert.deepEqual(strip(createShift(plan).schedule), strip(createShift({ ...plan, stars: false }).schedule));
+  assert.equal(starOf({ ...plan, stars: false }).length, 0);
+  let shifts = 0, withStar = 0;
+  for (const h of HOTEL_KEYS) for (let n = 1; n <= 10; n++) {
+    const p = campaignPlan(h, n, emptyUpgrades());
+    const stars = starOf(p);
+    assert.ok(stars.length <= 1, 'one star at most');
+    if (h === 'starlite' && n < STARS.fromStarlite) assert.equal(stars.length, 0, `no star in Starlite shift ${n}`);
+    for (const a of stars) {
+      assert.ok(STARS.types.includes(a.type));
+      assert.ok(a.at >= p.length * STARS.window[0] && a.at <= p.length * STARS.window[1]);
+    }
+    shifts++;
+    if (stars.length) withStar++;
+  }
+  assert.ok(withStar >= 6 && withStar <= 25, `${withStar} of ${shifts} shifts have a star`);
+  assert.equal(starOf({ seed: 'test' }).length, 0, 'no stars in test shifts');
+});
+
+test('a star guest tips three times over and is counted', () => {
+  const s = quiet();
+  const a = guest(s, { state: 'checkout', roomId: '101', multAtRooming: 1 });
+  const b = guest(s, { state: 'checkout', roomId: '102', multAtRooming: 1, star: true });
+  for (const [p, id] of [[a, '101'], [b, '102']]) { const r = roomById(s, id); r.state = 'occupied'; r.partyId = p.id; }
+  queueJob(s, { kind: 'room', id: '101' });
+  runUntil(s, () => a.state === 'leaving');
+  const plain = s.score;
+  queueJob(s, { kind: 'room', id: '102' });
+  runUntil(s, () => b.state === 'leaving');
+  assert.equal(s.score - plain, plain * STARS.tip + POINTS.chainStep, 'three times the tip (plus the checkout chain)');
+  assert.equal(s.stats.stars, 1);
 });
 
 test('elevator: grouping jobs by floor beats bouncing between floors', () => {

@@ -50,6 +50,8 @@ Ten guest types, each a small bundle of numbers plus at most one quirk. Patience
 
 Quirks interact through adjacency. A Tour group drains the Light sleeper next door, and a delighted VIP lifts the whole floor. Room assignment becomes a puzzle as well as a race.
 
+**Star guests** (added December 2026, at Kelbo's request). Now and then a guest turns up in a wide sun hat with a gold band, dark glasses, a fur collar and a very small dog, with gold twinkles around them and a gold star by their door. They keep their own type's patience and requests but tip three times over. About one shift in three has one star, placed by the shift's own seed so a replay has the same star; never in the first two Starlite shifts. Endless mode has a chance of one per wave. Stars are left out of the goal estimate, so a star is always a bonus. The first one to check out adds a Star guest page to the guest book.
+
 ## Stations and services
 
 Ten stations: seven in the first hotel, then one more in each of Hotels 2 to 4. Cleaning needs no station: tap a dirty room and the owner spends 3 seconds turning it.

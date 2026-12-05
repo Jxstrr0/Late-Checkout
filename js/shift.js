@@ -39,7 +39,8 @@ export function startShift(plan) {
     Object.assign(s, { best: 0, goal: null, expert: null });
     return s;
   }
-  const base = plan.mode === 'daily' ? plan : { ...plan, upgrades: undefined };
+  // Star guests are left out of the estimate, so a star is always a bonus.
+  const base = plan.mode === 'daily' ? { ...plan, stars: false } : { ...plan, upgrades: undefined, stars: false };
   Object.assign(s, goalsFromBest(estimateBest(base)));
   return s;
 }

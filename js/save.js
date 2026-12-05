@@ -245,7 +245,7 @@ export function recordHoliday(save, score, met, gifts = []) {
 // Lifetime stats, and the guest book: every guest type checked out at least
 // once, how many, how many left at five hearts, and the day they first came.
 // Every mode counts except the test hotel.
-export const STAT_KEYS = ['shifts', 'served', 'walkouts', 'perfect', 'fast', 'bestChain', 'earned', 'seconds', 'goals', 'experts'];
+export const STAT_KEYS = ['shifts', 'served', 'walkouts', 'perfect', 'fast', 'bestChain', 'earned', 'seconds', 'goals', 'experts', 'stars'];
 export function recordStats(save, shift, day) {
   const next = structuredClone(save);
   const st = (next.stats ||= Object.fromEntries(STAT_KEYS.map((k) => [k, 0])));
@@ -257,6 +257,7 @@ export function recordStats(save, shift, day) {
   st.perfect += x.perfect || 0;
   st.fast += x.fastServes;
   st.bestChain = Math.max(st.bestChain, x.bestChain);
+  st.stars += x.stars || 0; // star guests checked out
   st.earned += Math.max(0, Math.round(shift.score));
   st.seconds += Math.round(shift.t);
   if (shift.goal != null && shift.score >= shift.goal) st.goals++;
