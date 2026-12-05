@@ -12,19 +12,27 @@ export const COLOUR_KEYS = ['plum', 'terracotta', 'sage', 'blue'];
 // Guest types. Stage 1 uses Tourists only; the other nine arrive in stage 4.
 // patience = seconds of waiting it takes to lose one heart.
 export const GUESTS = {
-  tourist: { patience: 12, tip: 1.0, bags: 1, stay: [12, 18] }, // stay: tuning
+  // stay = total seconds resting, split around the requests (tuning).
+  tourist: { patience: 12, tip: 1.0, bags: 1, requests: [1, 2], stay: [16, 24] },
 };
+
+// Items the cart can hold. Bags belong to one party; linen is generic.
+export const LINEN = ['towel', 'pillow'];
 
 export const RULES = {
   hearts: 5,
   queueMax: 6,
   cartSlots: 2,
   cleanTime: 3,
-  pickupTime: 0.35, // tuning
+  pickupTime: 0.35, // luggage, tuning
+  linenTime: 0.15, // the doc's "instant pickup"
+  discardTime: 0.25, // tuning
   deliverTime: 0.35, // tuning
   collectTime: 0.5, // tuning
-  walkSpeed: 160, // px per second, tuning
-  stairsTime: 1.0, // seconds per floor, tuning (the elevator replaces this in stage 2)
+  walkSpeed: 220, // px per second, tuning
+  stairsTime: 1.2, // guests take the back stairs, seconds per floor, tuning
+  liftPerFloor: 0.5, // elevator seconds per floor, tuning (upgradable in stage 5)
+  liftDoors: 0.2, // seconds to board or step out, tuning
   guestSpeed: 110, // tuning
   lobbySlots: 4,
   maxMult: 4,
@@ -33,6 +41,7 @@ export const RULES = {
 export const POINTS = {
   room: 20,
   luggage: 30,
+  request: 40,
   clean: 20,
   walkout: -100,
   tipBase: 100,
@@ -40,9 +49,9 @@ export const POINTS = {
 
 export const SHIFT = {
   arrivalWindow: 150, // seconds on the clock (2:30, inside the doc's 2 to 3 min)
-  gap: [8, 12], // seconds between arrivals, tuning
+  gap: [13, 18], // seconds between arrivals, tuning
   rush: [55, 85], // a mid-shift rush, tuning
-  rushGap: [5, 7],
+  rushGap: [8, 10],
   goalShare: 0.6,
   expertShare: 0.85,
 };
