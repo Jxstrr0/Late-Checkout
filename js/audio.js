@@ -1,10 +1,27 @@
 // Audio: one looping music track per hotel plus sound effects, no voices
-// (design doc). Everything is synthesised with the Web Audio API, so there
-// are no sound files to load. Browsers only allow sound after a tap, so
-// unlock() is called from the first pointer press.
+// (design doc), and a quiet ambience loop under each hotel's music.
+//
+// Music and ambience are recorded files in audio/ (made with ElevenLabs,
+// see CREDITS.md): audio/music-<hotel>.mp3 and audio/amb-<hotel>.mp3. They
+// loop with a short crossfade so the seam never clicks. If a file can't
+// load (offline on first visit, say), the old synthesised tune below plays
+// instead. Sound effects are still synthesised with the Web Audio API.
+// Browsers only allow sound after a tap, so unlock() is called from the
+// first pointer press.
 
-// Each hotel's track: tempo, key (MIDI root), scale, chord roots by bar, and
-// the lead's timbre. Short, gentle loops that sit under the game.
+// Bus levels. The files are loudness-matched when they're made (music at
+// -16 LUFS, ambience at -30; see CREDITS.md), so these set the mix, measured
+// in an offline render: music about -30 LUFS so the synth effects' peaks sit
+// on top of it, ambience about 9 dB under the music. The ambience follows
+// the Music toggle.
+const LEVELS = { master: 1, music: 0.2, amb: 0.4, synth: 0.18, sfx: 1 };
+const XFADE = { music: 3, amb: 2 }; // seconds of overlap at each loop seam
+const fileFor = (kind, key) => `audio/${kind}-${key}.mp3`;
+
+// Synthesised fallback tracks, used only when a hotel's music file fails.
+
+// Each hotel's fallback: tempo, key (MIDI root), scale, chord roots by bar,
+// and the lead's timbre.
 const TRACKS = {
   starlite: { bpm: 96, root: 57, scale: [0, 2, 4, 7, 9], chords: [0, 5, 3, 4], lead: 'triangle', swing: 0.12 }, // roadside A, easy shuffle
   marlow: { bpm: 104, root: 55, scale: [0, 2, 3, 7, 10], chords: [0, 3, 5, 4], lead: 'square', swing: 0.18 }, // downtown, a little jazzy
@@ -18,7 +35,10 @@ const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 
 export function createAudio() {
   let ctx = null;
-  let master, musicBus, sfxBus;
+  let master, musicBus, ambBus, synthBus, sfxBus;
+  const loops = { music: null, amb: null }; // the playing file loops
+  const buffers = new Map(); // file path -> Promise of AudioBuffer (or null)
+  let token = 0; // bumps on every hotel change, so slow loads can't start late
   const on = { music: true, sfx: true };
   let track = null;
   let trackKey = null;
@@ -34,17 +54,30 @@ export function createAudio() {
       if (!AC) return;
       ctx = new AC();
       master = ctx.createGain();
-      master.gain.value = 0.8;
+      master.gain.value = LEVELS.master;
       master.connect(ctx.destination);
-      musicBus = ctx.createGain();
-      musicBus.gain.value = on.music ? 0.22 : 0;
-      musicBus.connect(master);
-      sfxBus = ctx.createGain();
-      sfxBus.gain.value = on.sfx ? 0.5 : 0;
-      sfxBus.connect(master);
+      musicBus = bus(on.music ? LEVELS.music : 0);
+      ambBus = bus(on.music ? LEVELS.amb : 0);
+      synthBus = bus(on.music ? LEVELS.synth : 0);
+      sfxBus = bus(on.sfx ? LEVELS.sfx : 0);
+      if (trackKey) startHotel(trackKey);
     }
     if (ctx.state === 'suspended') ctx.resume();
-    if (trackKey && !timer) startTrack(trackKey);
+  }
+
+  // Hush everything while the game is in a background tab, as the old
+  // synthesised music did by itself; carry on where it left off on return.
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    if (document.hidden) ctx.suspend();
+    else ctx.resume();
+  });
+
+  function bus(level) {
+    const g = ctx.createGain();
+    g.gain.value = level;
+    g.connect(master);
+    return g;
   }
 
   // A single enveloped tone.
@@ -91,7 +124,103 @@ export function createAudio() {
     src.start(t);
   }
 
-  // ------------------------------------------------------------ music
+  // ------------------------------------------------------------ music files
+
+  // Fetch and decode a file once; null if it can't be had. The callback form
+  // of decodeAudioData is used because older iPhones lack the promise form.
+  function load(path) {
+    if (!buffers.has(path)) {
+      buffers.set(
+        path,
+        fetch(path)
+          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+          .then((data) => new Promise((ok, fail) => ctx.decodeAudioData(data, ok, fail)))
+          .catch(() => null),
+      );
+    }
+    return buffers.get(path);
+  }
+
+  // Equal-power fade curves, so a crossfade doesn't dip in the middle.
+  const CURVE = 32;
+  const fadeIn = new Float32Array(CURVE).map((_, i) => Math.sin((i / (CURVE - 1)) * Math.PI / 2));
+  const fadeOut = new Float32Array(CURVE).map((_, i) => Math.cos((i / (CURVE - 1)) * Math.PI / 2));
+
+  // Play a buffer on repeat: each copy starts `xf` seconds before the last
+  // one ends and the two crossfade. The next copy is always queued a whole
+  // copy ahead, so a throttled background tab can't leave a gap.
+  function loopBuffer(buffer, out, xf) {
+    xf = Math.min(xf, buffer.duration / 4); // a very short file still loops
+    const gain = ctx.createGain();
+    gain.connect(out);
+    const period = buffer.duration - xf;
+    const playing = new Set();
+    let next = ctx.currentTime + 0.05;
+    let alive = true;
+    const queue = () => {
+      while (alive && next < ctx.currentTime + period) {
+        const src = ctx.createBufferSource();
+        const g = ctx.createGain();
+        src.buffer = buffer;
+        src.connect(g);
+        g.connect(gain);
+        g.gain.setValueCurveAtTime(fadeIn, next, xf);
+        g.gain.setValueCurveAtTime(fadeOut, next + period, xf);
+        src.start(next);
+        src.stop(next + buffer.duration + 0.05);
+        playing.add(src);
+        src.onended = () => playing.delete(src);
+        next += period;
+      }
+    };
+    queue();
+    const timer = setInterval(queue, 1000);
+    return {
+      stop(fade = 0.8) {
+        alive = false;
+        clearInterval(timer);
+        gain.gain.setTargetAtTime(0, ctx.currentTime, fade / 3);
+        setTimeout(() => {
+          for (const src of playing) src.stop();
+          gain.disconnect();
+        }, fade * 1000 + 200);
+      },
+    };
+  }
+
+  // Swap to a hotel's music and ambience, fading the old ones out.
+  function startHotel(key) {
+    const mine = ++token;
+    for (const kind of ['music', 'amb']) {
+      loops[kind]?.stop();
+      loops[kind] = null;
+    }
+    stopSynth();
+    if (!key) return;
+    // Keep only this hotel's files in memory: a decoded track is ~25 MB.
+    for (const path of buffers.keys()) if (!path.endsWith(`-${key}.mp3`)) buffers.delete(path);
+    for (const kind of ['music', 'amb']) {
+      load(fileFor(kind, key)).then((buffer) => {
+        if (mine !== token) return; // the hotel changed while this loaded
+        if (buffer) loops[kind] = loopBuffer(buffer, kind === 'music' ? musicBus : ambBus, XFADE[kind]);
+        else if (kind === 'music') startTrack(key);
+      });
+    }
+  }
+
+  function setMusic(key) {
+    if (key === trackKey) return;
+    trackKey = key;
+    if (ctx) startHotel(key);
+  }
+
+  // ------------------------------------------------------------ synthesised fallback
+
+  function stopSynth() {
+    clearInterval(timer);
+    timer = null;
+    track = null;
+  }
 
   function startTrack(key) {
     track = TRACKS[key] || TRACKS.starlite;
@@ -119,30 +248,20 @@ export function createAudio() {
     const beat = i % 8;
     // Pad on the bar: a soft triad.
     if (beat === 0) {
-      for (const iv of [0, 4, 7]) tone(musicBus, { f: midi(chordRoot + iv), t, dur: eighth * 7.5, type: 'triangle', vol: 0.05, attack: 0.25, filter: 1400 });
+      for (const iv of [0, 4, 7]) tone(synthBus, { f: midi(chordRoot + iv), t, dur: eighth * 7.5, type: 'triangle', vol: 0.05, attack: 0.25, filter: 1400 });
     }
     // Bass on beats one and three, a fifth on the and of two.
-    if (beat === 0 || beat === 4) tone(musicBus, { f: midi(chordRoot - 12), t, dur: eighth * 1.6, type: 'sine', vol: 0.22 });
-    if (beat === 3) tone(musicBus, { f: midi(chordRoot - 5), t, dur: eighth * 0.9, type: 'sine', vol: 0.14 });
+    if (beat === 0 || beat === 4) tone(synthBus, { f: midi(chordRoot - 12), t, dur: eighth * 1.6, type: 'sine', vol: 0.22 });
+    if (beat === 3) tone(synthBus, { f: midi(chordRoot - 5), t, dur: eighth * 0.9, type: 'sine', vol: 0.14 });
     // Brushed hat on the off-beats.
-    if (beat % 2 === 1) noise(musicBus, { t, dur: 0.05, vol: 0.05, freq: 7000, q: 0.6, type: 'highpass' });
+    if (beat % 2 === 1) noise(synthBus, { t, dur: 0.05, vol: 0.05, freq: 7000, q: 0.6, type: 'highpass' });
     // Lead: a seeded pentatonic line, repeated every eight bars.
     if (rand() < (beat % 2 ? 0.28 : 0.55)) {
       const deg = track.scale[Math.floor(rand() * track.scale.length)];
       const oct = rand() < 0.25 ? 12 : 0;
-      tone(musicBus, { f: midi(track.root + 12 + deg + oct), t, dur: eighth * (rand() < 0.3 ? 2 : 1), type: track.lead, vol: track.lead === 'square' ? 0.035 : 0.08, filter: 2600 });
+      tone(synthBus, { f: midi(track.root + 12 + deg + oct), t, dur: eighth * (rand() < 0.3 ? 2 : 1), type: track.lead, vol: track.lead === 'square' ? 0.035 : 0.08, filter: 2600 });
     }
     if (i === 63) seed = [...trackKey].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 2147483647 || 1; // loop the same line
-  }
-
-  function setMusic(key) {
-    if (key === trackKey) return;
-    trackKey = key;
-    if (!ctx) return;
-    clearInterval(timer);
-    timer = null;
-    track = null;
-    if (key) startTrack(key);
   }
 
   // ------------------------------------------------------------ effects
@@ -196,8 +315,10 @@ export function createAudio() {
   function setEnabled(next) {
     Object.assign(on, next);
     if (!ctx) return;
-    musicBus.gain.setTargetAtTime(on.music ? 0.22 : 0, ctx.currentTime, 0.1);
-    sfxBus.gain.setTargetAtTime(on.sfx ? 0.5 : 0, ctx.currentTime, 0.05);
+    musicBus.gain.setTargetAtTime(on.music ? LEVELS.music : 0, ctx.currentTime, 0.1);
+    ambBus.gain.setTargetAtTime(on.music ? LEVELS.amb : 0, ctx.currentTime, 0.1);
+    synthBus.gain.setTargetAtTime(on.music ? LEVELS.synth : 0, ctx.currentTime, 0.1);
+    sfxBus.gain.setTargetAtTime(on.sfx ? LEVELS.sfx : 0, ctx.currentTime, 0.05);
   }
 
   return { unlock, setMusic, sfx, events, setEnabled, state: on };
