@@ -247,16 +247,17 @@ export const SPECIALS = {
 // Endless mode: every hotel has a board, opened by clearing its shift 10, in
 // three difficulties. Arrivals keep coming, faster each 60 s wave, up to a
 // top intensity where the pace holds, until a set number of walkouts ends
-// the run. Tuned (Kelbo, 5 Dec 2026) so a decent player in a renovated
-// hotel lasts about 6, 3 and 2 minutes; test/balance.js reports it.
+// the run. Tuned (Kelbo, 5 Dec 2026: tightened, then loosened a touch) so
+// a decent player in a renovated hotel lasts about 7, 3.5 and 2.5 minutes;
+// test/balance.js reports it.
 // Daily Shift: one shift a day from the date, the same for every player, so
 // it runs on the hotel as it starts (no upgrades).
 export const ENDLESS = {
   wave: 60,
   levels: {
-    off: { name: 'Off-season', note: 'Five walkouts, an easy pace', start: 1.6, paceUp: 0.3, maxIntensity: 4, walkouts: 5 },
-    high: { name: 'High season', note: 'Three walkouts, a busy pace', start: 2.5, paceUp: 0.5, maxIntensity: 5.5, walkouts: 3 },
-    peak: { name: 'Peak week', note: 'Two walkouts, a rush from the start', start: 4, paceUp: 0.8, maxIntensity: 8, walkouts: 2 },
+    off: { name: 'Off-season', note: 'Five walkouts, an easy pace', start: 1.4, paceUp: 0.25, maxIntensity: 3.6, walkouts: 5 },
+    high: { name: 'High season', note: 'Three walkouts, a busy pace', start: 2.1, paceUp: 0.4, maxIntensity: 5, walkouts: 3 },
+    peak: { name: 'Peak week', note: 'Two walkouts, a rush from the start', start: 3.2, paceUp: 0.65, maxIntensity: 7, walkouts: 2 },
   },
 };
 export const ENDLESS_LEVELS = Object.keys(ENDLESS.levels);
