@@ -26,9 +26,9 @@ export function buildLayout(roomsPerFloor) {
     const cell = span / n;
     for (let r = 0; r < n; r++) {
       const c0 = BUILDING.x0 + cell * r;
-      // Doors sit a little left of centre so the request bubble fits to their right.
-      const cx = c0 + cell * (n <= 2 ? 0.4 : 0.5);
-      const doorW = Math.min(64, cell - 14);
+      const cx = c0 + cell * 0.5;
+      // Leave room beside the door for the queue badge and the room markers.
+      const doorW = Math.min(64, cell - 44);
       const doorH = Math.min(100, guestH - 50);
       rooms.push({
         id: `${f}0${r + 1}`,

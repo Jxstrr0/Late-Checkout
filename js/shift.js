@@ -15,8 +15,10 @@ export function estimateBest(opts) {
   return s.score;
 }
 
+// Goals are set against the hotel as it starts (no upgrades), so buying
+// upgrades makes a shift's goal easier to reach.
 export function startShift(opts) {
   const s = createShift(opts);
-  Object.assign(s, goalsFromBest(estimateBest(opts)));
+  Object.assign(s, goalsFromBest(estimateBest({ ...opts, upgrades: undefined })));
   return s;
 }

@@ -40,7 +40,7 @@ function bestJob(s) {
   const fetches = q.filter((j) => j.target.kind === 'rack' || j.target.kind === 'linen').length;
   const binQueued = q.some((j) => j.target.kind === 'bin');
   const discards = binQueued ? 1 : 0;
-  const free = RULES.cartSlots - o.carry.length - fetches + discards;
+  const free = s.rules.cartSlots - o.carry.length - fetches + discards;
   const out = [];
   const add = (target, urgency) => out.push({ target, score: urgency + FLOOR_COST * Math.abs(targetPos(s, target).f - lastFloor) });
 

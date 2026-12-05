@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#e3e7df">
+<link rel="icon" href="data:,">
 <title>Late Checkout</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -52,6 +53,23 @@ tr.line td { border-top:1px solid #e6d8c4; }
 .lines { margin:10px 0 14px; }
 .tag.key { background:#d6a441; color:#4e3d31; font-weight:700; }
 .dot.sq { border-radius:5px; width:12px; height:12px; margin-top:5px; }
+.modal { position:fixed; inset:0; display:grid; place-items:center; padding:24px 16px; background:rgba(78,61,49,0.38); z-index:5; }
+.modal[hidden] { display:none; }
+.shoprow { display:flex; gap:12px; align-items:center; justify-content:space-between; text-align:left; padding:10px 0; border-top:1px solid #e6d8c4; }
+.shoprow:first-child { border-top:0; }
+.shoprow .small { margin:2px 0 0; }
+.pips { color:#b8862c; letter-spacing:2px; font-size:13px; }
+button.buy { width:auto; min-width:92px; margin:0; padding:0 14px; flex:none; }
+button:disabled { opacity:0.45; cursor:default; }
+button.link { background:transparent; color:var(--ink); font-size:14px; min-height:44px; text-decoration:underline; opacity:0.7; }
+#renoBar { position:fixed; display:flex; align-items:center; gap:0.5em; padding:0 0.75em; z-index:2; }
+#renoBar[hidden] { display:none; }
+#renoBar button { margin:0; width:auto; min-height:44px; font-size:1em; }
+#renoBar #renoGo { background:var(--cream); color:var(--ink); padding:0 1.1em; }
+#renoBar .ghost { background:transparent; color:var(--cream); box-shadow:inset 0 0 0 2px #7a6858; padding:0 0.8em; }
+#renoBar .pick { flex:1; display:flex; align-items:center; justify-content:center; gap:0.4em; color:var(--cream); text-align:center; line-height:1.2; }
+#renoBar .pick b { display:block; }
+#renoBar .pick span { font-size:0.75em; opacity:0.8; }
 .tag { display:inline-block; font-size:13px; background:#e9dcc6; border-radius:99px; padding:3px 10px; margin-bottom:12px; }
 </style>
 </head>
@@ -60,7 +78,7 @@ tr.line td { border-top:1px solid #e6d8c4; }
 
 <section class="screen" id="title" hidden>
   <div class="card">
-    <span class="tag">Stage 4 grey-box build</span>
+    <span class="tag">Stage 5 grey-box build</span>
     <h1>Late Checkout</h1>
     <p class="sub">Starlite Motel</p>
     <ul class="how">
@@ -71,8 +89,11 @@ tr.line td { border-top:1px solid #e6d8c4; }
       <li><span class="dot" style="background:#d6a441"></span><span>Every tap joins a queue of up to six jobs. Tap a numbered badge to cancel it.</span></li>
       <li><span class="dot" style="background:#4e3d31"></span><span>Repeat the same job back to back for a <b>chain</b> bonus, and deliver requests within 5 seconds for <b>fast service</b>.</span></li>
     </ul>
-    <button id="btnStart">Start shift</button>
+    <p class="small" id="titleProgress"></p>
+    <button id="btnStart">Start shift 1</button>
+    <button id="btnReno" class="alt" hidden>Renovate the Starlite</button>
     <button id="btnAll" class="alt">Try all ten guests</button>
+    <button id="btnReset" class="link" hidden>Reset progress</button>
   </div>
 </section>
 
@@ -84,6 +105,7 @@ tr.line td { border-top:1px solid #e6d8c4; }
       <tr><td>Goal</td><td id="briefGoal">$0</td></tr>
       <tr><td>Expert <span class="small">(earns a gold key)</span></td><td id="briefExpert">$0</td></tr>
     </tbody></table>
+    <p class="small" id="briefBest"></p>
     <button id="btnGo">Open the doors</button>
     <button id="btnBriefBack" class="alt">Title</button>
   </div>
@@ -107,9 +129,29 @@ tr.line td { border-top:1px solid #e6d8c4; }
     <div class="meter" id="resMeter" aria-hidden="true"></div>
     <table><tbody id="resRows"></tbody></table>
     <p class="small" id="resGuests"></p>
+    <p class="small" id="resCash"></p>
     <button id="btnNext">Continue</button>
     <button id="btnRetry" class="alt">Retry</button>
     <button id="btnMenu" class="alt">Title</button>
+  </div>
+</section>
+
+<nav id="renoBar" hidden>
+  <button id="renoTitle" class="ghost" aria-label="Title">Title</button>
+  <div class="pick">
+    <button id="renoPrev" class="ghost" aria-label="Previous shift">‹</button>
+    <div><b id="renoShift">Shift 1</b><span id="renoBest"></span></div>
+    <button id="renoNext" class="ghost" aria-label="Next shift">›</button>
+  </div>
+  <button id="renoGo">Start</button>
+</nav>
+
+<section class="modal" id="shop" hidden>
+  <div class="card">
+    <h2 id="shopTitle">Upgrade</h2>
+    <p class="sub" id="shopCash">Cash $0</p>
+    <div id="shopRows"></div>
+    <button id="shopClose" class="alt">Done</button>
   </div>
 </section>
 
