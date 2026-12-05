@@ -41,6 +41,7 @@ export function attachInput(canvas, renderer, game) {
     if (p.x >= 314 && p.y >= L.floorTop[L.floors] && p.y <= L.floorY[0]) return game.shop({ kind: 'elevator' });
     const st = stationAt(s, p);
     if (st?.kind === 'kitchen') return game.shop({ kind: 'kitchen' });
+    if (st?.kind === 'press') return game.shop({ kind: 'press' });
     if (st?.kind === 'rack' && game.porterForSale?.()) return game.shop({ kind: 'porter' });
     if (p.y >= L.floorTop[0] && p.y <= L.floorY[0]) return game.shop({ kind: 'lobby' });
     if (p.y >= L.floorTop[L.floors] - 40 && p.y < L.floorTop[L.floors]) return game.shop({ kind: 'outside' });
@@ -61,6 +62,7 @@ export function attachInput(canvas, renderer, game) {
     if (st.has('desk') && pad(S.desk.rect, 0, 4)) return { kind: 'desk' };
     if (st.has('coffee') && pad(S.coffee.rect, 0, 4)) return { kind: 'coffee' };
     if (st.has('maintenance') && pad(S.tools.rect, 0, 4)) return { kind: 'tools' };
+    if (st.has('laundry') && S.press && pad(S.press.rect, 0, 4)) return { kind: 'press' };
     if (st.has('kitchen') && pad(S.kitchen.rect, 0, 4)) return { kind: 'kitchen' };
     return null;
   }

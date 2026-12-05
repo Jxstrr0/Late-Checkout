@@ -70,7 +70,7 @@ function tidyUpgrades(u, hotelKey) {
     const t = int(u.stars[id], 0, UPGRADES.star.tiers, 0);
     if (t) out.stars[id] = t;
   }
-  for (const k of ['lobby', 'shoes', 'cart', 'elevator', 'kitchen', 'porter']) out[k] = int(u[k], 0, UPGRADES[k].tiers, 0);
+  for (const k of ['lobby', 'shoes', 'cart', 'elevator', 'kitchen', 'press', 'porter']) out[k] = int(u[k], 0, UPGRADES[k].tiers, 0);
   if (Array.isArray(u.opened)) out.opened = [...new Set(u.opened.filter((id) => h.boarded.includes(id)))];
   return out;
 }

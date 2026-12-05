@@ -8,7 +8,7 @@ Late Checkout is a tap-to-queue hotel time-management game in the Hotel Dash mou
 
 It keeps the genre's mechanics, not its assets. The cutaway hotel, the elevator, the cart with limited slots, colour matching and renovation all carry over. The lead character, art, names and world are original.
 
-The twist is systems over content. Hotel Dash shipped dozens of hand-built levels. Here, every shift is generated from rules: eleven guest types, ten stations and an arrival curve. The same generator builds the 50 campaign shifts (picked and play-checked), a seeded Daily Shift and an endless mode.
+The twist is systems over content. Hotel Dash shipped dozens of hand-built levels. Here, every shift is generated from rules: fourteen guest types, eleven stations and an arrival curve. The same generator builds the 50 campaign shifts (picked and play-checked), a seeded Daily Shift and an endless mode.
 
 ## One shift
 
@@ -33,7 +33,7 @@ Three rules create the pressure:
 
 ## Guests
 
-Eleven guest types, each a small bundle of numbers plus at most one quirk. Patience is the seconds of waiting it takes to lose one heart, and a party at zero hearts walks out.
+Fourteen guest types, each a small bundle of numbers plus at most one quirk. Patience is the seconds of waiting it takes to lose one heart, and a party at zero hearts walks out.
 
 | Guest | Patience (sec per heart) | Tip | Script (asks for, in order) | Quirk |
 | --- | --- | --- | --- | --- |
@@ -48,6 +48,13 @@ Eleven guest types, each a small bundle of numbers plus at most one quirk. Patie
 | Critic | 8 | x1.0 | Towel, pillow (a Tourist's longest script) | Looks like a Tourist until checkout; final hearts move the shift score up or down by up to 10% |
 | VIP | 5 | x3.0 | Meal, towel, late checkout | Wants the top floor; at 5 hearts, every party on that floor gains a heart |
 | Anglers | 13 | x1.2 | Wake-up call, meal | Always three, so always a large room (Hotel 3 on) |
+| Stickler | 8 | x1.4 | Repair, pillow | Something in their room always breaks early in the stay (Hotel 4, shift 3 on); never part of the random breakdown roll |
+| Gala couple | 9 | x1.8 | Pressing, meal | The laundry service's guest (Hotel 5, shift 2 on) |
+| Novelist | 15 | x1.1 | Coffee, coffee, late checkout | A long stay (26 to 34 s); the coffee is carried up to the door (Hotel 5, shift 3 on) |
+
+**Laundry service** (added December 2026, from the Hotel Dash comparison). The Grand Tamarack's station, from shift 2, and the game's first two-trip request. The press stands on the lobby's back wall: in the Grand the front desk and coffee bar move left over the street door, every back-wall station 44 px wide, to make room (Kelbo picked this over a laundry room in place of 103). A Gala couple's bubble shows a jacket on a hanger in their colour. Tap their door and Maggie collects it: it takes a cart slot and belongs to that party, like a bag, and pays $20. Tap the press to put it in: it presses for 8 seconds, one garment at a time, and finished garments wait on a rail that holds two (a third waits in the press until there is room). Tap the press again to take one off the rail, then tap the door to bring it back: $40, as a request. The guests stop losing hearts from the collection until it is pressed, then lose them again until it is back (and once the clock has run out, a garment kept on the cart no longer holds them). Fast service is judged on the collection; the collection and the return each count as a request for chains. A garment at the wrong door is turned away, the bin refuses one, and a party that walks out takes theirs from the cart, the press or the rail. A tap on the press while one presses waits for it, like the kitchen pass. A one-time coach card walks through it the first time.
+
+**The Novelist's coffee** is carried to the door like linen; pouring for a party in the lobby is unchanged. **The Stickler's repair** comes as a breakdown (tap, TV or heater) early in the stay, 5% to 15% of the way through, fixed with the toolbox as usual.
 
 **Welcome baskets** (added December 2026, from the Hotel Dash comparison; Hotels 2 to 5 at Kelbo's request). A wall shelf above the luggage rack (the floor under the linen closet is the hotel dog's bed) holds two baskets and restocks one every 30 seconds. Tap it to put a basket on the cart, then tap a free, clean room to leave it by the door, one per room. The next party roomed there pays $40 with its own pop, and the basket is used up; undoing the rooming puts it back. Placing one neither builds nor breaks a chain and earns no fast bonus, and an unwanted basket can go in the bin. They are worth doing in a quiet moment and never worth leaving a waiting guest for: about 4% to 5% of a good player's score. A one-time coach card introduces them.
 
@@ -78,6 +85,7 @@ Ten stations: seven in the first hotel, then one more in each of Hotels 2 to 4. 
 | Coffee bar | Serving a waiting lobby party restores one heart | Hotel 3 |
 | Maintenance closet | Toolbox for breakdowns (tap, TV, heating) that drain a room until fixed | Hotel 4 |
 | Welcome basket shelf | Holds two baskets, restocking one every 30 seconds; leave one by a free room's door and the next party roomed there pays $40 | Hotel 2, shift 3 |
+| Laundry press | Presses a collected garment in 8 seconds, one at a time; the rail holds two finished | Hotel 5, shift 2 |
 
 ## Scoring
 
@@ -90,6 +98,7 @@ Score is cash: every point earned in a shift is a dollar to spend on the hotel a
 | Request delivered | 40 |
 | Room cleaned | 20 |
 | Welcome basket | 40, paid when the next party is roomed where it waits (Hotel 2 on) |
+| Garment collected for pressing | 20 (bringing it back pays as a request) |
 | Fast service | +10 for a request delivered within 5 seconds at the Starlite (and in the Daily and Holiday Shifts); more in the bigger hotels: Marlow +20 within 6 s, Stillwater +35 within 6 s, Larch Ridge +40 within 7 s, the Grand +50 within 7 s |
 | Chain | +20 per link when the same job repeats back to back: second +20, third +40, and so on |
 | Checkout tip | 100 x guest tip x (hearts / 5) x room multiplier |
@@ -113,6 +122,7 @@ The upgrade screen is the hotel itself: between shifts, tap a room or a station 
 | Cart | 2 | Slots rise from 2 to 3, then 4 |
 | Elevator | 2 | Faster rides |
 | Kitchen | 2 | Shorter cook time (Hotel 2 onward) |
+| Laundry press | 2 | 2 seconds off pressing per tier, $700 then $1,400 (the Grand) |
 | Boarded-up rooms | Varies by hotel | Opens extra rooms for more capacity |
 
 Each hotel starts run-down with its own set of upgrades, and it visibly improves as they are bought. Upgrades stay with their hotel; leftover cash carries to the next one.
@@ -141,9 +151,10 @@ Every shift is built from a seed and three inputs: the hotel, the shift number a
 | Blizzard | Stays run long, so rooms turn over slowly |
 | Elevator repairs | Rides take twice as long |
 | Power flicker | The kitchen stalls for 10 seconds at random |
-| Laundry backlog | Cleaning takes twice as long |
+| Laundry backlog | Cleaning and pressing take twice as long |
 | Critic in town | A Critic is guaranteed and their swing doubles |
 | Full house | Every room starts occupied and due to check out |
+| Gala night | Gala couples and VIPs dress up for the ballroom (weights 8 and 3; the Grand's shift 8, in place of Full house) |
 
 The campaign uses 50 fixed seeds, picked from the generator and play-checked, so a failed shift replays exactly the same. Endless mode and the Daily Shift generate live, without special shifts. The Daily Shift takes the date as its seed, so every player gets the same shift that day.
 
@@ -156,8 +167,8 @@ Five hotels of ten shifts each, set on the fictional Tamarack Coast and picked f
 | 1 | Starlite Motel (roadside motor inn) | 2 | 4 to 6 | Core seven | Tourist, Backpacker, Business traveller | 2 to 3 min |
 | 2 | Hotel Marlow (downtown boutique) | 3 | 6 to 8 | Kitchen | Family, Honeymooners | 3 min |
 | 3 | Stillwater Lodge (lakeside lodge) | 3 | 6 to 9 | Coffee bar | Retirees, Tour group, Anglers | 3 to 4 min |
-| 4 | Larch Ridge Resort (mountain resort) | 4 | 8 to 10 | Maintenance closet | Light sleeper, Critic | 4 min |
-| 5 | The Grand Tamarack (grand hotel) | 4 | 8 to 12 | None | VIP | 4 to 5 min |
+| 4 | Larch Ridge Resort (mountain resort) | 4 | 8 to 10 | Maintenance closet | Light sleeper, Critic, Stickler | 4 min |
+| 5 | The Grand Tamarack (grand hotel) | 4 | 8 to 12 | Laundry press | VIP, Gala couple, Novelist | 4 to 5 min |
 
 Each hotel includes one or two special shifts, placed after shift 3. Endless mode and the Daily Shift unlock once the Starlite Motel is cleared.
 

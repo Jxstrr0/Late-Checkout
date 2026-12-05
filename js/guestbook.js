@@ -18,6 +18,9 @@ export const GUEST_BOOK = [
   { type: 'critic', name: 'Critic', colour: 'sage', quirk: 'Their final hearts swing the whole shift’s score.', note: 'Passes for a tourist until checkout. Their final hearts move the whole shift’s score up or down by up to 10%.' },
   { type: 'vip', name: 'VIP', colour: 'plum', quirk: 'Top floor only. A five-heart stay lifts the whole floor.', note: 'Top floor only. Check one in and out at five hearts and everyone on that floor gains a heart.' },
   { type: 'anglers', name: 'Anglers', colour: 'sage', quirk: 'Always three of them, so they need a large room.', note: 'Three old friends in bucket hats, rods over their shoulders, up before the loons. They want a wake-up call and a hot breakfast, and a big room for all that gear.' },
+  { type: 'stickler', name: 'Stickler', colour: 'blue', quirk: 'Something in their room always breaks early on.', note: 'Reading glasses on a chain and a list of everything wrong with the room. Something always breaks soon after they arrive, so keep the toolbox handy, then fetch the pillow they ask for. Fussy, and they tip for it.' },
+  { type: 'galaCouple', name: 'Gala couple', colour: 'plum', quirk: 'A jacket to press: collect it, press it, bring it back.', note: 'Dressed for the ballroom, nearly. Collect the jacket at their door, put it in the press and bring it back when it is done: they wait happily while it presses. Then supper in the room, and a handsome tip.' },
+  { type: 'novelist', name: 'Novelist', colour: 'terracotta', quirk: 'A long stay, and coffee carried up to the door.', note: 'A scarf, a notebook and a book that is nearly finished. Stays longer than anyone, wants two coffees brought to the door, then a late checkout to write the last chapter.' },
 ];
 
 // The hotel where a guest type first turns up.

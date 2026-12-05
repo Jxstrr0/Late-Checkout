@@ -43,25 +43,25 @@ export const CAMPAIGN_SEEDS = {
   larch: {
     1: 'larch-1',
     2: 'larch-2-4',
-    3: 'larch-3',
+    3: 'larch-3-3',
     4: 'larch-4',
-    5: 'larch-5',
+    5: 'larch-5-7',
     6: 'larch-6-3',
-    7: 'larch-7-7',
-    8: 'larch-8-6',
-    9: 'larch-9-9',
-    10: 'larch-10-1'
+    7: 'larch-7-4',
+    8: 'larch-8-1',
+    9: 'larch-9-8',
+    10: 'larch-10-8'
   },
   grand: {
-    1: 'grand-1-3',
-    2: 'grand-2-5',
-    3: 'grand-3-7',
+    1: 'grand-1-9',
+    2: 'grand-2-4',
+    3: 'grand-3',
     4: 'grand-4-4',
     5: 'grand-5',
-    6: 'grand-6',
+    6: 'grand-6-5',
     7: 'grand-7-5',
-    8: 'grand-8-6',
-    9: 'grand-9-2',
-    10: 'grand-10-7'
+    8: 'grand-8-4',
+    9: 'grand-9-5',
+    10: 'grand-10-8'
   }
 };

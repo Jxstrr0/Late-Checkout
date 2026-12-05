@@ -408,6 +408,9 @@ export function createAudio() {
     breakdown: () => { noise(sfxBus, { dur: 0.25, vol: 0.3, freq: 300, q: 2 }); tone(sfxBus, { f: 110, dur: 0.3, type: 'square', vol: 0.05, filter: 500 }); },
     fixed: () => [523, 784].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.08, dur: 0.18, type: 'triangle', vol: 0.12 })),
     coffee: () => noise(sfxBus, { dur: 0.4, vol: 0.12, freq: 2500, q: 0.4 }),
+    // The laundry press: a hiss of steam going in, and a soft bell when done.
+    pressIn: () => noise(sfxBus, { dur: 0.5, vol: 0.14, freq: 3200, q: 0.5 }),
+    pressed: () => { noise(sfxBus, { dur: 0.3, vol: 0.1, freq: 3200, q: 0.5 }); tone(sfxBus, { f: 1397, t: ctx.currentTime + 0.15, dur: 0.6, vol: 0.1 }); },
     flicker: () => [0, 0.1, 0.25].forEach((d) => noise(sfxBus, { t: ctx.currentTime + d, dur: 0.06, vol: 0.2, freq: 4000 })),
     critic: (e) => (e.swing >= 0 ? SFX.match() : SFX.walkout()),
     delight: () => [988, 1319, 1568].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.06, dur: 0.3, vol: 0.1 })),
@@ -432,8 +435,9 @@ export function createAudio() {
       let name = null;
       if (e.kind === 'pop') name = e.tip ? 'tip' : e.chain ? 'chain' : e.fast ? 'fast' : null;
       else if (SFX[e.kind]) name = e.kind;
-      else if (e.kind === 'served') name = 'pop';
+      else if (e.kind === 'served' || e.kind === 'garment') name = 'pop';
       else if (e.kind === 'undo') name = 'tap';
+      else if (e.kind === 'refuse') name = 'fizzle'; // the bin won't take a garment
       if (name) {
         sfx(name, e);
         n++;

@@ -14,7 +14,10 @@ export const LOBBY_H = 210;
 // more): their tiles are wider than an equal share (LARGE_TILE) and their
 // doors are double doors, as wide as a door gets.
 export const LARGE_TILE = 1.25;
-export function buildLayout(roomsPerFloor, large = []) {
+// press (the Grand): the back wall makes room for the laundry press by
+// moving the desk and coffee bar left over the street door, every station
+// 44 px wide.
+export function buildLayout(roomsPerFloor, large = [], press = false) {
   const floors = roomsPerFloor.length; // guest floors; floor 0 is the lobby
   const guestH = (BUILDING.ground - LOBBY_H - BUILDING.top) / floors;
   const floorY = [BUILDING.ground]; // y of the floor line each floor stands on
@@ -50,7 +53,7 @@ export function buildLayout(roomsPerFloor, large = []) {
     });
   });
   const g = BUILDING.ground;
-  return {
+  const out = {
     floors,
     floorY,
     floorTop,
@@ -76,4 +79,14 @@ export function buildLayout(roomsPerFloor, large = []) {
     },
     ownerStart: { f: 0, x: 283 },
   };
+  if (press) {
+    const wall = (x0) => ({ x: x0 + 22, rect: { x0, x1: x0 + 44, y0: g - 170, y1: g - 118 } });
+    Object.assign(out.stations, {
+      desk: wall(16),
+      coffee: wall(61),
+      press: wall(106),
+      tools: { x: 173, rect: { x0: 151, x1: 195, y0: g - 176, y1: g - 122 } },
+    });
+  }
+  return out;
 }

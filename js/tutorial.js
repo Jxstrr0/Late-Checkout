@@ -136,6 +136,23 @@ COACHES.push({
   done: (s) => s.owner.carry.some((i) => i.kind === 'basket') || s.rooms.some((r) => r.basket),
 });
 
+// The laundry (the Grand): the game's first two-trip request.
+const pressAsker = (s) => s.parties.find((p) => p.state === 'request' && p.want === 'pressing' && !p.garment);
+COACHES.push({
+  id: 'laundry',
+  when: (s) => !!s.laundry && !!pressAsker(s),
+  title: 'Laundry service',
+  text: 'Tap their door to collect the jacket, then tap the press. They wait happily while it presses. When it is done, take it off the rail and bring it back to their door.',
+  hint: (s) => {
+    const L = s.laundry;
+    const out = s.owner.carry.find((i) => i.kind === 'garment');
+    if (out && !L.pressing) return { kind: 'tap', at: stationPos(s, 'press') };
+    const p = pressAsker(s);
+    return p ? { kind: 'tap', at: roomPos(s, p.roomId) } : null;
+  },
+  done: (s) => !!s.laundry && (!!s.laundry.pressing || s.laundry.rail.length > 0 || s.stats.pressed > 0),
+});
+
 export function nextCoach(s, seen = {}) {
   if (s.phase !== 'running') return null;
   return COACHES.find((c) => !seen[`coach-${c.id}`] && c.when(s)) || null;

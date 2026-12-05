@@ -126,8 +126,37 @@ function bestJob(s, floorCost) {
       if (askers.length > onCart(k)) add({ kind: 'linen', item: k }, Math.min(...askers.map((p) => p.hearts)) - 0.5);
     }
   }
+  laundryAndDoorCoffee(s, add, free);
   out.sort((a, b) => a.score - b.score);
   return out[0]?.target || idleBasket(s) || null;
+}
+
+// The Grand's two newer asks, shared with the play-check bot: coffee carried
+// to a door (the Novelist), and the laundry's two trips (the Gala couple):
+// collect the garment at the door, load the press, take it off the rail,
+// bring it back. add(target, urgency) as in bestJob; free = cart slots
+// left after queued fetches.
+export function laundryAndDoorCoffee(s, add, free) {
+  const o = s.owner;
+  const q = s.queue;
+  const queuedRoom = (id) => q.some((j) => j.target.kind === 'room' && j.target.id === id);
+  if (s.stations.has('coffee')) {
+    const askers = s.parties.filter((p) => p.state === 'request' && p.want === 'coffee');
+    const cups = o.carry.filter((i) => i.kind === 'coffee').length + q.filter((j) => j.target.kind === 'coffee').length;
+    if (askers.length > cups && free > 0) add({ kind: 'coffee' }, Math.min(...askers.map((p) => p.hearts)) - 0.5);
+  }
+  const L = s.laundry;
+  if (!L) return;
+  for (const p of s.parties) {
+    if (p.state !== 'request' || p.want !== 'pressing' || queuedRoom(p.roomId)) continue;
+    if (!p.garment && free > 0) add({ kind: 'room', id: p.roomId }, p.hearts - 1);
+    else if (p.garment === 'ready' && o.carry.some((i) => i.kind === 'garment' && i.partyId === p.id)) add({ kind: 'room', id: p.roomId }, p.hearts - 1);
+  }
+  if (q.some((j) => j.target.kind === 'press')) return;
+  const toLoad = o.carry.some((i) => i.kind === 'garment' && s.parties.find((p) => p.id === i.partyId)?.garment === 'out');
+  const waiting = L.rail.map((g) => s.parties.find((p) => p.id === g.partyId)?.hearts ?? 5);
+  if (toLoad && !L.pressing) add({ kind: 'press' }, 2.5);
+  else if (waiting.length && free > 0) add({ kind: 'press' }, Math.min(...waiting) - 0.5);
 }
 
 // Welcome baskets: only in a quiet moment, with nothing else to do, while
