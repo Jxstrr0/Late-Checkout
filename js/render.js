@@ -3,7 +3,7 @@
 
 import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT } from './layout.js';
 import { COLOURS, RULES } from './config.js';
-import { heartsShown, roomById, partyById, itemNeeded } from './sim.js';
+import { heartsShown, roomById, partyById, itemNeeded, canRoom, guestOf, isNoisy } from './sim.js';
 
 const C = {
   sky: '#e3e7df',
@@ -58,6 +58,11 @@ export function createRenderer(canvas) {
     for (const e of events) {
       if (e.kind === 'pop') pops.push({ ...e, y: s.layout.floorY[e.f] - (e.f === 0 ? 96 : 118) - (e.lift || 0) * 22, age: 0 });
       if (e.kind === 'queueFull') flash = 0.4;
+      if (e.kind === 'critic') {
+        const pct = Math.round(e.swing * 100);
+        pops.push({ ...e, pts: 0, label: `\u2605 ${pct >= 0 ? '+' : ''}${pct}%`, colour: pct >= 0 ? C.money : C.heart, y: s.layout.floorY[e.f] - 140, age: -0.3 });
+      }
+      if (e.kind === 'delight') pops.push({ ...e, pts: 0, label: '+1 \u2665 floor', colour: C.heart, y: s.layout.floorY[e.f] - 140, age: 0 });
     }
   }
 
@@ -86,7 +91,10 @@ export function createRenderer(canvas) {
     drawPops(dt);
     drawTopBar(s);
     drawBottomBar(s, dt);
-    if (ui.drag?.active) drawGuest(ui.drag.x, ui.drag.y - 14, partyById(s, ui.drag.partyId)?.colour, 1, true);
+    if (ui.drag?.active) {
+      const dp = partyById(s, ui.drag.partyId);
+      if (dp) drawParty(ui.drag.x, ui.drag.y - 14, dp, 1, true, 0);
+    }
     ctx.restore();
   }
 
@@ -94,12 +102,12 @@ export function createRenderer(canvas) {
 
   function drawSky() {
     ctx.fillStyle = '#f2d9a4';
-    circle(322, 118, 34);
+    circle(326, 86, 26);
     ctx.fill();
     ctx.fillStyle = '#f4f2ec';
-    rr(36, 96, 96, 22, 11);
+    rr(36, 80, 90, 18, 9);
     ctx.fill();
-    rr(70, 86, 60, 22, 11);
+    rr(66, 72, 56, 18, 9);
     ctx.fill();
   }
 
@@ -115,13 +123,10 @@ export function createRenderer(canvas) {
     ctx.lineTo(x1 + 10, top);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = C.slab;
-    ctx.fillRect(128, top - 46, 4, 14);
-    ctx.fillRect(258, top - 46, 4, 14);
     ctx.fillStyle = C.cream;
-    rr(110, top - 76, 170, 34, 12);
+    rr(115, top - 31, 160, 27, 10);
     ctx.fill();
-    text('Starlite Motel', 195, top - 53, 19, C.ink, 'center', 'italic 700');
+    text('Starlite Motel', 195, top - 11, 17, C.ink, 'center', 'italic 700');
 
     // Guest floors.
     for (let f = 1; f <= L.floors; f++) {
@@ -210,7 +215,7 @@ export function createRenderer(canvas) {
     const dragParty = dragging && partyById(s, ui.drag?.active ? ui.drag.partyId : ui.selected);
 
     // Drop highlight while rooming a party.
-    if (dragParty && r.state === 'free') {
+    if (dragParty && canRoom(s, dragParty, r)) {
       const match = r.colour === dragParty.colour;
       const pulse = match ? 0.6 + 0.4 * Math.sin(performance.now() / 160) : 1;
       ctx.save();
@@ -286,6 +291,22 @@ export function createRenderer(canvas) {
         ctx.restore();
       }
       hearts(lr.x, d.y0 - 27, heartsShown(p), 0.85);
+      // Who is inside matters to the neighbours: noise, a light sleeper, a VIP.
+      const g = guestOf(p);
+      const mx = d.x1 + 16, my = d.y1 - 18;
+      if (isNoisy(s, r.id)) noise(mx, my);
+      else if (g.lightSleeper) { ctx.fillStyle = '#9b8fc0'; rr(mx - 9, my - 3, 18, 6, 3); ctx.fill(); }
+      else if (g.vip) crown(mx, my);
+    }
+  }
+
+  function noise(x, y) {
+    ctx.strokeStyle = C.carpet;
+    ctx.lineWidth = 2;
+    for (const r of [5, 9, 13]) {
+      ctx.beginPath();
+      ctx.arc(x - 8, y, r, -0.6, 0.6);
+      ctx.stroke();
     }
   }
 
@@ -342,15 +363,53 @@ export function createRenderer(canvas) {
         rr(x - 20, y - 60, 40, 62, 14);
         ctx.fill();
       }
-      drawGuest(x, y, p.colour, p.state === 'leaving' ? 0.55 : 1, false, s.t + p.id);
+      drawParty(x, y, p, p.state === 'leaving' ? 0.55 : 1, false, s.t + p.id);
       if (p.state === 'lobby' || p.state === 'arriving') hearts(x, y - 66, heartsShown(p), 0.5);
     }
   }
 
-  function drawGuest(x, y, colourKey, alpha = 1, lifted = false, phase = 0) {
-    const col = COLOURS[colourKey] || C.barSoft;
+  // A party: one to four figures in the party colour, with a mark for the type
+  // (the critic passes for a tourist until checkout).
+  function drawParty(x, y, p, alpha, lifted, phase) {
+    const type = guestOf(p).looksLike || p.type;
+    const n = p.size || 1;
+    const kids = type === 'family' ? n - 2 : 0;
+    const spread = n > 1 ? 7 : 0;
     ctx.save();
     ctx.globalAlpha = alpha;
+    for (let i = n - 1; i >= 0; i--) {
+      const fx = x + (i - (n - 1) / 2) * spread * 1.4;
+      const small = i >= n - kids;
+      drawGuest(fx, y, p.colour, 1, lifted && i === 0, phase + i, small ? 0.68 : 1, type);
+    }
+    ctx.restore();
+    // Type marks drawn once per party.
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const hx = x - ((n - 1) / 2) * spread * 1.4, hy = y - 48;
+    if (type === 'honeymooners') heart(x, y - 66, 6, C.heart);
+    if (type === 'vip') crown(hx, hy - 14);
+    ctx.restore();
+  }
+
+  function crown(x, y) {
+    ctx.fillStyle = '#c9a227';
+    ctx.beginPath();
+    ctx.moveTo(x - 8, y + 4);
+    ctx.lineTo(x - 8, y - 4);
+    ctx.lineTo(x - 4, y);
+    ctx.lineTo(x, y - 6);
+    ctx.lineTo(x + 4, y);
+    ctx.lineTo(x + 8, y - 4);
+    ctx.lineTo(x + 8, y + 4);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawGuest(x, y, colourKey, alpha = 1, lifted = false, phase = 0, scale = 1, type = 'tourist') {
+    const col = COLOURS[colourKey] || C.barSoft;
+    ctx.save();
+    ctx.globalAlpha *= alpha;
     if (lifted) {
       ctx.fillStyle = 'rgba(60,40,30,0.15)';
       ctx.beginPath();
@@ -358,19 +417,50 @@ export function createRenderer(canvas) {
       ctx.fill();
     }
     const bob = Math.sin(phase * 9) * 0.8;
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
     ctx.fillStyle = '#5c4535';
-    ctx.fillRect(x - 7, y - 14, 5, 14);
-    ctx.fillRect(x + 2, y - 14, 5, 14);
+    ctx.fillRect(-7, -14, 5, 14);
+    ctx.fillRect(2, -14, 5, 14);
+    if (type === 'backpacker') {
+      ctx.fillStyle = '#8a6a4a';
+      rr(-16, -38 + bob, 10, 22, 4);
+      ctx.fill();
+    }
     ctx.fillStyle = col;
-    rr(x - 11, y - 40 + bob, 22, 30, 10);
+    rr(-11, -40 + bob, 22, 30, 10);
     ctx.fill();
+    if (type === 'business') {
+      ctx.fillStyle = '#3f4652';
+      ctx.fillRect(-2, -38 + bob, 4, 16);
+      ctx.fillStyle = '#5c4535';
+      rr(10, -18, 12, 9, 2);
+      ctx.fill();
+    }
     ctx.fillStyle = C.skin;
-    circle(x, y - 48 + bob, 10);
+    circle(0, -48 + bob, 10);
     ctx.fill();
-    ctx.fillStyle = C.guestHair;
+    ctx.fillStyle = type === 'retirees' ? '#d9d4cc' : C.guestHair;
     ctx.beginPath();
-    ctx.arc(x, y - 50 + bob, 10, Math.PI, 0);
+    ctx.arc(0, -50 + bob, 10, Math.PI, 0);
     ctx.fill();
+    if (type === 'tourist') {
+      ctx.fillStyle = '#efe2c4';
+      ctx.beginPath();
+      ctx.ellipse(0, -55 + bob, 15, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      rr(-8, -63 + bob, 16, 9, 4);
+      ctx.fill();
+    } else if (type === 'tourGroup') {
+      ctx.fillStyle = C.carpet;
+      ctx.beginPath();
+      ctx.arc(0, -53 + bob, 10, Math.PI, 0);
+      ctx.fill();
+      ctx.fillRect(0, -56 + bob, 13, 3);
+    } else if (type === 'lightSleeper') {
+      ctx.fillStyle = '#9b8fc0';
+      ctx.fillRect(-10, -51 + bob, 20, 5);
+    }
     ctx.restore();
   }
 
@@ -437,8 +527,8 @@ export function createRenderer(canvas) {
       let x, y;
       if (t.kind === 'room') {
         const lr = L.rooms.find((r) => r.id === t.id);
-        x = lr.x - 12 + n * 26;
-        y = lr.cell.y0 + 18;
+        x = lr.door.x0 - 15;
+        y = lr.door.y0 + 16 + n * 27;
       } else if (t.kind === 'linen') {
         const R = L.stations[t.item].rect;
         x = R.x0 - 16 - n * 26;
@@ -569,11 +659,12 @@ export function createRenderer(canvas) {
         continue;
       }
       ctx.save();
+      if (p.age < 0) { ctx.restore(); continue; }
       ctx.globalAlpha = Math.min(1, 2 * (1.2 - p.age));
       const size = p.tip ? 22 : p.chain ? 18 : 16;
-      let label = p.pts > 0 ? `+${p.pts}` : `${p.pts}`;
+      let label = p.label || (p.pts > 0 ? `+${p.pts}` : `${p.pts}`);
       if (p.chain) label = `x${p.chain} ${label}`;
-      const colour = p.pts < 0 ? C.heart : p.chain ? C.ink : p.fast ? '#4f86a0' : C.money;
+      const colour = p.colour || (p.pts < 0 ? C.heart : p.chain ? C.ink : p.fast ? '#4f86a0' : C.money);
       text(label, p.x, p.y - p.age * 30, size, colour, 'center', '800', C.cream);
       ctx.restore();
     }

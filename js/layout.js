@@ -6,7 +6,7 @@ export const H = 844;
 
 export const TOP_BAR = 64;
 export const BOTTOM_BAR = 100;
-export const BUILDING = { x0: 16, x1: 374, top: 150, ground: 724 };
+export const BUILDING = { x0: 16, x1: 374, top: 112, ground: 724 };
 export const SHAFT = { x0: 314, x1: 374, cx: 344 };
 export const LOBBY_H = 210;
 
@@ -29,7 +29,7 @@ export function buildLayout(roomsPerFloor) {
       // Doors sit a little left of centre so the request bubble fits to their right.
       const cx = c0 + cell * (n <= 2 ? 0.4 : 0.5);
       const doorW = Math.min(64, cell - 14);
-      const doorH = Math.min(100, guestH - 80);
+      const doorH = Math.min(100, guestH - 50);
       rooms.push({
         id: `${f}0${r + 1}`,
         f,

@@ -26,12 +26,12 @@ html, body { margin:0; height:100%; background:var(--sky); overflow:hidden; colo
   background:rgba(78,61,49,0.38); }
 .screen[hidden] { display:none; }
 .card { width:min(340px, 100%); background:var(--cream); border-radius:28px; padding:28px 24px 22px;
-  box-shadow:0 18px 40px rgba(60,40,28,0.28); text-align:center; }
+  box-shadow:0 18px 40px rgba(60,40,28,0.28); text-align:center; max-height:calc(100dvh - 32px); overflow-y:auto; }
 h1 { font-size:44px; line-height:1.02; margin:0 0 6px; font-weight:800; letter-spacing:-0.01em; text-wrap:balance; }
 h2 { font-size:32px; line-height:1.05; margin:0 0 4px; font-weight:800; }
 .sub { margin:0 0 18px; font-size:15px; opacity:0.75; }
 .how { text-align:left; margin:0 0 20px; padding:0; list-style:none; font-size:15px; }
-.how li { display:flex; gap:10px; align-items:flex-start; padding:6px 0; border-top:1px solid #e6d8c4; }
+.how li { display:flex; gap:10px; align-items:flex-start; padding:5px 0; font-size:14px; border-top:1px solid #e6d8c4; }
 .how li:first-child { border-top:0; }
 .dot { flex:none; width:22px; height:22px; border-radius:50%; margin-top:1px; }
 button { font:inherit; font-weight:700; font-size:18px; min-height:48px; width:100%; border:0; border-radius:16px;
@@ -60,9 +60,9 @@ tr.line td { border-top:1px solid #e6d8c4; }
 
 <section class="screen" id="title" hidden>
   <div class="card">
-    <span class="tag">Stage 3 grey-box build</span>
+    <span class="tag">Stage 4 grey-box build</span>
     <h1>Late Checkout</h1>
-    <p class="sub">Starlite Motel · Tourists only</p>
+    <p class="sub">Starlite Motel</p>
     <ul class="how">
       <li><span class="dot" style="background:#7fa287"></span><span><b>Drag</b> a guest from the lobby to a clean, empty room. Same colour as the door raises its tip multiplier.</span></li>
       <li><span class="dot" style="background:#9a6b4b"></span><span><b>Tap the rack</b> to grab their bag, then <b>tap the room</b> to deliver it.</span></li>
@@ -72,6 +72,7 @@ tr.line td { border-top:1px solid #e6d8c4; }
       <li><span class="dot" style="background:#4e3d31"></span><span>Repeat the same job back to back for a <b>chain</b> bonus, and deliver requests within 5 seconds for <b>fast service</b>.</span></li>
     </ul>
     <button id="btnStart">Start shift</button>
+    <button id="btnAll" class="alt">Try all ten guests</button>
   </div>
 </section>
 
