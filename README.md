@@ -27,6 +27,7 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 | `js/seeds.js`, `tools/pick-seeds.js` | The 50 campaign seeds and the tool that picks them |
 | `js/scenes.js` | SVG for the world map and the owner's suite |
 | `js/story.js`, `js/tutorial.js` | Comic panels; first-shift coaching |
+| `js/audio.js` | Synthesised music per hotel and sound effects |
 | `js/main.js` | Screens and the frame loop |
 
 ## Status
@@ -44,5 +45,6 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 - Stage 7, part 3 (story and tutorial): comic panels open the game and each hotel, following Maggie from the Starlite to The Grand Tamarack, with an ending panel after the last hotel. The first Starlite shift coaches each new thing as it first happens, with a short card (the shift pauses) and then a pointing hand until it's done. The card can skip the tutorial.
 
 - Stage 7, part 4 (art): Crisp Gouache characters to the art board (big heads, dot eyes, rosy cheeks, soft shadows), Maggie to sketch M1, a faint paper grain, a colour scheme for each hotel, and renovation you can see: room stars fix peeling doors and crooked numbers and add a kick plate and wall lamp, lobby tiers add a rug, plant and pendant lamp, and elevator tiers add brass.
+- Stage 7, part 5 (audio): a looping music track for each hotel and sound effects for the shift's events, all synthesised with the Web Audio API (no sound files, no voices). Music and sounds can each be switched off on the title and pause screens.
 
-Still to come in stage 7: audio.
+All seven stages are built. The 50 campaign seeds are bot-checked; they still want a play-check by hand.
