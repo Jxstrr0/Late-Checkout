@@ -438,9 +438,13 @@ function drawLying(ctx, p) {
 }
 
 // Sitting up, front on, paws together. (0, 0) is the bed top under him.
+// p.tail / p.head set to false leave that part out (the SVG picture draws
+// them on their own so they can move).
+const SIT_TAIL = { x: -5, y: -4.5, angle: Math.PI + 1.0, len: 0.95 };
+const SIT_HEAD_Y = -20.2;
 function drawSitting(ctx, p) {
-  const { tailAngle, bob = 0 } = p;
-  drawTail(ctx, -5, -4.5, Math.PI + 1.0 + tailAngle, 0.95);
+  const { tailAngle = 0, bob = 0 } = p;
+  if (p.tail !== false) drawTail(ctx, SIT_TAIL.x, SIT_TAIL.y, SIT_TAIL.angle + tailAngle, SIT_TAIL.len);
   // Haunches and hind feet.
   for (const s of [-1, 1]) {
     ell(ctx, s * 6.4, -4.6, 4.7, 4.8, 0, s < 0 ? BO.chocLight : BO.choc);
@@ -468,8 +472,9 @@ function drawSitting(ctx, p) {
   ctx.moveTo(0, -6.4);
   ctx.lineTo(0, -0.6);
   ctx.stroke();
+  if (p.head === false) return;
   ctx.save();
-  ctx.translate(0, -20.2 - bob);
+  ctx.translate(0, SIT_HEAD_Y - bob);
   ctx.rotate(p.tilt || 0);
   drawHead(ctx, p.head);
   ctx.restore();
@@ -726,4 +731,77 @@ export function drawBoPortrait(ctx, cx, g, scale = 1.9) {
   ctx.translate(0, -6);
   drawSitting(ctx, { tailAngle: 0.1, head: { earUp: 1, eyes: 'open', mouth: 'open' } });
   ctx.restore();
+}
+
+// ------------------------------------------------------------ Bo as SVG
+
+// The title picture (js/story.js) is SVG, not canvas. So that he is the
+// same dog there, this little pen stands in for a canvas and writes SVG
+// shapes instead: the drawing code above runs unchanged.
+// make(tag, attrs, parent) creates one SVG element (story.js's `el`).
+function svgPen(make, parent) {
+  let m = [1, 0, 0, 1, 0, 0]; // the current transform, as SVG's matrix(a b c d e f)
+  const saved = [];
+  let d = ''; // the path being built
+  let at = [0, 0]; // the last point, for arcTo
+  const n = (v) => Math.round(v * 100) / 100;
+  const times = (a, b) => [
+    a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1],
+    a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3],
+    a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5],
+  ];
+  const where = () => `matrix(${m.map((v) => Math.round(v * 1000) / 1000).join(' ')})`;
+  const pen = {
+    fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, lineCap: 'butt', globalAlpha: 1,
+    save() { saved.push(m); },
+    restore() { m = saved.pop() || m; },
+    translate(x, y) { m = times(m, [1, 0, 0, 1, x, y]); },
+    rotate(r) { const c = Math.cos(r), sn = Math.sin(r); m = times(m, [c, sn, -sn, c, 0, 0]); },
+    scale(x, y) { m = times(m, [x, 0, 0, y, 0, 0]); },
+    beginPath() { d = ''; },
+    closePath() { d += 'Z'; },
+    moveTo(x, y) { d += `M${n(x)} ${n(y)}`; at = [x, y]; },
+    lineTo(x, y) { d += `L${n(x)} ${n(y)}`; at = [x, y]; },
+    quadraticCurveTo(cx, cy, x, y) { d += `Q${n(cx)} ${n(cy)} ${n(x)} ${n(y)}`; at = [x, y]; },
+    bezierCurveTo(ax, ay, bx, by, x, y) { d += `C${n(ax)} ${n(ay)} ${n(bx)} ${n(by)} ${n(x)} ${n(y)}`; at = [x, y]; },
+    // A rounded corner at (x1, y1) on the way to (x2, y2), as canvas does it.
+    arcTo(x1, y1, x2, y2, r) {
+      const ux = at[0] - x1, uy = at[1] - y1, vx = x2 - x1, vy = y2 - y1;
+      const ul = Math.hypot(ux, uy), vl = Math.hypot(vx, vy);
+      if (!r || ul < 1e-6 || vl < 1e-6) return pen.lineTo(x1, y1);
+      const cos = (ux * vx + uy * vy) / (ul * vl);
+      const t = r / Math.tan(Math.acos(Math.max(-1, Math.min(1, cos))) / 2);
+      const sx = x1 + (ux / ul) * t, sy = y1 + (uy / ul) * t;
+      const ex = x1 + (vx / vl) * t, ey = y1 + (vy / vl) * t;
+      const turn = -ux * vy + uy * vx > 0 ? 1 : 0;
+      d += `${d ? 'L' : 'M'}${n(sx)} ${n(sy)}A${n(r)} ${n(r)} 0 0 ${turn} ${n(ex)} ${n(ey)}`;
+      at = [ex, ey];
+    },
+    // Whole ellipses and circles only (all the drawing above uses).
+    ellipse(x, y, rx, ry, rot = 0) {
+      const c = Math.cos(rot) * rx, sn = Math.sin(rot) * rx, deg = n((rot * 180) / Math.PI);
+      d += `M${n(x + c)} ${n(y + sn)}A${n(rx)} ${n(ry)} ${deg} 1 0 ${n(x - c)} ${n(y - sn)}A${n(rx)} ${n(ry)} ${deg} 1 0 ${n(x + c)} ${n(y + sn)}Z`;
+    },
+    arc(x, y, r) { pen.ellipse(x, y, r, r, 0); },
+    fill() { if (d) make('path', { d, fill: pen.fillStyle, transform: where() }, parent); },
+    stroke() { if (d) make('path', { d, fill: 'none', stroke: pen.strokeStyle, 'stroke-width': pen.lineWidth, 'stroke-linecap': pen.lineCap, transform: where() }, parent); },
+  };
+  return pen;
+}
+
+// Bo sitting up, as SVG, with his paws at (x, y). With motion his tail
+// wags and his head tips gently from side to side.
+// make(tag, attrs, parent) creates one SVG element and returns it.
+export function drawBoSvg(make, parent, x, y, scale = 1, { dir = 1, motion = true } = {}) {
+  const g = make('g', { transform: `translate(${x} ${y}) scale(${dir * scale} ${scale})` }, parent);
+  make('ellipse', { cx: 0, cy: 0.6, rx: 11.5, ry: 2.2, fill: 'rgba(60,40,30,0.2)' }, g);
+  const tail = make('g', {}, g);
+  drawTail(svgPen(make, tail), SIT_TAIL.x, SIT_TAIL.y, SIT_TAIL.angle, SIT_TAIL.len);
+  if (motion) make('animateTransform', { attributeName: 'transform', type: 'rotate', values: `-13 ${SIT_TAIL.x} ${SIT_TAIL.y};13 ${SIT_TAIL.x} ${SIT_TAIL.y};-13 ${SIT_TAIL.x} ${SIT_TAIL.y}`, dur: '0.5s', repeatCount: 'indefinite' }, tail);
+  drawSitting(svgPen(make, g), { tail: false, head: false });
+  const neck = make('g', { transform: `translate(0 ${SIT_HEAD_Y})` }, g);
+  const head = make('g', {}, neck);
+  drawHead(svgPen(make, head), { earUp: 1, eyes: 'open', mouth: 'open' });
+  if (motion) make('animateTransform', { attributeName: 'transform', type: 'rotate', values: '-6;7;-6', dur: '3.4s', calcMode: 'spline', keySplines: '0.45 0 0.55 1;0.45 0 0.55 1', repeatCount: 'indefinite' }, head);
+  return g;
 }
