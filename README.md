@@ -43,4 +43,6 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 
 - Stage 7, part 3 (story and tutorial): comic panels open the game and each hotel, following Maggie from the Starlite to The Grand Tamarack, with an ending panel after the last hotel. The first Starlite shift coaches each new thing as it first happens, with a short card (the shift pauses) and then a pointing hand until it's done. The card can skip the tutorial.
 
-Still to come in stage 7: art and audio.
+- Stage 7, part 4 (art): Crisp Gouache characters to the art board (big heads, dot eyes, rosy cheeks, soft shadows), Maggie to sketch M1, a faint paper grain, a colour scheme for each hotel, and renovation you can see: room stars fix peeling doors and crooked numbers and add a kick plate and wall lamp, lobby tiers add a rug, plant and pendant lamp, and elevator tiers add brass.
+
+Still to come in stage 7: audio.
