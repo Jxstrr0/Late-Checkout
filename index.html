@@ -355,7 +355,9 @@ h1.logo { font-size:48px; line-height:0.95; margin:0 0 12px; letter-spacing:-0.0
 h1.logo span { display:block; font-style:italic; font-weight:700; font-size:30px; color:var(--terra); transform:rotate(-5deg) translateX(-62px); margin-bottom:-6px; }
 #title .gear { top:26px; right:26px; background:rgba(246,239,224,0.9); }
 /* Results */
-.results { overflow:hidden; }
+/* The card scrolls when a prize makes it taller than the screen; confetti
+   falls in its own clipped layer so it never stretches the scroll. */
+.confettibox { position:absolute; overflow:hidden; pointer-events:none; border-radius:28px; z-index:1; }
 .reshead { display:flex; align-items:center; gap:12px; text-align:left; margin:-6px 0 2px; }
 .resmaggie { flex:none; width:84px; height:84px; border-radius:50%; background:#efe3cf; }
 .reshead h2 { margin:0; }

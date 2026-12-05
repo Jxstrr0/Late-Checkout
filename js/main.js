@@ -399,7 +399,14 @@ function showKey() {
   audio.sfx('tip', {});
 }
 function confetti() {
-  const card = $('resCard');
+  // A clipped layer over the card, outside it, so the falling pieces never
+  // add to the card's scroll height (the card scrolls on short phones).
+  const r = $('resCard').getBoundingClientRect();
+  const card = document.createElement('div');
+  card.className = 'confettibox';
+  Object.assign(card.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  $('results').appendChild(card);
+  setTimeout(() => card.remove(), 2700);
   const colours = ['#d6a441', '#c96f5a', '#7fa287', '#7890ad', '#8d6a9f', '#f6efe0'];
   for (let i = 0; i < 28; i++) {
     const c = document.createElement('i');
