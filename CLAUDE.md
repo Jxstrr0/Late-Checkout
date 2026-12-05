@@ -8,6 +8,7 @@
 - Portrait, one thumb, tap targets at least 44 px, icons only during a shift.
 - Canadian spelling in player-facing text and docs (colour, traveller, centre).
 - Merge PRs with squash.
+- Bo Berry, the hotel dog (`js/bo.js`), sleeps on his bed in front of the corner under the linen closet in every lobby, drawn after Maggie and the guests so he is always in view. He is scenery only (no rules, no score). Keep new lobby furniture, stations and tap targets clear of his bed, and give a new hotel a bed in `BED_OF`.
 - After changing any game file, run `node tools/make-sw.cjs` so `sw.js` gets a new cache name and installed copies show "New version ready". The sim test fails if you forget.
 
 ## Longlight studio setup (added 5 December 2026)

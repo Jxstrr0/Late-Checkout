@@ -30,6 +30,7 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 | `js/passport.js`, `js/passport-stamp.js`, `passport-stamp.html` | The Longlight Passport stamp, the studio kit and its bridge page |
 | `js/seeds.js`, `tools/pick-seeds.js` | The 50 campaign seeds and the tool that picks them |
 | `js/trophies.js`, `js/trophy-art.js` | Trophies: the list, when each is earned (pure, tested) and the rosettes drawn for the shelf |
+| `js/bo.js` | Bo Berry, the hotel dog: his art, his bed in each lobby, what he does when left alone and when patted |
 | `js/scenes.js` | SVG for the world map and the owner's suite |
 | `js/story.js`, `js/tutorial.js` | Comic panels; first-shift coaching |
 | `js/audio.js` | Three music and three ambience versions per hotel (files in `audio/`), taking turns; synthesised sound effects |

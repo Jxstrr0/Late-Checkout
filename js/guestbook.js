@@ -32,6 +32,16 @@ export function guestFacts(type) {
   return `Tips ×${g.tip.toFixed(1)} · ${req} · ${bags}`;
 }
 
+// Bo Berry, the hotel dog, has the last page. It is a shadow until he has
+// had his first pat (tap him on his bed in any lobby).
+export const BO_PAGE = {
+  type: 'bo',
+  name: 'Bo Berry',
+  colour: 'terracotta',
+  note: 'The hotel dog: a small chocolate and white Chihuahua with a very big heart. He naps through every rush, keeps one ear on the door, and never says no to a belly rub.',
+  hint: 'Somebody small is asleep in the lobby. Go and say hello.',
+};
+
 // The star guest has a page of their own, added to the book the first time
 // one checks out (until then the book doesn't let on that they exist).
 export const STAR_PAGE = {

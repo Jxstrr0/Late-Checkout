@@ -15,7 +15,8 @@ import { estimateBest, botScore, goalShare } from '../js/shift.js';
 import { modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, backupCode, readBackup, settingsOf } from '../js/save.js';
 import { CAMPAIGN_SEEDS } from '../js/seeds.js';
 import { tidySave, recordStats, dailyStreak, STAT_KEYS } from '../js/save.js';
-import { GUEST_BOOK, guestFacts, firstHotel } from '../js/guestbook.js';
+import { GUEST_BOOK, BO_PAGE, guestFacts, firstHotel } from '../js/guestbook.js';
+import { createBo, drawBoPortrait, BO_NAME, BO_SPOT } from '../js/bo.js';
 import { VERSION as GAME_VERSION } from '../js/version.js';
 import { stampFields, STAMP_KEY } from '../js/passport.js';
 import { nextStep, hintFor, STEPS } from '../js/tutorial.js';
@@ -1035,6 +1036,62 @@ test('the guest book has a page for every guest type', () => {
   assert.equal(firstHotel('vip'), 'The Grand Tamarack');
   assert.equal(firstHotel('tourist'), 'Starlite Motel');
   assert.equal(guestFacts('backpacker'), 'Tips ×0.6 · up to 1 request · no bags');
+});
+
+test('Bo Berry: his page, his pats in the save, his tap target and every pose', () => {
+  // The guest book page, and the save check for his pats.
+  assert.equal(BO_PAGE.name, BO_NAME);
+  assert.equal(BO_NAME, 'Bo Berry');
+  assert.ok(BO_PAGE.note.length > 20 && BO_PAGE.hint.length > 10);
+  assert.ok(!GUEST_BOOK.some((g) => g.type === BO_PAGE.type), 'he is not a guest type');
+  assert.deepEqual(tidySave({ bo: { pats: 3, first: '2026-12-25' } }).bo, { pats: 3, first: '2026-12-25' });
+  assert.deepEqual(tidySave({ bo: { pats: 2.4, first: '<b>', extra: 1 } }).bo, { pats: 2 });
+  assert.equal(tidySave({ bo: { pats: 0, first: '2026-12-25' } }).bo, undefined);
+  assert.equal(tidySave({ bo: { pats: -5 } }).bo, undefined);
+  assert.equal(tidySave({ bo: 'good boy' }).bo, undefined);
+  assert.equal(freshSave().bo, undefined);
+
+  // A stand-in canvas: every drawing call is counted, and any number that
+  // is not finite (a slip in the pose maths) fails the test.
+  let calls = 0;
+  const ctx = new Proxy({}, {
+    get: (t, k) => (k in t ? t[k] : k === 'measureText' ? () => ({ width: 52 }) : (...args) => {
+      calls++;
+      for (const a of args) if (typeof a === 'number') assert.ok(Number.isFinite(a), `${String(k)} was given ${a}`);
+    }),
+    set: (t, k, v) => { t[k] = v; return true; },
+  });
+  const g = 726;
+  const base = { x: BO_SPOT.x, g, scale: BO_SPOT.scale, carpet: '#b5584b', font: 'serif' };
+  const bo = createBo();
+  // A thumb-sized target on his bed, and nowhere near the linen closet above.
+  assert.ok(bo.hit({ x: BO_SPOT.x, y: g - 12 }, g) && bo.hit({ x: BO_SPOT.x - 22, y: g - 43 }, g) && bo.hit({ x: BO_SPOT.x + 22, y: g }, g));
+  assert.ok(!bo.hit({ x: BO_SPOT.x, y: g - 70 }, g) && !bo.hit({ x: BO_SPOT.x - 40, y: g - 12 }, g) && !bo.hit({ x: BO_SPOT.x + 40, y: g - 12 }, g));
+  // Asleep, stirring, watching a guest, tail thumping: half a minute in every hotel.
+  let now = 1000;
+  for (const hotel of [...HOTEL_KEYS, 'nowhere']) {
+    for (let i = 0; i < 30 * 20; i++, now += 50) {
+      bo.draw(ctx, { ...base, now, hotel, festive: i % 200 > 150, watch: i % 90 < 10, watchSide: i % 2 ? 1 : -1, friend: i % 60 < 20 });
+      bo.drawTag(ctx, { ...base, now });
+    }
+  }
+  // Pats step through his three reactions and round again.
+  const seen = [];
+  for (let n = 0; n < 4; n++) {
+    seen.push(bo.pat(now));
+    for (let i = 0; i < 80; i++, now += 50) {
+      bo.draw(ctx, { ...base, now, hotel: 'grand' });
+      bo.drawTag(ctx, { ...base, now });
+    }
+  }
+  assert.deepEqual(seen, ['wag', 'belly', 'hop', 'wag']);
+  // With Motion off he still answers a pat, standing still.
+  const before = calls;
+  bo.pat(now);
+  bo.draw(ctx, { ...base, now: now + 500, hotel: 'starlite', motion: false });
+  bo.drawTag(ctx, { ...base, now: now + 500, motion: false });
+  drawBoPortrait(ctx, 50, 84);
+  assert.ok(calls > before + 100, 'he was drawn');
 });
 
 test('sw.js is up to date with the game files', () => {
