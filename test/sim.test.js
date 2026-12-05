@@ -20,6 +20,7 @@ import { VERSION as GAME_VERSION } from '../js/version.js';
 import { stampFields, STAMP_KEY } from '../js/passport.js';
 import { nextStep, hintFor, STEPS } from '../js/tutorial.js';
 import { SUITE, HOTEL_KEYS } from '../js/config.js';
+import { STYLES, STYLE_TABS, lookFor, shopState, buyStyle, useStyle, optionOf, lockText, expertsEarned } from '../js/style.js';
 
 const DT = 1 / 60;
 const run = (s, secs, fn) => {
@@ -1017,3 +1018,90 @@ test('the Passport stamp follows the progress and keeps to its rules', () => {
 });
 
 console.log(`${passed} tests passed`);
+
+// ---- styles: the renovate shop's cosmetic looks (js/style.js)
+
+test('every style group starts with a free default, ids are unique and prices sane', () => {
+  for (const [g, def] of Object.entries(STYLES)) {
+    assert.equal(def.options[0].price, 0, `${g} default is free`);
+    assert.ok(!def.options[0].unlock, `${g} default needs no unlock`);
+    const ids = def.options.map((o) => o.id);
+    assert.equal(new Set(ids).size, ids.length, `${g} ids are unique`);
+    assert.ok(STYLE_TABS.some((t) => t.id === def.tab), `${g} sits on a shop tab`);
+    assert.ok(['maggie', 'hotel'].includes(def.scope));
+    for (const o of def.options) {
+      assert.ok(Number.isInteger(o.price) && o.price >= 0 && o.price <= 2000, `${g}:${o.id} price`);
+      if (o.unlock?.hotel) assert.ok(HOTELS[o.unlock.hotel], `${g}:${o.id} unlocks at a real hotel`);
+      assert.match(o.name, /^[A-Z]/);
+    }
+  }
+});
+
+test('a fresh save wears every default and old saves without styles still load', () => {
+  const save = freshSave();
+  const look = lookFor(save, 'starlite');
+  for (const g of Object.keys(STYLES)) assert.equal(look[g].id, STYLES[g].options[0].id);
+  assert.equal(save.style, undefined, 'a fresh save carries no style field');
+  const old = tidySave(JSON.parse(JSON.stringify(save)));
+  assert.equal(old.style, undefined, 'a save from before the shop passes unchanged');
+});
+
+test('styles are bought with cash, worn at once, and kept for every hotel', () => {
+  let save = { ...freshSave(), cash: 1000 };
+  save.hotels.marlow = { unlocked: 1, best: {}, expert: {}, upgrades: emptyUpgrades() };
+  assert.equal(shopState(save, 'top', 'holiday').state, 'buy');
+  let r = buyStyle(save, 'top', 'holiday', 'starlite');
+  assert.ok(r.ok);
+  assert.equal(r.save.cash, 1000 - optionOf('top', 'holiday').price);
+  assert.equal(save.cash, 1000, 'buying does not change the old save');
+  assert.equal(lookFor(r.save, 'marlow').top.id, 'holiday', "Maggie's look is the same in every hotel");
+  r = buyStyle(r.save, 'paper', 'stripes', 'starlite');
+  assert.equal(lookFor(r.save, 'starlite').paper.id, 'stripes');
+  assert.equal(lookFor(r.save, 'marlow').paper.id, 'none', 'a hotel style only changes that hotel');
+  const used = useStyle(r.save, 'paper', 'stripes', 'marlow');
+  assert.ok(used.ok, 'a style bought once can be used in another hotel for free');
+  assert.equal(used.save.cash, r.save.cash);
+  assert.equal(lookFor(used.save, 'marlow').paper.id, 'stripes');
+  const back = useStyle(used.save, 'paper', 'none', 'starlite');
+  assert.deepEqual(back.save.style.hotels.starlite, undefined, 'going back to the default leaves no entry');
+  assert.equal(buyStyle({ ...save, cash: 10 }, 'top', 'holiday', 'starlite').reason, 'cash');
+  assert.equal(useStyle(save, 'top', 'holiday', 'starlite').ok, false, 'cannot wear what is not bought');
+  const trial = lookFor(save, 'starlite', { group: 'hat', id: 'santa' });
+  assert.equal(trial.hat.id, 'santa', 'a trial shows a style before it is bought');
+  assert.equal(lookFor(save, 'starlite').hat.id, 'none');
+});
+
+test('locked styles open with progress', () => {
+  const save = { ...freshSave(), cash: 5000 };
+  assert.equal(shopState(save, 'top', 'blazer').state, 'locked');
+  assert.equal(buyStyle(save, 'top', 'blazer', 'starlite').ok, false);
+  assert.match(lockText(optionOf('top', 'blazer'), { grand: 'The Grand Tamarack' }), /Grand Tamarack/);
+  save.hotels.grand = { unlocked: 1, best: {}, expert: {}, upgrades: emptyUpgrades() };
+  assert.equal(shopState(save, 'top', 'blazer').state, 'buy');
+  const crown = optionOf('hat', 'crown');
+  assert.equal(shopState(save, 'hat', 'crown').state, 'locked');
+  for (let n = 1; n <= crown.unlock.experts; n++) save.hotels[HOTEL_KEYS[Math.floor((n - 1) / 10)]] ||= { unlocked: 1, best: {}, expert: {}, upgrades: emptyUpgrades() }, save.hotels[HOTEL_KEYS[Math.floor((n - 1) / 10)]].expert[((n - 1) % 10) + 1] = true;
+  assert.equal(expertsEarned(save), crown.unlock.experts);
+  assert.equal(shopState(save, 'hat', 'crown').state, 'buy', 'gold keys earned (spent or not) count');
+});
+
+test('styles come back from the save check, and junk styles are dropped', () => {
+  let save = { ...freshSave(), cash: 3000 };
+  save = buyStyle(save, 'hat', 'santa', 'starlite').save;
+  save = buyStyle(save, 'lobbyPiece', 'cat', 'starlite').save;
+  save = useStyle(save, 'glasses', 'round', 'starlite').save;
+  const clean = JSON.parse(JSON.stringify(save));
+  assert.deepEqual(tidySave(clean), clean);
+  assert.deepEqual(readBackup(backupCode(save)).style, save.style, 'a backup keeps the styles');
+  const evil = tidySave({ ...clean, style: {
+    owned: ['hat:santa', 'hat:santa', 'top:nope', '__proto__:x', 'hat:none', 42, 'season:winter', 'lobbyPiece:cat'],
+    maggie: { hat: 'santa', top: 'holiday', glasses: '<img>', __proto__: { polluted: 1 } },
+    hotels: { starlite: { lobbyPiece: 'cat', paper: 'stripes', season: 'winter' }, grand: { roof: 'slate' }, nowhere: { door: 'arch' } },
+  } });
+  assert.deepEqual(evil.style.owned, ['hat:santa', 'season:winter', 'lobbyPiece:cat']);
+  assert.deepEqual(evil.style.maggie, { hat: 'santa' }, 'only owned looks can be worn');
+  assert.deepEqual(evil.style.hotels, { starlite: { lobbyPiece: 'cat', season: 'winter' } }, 'unbought styles and missing hotels are dropped');
+  assert.equal({}.polluted, undefined);
+  assert.deepEqual(tidySave({ ...clean, style: 'lots' }).style, undefined);
+  assert.deepEqual(tidySave({ ...clean, style: [1] }).style, undefined);
+});

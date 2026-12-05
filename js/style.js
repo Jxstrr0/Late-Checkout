@@ -1,0 +1,394 @@
+// Styles: how the hotel and Maggie look. Purely cosmetic: nothing here
+// changes a shift. Pure data and functions over the save, so they run in
+// tests (the drawing lives in js/style-draw.js).
+//
+// A style group is one choice (Maggie's top, a hotel's wallpaper). Its first
+// option is the free default. Maggie's look is one look everywhere; each
+// hotel keeps its own walls, doors, lobby and outside. A style bought once
+// can be used in every hotel.
+//
+// In the save:
+//   style: {
+//     owned: ['top:holiday', 'paper:stripes', ...],   // bought, any hotel
+//     maggie: { top: 'holiday', hat: 'santa', ... },  // only groups changed
+//     hotels: { starlite: { paper: 'stripes', ... } } // only groups changed
+//   }
+
+// The shop sheet's style tabs, in order.
+export const STYLE_TABS = [
+  { id: 'maggie', name: 'Maggie' },
+  { id: 'rooms', name: 'Rooms' },
+  { id: 'walls', name: 'Walls' },
+  { id: 'lobby', name: 'Lobby' },
+  { id: 'outside', name: 'Outside' },
+];
+
+// unlock: { hotel } = that hotel is open; { experts: n } = n gold keys earned
+// in all (spent or not); { cleared } = that hotel's shift 10 cleared.
+// Colours are the Crisp Gouache palette's muted storybook tones.
+export const STYLES = {
+  // ---------------------------------------------------------------- Maggie
+  top: {
+    name: 'Top', tab: 'maggie', scope: 'maggie',
+    options: [
+      { id: 'mustard', name: 'Mustard cardigan', price: 0, body: '#d6a441', seam: '#c1913a', tee: '#faf1e0', kind: 'cardigan' },
+      { id: 'sage', name: 'Sage cardigan', price: 250, body: '#7fa287', seam: '#6a8c72', tee: '#faf1e0', kind: 'cardigan' },
+      { id: 'plum', name: 'Plum cardigan', price: 250, body: '#8d6a9f', seam: '#775a88', tee: '#faf1e0', kind: 'cardigan' },
+      { id: 'rose', name: 'Rose cardigan', price: 250, body: '#d9918a', seam: '#c27a74', tee: '#faf1e0', kind: 'cardigan' },
+      { id: 'breton', name: 'Striped jumper', price: 400, body: '#f3ebdc', seam: '#4f6382', tee: '#f3ebdc', kind: 'stripes' },
+      { id: 'apron', name: 'Gingham apron', price: 400, body: '#efe4d2', seam: '#cf8466', tee: '#efe4d2', kind: 'apron' },
+      { id: 'holiday', name: 'Holiday jumper', price: 300, body: '#b8463f', seam: '#f6efe0', tee: '#b8463f', kind: 'holiday' },
+      { id: 'flannel', name: 'Lodge flannel', price: 500, body: '#a8473d', seam: '#6e2f29', tee: '#faf1e0', kind: 'flannel', unlock: { hotel: 'stillwater' } },
+      { id: 'blazer', name: 'Night manager blazer', price: 900, body: '#7a3443', seam: '#d6a441', tee: '#faf1e0', kind: 'blazer', unlock: { hotel: 'grand' } },
+    ],
+  },
+  hairdo: {
+    name: 'Hairstyle', tab: 'maggie', scope: 'maggie',
+    options: [
+      { id: 'bun', name: 'Top bun', price: 0 },
+      { id: 'pony', name: 'Ponytail', price: 200 },
+      { id: 'bob', name: 'Bob', price: 200 },
+      { id: 'buns', name: 'Space buns', price: 300 },
+      { id: 'braid', name: 'Side braid', price: 300, unlock: { hotel: 'marlow' } },
+    ],
+  },
+  hair: {
+    name: 'Hair colour', tab: 'maggie', scope: 'maggie',
+    options: [
+      { id: 'auburn', name: 'Auburn', price: 0, colour: '#a8552f' },
+      { id: 'chestnut', name: 'Chestnut', price: 150, colour: '#6e4330' },
+      { id: 'black', name: 'Ink', price: 150, colour: '#3b302b' },
+      { id: 'honey', name: 'Honey', price: 150, colour: '#d2a35a' },
+      { id: 'silver', name: 'Silver', price: 200, colour: '#bdb6ad' },
+      { id: 'rose', name: 'Rose', price: 250, colour: '#d48a98' },
+      { id: 'lilac', name: 'Lilac', price: 250, colour: '#a28fc0' },
+    ],
+  },
+  hat: {
+    name: 'Hat', tab: 'maggie', scope: 'maggie',
+    options: [
+      { id: 'none', name: 'No hat', price: 0 },
+      { id: 'flower', name: 'Flower clip', price: 150, colour: '#e9a0a8' },
+      { id: 'bow', name: 'Velvet bow', price: 200, colour: '#d2566c' },
+      { id: 'beret', name: 'Beret', price: 300, colour: '#8d6a9f' },
+      { id: 'beanie', name: 'Bobble hat', price: 300, colour: '#7890ad' },
+      { id: 'santa', name: 'Santa hat', price: 250, colour: '#c2453d' },
+      { id: 'sunhat', name: 'Straw sun hat', price: 400, colour: '#e3c486', unlock: { hotel: 'marlow' } },
+      { id: 'crown', name: 'Paper crown', price: 600, colour: '#e3b94f', unlock: { experts: 15 } },
+    ],
+  },
+  glasses: {
+    name: 'Glasses', tab: 'maggie', scope: 'maggie',
+    options: [
+      { id: 'round', name: 'Round', price: 0 },
+      { id: 'cat', name: 'Cat-eye', price: 200 },
+      { id: 'square', name: 'Square', price: 200 },
+      { id: 'sunnies', name: 'Sunnies', price: 250 },
+      { id: 'none', name: 'Contacts', price: 100 },
+    ],
+  },
+  legs: {
+    name: 'Trousers', tab: 'maggie', scope: 'maggie',
+    options: [
+      { id: 'jeans', name: 'Rolled jeans', price: 0, colour: '#5f7d9b', cuff: '#8fa9c2', kind: 'trousers' },
+      { id: 'cords', name: 'Cords', price: 200, colour: '#8c6b52', cuff: '#a5846a', kind: 'trousers' },
+      { id: 'sage', name: 'Sage trousers', price: 200, colour: '#6f8f78', cuff: '#89a891', kind: 'trousers' },
+      { id: 'skirt', name: 'Plum skirt', price: 300, colour: '#7d5f8f', cuff: '#5c4a44', kind: 'skirt' },
+      { id: 'tartan', name: 'Tartan skirt', price: 350, colour: '#a8473d', cuff: '#4e3d31', kind: 'tartan' },
+    ],
+  },
+  shoes: {
+    name: 'Shoes', tab: 'maggie', scope: 'maggie',
+    options: [
+      { id: 'white', name: 'White sneakers', price: 0, colour: '#faf6ee', sole: '#8c6b52' },
+      { id: 'red', name: 'Red sneakers', price: 150, colour: '#c9564c', sole: '#f6efe0' },
+      { id: 'mint', name: 'Mint sneakers', price: 150, colour: '#a9d0bf', sole: '#f6efe0' },
+      { id: 'boots', name: 'Brown boots', price: 250, colour: '#6e4a36', sole: '#3f2f26', kind: 'boots' },
+    ],
+  },
+  cart: {
+    name: 'Cart', tab: 'maggie', scope: 'maggie',
+    options: [
+      { id: 'mustard', name: 'Mustard cart', price: 0, colour: '#d6a441' },
+      { id: 'sage', name: 'Sage cart', price: 150, colour: '#7fa287' },
+      { id: 'plum', name: 'Plum cart', price: 150, colour: '#8d6a9f' },
+      { id: 'terracotta', name: 'Terracotta cart', price: 150, colour: '#cf8466' },
+      { id: 'chrome', name: 'Chrome cart', price: 300, colour: '#c3c9c2' },
+      { id: 'wicker', name: 'Wicker cart', price: 350, colour: '#c99a72', kind: 'wicker' },
+    ],
+  },
+
+  // ---------------------------------------------------------------- rooms
+  door: {
+    name: 'Door style', tab: 'rooms', scope: 'hotel',
+    options: [
+      { id: 'panel', name: 'Panelled', price: 0 },
+      { id: 'arch', name: 'Arched', price: 400 },
+      { id: 'porthole', name: 'Porthole', price: 400 },
+      { id: 'slats', name: 'Slatted', price: 400 },
+      { id: 'transom', name: 'Fanlight', price: 600, unlock: { hotel: 'marlow' } },
+    ],
+  },
+  doorDecor: {
+    name: 'Door decor', tab: 'rooms', scope: 'hotel',
+    options: [
+      { id: 'none', name: 'Bare', price: 0 },
+      { id: 'mat', name: 'Welcome mats', price: 150 },
+      { id: 'plant', name: 'Potted plants', price: 300 },
+      { id: 'bunting', name: 'Bunting', price: 300 },
+      { id: 'wreath', name: 'Wreaths', price: 300 },
+      { id: 'garland', name: 'Pine garland', price: 450 },
+    ],
+  },
+
+  // ---------------------------------------------------------------- walls
+  wall: {
+    name: 'Wall colour', tab: 'walls', scope: 'hotel',
+    options: [
+      { id: 'hotel', name: 'House colour', price: 0 }, // the hotel's own (render.js LOOKS)
+      { id: 'cream', name: 'Cream', price: 200, colour: '#f3e8d2' },
+      { id: 'blush', name: 'Blush', price: 250, colour: '#f0d8cf' },
+      { id: 'mint', name: 'Mint', price: 250, colour: '#dbe8d8' },
+      { id: 'sky', name: 'Powder blue', price: 250, colour: '#d9e3e8' },
+      { id: 'lilac', name: 'Lilac', price: 250, colour: '#e4dbea' },
+      { id: 'butter', name: 'Butter', price: 250, colour: '#f3e3ad' },
+      { id: 'clay', name: 'Clay', price: 300, colour: '#e6c1aa' },
+      { id: 'night', name: 'Evergreen', price: 500, colour: '#c3d1c0', unlock: { hotel: 'larch' } },
+    ],
+  },
+  paper: {
+    name: 'Wallpaper', tab: 'walls', scope: 'hotel',
+    options: [
+      { id: 'none', name: 'Plain paint', price: 0 },
+      { id: 'stripes', name: 'Pinstripe', price: 300 },
+      { id: 'dots', name: 'Polka dots', price: 300 },
+      { id: 'diamonds', name: 'Diamonds', price: 350 },
+      { id: 'scallops', name: 'Scallops', price: 350 },
+      { id: 'flowers', name: 'Little flowers', price: 400 },
+      { id: 'leaves', name: 'Ferns', price: 450, unlock: { hotel: 'stillwater' } },
+    ],
+  },
+  carpet: {
+    name: 'Floors', tab: 'walls', scope: 'hotel',
+    options: [
+      { id: 'hotel', name: 'House carpet', price: 0 },
+      { id: 'ruby', name: 'Ruby carpet', price: 200, colour: '#b5584b' },
+      { id: 'teal', name: 'Teal carpet', price: 200, colour: '#4f7d80' },
+      { id: 'plum', name: 'Plum carpet', price: 200, colour: '#7a5f8a' },
+      { id: 'mustard', name: 'Mustard carpet', price: 200, colour: '#bf8a3a' },
+      { id: 'check', name: 'Checker tiles', price: 400, colour: '#4e3d31', kind: 'check' },
+      { id: 'wood', name: 'Oak boards', price: 400, colour: '#9a6b4b', kind: 'wood' },
+    ],
+  },
+
+  // ---------------------------------------------------------------- lobby
+  lobbyPiece: {
+    name: 'Corner piece', tab: 'lobby', scope: 'hotel',
+    options: [
+      { id: 'none', name: 'Empty corner', price: 0 },
+      { id: 'fern', name: 'Big fern', price: 250 },
+      { id: 'armchair', name: 'Velvet armchair', price: 400 },
+      { id: 'cat', name: 'Sleepy cat', price: 500 },
+      { id: 'tree', name: 'Christmas tree', price: 400 },
+      { id: 'clock', name: 'Tall clock', price: 600 },
+      { id: 'fishtank', name: 'Fish tank', price: 700, unlock: { hotel: 'marlow' } },
+      { id: 'piano', name: 'Upright piano', price: 900, unlock: { hotel: 'stillwater' } },
+    ],
+  },
+  art: {
+    name: 'Wall art', tab: 'lobby', scope: 'hotel',
+    options: [
+      { id: 'none', name: 'Bare wall', price: 0 },
+      { id: 'lake', name: 'Lake painting', price: 200 },
+      { id: 'sunset', name: 'Sunset print', price: 200 },
+      { id: 'flowers', name: 'Pressed flowers', price: 250 },
+      { id: 'clock', name: 'Wall clock', price: 300 },
+      { id: 'mirror', name: 'Gilt mirror', price: 350 },
+      { id: 'catportrait', name: 'Cat portrait', price: 400, unlock: { experts: 5 } },
+    ],
+  },
+  lift: {
+    name: 'Lift doors', tab: 'lobby', scope: 'hotel',
+    options: [
+      { id: 'steel', name: 'Brushed steel', price: 0, colour: '#c3c9c2' },
+      { id: 'brass', name: 'Brass', price: 300, colour: '#d9b86e' },
+      { id: 'mint', name: 'Mint', price: 250, colour: '#b9d4c4' },
+      { id: 'rose', name: 'Rose', price: 250, colour: '#e3bcb6' },
+      { id: 'walnut', name: 'Walnut', price: 350, colour: '#9a6b4b' },
+    ],
+  },
+
+  // ---------------------------------------------------------------- outside
+  roof: {
+    name: 'Roof', tab: 'outside', scope: 'hotel',
+    options: [
+      { id: 'hotel', name: 'House roof', price: 0 },
+      { id: 'brick', name: 'Brick red', price: 250, colour: '#b5584b' },
+      { id: 'slate', name: 'Slate blue', price: 250, colour: '#5d7590' },
+      { id: 'forest', name: 'Forest', price: 250, colour: '#5f7d6b' },
+      { id: 'plum', name: 'Plum', price: 250, colour: '#7d5f8f' },
+      { id: 'mustard', name: 'Mustard', price: 250, colour: '#c9963a' },
+      { id: 'charcoal', name: 'Charcoal', price: 300, colour: '#5b5450' },
+    ],
+  },
+  sign: {
+    name: 'Sign', tab: 'outside', scope: 'hotel',
+    options: [
+      { id: 'plaque', name: 'Cream plaque', price: 0 },
+      { id: 'wood', name: 'Carved board', price: 300 },
+      { id: 'gold', name: 'Gold leaf', price: 500 },
+      { id: 'marquee', name: 'Marquee bulbs', price: 600 },
+      { id: 'neon', name: 'Neon', price: 700 },
+    ],
+  },
+  lights: {
+    name: 'String lights', tab: 'outside', scope: 'hotel',
+    options: [
+      { id: 'none', name: 'No lights', price: 0 },
+      { id: 'warm', name: 'Warm white', price: 200, colours: ['#fbe9b7'] },
+      { id: 'merry', name: 'Merry', price: 250, colours: ['#d9645a', '#7fa287', '#e3b94f', '#7890ad'] },
+      { id: 'candy', name: 'Candy cane', price: 250, colours: ['#d9645a', '#fbf7ef'] },
+      { id: 'frost', name: 'Frost blue', price: 250, colours: ['#bcd8e8', '#fbf7ef'] },
+    ],
+  },
+  season: {
+    name: 'Season', tab: 'outside', scope: 'hotel',
+    options: [
+      { id: 'none', name: 'Any season', price: 0 },
+      { id: 'winter', name: 'First snow', price: 300 },
+      { id: 'spring', name: 'Blossom', price: 300 },
+      { id: 'autumn', name: 'Falling leaves', price: 300 },
+    ],
+  },
+};
+export const STYLE_KEYS = Object.keys(STYLES);
+export const groupsOf = (tab) => STYLE_KEYS.filter((g) => STYLES[g].tab === tab);
+
+export const optionOf = (group, id) => STYLES[group]?.options.find((o) => o.id === id) || null;
+export const defaultOf = (group) => STYLES[group].options[0];
+const keyOf = (group, id) => `${group}:${id}`;
+
+// Gold keys earned in all, spent or not.
+export const expertsEarned = (save) =>
+  Object.values(save.hotels || {}).reduce((n, h) => n + Object.keys(h?.expert || {}).length, 0);
+
+export function unlocked(save, opt) {
+  const u = opt.unlock;
+  if (!u) return true;
+  if (u.hotel) return !!save.hotels?.[u.hotel];
+  if (u.cleared) return !!save.hotels?.[u.cleared]?.cleared;
+  if (u.experts) return expertsEarned(save) >= u.experts;
+  return false;
+}
+
+// Words for a lock, for the shop ("Reach Hotel Marlow").
+export function lockText(opt, hotelNames = {}) {
+  const u = opt.unlock || {};
+  if (u.hotel) return `Reach ${hotelNames[u.hotel] || u.hotel}`;
+  if (u.cleared) return `Clear ${hotelNames[u.cleared] || u.cleared}`;
+  if (u.experts) return `Earn ${u.experts} gold keys`;
+  return '';
+}
+
+export const emptyStyle = () => ({ owned: [], maggie: {}, hotels: {} });
+const styleOf = (save) => save.style || emptyStyle();
+
+// Owned: bought, or free and unlocked (the defaults always are).
+export function owns(save, group, id) {
+  const opt = optionOf(group, id);
+  if (!opt) return false;
+  if (opt.price === 0) return unlocked(save, opt);
+  return styleOf(save).owned.includes(keyOf(group, id));
+}
+
+// The id picked for a group (for hotel groups, in that hotel).
+export function picked(save, group, hotelKey) {
+  const st = styleOf(save);
+  const g = STYLES[group];
+  const id = g.scope === 'maggie' ? st.maggie[group] : st.hotels[hotelKey]?.[group];
+  return id && optionOf(group, id) && owns(save, group, id) ? id : defaultOf(group).id;
+}
+
+// What a group's next pick would cost and whether it can be had.
+export function shopState(save, group, id) {
+  const opt = optionOf(group, id);
+  if (!opt) return { state: 'missing' };
+  if (owns(save, group, id)) return { state: 'owned', price: 0 };
+  if (!unlocked(save, opt)) return { state: 'locked', price: opt.price };
+  return { state: save.cash >= opt.price ? 'buy' : 'cash', price: opt.price };
+}
+
+// Buy a style (and put it on). Returns { ok, save } without mutating.
+export function buyStyle(save, group, id, hotelKey) {
+  const s = shopState(save, group, id);
+  if (s.state === 'owned') return useStyle(save, group, id, hotelKey);
+  if (s.state !== 'buy') return { ok: false, reason: s.state, save };
+  const next = structuredClone(save);
+  next.style ||= emptyStyle();
+  next.cash -= s.price;
+  next.style.owned.push(keyOf(group, id));
+  return useStyle(next, group, id, hotelKey, true);
+}
+
+// Put on a style already owned. The default is stored as no entry.
+export function useStyle(save, group, id, hotelKey, fresh = false) {
+  if (!owns(save, group, id)) return { ok: false, reason: 'not owned', save };
+  const next = fresh ? save : structuredClone(save);
+  next.style ||= emptyStyle();
+  const g = STYLES[group];
+  const isDefault = id === defaultOf(group).id;
+  let bag;
+  if (g.scope === 'maggie') bag = next.style.maggie;
+  else bag = next.style.hotels[hotelKey] ||= {};
+  if (isDefault) delete bag[group];
+  else bag[group] = id;
+  if (g.scope === 'hotel' && !Object.keys(bag).length) delete next.style.hotels[hotelKey];
+  return { ok: true, save: next };
+}
+
+// The whole look the renderer draws for one hotel: every group's option.
+// trial = { group, id } shows one option before it is bought.
+export function lookFor(save, hotelKey, trial = null) {
+  const look = {};
+  for (const g of STYLE_KEYS) look[g] = optionOf(g, picked(save, g, hotelKey));
+  if (trial && optionOf(trial.group, trial.id)) look[trial.group] = optionOf(trial.group, trial.id);
+  return look;
+}
+
+// Rebuild the style part of a save field by field (js/save.js tidySave):
+// only known ids, only owned picks, hotels the save has.
+export function tidyStyle(data, save) {
+  const out = emptyStyle();
+  const isObj = (o) => o != null && typeof o === 'object' && !Array.isArray(o);
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  if (!isObj(data)) return out;
+  if (Array.isArray(data.owned)) {
+    const seen = new Set();
+    for (const k of data.owned) {
+      if (typeof k !== 'string' || seen.has(k)) continue;
+      const [g, id] = k.split(':');
+      const opt = own(STYLES, g) ? optionOf(g, id) : null;
+      if (opt && opt.price > 0) { seen.add(k); out.owned.push(k); }
+    }
+  }
+  const probe = { ...save, style: out };
+  const pick = (bag, scope) => {
+    const res = {};
+    if (!isObj(bag)) return res;
+    for (const g of STYLE_KEYS) {
+      if (STYLES[g].scope !== scope || !own(bag, g) || typeof bag[g] !== 'string') continue;
+      const id = bag[g];
+      if (id !== defaultOf(g).id && optionOf(g, id) && owns(probe, g, id)) res[g] = id;
+    }
+    return res;
+  };
+  out.maggie = pick(data.maggie, 'maggie');
+  if (isObj(data.hotels)) {
+    for (const k of Object.keys(save.hotels || {})) {
+      if (!own(data.hotels, k)) continue;
+      const h = pick(data.hotels[k], 'hotel');
+      if (Object.keys(h).length) out.hotels[k] = h;
+    }
+  }
+  return out;
+}

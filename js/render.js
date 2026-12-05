@@ -5,6 +5,8 @@
 import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT } from './layout.js';
 import { COLOURS, RULES, ENDLESS, HOTELS } from './config.js';
 import { heartsShown, roomById, partyById, itemNeeded, canRoom, guestOf, isNoisy, deskCallers, undoOffer } from './sim.js';
+import { lookFor } from './style.js';
+import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonSky, drawSeasonRoof, drawSeasonGround, drawMaggie, drawCartBody } from './style-draw.js';
 
 const C = {
   sky: '#e3e7df',
@@ -37,7 +39,7 @@ const C = {
 const FONT = '"Fraunces", Georgia, "Times New Roman", serif';
 
 // Each hotel's own colours: walls, roof, floors and carpet.
-const LOOKS = {
+export const LOOKS = {
   starlite: { wall: '#efdfc2', wallBand: '#f4e9d6', lobbyWall: '#e9d3af', roof: '#c96f5a', slab: '#8c6b52', carpet: '#b5584b' },
   marlow: { wall: '#ecd9d0', wallBand: '#f4e7e1', lobbyWall: '#e2c7ba', roof: '#7d5f8f', slab: '#6f5a66', carpet: '#7a5f8a' },
   stillwater: { wall: '#ead7b8', wallBand: '#f2e4cc', lobbyWall: '#d9bb93', roof: '#7d5439', slab: '#7a5a3e', carpet: '#5f7d6b' },
@@ -69,10 +71,20 @@ function grainLayer(canvas) {
   return layer;
 }
 
+// The look before anything is bought (js/style.js): every group's default.
+const DEFAULT_LOOK = lookFor({ hotels: {} }, 'starlite');
+
 export function createRenderer(canvas) {
   // The scene covers the whole canvas, so it needs no see-through pixels:
   // alpha:false lets the browser skip blending it with the page behind.
   let ctx = canvas.getContext('2d', { alpha: false }); // swapped briefly by portrait()
+  // Styles: main.js hands over a function from hotel key to look. lookVersion
+  // goes up whenever the look may have changed (for anything cached).
+  let lookOf = () => DEFAULT_LOOK;
+  let lookVersion = 0;
+  let look = DEFAULT_LOOK;
+  let tt = 0; // seconds, for the styles' small animations (0 with motion off)
+  let signWidth = 160;
   const view = { scale: 1, ox: 0, oy: 0, dpr: 1 };
   const grain = grainLayer(canvas);
   const pops = [];
@@ -83,6 +95,13 @@ export function createRenderer(canvas) {
   const motion = () => opts.motion;
   let flash = 0; // queue-full flash timer
 
+  // The camera: `base` fits the whole 390 x 844 screen; while the shop sheet
+  // is open, focus() eases the view onto one part of the hotel (a logical
+  // rect) shown in the space above the sheet. `view` is the live camera and
+  // toLogical reads it, so taps land where things are drawn.
+  const base = { scale: 1, ox: 0, oy: 0 };
+  let focusOn = null;
+  let lastDraw = 0;
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     const cw = canvas.clientWidth, ch = canvas.clientHeight;
@@ -94,12 +113,39 @@ export function createRenderer(canvas) {
       canvas.height = ph;
     }
     view.dpr = dpr;
-    view.scale = Math.min(cw / W, ch / H);
-    view.ox = (cw - W * view.scale) / 2;
-    view.oy = (ch - H * view.scale) / 2;
+    base.scale = Math.min(cw / W, ch / H);
+    base.ox = (cw - W * base.scale) / 2;
+    base.oy = (ch - H * base.scale) / 2;
+    if (!focusOn) Object.assign(view, base);
     // The grain tile is 160 game pixels wide and starts at the scene's corner.
-    grain.style.backgroundSize = `${160 * view.scale}px`;
-    grain.style.backgroundPosition = `${view.ox}px ${view.oy}px`;
+    grain.style.backgroundSize = `${160 * base.scale}px`;
+    grain.style.backgroundPosition = `${base.ox}px ${base.oy}px`;
+  }
+  function cameraTarget() {
+    if (!focusOn) return base;
+    // Zoom within the game's own column (on a wide window it stays centred).
+    const cw = W * base.scale;
+    const { x, y, w, h, top, height, align } = focusOn;
+    const sc = Math.min(cw / w, height / h, base.scale * 3);
+    // A short rect sits on the bottom of the space when asked (the lobby
+    // shows the floor above it rather than empty street below).
+    const oy = align === 'bottom' ? top + height - 8 - (y + h) * sc : top + height / 2 - (y + h / 2) * sc;
+    return { scale: sc, ox: base.ox + cw / 2 - (x + w / 2) * sc, oy };
+  }
+  // focus({ x, y, w, h }, { top, height }) in logical / CSS px; null = whole screen.
+  function focus(rect, area) {
+    focusOn = rect ? { ...rect, ...area } : null;
+  }
+  function moveCamera() {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - (lastDraw || now)) / 1000);
+    lastDraw = now;
+    const tgt = cameraTarget();
+    const k = motion() ? 1 - Math.exp(-dt * 9) : 1;
+    for (const key of ['scale', 'ox', 'oy']) {
+      view[key] += (tgt[key] - view[key]) * k;
+      if (Math.abs(tgt[key] - view[key]) < 0.01) view[key] = tgt[key];
+    }
   }
 
   const toLogical = (cx, cy) => ({ x: (cx - view.ox) / view.scale, y: (cy - view.oy) / view.scale });
@@ -118,9 +164,17 @@ export function createRenderer(canvas) {
   }
 
   function draw(s, ui, dt) {
+    moveCamera();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = C.sky;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    if (focusOn || view.scale !== base.scale) {
+      // Zoomed: keep the picture inside the game's column.
+      ctx.beginPath();
+      ctx.rect(view.dpr * base.ox, view.dpr * base.oy, view.dpr * W * base.scale, view.dpr * H * base.scale);
+      ctx.clip();
+    }
     const k = view.dpr * view.scale;
     // When the screen isn't exactly the game's shape there are spare strips
     // beside or below the scene. Run the bottom bar's colour through them so
@@ -135,6 +189,12 @@ export function createRenderer(canvas) {
     ctx.clip();
 
     Object.assign(C, LOOKS[s.plan?.hotel] || LOOKS.starlite);
+    look = lookOf(s.plan?.hotel || 'starlite') || DEFAULT_LOOK;
+    tt = motion() ? performance.now() / 1000 : 0;
+    const walls = wallColours(look);
+    if (walls) Object.assign(C, walls);
+    if (look.roof.colour) C.roof = look.roof.colour;
+    if (look.carpet.colour) C.carpet = look.carpet.colour;
     drawSky(s);
     drawBuilding(s);
     for (const r of s.layout.rooms) drawRoom(s, r, ui);
@@ -171,6 +231,7 @@ export function createRenderer(canvas) {
       if (dp) drawParty(ui.drag.x, ui.drag.y - 14, dp, 1, true, 0);
     }
     ctx.restore();
+    ctx.restore(); // the column clip
   }
 
   // ------------------------------------------------------------ scenery
@@ -184,6 +245,7 @@ export function createRenderer(canvas) {
     ctx.fill();
     rr(66, 72, 56, 18, 9);
     ctx.fill();
+    drawSeasonSky(ctx, look.season.id, W, H, tt);
   }
 
   function drawBuilding(s) {
@@ -198,24 +260,30 @@ export function createRenderer(canvas) {
     ctx.lineTo(x1 + 10, top);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = C.cream;
+    drawSeasonRoof(ctx, look.season.id, x0, x1, top, top - 34);
     const sign = HOTELS[s.plan?.hotel]?.name || 'Test Hotel';
-    ctx.font = `italic 700 17px ${FONT}`;
-    const sw = Math.max(160, ctx.measureText(sign).width + 30);
-    rr(195 - sw / 2, top - 31, sw, 27, 10);
-    ctx.fill();
-    text(sign, 195, top - 11, 17, C.ink, 'center', 'italic 700');
+    signWidth = drawSign(ctx, look.sign.id, sign, 195, top - 4, FONT, tt);
 
     // Guest floors.
+    const paper = paperPattern(ctx, look.paper.id, C.wall);
     for (let f = 1; f <= L.floors; f++) {
       ctx.fillStyle = C.wall;
       ctx.fillRect(x0, L.floorTop[f], SHAFT.x0 - x0, L.floorY[f] - L.floorTop[f]);
+      if (paper) {
+        ctx.fillStyle = paper;
+        ctx.fillRect(x0, L.floorTop[f], SHAFT.x0 - x0, L.floorY[f] - L.floorTop[f]);
+      }
       ctx.fillStyle = C.wallBand;
       wave(x0, SHAFT.x0, L.floorTop[f] + 40, 14);
     }
     // Lobby.
     ctx.fillStyle = C.lobbyWall;
     ctx.fillRect(x0, L.floorTop[0], SHAFT.x0 - x0, ground - L.floorTop[0]);
+    const lobbyPaper = paperPattern(ctx, look.paper.id, C.lobbyWall);
+    if (lobbyPaper) {
+      ctx.fillStyle = lobbyPaper;
+      ctx.fillRect(x0, L.floorTop[0], SHAFT.x0 - x0, ground - L.floorTop[0]);
+    }
     ctx.fillStyle = C.wallBand;
     wave(x0, SHAFT.x0, L.floorTop[0] + 110, 18);
     drawLobbyDecor(s);
@@ -255,8 +323,10 @@ export function createRenderer(canvas) {
     // Floor slabs and lobby carpet.
     ctx.fillStyle = C.slab;
     for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0, L.floorY[f] - 2, x1 - x0, 9);
-    ctx.fillStyle = C.carpet;
-    ctx.fillRect(x0, ground, x1 - x0, H - BOTTOM_BAR - ground);
+    drawFloorStrip(ctx, look.carpet, x0, x1, ground, H - BOTTOM_BAR, C.carpet);
+    drawSeasonGround(ctx, look.season.id, x0, x1, ground, W);
+    // String lights along the eaves, over the top floor.
+    drawStringLights(ctx, look.lights, x0 - 6, x1 + 6, top + 1, tt + 1.3);
   }
 
   function drawLobby(s) {
@@ -419,29 +489,27 @@ export function createRenderer(canvas) {
         ctx.restore();
       }
       text(r.id, d.x0 - 2, d.y0 - 7, 13, C.ink, 'left', '700');
-      if (ui.renovate) priceTag(lr.x, d.y0 + (d.y1 - d.y0) / 2, ui.renovate.price({ kind: 'room', id: r.id }));
       return;
     }
 
-    // Door.
+    // Door, in the hotel's door style (js/style-draw.js), and its decor.
     ctx.fillStyle = col;
-    rr(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0, 9);
+    doorPath(ctx, d, look.door.id);
     ctx.fill();
-    ctx.fillStyle = 'rgba(40,20,10,0.08)';
-    const pw = d.x1 - d.x0 - 16, ph = (d.y1 - d.y0 - 24) / 2;
-    rr(d.x0 + 8, d.y0 + 8, pw, ph, 5);
-    ctx.fill();
-    rr(d.x0 + 8, d.y0 + 16 + ph, pw, ph, 5);
-    ctx.fill();
-    ctx.fillStyle = C.cream;
-    circle(d.x1 - 9, (d.y0 + d.y1) / 2 + 4, 3.5);
-    ctx.fill();
-    if (opts.shapes) colourShape(r.colour, d.x0 + 8 + pw / 2, d.y0 + 8 + ph / 2, 9, 'rgba(246,239,224,0.9)');
+    doorDetail(ctx, d, look.door.id);
+    doorDecor(ctx, d, look.doorDecor.id, tt);
+    if (opts.shapes) {
+      // The colour's shape sits in the top panel, or lower down when the
+      // door style or a wreath fills the top.
+      const dh = d.y1 - d.y0;
+      const low = ['arch', 'porthole', 'transom'].includes(look.door.id) || look.doorDecor.id === 'wreath';
+      colourShape(r.colour, (d.x0 + d.x1) / 2, low ? d.y0 + dh * 0.62 : d.y0 + 8 + (dh - 24) / 4, 9, 'rgba(246,239,224,0.9)');
+    }
 
     // Dirty room: dusty overlay.
     if (r.state === 'dirty') {
       ctx.fillStyle = 'rgba(92,74,59,0.35)';
-      rr(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0, 9);
+      doorPath(ctx, d, look.door.id);
       ctx.fill();
       ctx.fillStyle = 'rgba(246,239,224,0.55)';
       for (const [dx, dy, rad] of [[12, 30, 6], [40, 52, 8], [20, 80, 5], [46, 92, 4]]) {
@@ -478,7 +546,6 @@ export function createRenderer(canvas) {
       ctx.fill();
     }
     for (let i = 0; i < stars; i++) star(lr.x + (i - (stars - 1) / 2) * 13, d.y1 - 11, 5, C.cream);
-    if (ui.renovate) priceTag(lr.x, d.y0 + (d.y1 - d.y0) / 2, ui.renovate.price({ kind: 'star', id: r.id }));
 
     // Room number (crooked until the room has a star) and colour multiplier.
     if (stars === 0 && s.upgrades) {
@@ -589,6 +656,13 @@ export function createRenderer(canvas) {
         ctx.fill();
       }
     }
+    // Styles: wall art (above the desk once the back wall has stations,
+    // else beside the window) and a piece in the free corner under the
+    // linen closet.
+    const backWall = s.stations?.has('desk') || s.stations?.has('coffee') || s.stations?.has('maintenance');
+    if (backWall) drawWallArt(ctx, look.art.id, 70, top + 21, 34, 26, tt);
+    else drawWallArt(ctx, look.art.id, 168, top + 54, 30, 36, tt);
+    drawLobbyPiece(ctx, look.lobbyPiece.id, 223, g, tt);
     if (tier >= 3) {
       ctx.fillStyle = C.slab;
       ctx.fillRect(196 + 26, top, 2, 14);
@@ -633,7 +707,7 @@ export function createRenderer(canvas) {
     }
     // Closed doors. While she boards or steps out they are left off (open).
     const dw = w / 2;
-    ctx.fillStyle = '#c3c9c2';
+    ctx.fillStyle = look.lift.colour;
     ctx.fillRect(x0, y - h, dw, h);
     ctx.fillRect(x0 + w - dw, y - h, dw, h);
     ctx.fillStyle = C.shaftDark;
@@ -782,88 +856,14 @@ export function createRenderer(canvas) {
     ctx.beginPath();
     ctx.ellipse(x, y + 1, 14, 3.5, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Jeans with rolled cuffs, white sneakers with brown soles.
-    ctx.fillStyle = C.jeans;
-    ctx.fillRect(x - 7, y - 18 + step, 6, 13);
-    ctx.fillRect(x + 1, y - 18 - step, 6, 13);
-    ctx.fillStyle = '#8fa9c2';
-    rr(x - 8, y - 7 + step, 8, 3, 1);
-    ctx.fill();
-    rr(x, y - 7 - step, 8, 3, 1);
-    ctx.fill();
-    ctx.fillStyle = '#faf6ee';
-    rr(x - 9, y - 4, 8, 4, 2);
-    ctx.fill();
-    rr(x + 1, y - 4, 8, 4, 2);
-    ctx.fill();
-    ctx.fillStyle = '#8c6b52';
-    ctx.fillRect(x - 9, y - 1, 8, 1.5);
-    ctx.fillRect(x + 1, y - 1, 8, 1.5);
-    // Mustard cardigan, cream tee, seams and hands.
-    const by = y - 44 - bob;
-    ctx.fillStyle = C.mustard;
-    rr(x - 12, by, 24, 28, 10);
-    ctx.fill();
-    ctx.fillStyle = '#faf1e0';
-    ctx.fillRect(x - 3, by + 2, 6, 25);
-    ctx.fillStyle = '#c1913a';
-    ctx.fillRect(x - 4.5, by + 2, 1.2, 25);
-    ctx.fillRect(x + 3.3, by + 2, 1.2, 25);
-    ctx.fillStyle = C.skin;
-    circle(x - 12, by + 24, 3);
-    ctx.fill();
-    circle(x + 12, by + 24, 3);
-    ctx.fill();
-    // Head: ears, hair with a top bun, round glasses, cheeks, a smile.
+    // Maggie herself, in the outfit picked in the shop (js/style-draw.js).
+    drawMaggie(ctx, x, y, look, { facing: o.facing, bob, step });
     const hy = y - 56 - bob;
-    ctx.fillStyle = C.skin;
-    circle(x - 12.5, hy + 1, 2.6);
-    ctx.fill();
-    circle(x + 12.5, hy + 1, 2.6);
-    ctx.fill();
-    circle(x, hy, 13);
-    ctx.fill();
-    ctx.fillStyle = C.hair;
-    ctx.beginPath();
-    ctx.arc(x, hy - 1, 13, Math.PI * 1.03, Math.PI * 1.97);
-    ctx.quadraticCurveTo(x, hy - 7, x - 12.9, hy - 3);
-    ctx.fill();
-    circle(x, hy - 16, 6);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(217,120,110,0.45)';
-    circle(x - 7.5, hy + 5.5, 2.8);
-    ctx.fill();
-    circle(x + 7.5, hy + 5.5, 2.8);
-    ctx.fill();
-    const gx = o.facing * 0.8;
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    circle(x - 5 + gx, hy + 1, 4.2);
-    ctx.fill();
-    circle(x + 5 + gx, hy + 1, 4.2);
-    ctx.fill();
-    ctx.strokeStyle = '#7a5f50';
-    ctx.lineWidth = 1.4;
-    circle(x - 5 + gx, hy + 1, 4.2);
-    ctx.stroke();
-    circle(x + 5 + gx, hy + 1, 4.2);
-    ctx.stroke();
-    ctx.fillStyle = C.ink;
-    circle(x - 5 + gx * 1.5, hy + 1.3, 1.3);
-    ctx.fill();
-    circle(x + 5 + gx * 1.5, hy + 1.3, 1.3);
-    ctx.fill();
-    ctx.strokeStyle = '#7a5f50';
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.arc(x + gx, hy + 6, 2.6, 0.2 * Math.PI, 0.8 * Math.PI);
-    ctx.stroke();
     // Service cart in front of her.
     const cx = x + o.facing * 24;
     ctx.fillStyle = C.slab;
     ctx.fillRect(Math.min(x + o.facing * 10, cx), y - 30, Math.abs(cx - x - o.facing * 10), 3);
-    ctx.fillStyle = C.mustard;
-    rr(cx - 14, y - 13, 28, 5, 2);
-    ctx.fill();
+    drawCartBody(ctx, look.cart, cx - 14, y - 13, 28, 5);
     ctx.fillStyle = C.ink;
     circle(cx - 8, y - 3, 3);
     ctx.fill();
@@ -916,26 +916,117 @@ export function createRenderer(canvas) {
 
   // ------------------------------------------------------------ HUD
 
-  // Renovation view: cash and keys on top, price tags on the lobby, the
-  // elevator and Maggie's gear (rooms draw their own tags).
+  // Renovation view: cash, keys and the Shop button on top, and a small
+  // round "+" on everything that can be bought or styled: gold when an
+  // upgrade there is affordable, cream when there is more to buy, a soft
+  // tick when its upgrades are all bought (it still opens the styles).
+  // While the shop sheet is open the HUD steps aside and the picked room
+  // gets a glow.
+  function renoSpots(s) {
+    const L = s.layout;
+    const g = L.floorY[0], top = L.floorTop[0];
+    const spots = [];
+    for (const lr of L.rooms) {
+      const r = roomById(s, lr.id);
+      spots.push({ x: lr.door.x1 - 2, y: lr.door.y0 + 3, target: r.state === 'boarded' ? { kind: 'room', id: lr.id } : { kind: 'star', id: lr.id } });
+    }
+    spots.push({ x: 30, y: top + 18, target: { kind: 'lobby' } });
+    spots.push({ x: SHAFT.cx, y: top + 40, target: { kind: 'elevator' } });
+    if (s.stations?.has('kitchen')) spots.push({ x: L.stations.kitchen.rect.x1 - 4, y: L.stations.kitchen.rect.y0 + 4, target: { kind: 'kitchen' } });
+    spots.push({ x: s.owner.x, y: L.floorY[s.owner.f] - 92, target: { kind: 'gear' } });
+    spots.push({ x: 195 + signWidth / 2 + 2, y: BUILDING.top - 24, target: { kind: 'outside' } });
+    return spots;
+  }
+
+  function plusBadge(x, y, state) {
+    const pulse = state === 'afford' && motion() ? 1 + 0.08 * Math.sin(performance.now() / 260) : 1;
+    const r = 11 * pulse;
+    ctx.fillStyle = 'rgba(60,40,30,0.22)';
+    circle(x + 0.5, y + 1.5, r);
+    ctx.fill();
+    if (state === 'afford') {
+      ctx.fillStyle = 'rgba(214,164,65,0.35)';
+      circle(x, y, r + 4);
+      ctx.fill();
+    }
+    ctx.fillStyle = state === 'afford' ? C.mustard : state === 'done' ? '#ece2d0' : C.cream;
+    circle(x, y, r);
+    ctx.fill();
+    ctx.strokeStyle = state === 'done' ? C.barSoft : C.ink;
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (state === 'done') {
+      ctx.moveTo(x - 4.5, y + 0.5);
+      ctx.lineTo(x - 1.2, y + 3.8);
+      ctx.lineTo(x + 4.8, y - 3.5);
+    } else {
+      ctx.moveTo(x - 5, y);
+      ctx.lineTo(x + 5, y);
+      ctx.moveTo(x, y - 5);
+      ctx.lineTo(x, y + 5);
+    }
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+  }
+
   function drawRenovateHud(s, R) {
     const L = s.layout;
+    if (R.sheet) {
+      // The thing being shopped for glows.
+      const t = R.sheet;
+      const lr = (t.kind === 'star' || t.kind === 'room') && L.rooms.find((r) => r.id === t.id);
+      if (lr) {
+        const d = lr.door;
+        ctx.strokeStyle = C.mustard;
+        ctx.lineWidth = 3;
+        ctx.globalAlpha = 0.65 + 0.35 * Math.sin(performance.now() / 300);
+        rr(d.x0 - 6, d.y0 - 6, d.x1 - d.x0 + 12, d.y1 - d.y0 + 6, 13);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      return;
+    }
+    // Cash, gold keys and the Shop button.
     ctx.fillStyle = C.cream;
-    rr(10, 12, 200, 40, 20);
+    rr(10, 12, 150, 40, 20);
     ctx.fill();
-    text(`Cash $${R.cash.toLocaleString('en-CA')}`, 110, 40, 20, C.ink, 'center', '800');
+    text(`$${R.cash.toLocaleString('en-CA')}`, 85, 39, 20, C.ink, 'center', '800');
     ctx.fillStyle = C.cream;
-    rr(220, 12, 160, 40, 20);
+    rr(166, 12, 92, 40, 20);
     ctx.fill();
-    text(`Gold keys ${R.keys}`, 300, 40, 18, C.ink, 'center', '700');
-    priceTag(86, L.floorY[0] - 50, R.price({ kind: 'lobby' }), 'Lobby');
-    if (s.stations?.has('kitchen')) priceTag(L.stations.kitchen.x, L.stations.kitchen.rect.y0 + 34, R.price({ kind: 'kitchen' }), 'Kitchen');
-    if (R.porter) priceTag(L.stations.rack.x, L.floorY[0] - 34, R.price({ kind: 'porter' }), 'Porter');
-    priceTag(SHAFT.cx, L.floorTop[0] + 40, R.price({ kind: 'elevator' }), 'Lift');
-    const o = s.owner;
-    priceTag(o.x, L.floorY[o.f] - 92, R.gearPrice(), 'Gear');
+    keyGlyph(190, 32, '#b8862c');
+    text(String(R.keys), 220, 39, 19, C.ink, 'center', '800');
+    ctx.fillStyle = C.mustard;
+    rr(264, 12, 116, 40, 20);
+    ctx.fill();
+    shopIcon(290, 32);
+    text('Shop', 334, 39, 18, C.ink, 'center', '800');
+    for (const sp of renoSpots(s)) plusBadge(sp.x, sp.y, R.badge(sp.target));
     ctx.fillStyle = C.bar;
     ctx.fillRect(0, H - BOTTOM_BAR, W, BOTTOM_BAR);
+  }
+
+  // A little shop awning.
+  function shopIcon(x, y) {
+    ctx.fillStyle = C.ink;
+    rr(x - 9, y - 2, 18, 11, 2);
+    ctx.fill();
+    ctx.fillStyle = C.mustard;
+    rr(x - 3, y + 2, 6, 7, 1);
+    ctx.fill();
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = i % 2 ? C.cream : C.heart;
+      ctx.beginPath();
+      ctx.moveTo(x - 11 + i * 5.5, y - 3);
+      ctx.lineTo(x - 11 + (i + 1) * 5.5, y - 3);
+      ctx.lineTo(x - 11 + (i + 1) * 5.5, y - 9);
+      ctx.lineTo(x - 11 + i * 5.5 + 1.5, y - 9);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x - 11 + i * 5.5 + 2.75, y - 3, 2.75, 0, Math.PI);
+      ctx.fill();
+    }
   }
 
   // Top bar: a pause button, the clock with a ring that drains, and the
@@ -1543,18 +1634,6 @@ export function createRenderer(canvas) {
     ctx.fill();
   }
 
-  // Renovation price tag (null price = maxed out).
-  function priceTag(x, y, price, caption) {
-    if (caption) text(caption, x, y - 16, 12, C.ink, 'center', '700', C.cream);
-    const label = price == null ? 'Max' : `$${price.toLocaleString('en-CA')}`;
-    ctx.font = `800 13px ${FONT}`;
-    const w = ctx.measureText(label).width + 16;
-    ctx.fillStyle = price == null ? C.barSoft : C.bar;
-    rr(x - w / 2, y - 12, w, 24, 12);
-    ctx.fill();
-    text(label, x, y + 5, 13, C.cream, 'center', '800');
-  }
-
   function sparkle(x, y, colour) {
     ctx.fillStyle = colour;
     ctx.beginPath();
@@ -1617,6 +1696,11 @@ export function createRenderer(canvas) {
   return {
     portrait,
     resize, draw, takeEvents, toLogical, badgeSpots, chipSpots, cartSlotAt, undoAt, posOf, view, TOP_BAR,
+    baseView: base, focus, renoSpots,
+    // Styles: fn(hotelKey) -> look (js/style.js lookFor). Call again whenever
+    // the look changes; lookVersion counts the calls.
+    setLook(fn) { lookOf = fn || (() => DEFAULT_LOOK); lookVersion++; },
+    get lookVersion() { return lookVersion; },
     get motion() { return opts.motion; },
     set motion(v) { opts.motion = v !== false; },
     get bigText() { return opts.bigText; },
