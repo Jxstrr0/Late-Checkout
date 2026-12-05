@@ -8,3 +8,4 @@
 - Portrait, one thumb, tap targets at least 44 px, icons only during a shift.
 - Canadian spelling in player-facing text and docs (colour, traveller, centre).
 - Merge PRs with squash.
+- After changing any game file, run `node tools/make-sw.cjs` so `sw.js` gets a new cache name and installed copies show "New version ready". The sim test fails if you forget.

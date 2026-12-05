@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createShift, step, assignParty, queueJob, cancelJob, roomById } from '../js/sim.js';
 import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
@@ -754,6 +755,11 @@ test('the tutorial coaches each first moment, then lets go', () => {
   runUntil(fresh, () => fresh.parties.some((p) => p.state === 'lobby'), 30);
   const hint = hintFor(STEPS[0], fresh);
   assert.equal(hint.kind, 'drag');
+});
+
+test('sw.js is up to date with the game files', () => {
+  // Run node tools/make-sw.cjs after changing any game file.
+  execFileSync(process.execPath, [new URL('../tools/make-sw.cjs', import.meta.url).pathname, '--check'], { stdio: 'pipe' });
 });
 
 console.log(`${passed} tests passed`);

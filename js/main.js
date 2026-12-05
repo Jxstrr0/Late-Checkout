@@ -13,11 +13,14 @@ import { STORY, drawPanel } from './story.js';
 import { createAudio } from './audio.js';
 import { nextStep, hintFor, STEPS } from './tutorial.js';
 import { campaignPlan, dailyPlan, endlessPlan, unlockedStations } from './generator.js';
+import { startPwa } from './pwa.js';
 
 // Open with #demo to watch the bot play (#demo-all for the all-guests hotel).
 // #all-modes opens the Daily Shift and endless mode without clearing the Starlite.
 const demo = location.hash.startsWith('#demo');
 const allModes = location.hash === '#all-modes';
+// ?speed=8 runs shifts faster, for testing.
+const speed = Math.max(1, Number(new URLSearchParams(location.search).get('speed')) || 1);
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -84,6 +87,7 @@ function show(id) {
 
 function setState(next) {
   state = next;
+  document.documentElement.classList.toggle('inshift', ['playing', 'coach', 'paused'].includes(next));
   ui.renovate = next === 'renovate' ? renovateView() : null;
   show({ title: 'title', map: 'map', suite: 'suiteScreen', story: 'story', coach: 'coach', brief: 'brief', paused: 'pause', results: 'results' }[next] || null);
   if (next === 'title') refreshTitle();
@@ -487,12 +491,12 @@ let suiteFrom = 'map';
 
 function frame(now) {
   audio.setMusic(musicFor());
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const dt = Math.min(0.1, (now - last) / 1000) * speed;
   last = now;
   if (shift && state === 'playing') {
     acc += dt;
     let n = 0;
-    while (acc >= STEP && n++ < 6) {
+    while (acc >= STEP && n++ < 6 * speed) {
       if (demo) botTick(shift);
       step(shift, STEP);
       acc -= STEP;
@@ -572,4 +576,5 @@ onResize();
 setState('title');
 if (demo) begin(1, location.hash === '#demo-all' ? 'allGuests' : 'campaign');
 requestAnimationFrame(frame);
+startPwa();
 if (document.fonts) document.fonts.load('700 20px Fraunces').catch(() => {});

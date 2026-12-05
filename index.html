@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#e3e7df">
-<link rel="icon" href="data:,">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Late Checkout">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Late Checkout</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -102,6 +109,16 @@ button.link { background:transparent; color:var(--ink); font-size:14px; min-heig
 #renoBar .pick b { display:block; }
 #renoBar .pick span { font-size:0.75em; opacity:0.8; }
 .tag { display:inline-block; font-size:13px; background:#e9dcc6; border-radius:99px; padding:3px 10px; margin-bottom:12px; }
+/* The "New version ready" bar (js/pwa.js), kept off the screen during a shift. */
+#pwaBar { position:fixed; left:50%; top:calc(12px + env(safe-area-inset-top, 0px)); z-index:50; width:max-content; max-width:calc(100% - 24px);
+  display:flex; align-items:center; gap:8px; padding:6px 6px 6px 16px; border-radius:18px; background:var(--bar); color:var(--cream);
+  box-shadow:0 10px 26px rgba(60,40,28,0.32); font-size:15px; font-weight:700; opacity:0; pointer-events:none;
+  transform:translate(-50%,-16px); transition:opacity .25s, transform .25s; }
+#pwaBar.on { opacity:1; pointer-events:auto; transform:translate(-50%,0); }
+html.inshift #pwaBar { display:none; }
+#pwaBar button { margin:0; width:auto; min-height:44px; padding:0 16px; font-size:15px; border-radius:13px; background:var(--cream); color:var(--ink); }
+#pwaBar .pwalater { background:transparent; color:#d9cbb6; font-weight:500; min-width:44px; padding:0 10px; }
+@media (prefers-reduced-motion: reduce) { #pwaBar { transition:none; } }
 </style>
 </head>
 <body>
