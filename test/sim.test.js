@@ -19,7 +19,7 @@ import { GUEST_BOOK, guestFacts, firstHotel } from '../js/guestbook.js';
 import { VERSION as GAME_VERSION } from '../js/version.js';
 import { stampFields, STAMP_KEY } from '../js/passport.js';
 import { nextStep, hintFor, STEPS } from '../js/tutorial.js';
-import { SUITE, HOTEL_KEYS } from '../js/config.js';
+import { SUITE, HOTEL_KEYS, TRACKS } from '../js/config.js';
 import { STYLES, STYLE_TABS, lookFor, shopState, buyStyle, useStyle, optionOf, lockText, expertsEarned } from '../js/style.js';
 
 const DT = 1 / 60;
@@ -792,6 +792,14 @@ test('old music and sound switches become volumes', () => {
   assert.equal(fresh.shapes, false);
 });
 
+test('switched-off songs and sounds survive the save check, and nothing else does', () => {
+  const kept = tidySave({ settings: { mute: ['music-marlow-2', 'amb-larch-1', 'music-marlow-2', 'music-nowhere-1', 'music-marlow-4', '<b>', 7] } });
+  assert.deepEqual(kept.settings.mute, ['music-marlow-2', 'amb-larch-1']);
+  assert.deepEqual(settingsOf({}).mute, [], 'nothing is switched off at first');
+  assert.notEqual(settingsOf({}).mute, settingsOf({}).mute, 'each save gets its own list');
+  for (const k of HOTEL_KEYS) for (const kind of ['music', 'amb']) assert.equal(TRACKS[k][kind].length, 3, `${k} has three ${kind} versions`);
+});
+
 test('cloud codes are 16 unambiguous characters, and typed codes are cleaned', () => {
   const seen = new Set();
   for (let i = 0; i < 200; i++) {
@@ -936,7 +944,7 @@ test('sw.js is up to date with the game files', () => {
 
 test('a real save comes back from the save check unchanged', () => {
   let save = freshSave();
-  save.settings = { musicVol: 0.5, ambVol: 0, sfxVol: 0.9, motion: false, bigText: true, shapes: true, dailyBadge: true, hints: true };
+  save.settings = { musicVol: 0.5, ambVol: 0, sfxVol: 0.9, motion: false, bigText: true, shapes: true, dailyBadge: true, hints: true, mute: ['music-starlite-2', 'amb-grand-3'] };
   save = recordShift(save, 'starlite', 1, { score: 900, goal: 500, expert: 800 }).save;
   save = recordDaily(save, '2026-12-05', 420).save;
   save = recordEndless(save, 1300, 95).save;

@@ -2,8 +2,14 @@
 // (design doc), and a quiet ambience loop under each hotel's music.
 //
 // Music and ambience are recorded files in audio/ (made with ElevenLabs,
-// see CREDITS.md): audio/music-<hotel>.mp3 and audio/amb-<hotel>.mp3. They
-// loop with a short crossfade so the seam never clicks. If a file can't
+// see CREDITS.md), in three versions per hotel: audio/music-<hotel>.mp3,
+// music-<hotel>-2.mp3 and music-<hotel>-3.mp3, likewise amb-. Each version
+// plays a few times round, then a longer crossfade moves to the next, round
+// and round, so a long session doesn't hear the same tune for ever. Only the
+// version playing and the one after it are kept decoded, to spare memory.
+// Settings can switch versions off (settings.mute, ids like "music-marlow-2");
+// a hotel with every version of a kind switched off plays them all. Every loop seam is a
+// short crossfade so it never clicks. If a file can't
 // load (offline on first visit, say), the old synthesised tune below plays
 // instead. Sound effects are still synthesised with the Web Audio API.
 // Browsers only allow sound after a tap, so unlock() is called from the
@@ -15,8 +21,13 @@
 // on top of it, ambience about 9 dB under the music. The ambience follows
 // the Music toggle.
 const LEVELS = { master: 1, music: 0.2, amb: 0.4, synth: 0.18, sfx: 1 };
-const XFADE = { music: 3, amb: 2 }; // seconds of overlap at each loop seam
-const fileFor = (kind, key) => `audio/${kind}-${key}.mp3`;
+// Seconds of overlap at each loop seam, and at a flip between versions.
+const XFADE = { music: 3, amb: 2 };
+const FLIP_FADE = { music: 6, amb: 5 };
+// Times round before flipping: about 2.5 minutes of each, both kinds.
+const PASSES = { music: 2, amb: 5 };
+const VERSIONS = ['', '-2', '-3'];
+const fileFor = (kind, key, version = '') => `audio/${kind}-${key}${version}.mp3`;
 
 // Synthesised fallback tracks, used only when a hotel's music file fails.
 
@@ -38,7 +49,7 @@ export function createAudio() {
   let master, musicBus, ambBus, synthBus, sfxBus;
   const loops = { music: null, amb: null }; // the playing file loops
   const buffers = new Map(); // file path -> Promise of AudioBuffer (or null)
-  let token = 0; // bumps on every hotel change, so slow loads can't start late
+  const tokens = { music: 0, amb: 0 }; // bump on every restart, so slow loads can't start late
   const on = { musicVol: 0.8, ambVol: 0.7, sfxVol: 0.9 }; // 0 to 1 each
   let track = null;
   let trackKey = null;
@@ -153,39 +164,95 @@ export function createAudio() {
   const fadeIn = new Float32Array(CURVE).map((_, i) => Math.sin((i / (CURVE - 1)) * Math.PI / 2));
   const fadeOut = new Float32Array(CURVE).map((_, i) => Math.cos((i / (CURVE - 1)) * Math.PI / 2));
 
-  // Play a buffer on repeat: each copy starts `xf` seconds before the last
-  // one ends and the two crossfade. The next copy is always queued a whole
-  // copy ahead, so a throttled background tab can't leave a gap.
-  function loopBuffer(buffer, out, xf) {
-    xf = Math.min(xf, buffer.duration / 4); // a very short file still loops
+  // Play a hotel's versions on repeat. Each copy starts a few seconds
+  // before the last one ends and the two crossfade. A version plays
+  // `passes` times round, then a longer crossfade moves to the next one,
+  // which loads while the current one plays (if it isn't ready yet, the
+  // current one simply goes round again). The next copy is always queued a
+  // whole copy ahead, so a throttled background tab can't leave a gap.
+  function loopVersions(paths, ids, first, out, { xf, flip, passes }) {
     const gain = ctx.createGain();
     gain.connect(out);
-    const period = buffer.duration - xf;
     const playing = new Set();
-    let next = ctx.currentTime + 0.05;
     let alive = true;
+    let at = first; // index into paths of the version playing
+    let buffer = null; // the playing version's AudioBuffer, set by begin()
+    let upcoming = null; // { at, buffer } once the next version has loaded
+    let round = 0;
+    let start = ctx.currentTime + 0.05;
+    let fadeInLen = 0;
+
+    // Load the next version that works, skipping any that fail.
+    function preload(from, tries = paths.length - 1) {
+      if (tries <= 0) return;
+      const j = (from + 1) % paths.length;
+      const path = paths[j];
+      load(path).then((b) => {
+        if (!alive || !paths.includes(path)) return; // switched off meanwhile
+        if (b) upcoming = { at: paths.indexOf(path), buffer: b };
+        else preload(paths.indexOf(path), tries - 1);
+      });
+    }
+
     const queue = () => {
-      while (alive && next < ctx.currentTime + period) {
+      while (alive && start < ctx.currentTime + buffer.duration) {
+        // Decide what follows this copy, which sets how long its fade-out is.
+        round++;
+        let next = null;
+        if (upcoming && round >= passes) {
+          next = upcoming;
+          upcoming = null;
+          round = 0;
+        }
+        const nextBuffer = next ? next.buffer : buffer;
+        const fadeOutLen = Math.min(next ? flip : xf, buffer.duration / 4, nextBuffer.duration / 4);
+        const end = start + buffer.duration;
         const src = ctx.createBufferSource();
         const g = ctx.createGain();
         src.buffer = buffer;
         src.connect(g);
         g.connect(gain);
-        g.gain.setValueCurveAtTime(fadeIn, next, xf);
-        g.gain.setValueCurveAtTime(fadeOut, next + period, xf);
-        src.start(next);
-        src.stop(next + buffer.duration + 0.05);
+        g.gain.setValueCurveAtTime(fadeIn, start, fadeInLen);
+        g.gain.setValueCurveAtTime(fadeOut, end - fadeOutLen, fadeOutLen);
+        src.start(start);
+        src.stop(end + 0.05);
         playing.add(src);
         src.onended = () => playing.delete(src);
-        next += period;
+        start = end - fadeOutLen;
+        fadeInLen = fadeOutLen;
+        if (next) {
+          // Let the old version go (the copy already queued keeps its own
+          // reference until it ends) and start loading the one after.
+          buffers.delete(paths[at]);
+          at = next.at;
+          buffer = next.buffer;
+          preload(at);
+        }
       }
     };
-    queue();
-    const timer = setInterval(queue, 1000);
+
     return {
+      current: () => ids[at],
+      // New list of versions that still holds the one playing.
+      retarget(newPaths, newIds) {
+        for (const path of paths) if (!newPaths.includes(path) && path !== paths[at]) buffers.delete(path);
+        at = newIds.indexOf(ids[at]);
+        paths = newPaths;
+        ids = newIds;
+        upcoming = null;
+        round = 0;
+        if (paths.length > 1) preload(at);
+      },
+      begin(b) {
+        buffer = b;
+        fadeInLen = Math.min(xf, b.duration / 4);
+        if (paths.length > 1) preload(at);
+        queue();
+        this.timer = setInterval(queue, 1000);
+      },
       stop(fade = 0.8) {
         alive = false;
-        clearInterval(timer);
+        clearInterval(this.timer);
         gain.gain.setTargetAtTime(0, ctx.currentTime, fade / 3);
         setTimeout(() => {
           for (const src of playing) src.stop();
@@ -197,22 +264,72 @@ export function createAudio() {
 
   // Swap to a hotel's music and ambience, fading the old ones out.
   function startHotel(key) {
-    const mine = ++token;
-    for (const kind of ['music', 'amb']) {
-      loops[kind]?.stop();
-      loops[kind] = null;
-    }
     stopSynth();
-    if (!key) return;
     // Keep only this hotel's files in memory: a decoded track is ~25 MB.
-    for (const path of buffers.keys()) if (!path.endsWith(`-${key}.mp3`)) buffers.delete(path);
-    for (const kind of ['music', 'amb']) {
-      load(fileFor(kind, key)).then((buffer) => {
-        if (mine !== token) return; // the hotel changed while this loaded
-        if (buffer) loops[kind] = loopBuffer(buffer, kind === 'music' ? musicBus : ambBus, XFADE[kind]);
-        else if (kind === 'music') startTrack(key);
+    const ours = new RegExp(`-${key}(-\\d)?\\.mp3$`);
+    for (const path of buffers.keys()) if (!key || !ours.test(path)) buffers.delete(path);
+    for (const kind of ['music', 'amb']) startKind(kind, key);
+  }
+
+  // Start one kind (music or amb) for a hotel from a random allowed version.
+  function startKind(kind, key) {
+    const mine = ++tokens[kind];
+    loops[kind]?.stop();
+    loops[kind] = null;
+    if (kind === 'music') stopSynth();
+    if (!key) return;
+    const ids = allowed(kind, key); // version numbers, 1 to 3
+    playingFor[kind] = ids.join('');
+    const paths = ids.map((n) => fileFor(kind, key, VERSIONS[n - 1]));
+    // Start on a random version, so coming back to a hotel isn't always the same.
+    const first = Math.floor(Math.random() * ids.length);
+    const opts = { xf: XFADE[kind], flip: FLIP_FADE[kind], passes: PASSES[kind] };
+    // Try the starting version, then the others in turn, until one loads.
+    const tryFrom = (n) => {
+      if (n >= paths.length) {
+        if (mine === tokens[kind] && kind === 'music') startTrack(key);
+        return;
+      }
+      const at = (first + n) % paths.length;
+      load(paths[at]).then((b) => {
+        if (mine !== tokens[kind]) return; // changed again while this loaded
+        if (!b) return tryFrom(n + 1);
+        const loop = loopVersions(paths, ids, at, kind === 'music' ? musicBus : ambBus, opts);
+        loops[kind] = loop;
+        loop.begin(b);
       });
+    };
+    tryFrom(0);
+  }
+
+  // Settings switched versions on or off: carry on with the one playing if
+  // it's still allowed (just changing what comes next), else fade to another.
+  function retune() {
+    if (!trackKey) return;
+    for (const kind of ['music', 'amb']) {
+      const ids = allowed(kind, trackKey);
+      if (!playingFor[kind] || ids.join('') === playingFor[kind]) continue; // not started, or no change
+      playingFor[kind] = ids.join('');
+      const loop = loops[kind];
+      const paths = ids.map((n) => fileFor(kind, trackKey, VERSIONS[n - 1]));
+      if (loop && ids.includes(loop.current())) loop.retarget(paths, ids);
+      else startKind(kind, trackKey);
     }
+  }
+
+  // The versions of a kind a hotel may play, as numbers from 1: all but the
+  // switched-off ones, or all of them if every one is off.
+  function allowed(kind, key) {
+    const all = VERSIONS.map((_, i) => i + 1);
+    const mute = Array.isArray(on.mute) ? on.mute : [];
+    const left = all.filter((n) => !mute.includes(`${kind}-${key}-${n}`));
+    return left.length ? left : all;
+  }
+  const playingFor = { music: '', amb: '' }; // allowed versions when each started
+
+  // Which version of each is playing now (1 to 3, or null), for Settings.
+  function nowPlaying() {
+    return { hotel: trackKey, music: loops.music?.current() ?? null, amb: loops.amb?.current() ?? null };
   }
 
   function setMusic(key) {
@@ -323,6 +440,9 @@ export function createAudio() {
   function setEnabled(next) {
     Object.assign(on, next);
     if (!ctx) return;
+    // A version was switched on or off for the hotel playing: start it again
+    // with the new set (it fades over, so turning off the one playing works).
+    retune();
     // Volumes are heard on a curve, so the slider's middle sounds like the middle.
     const v = (x) => Math.max(0, Math.min(1, x)) ** 2;
     musicBus.gain.setTargetAtTime(LEVELS.music * v(on.musicVol), ctx.currentTime, 0.1);
@@ -331,6 +451,6 @@ export function createAudio() {
     sfxBus.gain.setTargetAtTime(LEVELS.sfx * v(on.sfxVol), ctx.currentTime, 0.05);
   }
 
-  const api = { unlock, setMusic, sfx, events, setEnabled, state: on, onInterrupt: null };
+  const api = { unlock, setMusic, sfx, events, setEnabled, nowPlaying, state: on, onInterrupt: null };
   return api;
 }

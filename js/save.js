@@ -1,7 +1,7 @@
 // Progress saved on the device (localStorage). Every call survives a missing
 // or full storage: the game still runs, it just forgets on reload.
 import { emptyUpgrades } from './upgrades.js';
-import { HOTEL_KEYS, HOTELS, SUITE, UPGRADES, GUEST_KEYS } from './config.js';
+import { HOTEL_KEYS, HOTELS, SUITE, UPGRADES, GUEST_KEYS, TRACKS } from './config.js';
 import { tidyStyle } from './style.js';
 
 const KEY = 'late-checkout-save-v1';
@@ -111,6 +111,8 @@ export function tidySave(data) {
     const st = {};
     for (const k of ['musicVol', 'ambVol', 'sfxVol']) if (typeof data.settings[k] === 'number' && Number.isFinite(data.settings[k])) st[k] = num(data.settings[k], 0, 1, 0);
     for (const k of ['motion', 'bigText', 'shapes', 'dailyBadge', 'hints', 'music', 'sfx']) if (typeof data.settings[k] === 'boolean') st[k] = data.settings[k];
+    // Switched-off music and hotel-sound versions, like "music-marlow-2".
+    if (Array.isArray(data.settings.mute)) st.mute = [...new Set(data.settings.mute.filter((id) => typeof id === 'string' && MUTE_IDS.has(id)))];
     out.settings = st; // settingsOf fills in the rest and moves old switches over
   }
   // Lifetime stats and the guest book (both appear after the first shift).
@@ -255,7 +257,11 @@ export function dailyStreak(save, today) {
   return n;
 }
 
-// Settings live in the save. Volumes run 0 to 1; 0 is off.
+// Every version that Settings can switch off: "<kind>-<hotel>-<1, 2 or 3>".
+const MUTE_IDS = new Set(Object.entries(TRACKS).flatMap(([hotel, t]) => ['music', 'amb'].flatMap((kind) => t[kind].map((_, i) => `${kind}-${hotel}-${i + 1}`))));
+
+// Settings live in the save. Volumes run 0 to 1; 0 is off. mute lists the
+// music and hotel-sound versions switched off (see TRACKS in config.js).
 export const DEFAULT_SETTINGS = { musicVol: 0.8, ambVol: 0.7, sfxVol: 0.9, motion: true, bigText: false, shapes: false, dailyBadge: false, hints: true };
 
 export function settingsOf(save) {
@@ -264,6 +270,7 @@ export function settingsOf(save) {
   if ('music' in s) { if (!('musicVol' in s)) { s.musicVol = s.music ? DEFAULT_SETTINGS.musicVol : 0; s.ambVol = s.music ? DEFAULT_SETTINGS.ambVol : 0; } delete s.music; }
   if ('sfx' in s) { if (!('sfxVol' in s)) s.sfxVol = s.sfx ? DEFAULT_SETTINGS.sfxVol : 0; delete s.sfx; }
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) if (!(k in s)) s[k] = v;
+  if (!Array.isArray(s.mute)) s.mute = [];
   return s;
 }
 

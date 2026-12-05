@@ -214,6 +214,7 @@ input[type=range]::-moz-range-thumb { width:26px; height:26px; border:0; border-
 .switch input:checked + i { background:var(--sage); }
 .switch input:checked + i::after { transform:translateX(20px); }
 .switch input:focus-visible + i { outline:3px solid var(--mustard); outline-offset:2px; }
+.switch input:disabled + i { opacity:0.5; }
 #backupText { width:100%; margin-top:10px; font:12px/1.4 ui-monospace, Menlo, monospace; border:2px solid #e0d1bb; border-radius:12px; padding:8px; background:#fffaf1; color:var(--ink); resize:none; -webkit-user-select:text; user-select:text; }
 .row2 > button { padding:0 8px; }
 button.link.danger { color:#a8473d; }
@@ -236,6 +237,10 @@ button.nudge { background:#f1e2c6; color:var(--ink); font-size:13px; font-weight
 /* Small buttons in a wrapping row (Settings: comics to read again) */
 .chips { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 4px; }
 .chips button.chip { width:auto; margin:0; min-height:44px; padding:0 14px; font-size:14px; border-radius:22px; background:#efe3cf; color:var(--ink); }
+/* Settings: songs and sounds per hotel */
+.chips button.chip[aria-pressed="true"] { background:var(--bar); color:var(--cream); }
+.tracklabel { font-size:13px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; opacity:0.6; margin:8px 0 0; }
+.switch small.now { color:#4f7a5a; opacity:1; font-weight:700; }
 /* Guest book: stats tiles, then a grid of guests; tap one for its page */
 .bookstats { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:4px 0 12px; }
 .bookstats div { background:#efe3cf; border-radius:14px; padding:8px 4px; }
@@ -404,6 +409,12 @@ button.passport { background:transparent; color:var(--ink); box-shadow:inset 0 0
       <label class="slider"><span>Music</span><input type="range" min="0" max="100" step="5" data-vol="musicVol" aria-label="Music volume"><output></output></label>
       <label class="slider"><span>Hotel sounds</span><input type="range" min="0" max="100" step="5" data-vol="ambVol" aria-label="Hotel sounds volume"><output></output></label>
       <label class="slider"><span>Effects</span><input type="range" min="0" max="100" step="5" data-vol="sfxVol" aria-label="Sound effects volume"><output></output></label>
+    </div>
+    <div class="group" id="tracksGroup">
+      <h3>Songs and sounds</h3>
+      <p class="small">Each hotel takes turns through three songs and three sets of hotel sounds. Switch off any you'd rather not hear.</p>
+      <div class="chips" id="trackHotels" role="group" aria-label="Hotel"></div>
+      <div id="trackList"></div>
     </div>
     <div class="group">
       <h3>Comfort</h3>
