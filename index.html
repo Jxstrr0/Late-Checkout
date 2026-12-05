@@ -173,6 +173,21 @@ button.link { background:transparent; color:var(--ink); font-size:14px; min-heig
 .hotels .hicon { flex:none; width:44px; height:48px; border-radius:14px; background:#ece3d0; padding:4px 3px 2px; }
 .hotels .here .hicon { background:#f3dfae; box-shadow:inset 0 0 0 2px var(--mustard); }
 .hotels .hinfo { flex:1; min-width:0; }
+/* Sideways phone: a card asks to turn back (pointer:coarse keeps wide desktop windows out). */
+#turn { display:none; }
+html:not(.inshift) .turnshift { display:none; }
+@media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
+  #turn { display:grid; position:fixed; inset:0; z-index:50; place-items:center; padding:16px max(16px, env(safe-area-inset-left)); background:rgba(78,61,49,0.62); }
+}
+.turncard { display:flex; align-items:center; gap:18px; width:min(560px, 100%); background:var(--cream); border-radius:26px; padding:18px 24px; box-shadow:0 18px 40px rgba(60,40,28,0.3); text-align:left; }
+.turncard svg { flex:none; width:120px; height:100px; }
+.turncard h2 { font-size:26px; margin:0 0 6px; }
+.turncard .small { margin:0; }
+.turnphone { transform-box:view-box; transform-origin:60px 53px; animation:turnback 2.6s cubic-bezier(.5,0,.3,1) infinite; }
+.turnarrow { animation:turnfade 2.6s ease-in-out infinite; }
+@keyframes turnback { 0%, 18% { transform:rotate(-90deg); } 55%, 100% { transform:rotate(0deg); } }
+@keyframes turnfade { 0%, 15% { opacity:0.25; } 40%, 70% { opacity:1; } 100% { opacity:0.25; } }
+@media (prefers-reduced-motion: reduce) { .turnphone, .turnarrow { animation:none; } }
 .nudge.holiday { background:#f3dcd6; }
 .holidaybtn { display:flex; align-items:center; gap:12px; text-align:left; background:#b8463f; color:#fbf6ea; padding:10px 14px; }
 .holidaybtn .flake { flex:none; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:rgba(251,246,234,0.18); font-size:20px; }
@@ -664,6 +679,31 @@ html.bigtext .shelf button.trophy { font-size:14px; }
     <button id="footBuy">Buy</button>
   </footer>
 </section>
+
+<!-- Shown only while a phone is held sideways: the game plays tall. -->
+<div id="turn" role="alertdialog" aria-live="assertive" aria-label="Please turn your phone upright">
+  <div class="turncard">
+    <svg viewBox="0 0 120 100" aria-hidden="true">
+      <circle cx="60" cy="52" r="44" fill="#efe3cf"/>
+      <path class="turnarrow" d="M24 30 A42 42 0 0 1 72 12" fill="none" stroke="#c96f5a" stroke-width="4" stroke-linecap="round"/>
+      <path class="turnarrow" d="M66 5 L75 12 L66 19" fill="none" stroke="#c96f5a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <g class="turnphone">
+        <rect x="42" y="22" width="36" height="62" rx="7" fill="#4e3d31"/>
+        <rect x="45" y="27" width="30" height="52" rx="4" fill="#f6efe0"/>
+        <path d="M47 46 L50 40 L70 40 L73 46 Z" fill="#c96f5a"/>
+        <rect x="49" y="46" width="22" height="26" fill="#efdfc2"/>
+        <rect x="52" y="50" width="5" height="6" rx="1" fill="#f2cf74"/><rect x="63" y="50" width="5" height="6" rx="1" fill="#f2cf74"/>
+        <rect x="52" y="60" width="5" height="6" rx="1" fill="#f2cf74"/><rect x="63" y="60" width="5" height="9" rx="1" fill="#7f9fb5"/>
+        <rect x="49" y="72" width="22" height="3" fill="#b5584b"/>
+      </g>
+    </svg>
+    <div>
+      <p class="kicker">Late Checkout</p>
+      <h2>Turn me back upright</h2>
+      <p class="small">The hotel stands tall, so the game does too.<span class="turnshift"> Your shift is paused and picks up again when you turn back.</span></p>
+    </div>
+  </div>
+</div>
 
 <!-- The Longlight Passport kit (a classic script, before the modules; js/passport.js uses it). -->
 <script src="js/passport-stamp.js"></script>
