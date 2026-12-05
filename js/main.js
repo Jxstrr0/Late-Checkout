@@ -15,7 +15,7 @@ import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad } from './cloud
 import { drawCoast, drawSuite, hotelIcon } from './scenes.js';
 import { STORY, drawPanel, drawTitleArt, drawMaggieBadge } from './story.js';
 import { createAudio } from './audio.js';
-import { nextStep, hintFor, STEPS } from './tutorial.js';
+import { nextStep, hintFor, STEPS, nextCoach } from './tutorial.js';
 import { campaignPlan, dailyPlan, endlessPlan, holidayPlan, holidaySeason, unlockedStations } from './generator.js';
 import { startPwa } from './pwa.js';
 import { makeStamp, syncStamp, openStamp, passportSupported } from './passport.js';
@@ -174,7 +174,7 @@ function shiftPlan(n) {
   if (mode === 'daily') return dailyPlan();
   if (mode === 'holiday') return holidayPlan();
   if (mode === 'endless') return endlessPlan('starlite', save.hotels.starlite.upgrades);
-  if (mode === 'allGuests') return { mode: 'test', seed: `all-guests-${n}`, roomsPerFloor: [2, 2, 2], mix: GUEST_KEYS, stations: EXTRA_STATIONS, pace: 1.5 };
+  if (mode === 'allGuests') return { mode: 'test', seed: `all-guests-${n}`, roomsPerFloor: [2, 2, 2], large: ['101', '201', '301'], mix: GUEST_KEYS, stations: EXTRA_STATIONS, pace: 1.5 };
   return campaignPlan(hotelKey, n, upgrades());
 }
 
@@ -238,7 +238,7 @@ function showCheckingIn() {
     const b = document.createElement('button');
     b.className = 'head';
     b.dataset.type = g.type;
-    b.setAttribute('aria-label', `${page.name}${g.count != null ? `, ${g.count}` : ''}${fresh ? ', new' : ''}`);
+    b.setAttribute('aria-label', `${page.name}${g.count != null ? `, ${g.count}` : ''}${fresh ? ', new' : ''}${g.big ? ', needs a large room' : ''}`);
     b.setAttribute('aria-expanded', 'false');
     const c = document.createElement('canvas');
     c.width = 88;
@@ -247,6 +247,7 @@ function showCheckingIn() {
     b.appendChild(c);
     if (g.count != null) b.insertAdjacentHTML('beforeend', `<span class="count" aria-hidden="true">${g.count}</span>`);
     if (fresh) b.insertAdjacentHTML('beforeend', '<span class="new" aria-hidden="true">New</span>');
+    if (g.big) b.insertAdjacentHTML('beforeend', `<span class="big" aria-hidden="true">${RULES.bigParty}+</span>`);
     b.onclick = () => pickBriefGuest(g.type);
     row.appendChild(b);
   }
@@ -670,10 +671,26 @@ let coachStep = null;
 const tutorialSeen = () => ((save.seen ||= {}).tutorial ||= []);
 const tutorialOn = () => !demo && mode === 'campaign' && hotelKey === 'starlite' && shiftNo === 1 && tutorialSeen().length < STEPS.length;
 function coachTick() {
-  if (!tutorialOn() || !shift) {
-    ui.hint = null;
+  if (!shift) return void (ui.hint = null);
+  if (!tutorialOn()) {
+    // Later on: a one-time card the first time something new turns up
+    // (a big party in a hotel with large rooms...).
+    const c = !demo && mode !== 'allGuests' ? nextCoach(shift, save.seen || {}) : null;
+    if (c) {
+      (save.seen ||= {})[`coach-${c.id}`] = true;
+      persist();
+      coachStep = c;
+      $('coachTitle').textContent = c.title;
+      $('coachText').textContent = c.text;
+      $('coachSkip').hidden = true;
+      ui.hint = hintFor(c, shift);
+      setState('coach');
+      return;
+    }
+    ui.hint = coachStep && !STEPS.includes(coachStep) ? hintFor(coachStep, shift) : null;
     return;
   }
+  $('coachSkip').hidden = false;
   const st = nextStep(shift, tutorialSeen());
   if (st) {
     tutorialSeen().push(st.id);

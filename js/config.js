@@ -32,6 +32,8 @@ export const GUESTS = {
   lightSleeper: { patience: 9,  tip: 1.4, script: ['pillow'], bags: 1, stay: [14, 20], size: [1, 1], weight: 1.5, lightSleeper: true },
   critic:       { patience: 8,  tip: 1.0, script: ['towel', 'pillow'], bags: 1, stay: [16, 24], size: [1, 1], weight: 1, critic: true, looksLike: 'tourist' },
   vip:          { patience: 5,  tip: 3.0, script: ['meal', 'towel', 'late'], bags: 1, stay: [16, 22], size: [1, 2], weight: 0.8, vip: true },
+  // Added December 2026 (Hotel Dash comparison): always three, so always a large room.
+  anglers:      { patience: 13, tip: 1.2, script: ['wakeup', 'meal'], bags: 2, stay: [16, 24], size: [3, 3], weight: 1.5 },
 };
 export const GUEST_KEYS = Object.keys(GUESTS);
 
@@ -39,7 +41,7 @@ export const GUEST_KEYS = Object.keys(GUESTS);
 export const HOTEL_GUESTS = [
   ['tourist', 'backpacker', 'business'],
   ['family', 'honeymooners'],
-  ['retirees', 'tourGroup'],
+  ['retirees', 'tourGroup', 'anglers'],
   ['lightSleeper', 'critic'],
   ['vip'],
 ];
@@ -115,6 +117,7 @@ export const RULES = {
   breakdownChance: 0.4, // share of stays with a breakdown, tuning
   porterSpeed: 130,
   porterPickup: 0.4,
+  bigParty: 3, // a party this size or bigger needs a large room (Hotels 3 to 5)
   hurry: 4, // fast finish: how much faster the end of a shift runs while nobody needs her
   closeBeat: 0.8, // seconds between the last guest leaving and the results
 };
@@ -232,6 +235,8 @@ export const HOTELS = {
   stillwater: {
     pace: 1.65, // arrival gaps stretch for bigger hotels with more to do per guest (tuning)
     fast: { bonus: 35, window: 6 },
+    large: ['101', '201', '301'], // large rooms, for parties of three or more
+    weights: { family: 1.8, anglers: 1.3 }, // tuned so about one arrival in five is a big party
     name: 'Stillwater Lodge',
     kind: 'lakeside lodge',
     roomsPerFloor: [3, 3, 3],
@@ -245,6 +250,8 @@ export const HOTELS = {
   larch: {
     pace: 1.7, // arrival gaps stretch for bigger hotels with more to do per guest (tuning)
     fast: { bonus: 40, window: 7 },
+    large: ['301', '401', '302', '402'], // the two wide top floors
+    weights: { family: 2.2, anglers: 1.6 },
     name: 'Larch Ridge Resort',
     kind: 'mountain resort',
     roomsPerFloor: [3, 3, 2, 2],
@@ -259,6 +266,8 @@ export const HOTELS = {
   grand: {
     pace: 2.15, // arrival gaps stretch for bigger hotels with more to do per guest (tuning)
     fast: { bonus: 50, window: 7 },
+    large: ['101', '201', '301', '403'], // the starting top floor (401, 402) stays small
+    weights: { family: 2.2, anglers: 1.6 },
     name: 'The Grand Tamarack',
     kind: 'grand hotel',
     roomsPerFloor: [3, 3, 3, 3],

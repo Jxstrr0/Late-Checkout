@@ -10,7 +10,11 @@ export const BUILDING = { x0: 16, x1: 374, top: 112, ground: 724 };
 export const SHAFT = { x0: 314, x1: 374, cx: 344 };
 export const LOBBY_H = 210;
 
-export function buildLayout(roomsPerFloor) {
+// large = ids of large rooms (Hotels 3 to 5, for parties of three or
+// more): their tiles are wider than an equal share (LARGE_TILE) and their
+// doors are double doors, as wide as a door gets.
+export const LARGE_TILE = 1.25;
+export function buildLayout(roomsPerFloor, large = []) {
   const floors = roomsPerFloor.length; // guest floors; floor 0 is the lobby
   const guestH = (BUILDING.ground - LOBBY_H - BUILDING.top) / floors;
   const floorY = [BUILDING.ground]; // y of the floor line each floor stands on
@@ -23,21 +27,27 @@ export function buildLayout(roomsPerFloor) {
   const span = SHAFT.x0 - BUILDING.x0;
   roomsPerFloor.forEach((n, i) => {
     const f = i + 1;
-    const cell = span / n;
-    for (let r = 0; r < n; r++) {
-      const c0 = BUILDING.x0 + cell * r;
+    const ids = Array.from({ length: n }, (_, r) => `${f}0${r + 1}`);
+    const share = ids.map((id) => (large.includes(id) ? LARGE_TILE : 1));
+    const unit = span / share.reduce((a, b) => a + b, 0);
+    let c0 = BUILDING.x0;
+    ids.forEach((id, r) => {
+      const cell = unit * share[r];
       const cx = c0 + cell * 0.5;
+      const big = large.includes(id);
       // Leave room beside the door for the queue badge and the room markers.
-      const doorW = Math.min(64, cell - 44);
+      const doorW = Math.min(big ? 74 : 64, cell - 44);
       const doorH = Math.min(100, guestH - 50);
       rooms.push({
-        id: `${f}0${r + 1}`,
+        id,
         f,
         x: cx,
+        large: big,
         cell: { x0: c0, x1: c0 + cell, y0: floorTop[f], y1: floorY[f] },
         door: { x0: cx - doorW / 2, x1: cx + doorW / 2, y0: floorY[f] - doorH, y1: floorY[f] },
       });
-    }
+      c0 += cell;
+    });
   });
   const g = BUILDING.ground;
   return {

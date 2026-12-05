@@ -17,6 +17,7 @@ export const GUEST_BOOK = [
   { type: 'lightSleeper', name: 'Light sleeper', colour: 'plum', quirk: 'Loses hearts twice as fast beside a noisy room.', note: 'Hears everything. Beside a noisy room they lose hearts twice as fast, so find them a quiet corner.' },
   { type: 'critic', name: 'Critic', colour: 'sage', quirk: 'Their final hearts swing the whole shift’s score.', note: 'Passes for a tourist until checkout. Their final hearts move the whole shift’s score up or down by up to 10%.' },
   { type: 'vip', name: 'VIP', colour: 'plum', quirk: 'Top floor only. A five-heart stay lifts the whole floor.', note: 'Top floor only. Check one in and out at five hearts and everyone on that floor gains a heart.' },
+  { type: 'anglers', name: 'Anglers', colour: 'sage', quirk: 'Always three of them, so they need a large room.', note: 'Three old friends in bucket hats, rods over their shoulders, up before the loons. They want a wake-up call and a hot breakfast, and a big room for all that gear.' },
 ];
 
 // The hotel where a guest type first turns up.

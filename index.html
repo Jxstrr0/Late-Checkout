@@ -309,11 +309,13 @@ button.nudge { background:#f1e2c6; color:var(--ink); font-size:13px; font-weight
 .checkin .count { position:absolute; right:1px; bottom:1px; min-width:17px; height:17px; padding:0 3px; border-radius:9px; background:var(--bar); color:var(--cream);
   font-size:11px; font-weight:800; line-height:17px; font-variant-numeric:tabular-nums; }
 .checkin .new { position:absolute; left:0; top:0; padding:0 4px; border-radius:7px; background:var(--mustard); color:var(--ink); font-size:9px; font-weight:800; line-height:14px; }
+.checkin .big { position:absolute; right:0; top:0; padding:0 3px; border-radius:6px; background:var(--cream); color:var(--ink); box-shadow:inset 0 0 0 1.2px var(--ink);
+  font-size:9px; font-weight:800; line-height:13px; }
 .checkin .guestsheet { text-align:left; margin:6px 14px 0; padding:10px 12px; border-radius:14px; background:#f1e2c6; }
 .checkin .guestsheet h3 { margin:0 0 4px; font-size:16px; }
 .checkin .guestsheet .small { margin:0; }
 html.bigtext .checkin .count { font-size:13px; height:19px; line-height:19px; min-width:19px; }
-html.bigtext .checkin .new { font-size:11px; line-height:16px; }
+html.bigtext .checkin .new, html.bigtext .checkin .big { font-size:11px; line-height:16px; }
 html.bigtext .checkin .lbl { font-size:14px; }
 /* A guest's script: the same asks in the same order, as pictures and words */
 .script { display:flex; align-items:center; gap:8px; margin:2px 0 8px; }

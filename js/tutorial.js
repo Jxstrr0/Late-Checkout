@@ -3,6 +3,7 @@
 // shift stays icons-only), then leaves a pointing hand on the target until
 // the player does it. Pure functions over the sim state; main.js shows them.
 import { SHIFT } from './config.js';
+import { bigParty } from './sim.js';
 
 const lobbyParty = (s) => s.parties.find((p) => p.state === 'lobby' || p.state === 'arriving');
 const roomPos = (s, id) => {
@@ -104,4 +105,29 @@ export const tutorialOver = (seen) => STEPS.every((st) => seen.includes(st.id));
 export function hintFor(step, s) {
   if (!step || step.done(s)) return null;
   return step.hint(s);
+}
+
+// One-time coach cards for things that turn up after the first shift, in
+// any mode but the tests. Each shows once (save.seen['coach-<id>']), with
+// the same card and pointing hand as the tutorial.
+const inLobby = (p) => p.state === 'lobby' || p.state === 'arriving';
+const bigInLobby = (s) => s.parties.find((p) => inLobby(p) && bigParty(s, p));
+export const COACHES = [
+  {
+    id: 'big-party',
+    when: (s) => !!bigInLobby(s),
+    title: 'A big party',
+    text: 'Three or more need a large room: the ones with double doors. Anyone smaller can take any room, so keep the large ones for big parties when you can.',
+    hint: (s) => {
+      const p = bigInLobby(s);
+      const r = p && s.rooms.find((x) => x.state === 'free' && x.large);
+      return r && { kind: 'drag', from: { x: p.x, y: s.layout.floorY[0] - 30 }, to: roomPos(s, r.id) };
+    },
+    done: (s) => !bigInLobby(s),
+  },
+];
+
+export function nextCoach(s, seen = {}) {
+  if (s.phase !== 'running') return null;
+  return COACHES.find((c) => !seen[`coach-${c.id}`] && c.when(s)) || null;
 }

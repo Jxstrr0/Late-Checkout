@@ -71,7 +71,9 @@ export function campaignPlan(hotelKey, n, upgrades, seed = campaignSeed(hotelKey
     special,
   };
   if (sp.mix) plan.mix = [...new Set([...plan.mix, ...sp.mix])];
-  if (sp.weights) plan.weights = sp.weights;
+  // A hotel can set its own guest weights (big parties in Hotels 3 to 5);
+  // a special shift's weights win over them.
+  if (h.weights || sp.weights) plan.weights = { ...h.weights, ...sp.weights };
   return plan;
 }
 
@@ -144,7 +146,7 @@ export function endlessPlan(hotelKey, upgrades, seed = `endless-${Date.now()}`) 
     roomsPerFloor: h.roomsPerFloor,
     upgrades,
     mix: unlockedGuests(hotelKey, h.shifts),
-    weights: null,
+    weights: h.weights || null,
     stations: unlockedStations(hotelKey, h.shifts),
     porter: !!h.porter,
     pace: h.pace || 1,

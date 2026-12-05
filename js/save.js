@@ -46,7 +46,7 @@ const num = (v, lo, hi, dflt) => (typeof v === 'number' && Number.isFinite(v) ? 
 const int = (v, lo, hi, dflt) => Math.round(num(v, lo, hi, dflt));
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const STEP_ID = /^[a-z0-9_-]{1,32}$/;
-const SEEN_KEY = /^story-[a-z0-9_-]{1,32}$/;
+const SEEN_KEY = /^(story|coach)-[a-z0-9_-]{1,32}$/; // comics read, one-time coach cards shown
 
 // Per-shift numbers (best scores) or flags (expert keys), shifts 1 to 10.
 function tidyShifts(o, maxShifts, flag) {

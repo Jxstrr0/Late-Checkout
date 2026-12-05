@@ -20,7 +20,7 @@ import { GUEST_BOOK, BO_PAGE, guestFacts, guestScript, firstHotel } from '../js/
 import { createBo, drawBoPortrait, drawBoSvg, BO_NAME, BO_SPOT } from '../js/bo.js';
 import { VERSION as GAME_VERSION } from '../js/version.js';
 import { stampFields, STAMP_KEY } from '../js/passport.js';
-import { nextStep, hintFor, STEPS } from '../js/tutorial.js';
+import { nextStep, hintFor, STEPS, nextCoach } from '../js/tutorial.js';
 import { SUITE, HOTEL_KEYS, TRACKS } from '../js/config.js';
 import { TROPHIES, TROPHY_IDS, earnTrophies, trophiesEarned } from '../js/trophies.js';
 import { GLYPH_NAMES } from '../js/trophy-art.js';
@@ -794,6 +794,91 @@ test('the brief card previews who is checking in, from the schedule, and never s
   assert.ok(e.length > 5 && e.every((g) => g.count === null) && !e.some((g) => g.type === 'critic'));
   // Every type that can be shown has a quirk line for the sheet.
   for (const g of GUEST_BOOK) assert.ok(g.quirk && g.quirk.length > 10, g.type);
+});
+
+test('room size: in Hotels 3 to 5 a party of three or more needs a large room', () => {
+  // Hotels 1 and 2, the Daily and Holiday Shifts have no size rule.
+  for (const plan of [campaignPlan('starlite', 5), campaignPlan('marlow', 5), dailyPlan(), holidayPlan()]) {
+    const s = createShift(plan);
+    assert.ok(!s.sizeRule && !s.rooms.some((r) => r.large), plan.hotel);
+  }
+  for (const h of ['stillwater', 'larch', 'grand']) {
+    const s = createShift(campaignPlan(h, 1, undefined));
+    assert.ok(s.sizeRule);
+    // At least two large rooms open from the first shift.
+    assert.ok(s.rooms.filter((r) => r.large && r.state === 'free').length >= 2, h);
+    // Large tiles are wider; every door keeps a 44 px target.
+    for (const lr of s.layout.rooms) {
+      assert.ok(lr.door.x1 - lr.door.x0 >= 44, `${h} ${lr.id}`);
+      const row = s.layout.rooms.filter((x) => x.f === lr.f);
+      const small = row.find((x) => !x.large);
+      if (lr.large && small) assert.ok(lr.cell.x1 - lr.cell.x0 > small.cell.x1 - small.cell.x0);
+    }
+  }
+  // A family can't take a small room (the door says so), but can take a large one.
+  const s = createShift({ seed: 'size', hotel: 'stillwater', roomsPerFloor: [3, 3, 3] });
+  s.schedule = [];
+  const fam = guest(s, { type: 'family', size: 4, bags: 2, patience: 10 });
+  assert.equal(roomById(s, '102').large, false);
+  assert.equal(assignParty(s, fam.id, '102'), false);
+  assert.ok(s.events.some((e) => e.kind === 'tooSmall' && e.roomId === '102'));
+  assert.equal(s.score, 0, 'no penalty');
+  const duo = guest(s, { type: 'honeymooners', size: 2, slot: 1 });
+  assert.ok(assignParty(s, duo.id, '201'), 'a party of two may take a large room');
+  assert.ok(assignParty(s, fam.id, '101'));
+  // Undo puts the room back.
+  assert.ok(undoLast(s));
+  assert.equal(roomById(s, '101').state, 'free');
+  assert.equal(fam.roomId, null);
+  // Bots never room a big party in a small room, across Hotels 3 to 5.
+  for (const h of ['stillwater', 'larch', 'grand']) {
+   let roomed = 0;
+   for (const n of [3, 6, 10]) {
+    const sh = createShift(campaignPlan(h, n, undefined));
+    while (sh.phase === 'running' && sh.t < 600) {
+      botTick(sh);
+      step(sh, 1 / 30);
+      for (const p of sh.parties) if (p.roomId && p.size >= RULES.bigParty && !p.counted) {
+        p.counted = true;
+        roomed++;
+        assert.ok(roomById(sh, p.roomId).large, `${h} ${n}: party of ${p.size} in ${p.roomId}`);
+      }
+      sh.events.length = 0;
+    }
+   }
+   assert.ok(roomed > 0, `${h} roomed a big party`);
+  }
+  // The test hotel has a large room on each floor.
+  assert.equal(createShift({ mode: 'test', roomsPerFloor: [2, 2, 2], large: ['101', '201', '301'] }).rooms.filter((r) => r.large).length, 3);
+});
+
+test('the Anglers: always three, first at Stillwater shift 3', () => {
+  assert.deepEqual(GUESTS.anglers.size, [3, 3]);
+  assert.ok(!unlockedGuests('stillwater', 2).includes('anglers'));
+  assert.ok(unlockedGuests('stillwater', 3).includes('anglers'));
+  assert.deepEqual(scriptSteps('anglers').map((st) => st.item), ['wakeup', 'meal']);
+  // About one arrival in five is a big party in Hotels 3 to 5.
+  for (const h of ['stillwater', 'larch', 'grand']) {
+    let big = 0, all = 0;
+    for (let n = 1; n <= 10; n++) for (let k = 0; k < 4; k++) {
+      const sc = createShift(campaignPlan(h, n, undefined, `${h}-${n}-bp${k}`)).schedule;
+      big += sc.filter((a) => a.size >= RULES.bigParty).length;
+      all += sc.length;
+    }
+    assert.ok(big / all > 0.14 && big / all < 0.27, `${h}: ${Math.round((100 * big) / all)}% big parties`);
+  }
+  // The first big party in a hotel with large rooms gets a coach card, once.
+  const s = createShift({ seed: 'c', hotel: 'grand', roomsPerFloor: [3, 3, 3, 3] });
+  s.schedule = [];
+  assert.equal(nextCoach(s, {}), null);
+  guest(s, { type: 'anglers', size: 3 });
+  assert.equal(nextCoach(s, {}).id, 'big-party');
+  assert.equal(nextCoach(s, { 'coach-big-party': true }), null);
+  assert.equal(tidySave({ ...freshSave(), seen: { 'coach-big-party': true } }).seen['coach-big-party'], true);
+  // The brief card marks big parties only where there are large rooms.
+  const g = guestPreview(createShift(campaignPlan('stillwater', 9, undefined)));
+  assert.ok(g.filter((x) => x.big).every((x) => ['family', 'anglers'].includes(x.type)));
+  assert.ok(!guestPreview(createShift(campaignPlan('marlow', 9, undefined))).some((x) => x.big));
 });
 
 test('the front desk answers a call with a short hold', () => {
