@@ -1,0 +1,1541 @@
+// House art for Hotels 3 to 5. The Starlite and the Marlow are the plain
+// introduction to the cutaway hotel; from the Stillwater on, each hotel has
+// its own building, drawn here in the same Crisp Gouache look (soft rounded
+// shapes, no outlines, the muted storybook palette):
+//
+//   Stillwater Lodge    a log lodge on a lake: a peaked gable, log walls, a
+//                       fieldstone chimney that runs down as the lift shaft
+//   Larch Ridge Resort  a snowy alpine chalet: wide eaves, dormers, carved
+//                       wood, a glass lift looking out on the peaks
+//   The Grand Tamarack  a grand hotel: a mansard roof and a domed tower,
+//                       marble and gilt, a brass lift cage, a chandelier
+//
+// Everything is cosmetic and nothing here moves a door, a station or a
+// guest. Bought styles (js/style.js) still go on top: wall colours tint the
+// logs and plaster, wallpaper covers the upper wall, roof colours repaint
+// the house roof, and so on. Almost all of it is painted once into the
+// renderer's still picture (render.js paintStill); only the few things that
+// move (the gondola, the gulls, the lift dial) are drawn each frame.
+
+import { shade, mix } from './style-draw.js';
+import { W, BUILDING, SHAFT, BOTTOM_BAR, H } from './layout.js';
+
+const { x0: X0, x1: X1, top: TOP, ground: GROUND } = BUILDING;
+const CREAM = '#f6efe0';
+const BRASS = '#d2ad5a';
+const WARM = '#f2c46d'; // a lit window
+const SNOW = '#fbfaf6';
+const TIMBER = '#6b4f3a';
+const CANOE = '#b5584b';
+
+// Which hotels have house art, and the few numbers the renderer needs from
+// each: where the chimney smokes, where the pennant flies, where the lobby's
+// water stain sits (clear of the house's own wall pieces).
+export const HOUSES = {
+  stillwater: { smoke: { x: 344, y: TOP - 56 }, stain: 282 },
+  larch: { smoke: { x: 37, y: TOP - 50 }, stain: 282 },
+  grand: { smoke: null, flag: { x: 34, y: TOP - 52 }, stain: 70 },
+};
+export const houseOf = (key) => HOUSES[key] || null;
+
+// ------------------------------------------------------------ helpers
+
+function rr(ctx, x, y, w, h, r, fill) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+}
+function box(ctx, x, y, w, h, fill) {
+  ctx.fillStyle = fill;
+  ctx.fillRect(x, y, w, h);
+}
+function disc(ctx, x, y, r, fill) {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(0, r), 0, Math.PI * 2);
+  ctx.fill();
+}
+function oval(ctx, x, y, rx, ry, fill, a = 0) {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, a, 0, Math.PI * 2);
+  ctx.fill();
+}
+function poly(ctx, pts, fill) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+}
+function line(ctx, pts, colour, width, cap = 'round') {
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = width;
+  ctx.lineCap = cap;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+}
+// The same scatter every time: a small hash of two numbers, 0 to 1.
+const rnd = (i, k = 0) => {
+  const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+function clipRect(ctx, x, y, w, h) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+}
+
+// A warm halo behind a lamp.
+function halo(ctx, x, y, r) {
+  disc(ctx, x, y, r, 'rgba(255,226,160,0.3)');
+  disc(ctx, x, y, r * 0.62, 'rgba(255,236,190,0.38)');
+}
+
+// A conifer in soft tiers, each a little wider than the one above; `snow`
+// lays a white shoulder on every tier.
+function conifer(ctx, x, top, base, half, colour, snow) {
+  const tiers = Math.max(3, Math.round((base - top) / 24));
+  for (let i = 0; i < tiers; i++) {
+    const y0 = top + ((base - top) * i) / tiers;
+    const y1 = top + ((base - top) * Math.min(tiers, i + 1.3)) / tiers;
+    const w = half * (0.34 + (0.66 * (i + 1)) / tiers);
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.moveTo(x, y0 - 5);
+    ctx.quadraticCurveTo(x + w * 0.45, y1 - 7, x + w, y1);
+    ctx.quadraticCurveTo(x, y1 - 6, x - w, y1);
+    ctx.quadraticCurveTo(x - w * 0.45, y1 - 7, x, y0 - 5);
+    ctx.fill();
+    if (snow) {
+      ctx.fillStyle = SNOW;
+      ctx.beginPath();
+      ctx.moveTo(x, y0 - 5);
+      ctx.quadraticCurveTo(x + w * 0.3, y0 + (y1 - y0) * 0.4, x + w * 0.62, y0 + (y1 - y0) * 0.62);
+      ctx.quadraticCurveTo(x + w * 0.2, y0 + (y1 - y0) * 0.42, x, y0 + (y1 - y0) * 0.52);
+      ctx.quadraticCurveTo(x - w * 0.2, y0 + (y1 - y0) * 0.42, x - w * 0.62, y0 + (y1 - y0) * 0.62);
+      ctx.quadraticCurveTo(x - w * 0.3, y0 + (y1 - y0) * 0.4, x, y0 - 5);
+      ctx.fill();
+    }
+  }
+}
+
+// A mountain with a snow cap.
+function peak(ctx, ax, ay, base, half, rock, cap = 0.36) {
+  const h = base - ay;
+  poly(ctx, [[ax - half, base], [ax - half * 0.52, ay + h * 0.5], [ax - half * 0.34, ay + h * 0.4], [ax, ay], [ax + half * 0.26, ay + h * 0.3], [ax + half * 0.44, ay + h * 0.36], [ax + half, base]], rock);
+  const c = h * cap;
+  poly(ctx, [[ax, ay], [ax + half * 0.24, ay + c * 0.82], [ax + half * 0.12, ay + c * 0.7], [ax + half * 0.06, ay + c * 1.06], [ax - half * 0.06, ay + c * 0.78], [ax - half * 0.17, ay + c * 1.12], [ax - half * 0.29, ay + c * 0.9]], SNOW);
+}
+
+// Rounded field stones in a mortar bed, row on row.
+function stones(ctx, x, y, w, h, seed, tones, mortar, rowH = 12) {
+  clipRect(ctx, x, y, w, h);
+  box(ctx, x, y, w, h, mortar);
+  let row = 0;
+  for (let yy = y + 1; yy < y + h; yy += rowH, row++) {
+    let xx = x - rnd(row, seed) * 12;
+    let i = 0;
+    while (xx < x + w) {
+      const sw = 11 + rnd(row * 31 + i, seed + 1) * 11;
+      const sh = rowH - 2 - rnd(row * 17 + i, seed + 2) * 1.5;
+      const tone = tones[Math.floor(rnd(row * 13 + i, seed + 3) * tones.length)];
+      rr(ctx, xx + 1, yy + (rowH - 2 - sh), sw - 2, sh, 4.5, tone);
+      // A paler top where the light catches the stone.
+      if (rnd(row * 7 + i, seed + 4) > 0.45) rr(ctx, xx + 3, yy + (rowH - 2 - sh) + 1, sw - 7, 2, 1, 'rgba(255,250,240,0.2)');
+      xx += sw;
+      i++;
+    }
+  }
+  ctx.restore();
+}
+
+// A log seen end-on: bark, pale wood, a growth ring.
+function logEnd(ctx, x, y, r, wood) {
+  disc(ctx, x, y, r, shade(wood, -0.3));
+  disc(ctx, x, y, r - 1, shade(wood, 0.12));
+  ctx.strokeStyle = shade(wood, -0.12);
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(0.4, r - 2.2), 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+// A small heart, for the chalet's carved and painted trim.
+function heart(ctx, x, y, s, fill) {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.moveTo(x, y + s * 0.9);
+  ctx.bezierCurveTo(x - s * 1.3, y - s * 0.1, x - s * 0.6, y - s * 1.1, x, y - s * 0.35);
+  ctx.bezierCurveTo(x + s * 0.6, y - s * 1.1, x + s * 1.3, y - s * 0.1, x, y + s * 0.9);
+  ctx.fill();
+}
+
+// ------------------------------------------------------------ backdrop
+
+// What stands behind the building: seen over the roof and down the thin
+// strips of sky either side of it. It stands still, so it is painted into
+// the renderer's still picture, before the roof and walls. houseSky and
+// houseFront add the few things that move.
+export function houseBackdrop(ctx, key) {
+  if (key === 'stillwater') {
+    // Far shore hills, then pines closing in on both sides.
+    oval(ctx, 70, TOP + 6, 130, 36, '#d3dccf');
+    oval(ctx, 318, TOP + 8, 150, 30, '#d3dccf');
+    for (const [x, top, base, half] of [[78, 82, 150, 15], [44, 74, 160, 18], [306, 84, 150, 14], [388, 74, 190, 20]]) conifer(ctx, x, top, base, half, '#b7c9b8');
+    for (const [x, top, base, half] of [[16, 62, 190, 22], [366, 60, 190, 20]]) conifer(ctx, x, top, base, half, '#9fb8a4');
+    // Down the sides: trunks and boughs, nearer and darker toward the water.
+    for (const side of [0, 1]) {
+      const m = (x) => (side ? W - x : x);
+      conifer(ctx, m(3), 150, 350, 21, '#a6bda9');
+      conifer(ctx, m(10), 318, 520, 22, '#93ad9a');
+      box(ctx, m(1) - 2, 500, 4, 200, '#8a7560');
+      conifer(ctx, m(1), 470, 678, 24, '#84a08d');
+    }
+    // The lake at the foot, a dock on the left where guests come ashore,
+    // reeds and a loon on the right.
+    for (const x of [0, X1]) {
+      box(ctx, x, GROUND - 22, 16, H - BOTTOM_BAR - GROUND + 22, '#a9c8cc');
+      box(ctx, x, GROUND - 22, 16, 2, '#c6dcdc');
+      box(ctx, x + 3, GROUND - 12, 8, 1, '#c6dcdc');
+      box(ctx, x + 6, GROUND + 9, 9, 1, '#c6dcdc');
+    }
+    box(ctx, 2, GROUND, 3, 20, '#6f5540');
+    box(ctx, 11, GROUND, 3, 20, '#6f5540');
+    box(ctx, 0, GROUND - 1, 16, 5, '#a67c52');
+    box(ctx, 0, GROUND - 1, 16, 1, '#c29a6c');
+    for (const x of [5, 10]) box(ctx, x, GROUND - 1, 1, 5, '#8a6240');
+    for (const [x, h] of [[378, 20], [381, 27], [385, 17]]) {
+      box(ctx, x, GROUND - h + 4, 1.2, h, '#7f9d7c');
+      rr(ctx, x - 1.1, GROUND - h, 3.4, 8, 1.7, '#7a5a3e');
+    }
+  } else if (key === 'larch') {
+    // Snowy firs down both sides, and drifts at the foot (the range behind
+    // the roof is in houseSky, so the gondola can pass in front of it).
+    for (const side of [0, 1]) {
+      const m = (x) => (side ? W - x : x);
+      conifer(ctx, m(3), 132, 300, 19, '#93ad9d', true);
+      conifer(ctx, m(11), 290, 470, 21, '#86a192', true);
+      conifer(ctx, m(0), 452, 690, 24, '#789483', true);
+    }
+    oval(ctx, 6, GROUND + 2, 18, 13, SNOW);
+    oval(ctx, W - 6, GROUND + 2, 18, 13, SNOW);
+    box(ctx, 0, GROUND, 16, H - BOTTOM_BAR - GROUND, SNOW);
+    box(ctx, X1, GROUND, 16, H - BOTTOM_BAR - GROUND, SNOW);
+    oval(ctx, 9, GROUND + 14, 9, 2, '#e3eaec');
+    oval(ctx, W - 8, GROUND + 12, 8, 2, '#e3eaec');
+    // A pair of skis and their poles, left standing in the drift.
+    for (const [x, c, lean] of [[380.5, '#b8463f', -0.05], [385, '#4f7d80', 0.04]]) {
+      ctx.save();
+      ctx.translate(x, GROUND + 6);
+      ctx.rotate(lean);
+      rr(ctx, -1.5, -62, 3, 62, 1.5, c);
+      box(ctx, -1.5, -34, 3, 4, '#3b302b');
+      ctx.restore();
+    }
+    box(ctx, 377, GROUND - 40, 0.9, 44, '#6f6156');
+    disc(ctx, 377.4, GROUND - 2, 2.2, '#6f6156');
+  } else if (key === 'grand') {
+    // A long banner down the wall on the entrance side.
+    box(ctx, 1, 300, 13, 2, '#4e4a52');
+    poly(ctx, [[3, 302], [13, 302], [13, 372], [8, 365], [3, 372]], '#8a3f45');
+    box(ctx, 3, 302, 10, 2.5, '#d6b45c');
+    poly(ctx, [[8, 318], [11, 324], [8, 330], [5, 324]], '#d6b45c');
+    poly(ctx, [[8, 340], [10.4, 344.5], [8, 349], [5.6, 344.5]], 'rgba(214,180,92,0.7)');
+    // Street lamps on wrought iron posts either side of the hotel.
+    for (const x of [8, W - 8]) {
+      box(ctx, x - 1.2, GROUND - 96, 2.4, 96, '#4e4a52');
+      rr(ctx, x - 3.5, GROUND - 8, 7, 8, 2, '#4e4a52');
+      box(ctx, x - 5.5, GROUND - 97, 11, 1.6, '#4e4a52');
+      for (const dx of [-5, 5]) {
+        halo(ctx, x + dx, GROUND - 103, 8);
+        disc(ctx, x + dx, GROUND - 103, 3.6, '#fbf1d8');
+        box(ctx, x + dx - 2, GROUND - 99.5, 4, 1.4, '#4e4a52');
+      }
+      disc(ctx, x, GROUND - 99, 1.6, '#4e4a52');
+    }
+    // A red carpet out to the street between brass posts, and a clipped
+    // bay tree in a tub at the far corner.
+    box(ctx, 0, GROUND, 16, H - BOTTOM_BAR - GROUND, '#8a3f45');
+    box(ctx, 0, GROUND, 16, 1.5, '#d6b45c');
+    box(ctx, 0, GROUND + 17, 16, 1.5, '#d6b45c');
+    box(ctx, X1, GROUND, 16, H - BOTTOM_BAR - GROUND, '#d9d2c2');
+    box(ctx, X1, GROUND, 16, 2, '#ece6d8');
+    rr(ctx, 378, GROUND - 13, 11, 13, 2, '#e9e1d2');
+    box(ctx, 378, GROUND - 13, 11, 2, '#f6efe0');
+    box(ctx, 383, GROUND - 26, 1.4, 14, '#7a5a3e');
+    disc(ctx, 383.6, GROUND - 31, 7.2, '#7f9d83');
+    disc(ctx, 381.6, GROUND - 33, 3, '#93ad95');
+  }
+}
+
+// Drawn each frame in the sky, behind the still picture: the Larch range
+// with a little red gondola riding a cable across it, and the gulls that
+// wheel over the Grand. t is seconds, 0 with motion off.
+export function houseSky(ctx, key, t = 0) {
+  if (key === 'larch') {
+    // Only the summits show over the roof, so only they are filled.
+    clipRect(ctx, 0, 40, W, TOP - 36);
+    peak(ctx, 216, 62, 150, 130, '#c2cfd0', 0.3);
+    peak(ctx, 66, 54, 150, 120, '#aebfc3', 0.34);
+    peak(ctx, 348, 57, 150, 104, '#aebfc3', 0.34);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(78,61,49,0.5)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(-4, 79);
+    ctx.quadraticCurveTo(W / 2, 73, W + 4, 62);
+    ctx.stroke();
+    const u = t ? (t / 46) % 1 : 0.31;
+    const gx = -12 + (W + 24) * u;
+    const v = (gx + 4) / (W + 8);
+    const gy = (1 - v) * (1 - v) * 79 + 2 * v * (1 - v) * 73 + v * v * 62;
+    box(ctx, gx - 2.5, gy - 1, 5, 1.6, '#4e3d31');
+    box(ctx, gx - 0.6, gy, 1.2, 5, '#4e3d31');
+    rr(ctx, gx - 7, gy + 4.5, 14, 10.5, 3, '#b8463f');
+    box(ctx, gx - 5.2, gy + 6.6, 10.4, 3.6, '#f3ead6');
+    box(ctx, gx - 0.5, gy + 6.6, 1, 3.6, '#b8463f');
+    box(ctx, gx - 7, gy + 12, 14, 1, '#96382f');
+  } else if (key === 'grand') {
+    const gull = (x, y, s) => {
+      ctx.strokeStyle = '#8c8f8a';
+      ctx.lineWidth = 1.1;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x - 5 * s, y - 1.5 * s);
+      ctx.quadraticCurveTo(x - 2.4 * s, y - 3.4 * s, x, y);
+      ctx.quadraticCurveTo(x + 2.4 * s, y - 3.4 * s, x + 5 * s, y - 1.5 * s);
+      ctx.stroke();
+      ctx.lineCap = 'butt';
+    };
+    const d = (k) => (t ? Math.sin(t * 0.45 + k) : 0);
+    gull(110 + d(0) * 9, 67 + d(1.6) * 2.5, 1);
+    gull(134 + d(2.1) * 7, 61 + d(0.4) * 2, 0.75);
+    gull(268 + d(4) * 8, 64 + d(3) * 2.5, 0.85);
+  }
+}
+
+// Drawn each frame over the still picture: a loon bobbing on the lake
+// beside the Stillwater.
+export function houseFront(ctx, key, t = 0) {
+  if (key !== 'stillwater') return;
+  const bob = t ? Math.sin(t * 1.3) * 0.6 : 0;
+  oval(ctx, 383, GROUND + 12 + bob, 5, 2.4, '#3f4a4a');
+  rr(ctx, 385.5, GROUND + 6 + bob, 2.4, 6, 1.2, '#3f4a4a');
+  disc(ctx, 387, GROUND + 6.5 + bob, 1.9, '#3f4a4a');
+  box(ctx, 388.5, GROUND + 6 + bob, 2, 1, '#3f4a4a');
+  box(ctx, 380.5, GROUND + 11 + bob, 4, 1, 'rgba(246,239,224,0.8)');
+}
+
+// Is (x, y) open sky around this house: beside the building, or above its
+// roof line? The season's falling snow, petals and leaves are drawn over the
+// still picture only where this says so, so they fall in front of the trees
+// and the mountains but behind the building.
+export function openSky(key) {
+  const pts = roofLine(key);
+  return (x, y) => {
+    if (x < X0 - 5 || x > X1 + 5) return true;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+      if (x >= ax && x <= bx) return y < ay + ((by - ay) * (x - ax)) / Math.max(1, bx - ax) - 3;
+    }
+    return y < TOP - 4;
+  };
+}
+
+// ------------------------------------------------------------ roofs
+
+// The roof's top edge from eave to eave, for the season styles: snow,
+// blossom and leaves settle along it (style-draw.js drawSeasonRoof).
+export function roofLine(key) {
+  if (key === 'stillwater') return [[X0 - 12, TOP], [X0 + 12, TOP - 22], [134, TOP - 22], [195, TOP - 54], [256, TOP - 22], [X1 - 12, TOP - 22], [X1 + 12, TOP]];
+  if (key === 'larch') return [[X0 - 16, TOP - 3], [X0 + 26, TOP - 30], [X1 - 26, TOP - 30], [X1 + 16, TOP - 3]];
+  if (key === 'grand') return [[X0 - 6, TOP], [X0 + 5, TOP - 30], [306, TOP - 30], [310, TOP - 43], [326, TOP - 54], [344, TOP - 57], [362, TOP - 54], [378, TOP - 43]];
+  return null;
+}
+
+// Straight rows of wooden shakes or shingles inside the current clip.
+function shakes(ctx, xa, xb, ya, yb, roof, rowH = 7) {
+  let row = 0;
+  for (let y = ya; y < yb; y += rowH, row++) {
+    box(ctx, xa, y + rowH - 1.2, xb - xa, 1.2, shade(roof, -0.16));
+    box(ctx, xa, y, xb - xa, 1, shade(roof, 0.1));
+    ctx.fillStyle = shade(roof, -0.12);
+    for (let x = xa + (row % 2) * 5 + rnd(row, 9) * 3; x < xb; x += 9 + rnd(x, row) * 3) ctx.fillRect(x, y + 1, 1, rowH - 2);
+  }
+}
+
+// The whole roof, painted once into the still picture. o.snow: the chalet
+// wears its own snow unless a blossom or autumn season has been picked.
+export function houseRoof(ctx, key, C, o = {}) {
+  const roof = C.roof;
+  if (key === 'stillwater') {
+    // Two low wings under cedar shakes.
+    const wing = [[X0 - 12, TOP], [X0 + 12, TOP - 22], [X1 - 12, TOP - 22], [X1 + 12, TOP]];
+    poly(ctx, wing, roof);
+    ctx.save();
+    poly(ctx, wing);
+    ctx.clip();
+    shakes(ctx, X0 - 12, X1 + 12, TOP - 22, TOP, roof, 7.4);
+    ctx.restore();
+    box(ctx, X0 + 9, TOP - 24.5, X1 - X0 - 18, 4, shade(roof, -0.24));
+    box(ctx, X0 + 11, TOP - 24.5, X1 - X0 - 22, 1, shade(roof, 0.12));
+    box(ctx, X0 - 12, TOP - 3, X1 - X0 + 24, 4, shade(roof, -0.28));
+    box(ctx, X0 - 12, TOP - 3, X1 - X0 + 24, 1, shade(roof, 0.06));
+    // The fieldstone chimney, standing on the lift shaft below.
+    stones(ctx, 329, TOP - 50, 30, 34, 5, ['#c9c0b2', '#bdb3a4', '#d3cbbe', '#b3a999'], '#a39887', 10.5);
+    rr(ctx, 325.5, TOP - 54, 37, 6, 2, '#958a7a');
+    box(ctx, 326, TOP - 54, 36, 1.2, '#b9af9f');
+    rr(ctx, 336, TOP - 58, 16, 5, 1.5, '#7d7366');
+    // The big gable over the entrance: a log face under heavy bargeboards.
+    const gx0 = 92, gx1 = 298, cx = 195, ay = TOP - 54;
+    const face = shade(C.lobbyWall, -0.03);
+    const tri = [[gx0 + 10, TOP + 1], [cx, ay + 6], [gx1 - 10, TOP + 1]];
+    poly(ctx, tri, face);
+    ctx.save();
+    poly(ctx, tri);
+    ctx.clip();
+    for (let y = ay + 6; y < TOP + 1; y += 8) {
+      box(ctx, gx0, y, gx1 - gx0, 2, shade(face, 0.1));
+      box(ctx, gx0, y + 6.8, gx1 - gx0, 1.2, shade(face, -0.18));
+    }
+    // A soft shadow under the bargeboards.
+    line(ctx, [[gx0 + 4, TOP + 5], [cx, ay + 9], [gx1 - 4, TOP + 5]], 'rgba(60,40,28,0.14)', 7, 'butt');
+    ctx.restore();
+    // A round attic window, lamp lit.
+    disc(ctx, cx, ay + 16.5, 6.6, shade(roof, -0.22));
+    disc(ctx, cx, ay + 16.5, 5, WARM);
+    box(ctx, cx - 0.55, ay + 11.5, 1.1, 10, shade(roof, -0.22));
+    box(ctx, cx - 5, ay + 15.95, 10, 1.1, shade(roof, -0.22));
+    disc(ctx, cx - 1.8, ay + 14.6, 1.3, 'rgba(255,255,255,0.45)');
+    // Bargeboards, with a lit top edge, and the purlins poking through.
+    line(ctx, [[gx0 - 2, TOP + 2], [cx, ay], [gx1 + 2, TOP + 2]], shade(roof, -0.2), 7.5, 'butt');
+    line(ctx, [[gx0 - 2, TOP - 0.6], [cx, ay - 2.6], [gx1 + 2, TOP - 0.6]], roof, 3.2, 'butt');
+    line(ctx, [[gx0 - 2, TOP - 2.3], [cx, ay - 4.3], [gx1 + 2, TOP - 2.3]], shade(roof, 0.16), 1, 'butt');
+    for (const u of [0.26, 0.62]) {
+      for (const sx of [-1, 1]) logEnd(ctx, cx + sx * (cx - gx0) * (1 - u), TOP + 2 - (TOP + 2 - ay) * u + 6.5, 3.2, '#b08a5e');
+    }
+    logEnd(ctx, cx, ay + 5.2, 3.2, '#b08a5e');
+  } else if (key === 'larch') {
+    const e = 16;
+    // The chimney first, so the roof's edge crosses its foot.
+    box(ctx, 30, TOP - 46, 14, 30, shade(C.wall, -0.06));
+    box(ctx, 30, TOP - 46, 3, 30, shade(C.wall, -0.14));
+    rr(ctx, 27.5, TOP - 50, 19, 5, 1.5, TIMBER);
+    const body = [[X0 - e, TOP + 2], [X0 - e, TOP - 4], [X0 + 26, TOP - 30], [X1 - 26, TOP - 30], [X1 + e, TOP - 4], [X1 + e, TOP + 2]];
+    poly(ctx, body, roof);
+    ctx.save();
+    poly(ctx, body);
+    ctx.clip();
+    shakes(ctx, X0 - e, X1 + e, TOP - 30, TOP + 2, roof, 6.4);
+    if (o.snow) {
+      // A thick quilt of snow, sagging toward the eaves.
+      ctx.fillStyle = SNOW;
+      ctx.beginPath();
+      ctx.moveTo(X0 - e, TOP - 34);
+      ctx.lineTo(X1 + e, TOP - 34);
+      ctx.lineTo(X1 + e, TOP - 18);
+      let i = 0;
+      for (let x = X1 + e; x > X0 - e; x -= 26, i++) ctx.quadraticCurveTo(x - 13, TOP - 18 + 4 + (i % 3) * 3, x - 26, TOP - 19 - (i % 2) * 2.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#e6edef';
+      for (let x = X0; x < X1; x += 52) ctx.fillRect(x + 8, TOP - 27 + ((x / 52) % 2) * 3, 20, 1.2);
+    }
+    ctx.restore();
+    // Ridge, then the carved fascia: a dark board with a scalloped edge.
+    rr(ctx, X0 + 22, TOP - 33, X1 - X0 - 44, 5, 2.5, o.snow ? SNOW : shade(roof, -0.22));
+    box(ctx, X0 - e, TOP - 1, X1 - X0 + 2 * e, 4, TIMBER);
+    box(ctx, X0 - e, TOP - 1, X1 - X0 + 2 * e, 1, shade(TIMBER, 0.2));
+    ctx.fillStyle = TIMBER;
+    for (let x = X0 - e + 4; x < X1 + e; x += 8) {
+      ctx.beginPath();
+      ctx.arc(x, TOP + 2.6, 3.6, 0, Math.PI);
+      ctx.fill();
+    }
+    if (o.snow) rr(ctx, 26.5, TOP - 53.5, 21, 5, 2.5, SNOW);
+    // Two dormers: a lit window between red shutters under a little gable.
+    for (const cx of [76, 318]) {
+      box(ctx, cx - 12, TOP - 27, 24, 21, C.wall);
+      box(ctx, cx - 12, TOP - 9, 24, 3, shade(TIMBER, 0.1));
+      rr(ctx, cx - 5.5, TOP - 24, 11, 13, 1.5, TIMBER);
+      box(ctx, cx - 4.2, TOP - 22.8, 8.4, 10.6, WARM);
+      box(ctx, cx - 0.5, TOP - 22.8, 1, 10.6, TIMBER);
+      box(ctx, cx - 4.2, TOP - 18, 8.4, 1, TIMBER);
+      for (const sx of [-10.4, 6.2]) {
+        box(ctx, cx + sx, TOP - 24, 4.2, 13, '#b8544a');
+        heart(ctx, cx + sx + 2.1, TOP - 18, 1.3, '#f3dcd2');
+      }
+      poly(ctx, [[cx - 17, TOP - 25], [cx, TOP - 41], [cx + 17, TOP - 25], [cx + 13, TOP - 25], [cx, TOP - 36.5], [cx - 13, TOP - 25]], shade(roof, -0.2));
+      if (o.snow) {
+        ctx.strokeStyle = SNOW;
+        ctx.lineWidth = 4.4;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - 15.5, TOP - 28);
+        ctx.lineTo(cx, TOP - 42.5);
+        ctx.lineTo(cx + 15.5, TOP - 28);
+        ctx.stroke();
+        ctx.lineCap = 'butt';
+      }
+    }
+    // A bell in a little turret on the ridge.
+    const bx = 195;
+    box(ctx, bx - 7, TOP - 44, 2, 12, TIMBER);
+    box(ctx, bx + 5, TOP - 44, 2, 12, TIMBER);
+    poly(ctx, [[bx - 2.6, TOP - 37.5], [bx - 1.6, TOP - 42], [bx + 1.6, TOP - 42], [bx + 2.6, TOP - 37.5]], BRASS);
+    box(ctx, bx - 3.4, TOP - 37.8, 6.8, 1.3, shade(BRASS, -0.15));
+    disc(ctx, bx, TOP - 35.6, 1.1, '#8a6d2c');
+    poly(ctx, [[bx - 11, TOP - 43], [bx, TOP - 54], [bx + 11, TOP - 43]], shade(roof, -0.2));
+    if (o.snow) poly(ctx, [[bx - 9.5, TOP - 45], [bx, TOP - 55.5], [bx + 9.5, TOP - 45], [bx + 5, TOP - 46.5], [bx, TOP - 44.5], [bx - 5, TOP - 46.5]], SNOW);
+  } else if (key === 'grand') {
+    const stone = '#efe6d4';
+    // The lift tower: stone to a cornice, a lit arched window, a dome.
+    box(ctx, 310, TOP - 40, 68, 41, stone);
+    for (let i = 0; i < 4; i++) {
+      box(ctx, 310, TOP - 38 + i * 10, i % 2 ? 6 : 9, 8, shade(stone, -0.08));
+      box(ctx, 378 - (i % 2 ? 6 : 9), TOP - 38 + i * 10, i % 2 ? 6 : 9, 8, shade(stone, -0.08));
+    }
+    rr(ctx, 334.5, TOP - 35, 19, 31, 9.5, shade(stone, -0.16));
+    rr(ctx, 336.5, TOP - 33, 15, 29, 7.5, WARM);
+    box(ctx, 343.4, TOP - 33, 1.2, 29, shade(stone, -0.16));
+    box(ctx, 336.5, TOP - 19, 15, 1.2, shade(stone, -0.16));
+    disc(ctx, 340, TOP - 27, 1.6, 'rgba(255,255,255,0.4)');
+    // The dome, ribbed in gold.
+    const dome = () => {
+      ctx.beginPath();
+      ctx.moveTo(311, TOP - 43);
+      ctx.bezierCurveTo(311, TOP - 55, 328, TOP - 58, 344, TOP - 58);
+      ctx.bezierCurveTo(360, TOP - 58, 377, TOP - 55, 377, TOP - 43);
+      ctx.closePath();
+    };
+    ctx.fillStyle = roof;
+    dome();
+    ctx.fill();
+    ctx.save();
+    dome();
+    ctx.clip();
+    oval(ctx, 331, TOP - 53, 17, 5, 'rgba(255,255,255,0.14)', -0.25);
+    ctx.strokeStyle = 'rgba(214,180,92,0.75)';
+    ctx.lineWidth = 1;
+    for (const dx of [-22, -11, 0, 11, 22]) {
+      ctx.beginPath();
+      ctx.moveTo(344 + dx, TOP - 43);
+      ctx.quadraticCurveTo(344 + dx * 0.7, TOP - 54, 344, TOP - 59);
+      ctx.stroke();
+    }
+    ctx.restore();
+    rr(ctx, 306, TOP - 45, 76, 5.5, 2, stone);
+    box(ctx, 306, TOP - 45, 76, 1.2, '#fbf6ea');
+    box(ctx, 307, TOP - 40.6, 74, 1.1, 'rgba(201,162,39,0.85)');
+    disc(ctx, 344, TOP - 59.5, 2.4, '#d6b45c');
+    // The mansard: a steep slate face, fish-scale tiles.
+    const man = () => {
+      ctx.beginPath();
+      ctx.moveTo(X0 - 6, TOP);
+      ctx.quadraticCurveTo(X0 + 3, TOP - 9, X0 + 5, TOP - 30);
+      ctx.lineTo(310, TOP - 30);
+      ctx.lineTo(310, TOP);
+      ctx.closePath();
+    };
+    ctx.fillStyle = roof;
+    man();
+    ctx.fill();
+    ctx.save();
+    man();
+    ctx.clip();
+    for (let row = 0; row < 5; row++) {
+      const y = TOP - 29 + row * 6.4;
+      ctx.fillStyle = shade(roof, -0.13);
+      for (let x = X0 - 8 + (row % 2) * 5; x < 314; x += 10) {
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI);
+        ctx.fill();
+      }
+      ctx.fillStyle = shade(roof, 0.12);
+      for (let x = X0 - 8 + (row % 2) * 5; x < 314; x += 10) ctx.fillRect(x - 3, y + 4.6, 6, 0.8);
+    }
+    ctx.restore();
+    // A stone pediment behind the sign, with a gold sunburst.
+    ctx.fillStyle = stone;
+    ctx.beginPath();
+    ctx.arc(195, TOP - 29, 27, Math.PI, 0);
+    ctx.fill();
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(195, TOP - 29, 22, Math.PI, 0);
+    ctx.clip();
+    box(ctx, 170, TOP - 54, 50, 26, '#f7f0df');
+    for (let i = 0; i < 9; i++) {
+      const a0 = Math.PI + (i / 9) * Math.PI, a1 = Math.PI + ((i + 0.52) / 9) * Math.PI;
+      poly(ctx, [[195, TOP - 29], [195 + Math.cos(a0) * 24, TOP - 29 + Math.sin(a0) * 24], [195 + Math.cos(a1) * 24, TOP - 29 + Math.sin(a1) * 24]], '#dcbd68');
+    }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(201,162,39,0.9)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(195, TOP - 29, 22.6, Math.PI, 0);
+    ctx.stroke();
+    // Iron cresting along the top, urns at the ends of the pediment.
+    box(ctx, X0 + 3, TOP - 32.5, 308 - X0, 3.5, shade(roof, -0.3));
+    box(ctx, X0 + 3, TOP - 32.5, 308 - X0, 1, shade(roof, 0.1));
+    ctx.fillStyle = '#d6b45c';
+    for (let x = X0 + 10; x < 304; x += 9) {
+      if (x > 164 && x < 226) continue;
+      ctx.fillRect(x - 0.5, TOP - 37.5, 1, 5);
+      ctx.beginPath();
+      ctx.arc(x, TOP - 38.2, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const ux of [164, 226]) {
+      rr(ctx, ux - 3.6, TOP - 41.5, 7.2, 7, 3, stone);
+      box(ctx, ux - 2, TOP - 34.8, 4, 2.4, stone);
+      box(ctx, ux - 4.2, TOP - 42.6, 8.4, 1.6, shade(stone, -0.1));
+      disc(ctx, ux, TOP - 44.4, 1.7, '#d6b45c');
+    }
+    // A dormer on the mansard: an arched, lamp-lit window in stone.
+    const dx = 64;
+    rr(ctx, dx - 11, TOP - 28, 22, 27, 11, stone);
+    box(ctx, dx - 11, TOP - 14, 22, 13, stone);
+    rr(ctx, dx - 7.5, TOP - 24.5, 15, 22, 7.5, WARM);
+    box(ctx, dx - 7.5, TOP - 12, 15, 9.5, WARM);
+    box(ctx, dx - 0.6, TOP - 24.5, 1.2, 22, shade(stone, -0.2));
+    box(ctx, dx - 7.5, TOP - 13.6, 15, 1.2, shade(stone, -0.2));
+    disc(ctx, dx - 3.4, TOP - 19, 1.5, 'rgba(255,255,255,0.4)');
+    // The cornice the roof stands on, with a row of dentils under it.
+    box(ctx, X0 - 9, TOP - 4, X1 - X0 + 18, 5, stone);
+    box(ctx, X0 - 9, TOP - 4, X1 - X0 + 18, 1.2, '#fbf6ea');
+    box(ctx, X0 - 9, TOP + 0.2, X1 - X0 + 18, 1, 'rgba(201,162,39,0.8)');
+    ctx.fillStyle = shade(stone, -0.14);
+    for (let x = X0 - 7; x < X1 + 8; x += 6) ctx.fillRect(x, TOP + 1.2, 3, 2.6);
+    // The flagpole's foot.
+    box(ctx, 33.2, TOP - 52, 1.6, 22, '#e9e1d2');
+    disc(ctx, 34, TOP - 52.6, 1.7, '#d6b45c');
+  }
+}
+
+// ------------------------------------------------------------ walls
+
+// A house wall for one floor (f 0 is the lobby): the hotel's own surface
+// from ceiling to floor. `paper` is a bought wallpaper pattern or null; it
+// covers the upper wall and the house keeps its own dado below.
+export function houseWall(ctx, key, C, x0, x1, y0, y1, base, f, paper) {
+  const w = x1 - x0, h = y1 - y0;
+  if (key === 'stillwater') {
+    const course = 11.5;
+    const foot = f === 0 ? 46 : 0; // the lobby stands on field stone
+    const logsFrom = paper ? y1 - foot - Math.round(h * (f === 0 ? 0.16 : 0.26) / course) * course : y0;
+    box(ctx, x0, y0, w, h, base);
+    if (paper) box(ctx, x0, y0, w, logsFrom - y0, paper);
+    // Log courses: a lit top, a shaded belly and a dark seam between logs,
+    // with a butt joint or a knot here and there.
+    clipRect(ctx, x0, logsFrom, w, y1 - foot - logsFrom);
+    let row = 0;
+    for (let y = logsFrom; y < y1 - foot; y += course, row++) {
+      box(ctx, x0, y + 1.2, w, 2.4, shade(base, 0.11));
+      box(ctx, x0, y + course - 4, w, 2.6, shade(base, -0.055));
+      box(ctx, x0, y + course - 1.2, w, 1.2, shade(base, -0.2));
+      const k = row + f * 40;
+      for (let j = 0; j < 2; j++) {
+        const jx = x0 + 20 + rnd(k, j + 1) * (w - 40);
+        box(ctx, jx, y, 1, course - 1.2, shade(base, -0.13));
+      }
+      if (rnd(k, 5) > 0.55) {
+        const kx = x0 + 14 + rnd(k, 6) * (w - 28);
+        oval(ctx, kx, y + course * 0.48, 3, 1.5, shade(base, -0.11));
+        oval(ctx, kx, y + course * 0.48, 1.3, 0.7, shade(base, -0.22));
+      }
+    }
+    ctx.restore();
+    if (paper) {
+      box(ctx, x0, logsFrom - 3, w, 4, shade(base, -0.24));
+      box(ctx, x0, logsFrom - 3, w, 1, shade(base, 0.22));
+    }
+    if (foot) {
+      stones(ctx, x0, y1 - foot, w, foot, 3, ['#cbc3b6', '#c0b7a8', '#d4cdc1', '#b8ae9f'], '#aaa091', 11.5);
+      rr(ctx, x0 - 1, y1 - foot - 4, w + 2, 6, 3, shade(base, -0.26));
+      box(ctx, x0, y1 - foot - 3.4, w, 1.2, shade(base, 0.04));
+    } else {
+      box(ctx, x0, y1 - 11, w, 6, shade(base, -0.3));
+      box(ctx, x0, y1 - 11, w, 1, shade(base, -0.08));
+    }
+    ceilingShade(ctx, x0, w, y0 + 7);
+    // Joist ends under the ceiling, the logs that carry the floor above.
+    const jy = y0 + (y0 === TOP ? 8 : 12);
+    for (let x = x0 + 13; x < x1 - 6; x += 24.8) logEnd(ctx, x, jy, 3.3, '#b08a5e');
+    return;
+  }
+  if (key === 'larch') {
+    box(ctx, x0, y0, w, h, base);
+    const wh = Math.min(48, Math.round(h * (f === 0 ? 0.24 : 0.3)));
+    const wy = y1 - wh;
+    if (paper) box(ctx, x0, y0, w, wy - y0, paper);
+    // A painted frieze under the ceiling: hearts and little flowers.
+    const fy = y0 + (f === 0 ? 24 : 17);
+    box(ctx, x0, fy - 5.5, w, 1, shade(base, -0.16));
+    box(ctx, x0, fy + 5, w, 1, shade(base, -0.16));
+    let i = 0;
+    for (let x = x0 + 10; x < x1 - 4; x += 15, i++) {
+      if (i % 2 === 0) heart(ctx, x, fy, 2.7, 'rgba(184,84,74,0.72)');
+      else {
+        for (const [dx, dy] of [[0, -2.4], [2.4, 0], [0, 2.4], [-2.4, 0]]) disc(ctx, x + dx, fy + dy, 1.25, 'rgba(95,125,107,0.75)');
+        disc(ctx, x, fy, 0.9, 'rgba(214,164,65,0.9)');
+      }
+    }
+    // The dado: pine boards, each with a heart cut through near the top.
+    const pine = '#cba878';
+    box(ctx, x0, wy, w, wh, pine);
+    const bw = 12.4;
+    i = 0;
+    for (let x = x0; x < x1; x += bw, i++) {
+      if (i % 2) box(ctx, x, wy, bw, wh, shade(pine, -0.045));
+      box(ctx, x + bw - 1, wy + 2, 1, wh - 2, shade(pine, -0.2));
+      box(ctx, x, wy + 2, 1, wh - 2, shade(pine, 0.12));
+      if (wh > 24) heart(ctx, x + bw / 2, wy + 11, 2.5, shade(pine, -0.32));
+    }
+    rr(ctx, x0 - 1, wy - 3, w + 2, 6, 2, TIMBER);
+    box(ctx, x0, wy - 2.6, w, 1, shade(TIMBER, 0.22));
+    box(ctx, x0, y1 - (f === 0 ? 6 : 11), w, 6, shade(TIMBER, 0.06));
+    // A dark beam where the wall meets the ceiling.
+    box(ctx, x0, y0, w, 9.5, TIMBER);
+    box(ctx, x0, y0 + 8.5, w, 1, shade(TIMBER, 0.2));
+    ceilingShade(ctx, x0, w, y0 + 9.5);
+    return;
+  }
+  if (key === 'grand') {
+    box(ctx, x0, y0, w, h, base);
+    const wh = Math.min(48, Math.round(h * (f === 0 ? 0.24 : 0.3)));
+    const wy = y1 - wh;
+    box(ctx, x0, y0, w, wy - y0, paper || damask(ctx, base) || base);
+    // Lobby: tall gilt-edged wall panels behind the guests.
+    if (f === 0) {
+      ctx.strokeStyle = 'rgba(201,162,39,0.5)';
+      ctx.lineWidth = 1;
+      for (let x = x0 + 40; x < x1 - 30; x += 64) {
+        rr(ctx, x, wy - 56, 54, 46, 5);
+        ctx.stroke();
+        rr(ctx, x + 4, wy - 52, 46, 38, 3, 'rgba(255,252,244,0.2)');
+      }
+    }
+    // Marble dado in bevelled panels, veined, with a gold inlay.
+    const marble = mix(base, '#e9e6e0', 0.55);
+    box(ctx, x0, wy, w, wh, shade(marble, -0.05));
+    const n = Math.max(1, Math.round(w / 48));
+    const pw = w / n, ph = wh - (f === 0 ? 16 : 13);
+    for (let i = 0; i < n; i++) {
+      const px = x0 + i * pw + 5;
+      rr(ctx, px, wy + 6, pw - 10, ph, 3, marble);
+      ctx.save();
+      rr(ctx, px, wy + 6, pw - 10, ph, 3);
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(140,132,124,0.3)';
+      ctx.lineWidth = 0.8;
+      for (let v = 0; v < 2; v++) {
+        const vx = px + rnd(i + f * 9, v) * (pw - 20);
+        ctx.beginPath();
+        ctx.moveTo(vx, wy + 6);
+        ctx.bezierCurveTo(vx + 9, wy + 6 + ph * 0.3, vx - 4, wy + 6 + ph * 0.6, vx + 10, wy + 6 + ph);
+        ctx.stroke();
+      }
+      ctx.restore();
+      if (ph > 9) {
+        ctx.strokeStyle = 'rgba(201,162,39,0.6)';
+        ctx.lineWidth = 0.8;
+        rr(ctx, px + 2.5, wy + 8.5, pw - 15, ph - 5, 2);
+        ctx.stroke();
+      }
+    }
+    box(ctx, x0, wy - 2, w, 4, shade(marble, -0.22));
+    box(ctx, x0, wy - 2, w, 1, '#fbf6ea');
+    box(ctx, x0, wy + 2, w, 1, 'rgba(201,162,39,0.7)');
+    box(ctx, x0, y1 - (f === 0 ? 6 : 11), w, 6, '#8f8579');
+    box(ctx, x0, y1 - (f === 0 ? 6 : 11), w, 1, '#b3aa9d');
+    // A deep crown moulding with dentils and a gold line.
+    box(ctx, x0, y0, w, 5, shade(base, -0.1));
+    box(ctx, x0, y0 + 5, w, 1.6, '#fbf6ea');
+    box(ctx, x0, y0 + 7, w, 4.4, shade(base, -0.06));
+    ctx.fillStyle = shade(base, -0.17);
+    for (let x = x0 + 2; x < x1 - 2; x += 6) ctx.fillRect(x, y0 + 7.6, 3, 3.2);
+    box(ctx, x0, y0 + 11.4, w, 1.1, 'rgba(201,162,39,0.75)');
+    ceilingShade(ctx, x0, w, y0 + 12.5);
+  }
+}
+
+function ceilingShade(ctx, x0, w, y) {
+  const sh = ctx.createLinearGradient(0, y, 0, y + 12);
+  sh.addColorStop(0, 'rgba(60,40,28,0.09)');
+  sh.addColorStop(1, 'rgba(60,40,28,0)');
+  ctx.fillStyle = sh;
+  ctx.fillRect(x0, y, w, 12);
+}
+
+// The Grand's own wallpaper: a faint damask, one tile repeated.
+const damaskCache = new Map();
+function damask(ctx, wall) {
+  if (typeof document === 'undefined') return null;
+  if (damaskCache.has(wall)) return damaskCache.get(wall);
+  const T = 22, S = 3;
+  const c = document.createElement('canvas');
+  c.width = T * S;
+  c.height = T * 1.5 * S;
+  const g = c.getContext('2d');
+  g.scale(S, S);
+  g.fillStyle = wall;
+  g.fillRect(0, 0, T, T * 1.5);
+  const ink = shade(wall, -0.055);
+  const motif = (x, y) => {
+    // A lily shape: three petals over a small bar.
+    oval(g, x, y - 2.5, 1.7, 4.4, ink);
+    oval(g, x - 3.4, y - 0.4, 1.4, 3.3, ink, -0.6);
+    oval(g, x + 3.4, y - 0.4, 1.4, 3.3, ink, 0.6);
+    rr(g, x - 3.2, y + 2.6, 6.4, 1.5, 0.7, ink);
+    oval(g, x, y + 6, 1.1, 2, ink);
+  };
+  motif(T / 2, 9);
+  motif(0, 9 + T * 0.75);
+  motif(T, 9 + T * 0.75);
+  motif(T / 2, 9 + T * 1.5);
+  motif(T / 2, 9 - T * 1.5);
+  const pat = ctx.createPattern(c, 'repeat');
+  if (pat?.setTransform && typeof DOMMatrix !== 'undefined') pat.setTransform(new DOMMatrix().scale(1 / S));
+  damaskCache.set(wall, pat);
+  return pat;
+}
+
+// ------------------------------------------------------------ lift shaft
+
+// The shaft behind the lift car, from the roof to the ground.
+export function houseShaft(ctx, key, C, L) {
+  const x = SHAFT.x0, w = SHAFT.x1 - SHAFT.x0, y = TOP, h = GROUND - TOP;
+  if (key === 'stillwater') {
+    // The chimney's field stone, all the way down.
+    stones(ctx, x, y, w + 3, h, 5, ['#cdc5b8', '#c3baac', '#d5cec2', '#bab1a3'], '#aea494', 12.5);
+    box(ctx, x, y, 4, h, 'rgba(70,60,48,0.12)');
+    // A timber lintel over each landing.
+    for (let f = 0; f <= L.floors; f++) {
+      rr(ctx, x + 2, L.floorY[f] - 90, w - 4, 7, 3, '#9a7350');
+      box(ctx, x + 4, L.floorY[f] - 89, w - 8, 1.2, '#b89268');
+      for (const dx of [7, w - 7]) disc(ctx, x + dx, L.floorY[f] - 86.5, 1.2, '#6f5540');
+    }
+  } else if (key === 'larch') {
+    // A glass lift: the view runs from the summits down to the village.
+    clipRect(ctx, x, y, w, h);
+    const sky = ctx.createLinearGradient(0, y, 0, y + h);
+    sky.addColorStop(0, '#cfe0e6');
+    sky.addColorStop(0.55, '#e4ecea');
+    sky.addColorStop(1, '#f3f1e6');
+    ctx.fillStyle = sky;
+    ctx.fillRect(x, y, w, h);
+    peak(ctx, x + 14, y + 96, y + 330, 64, '#c2cfd0', 0.3);
+    peak(ctx, x + 44, y + 46, y + 300, 58, '#aebfc3', 0.36);
+    oval(ctx, x + 18, y + 32, 15, 4.5, 'rgba(255,255,255,0.8)');
+    oval(ctx, x + 28, y + 28, 10, 4, 'rgba(255,255,255,0.8)');
+    // The slope below: snow, firs thinning toward the tree line.
+    ctx.fillStyle = '#f4f4ee';
+    ctx.beginPath();
+    ctx.moveTo(x, y + 262);
+    ctx.quadraticCurveTo(x + 30, y + 246, x + w, y + 286);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x, y + h);
+    ctx.fill();
+    const firs = [[8, 276, 10], [34, 284, 9], [52, 300, 11], [18, 316, 12], [44, 332, 12], [4, 350, 13], [30, 364, 13], [56, 372, 12], [14, 398, 14], [42, 408, 14]];
+    firs.forEach(([fx, fy, fh], i) => conifer(ctx, x + fx, y + fy, y + fy + fh * 2.4, fh * 0.62, i % 2 ? '#86a192' : '#93ad9d', true));
+    // The village in the valley: two chalets and a church, windows lit.
+    const vy = y + 500;
+    oval(ctx, x + 30, vy + 34, 46, 14, '#e6edef');
+    for (const [hx, hw, hh, wall] of [[6, 22, 14, '#efe6d6'], [36, 20, 12, '#e9dcc8']]) {
+      box(ctx, x + hx, vy + 20 - hh, hw, hh, wall);
+      poly(ctx, [[x + hx - 3, vy + 20 - hh], [x + hx + hw / 2, vy + 10 - hh], [x + hx + hw + 3, vy + 20 - hh]], '#8a6a4f');
+      poly(ctx, [[x + hx - 3, vy + 19 - hh], [x + hx + hw / 2, vy + 9 - hh], [x + hx + hw + 3, vy + 19 - hh], [x + hx + hw / 2, vy + 12.5 - hh]], SNOW);
+      box(ctx, x + hx + 4, vy + 24 - hh, 3.4, 4, WARM);
+      box(ctx, x + hx + hw - 8, vy + 24 - hh, 3.4, 4, WARM);
+    }
+    box(ctx, x + 27, vy - 12, 6, 22, '#efe6d6');
+    poly(ctx, [[x + 26, vy - 12], [x + 30, vy - 25], [x + 34, vy - 12]], '#b8544a');
+    box(ctx, x + 29.2, vy - 7, 1.6, 3.4, WARM);
+    conifer(ctx, x + 54, vy - 6, vy + 22, 8, '#86a192', true);
+    conifer(ctx, x + 2, vy + 30, vy + 70, 12, '#789483', true);
+    conifer(ctx, x + 50, vy + 44, vy + 96, 15, '#789483', true);
+    box(ctx, x, vy + 92, w, 140, '#f4f4ee');
+    // The glass itself: a faint sheen and long reflections.
+    box(ctx, x, y, w, h, 'rgba(255,255,255,0.1)');
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    for (let gy = y + 30; gy < y + h; gy += 150) {
+      poly(ctx, [[x + 10, gy + 70], [x + 30, gy], [x + 37, gy], [x + 17, gy + 70]], 'rgba(255,255,255,0.2)');
+      poly(ctx, [[x + 30, gy + 92], [x + 42, gy + 50], [x + 45, gy + 50], [x + 33, gy + 92]], 'rgba(255,255,255,0.16)');
+    }
+    ctx.restore();
+    // A timber frame around the glass, and a backing for each call light.
+    box(ctx, x, y, 4, h, TIMBER);
+    box(ctx, x + w - 1, y, 4, h, TIMBER);
+    box(ctx, x + 4, y, 1, h, shade(TIMBER, 0.22));
+    for (let gy = y + 51; gy < GROUND; gy += 50.25) box(ctx, x + 4, gy - 1.5, w - 5, 2.5, 'rgba(107,79,58,0.55)');
+    for (let f = 0; f <= L.floors; f++) rr(ctx, SHAFT.cx - 9, L.floorTop[f] + 5, 35, 18, 5, TIMBER);
+  } else if (key === 'grand') {
+    // A brass cage: a dark well behind a diamond lattice.
+    const well = '#4f7175';
+    box(ctx, x, y, w + 4, h, well);
+    clipRect(ctx, x, y, w, h);
+    box(ctx, x, y, 7, h, 'rgba(20,34,36,0.2)');
+    ctx.strokeStyle = 'rgba(222,190,118,0.42)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let d = -h; d < w + h; d += 15) {
+      ctx.moveTo(x + d, y);
+      ctx.lineTo(x + d + h, y + h);
+      ctx.moveTo(x + d + h, y);
+      ctx.lineTo(x + d, y + h);
+    }
+    ctx.stroke();
+    ctx.restore();
+    box(ctx, x, y, 3, h, BRASS);
+    box(ctx, x + w - 3, y, 3, h, BRASS);
+    box(ctx, x + w, y, 4, h, '#efe6d4');
+    box(ctx, x + 0.6, y, 0.9, h, '#ecd596');
+    // An arched brass doorway on every landing.
+    for (let f = 0; f <= L.floors; f++) {
+      const fy = L.floorY[f];
+      ctx.strokeStyle = BRASS;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + 5, fy);
+      ctx.lineTo(x + 5, fy - 74);
+      ctx.quadraticCurveTo(x + 5, fy - 86, x + 17, fy - 86);
+      ctx.lineTo(x + w - 17, fy - 86);
+      ctx.quadraticCurveTo(x + w - 5, fy - 86, x + w - 5, fy - 74);
+      ctx.lineTo(x + w - 5, fy);
+      ctx.stroke();
+    }
+    // The floor dial over the lobby doors; liftDial() draws its needle.
+    const d = dialAt(L);
+    ctx.fillStyle = BRASS;
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.r + 2.4, Math.PI, 0);
+    ctx.lineTo(d.x + d.r + 2.4, d.y + 3.5);
+    ctx.lineTo(d.x - d.r - 2.4, d.y + 3.5);
+    ctx.fill();
+    ctx.fillStyle = '#fbf3dc';
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.r, Math.PI, 0);
+    ctx.fill();
+    for (let f = 0; f <= L.floors; f++) {
+      const a = Math.PI + (Math.PI * (f + 0.5)) / (L.floors + 1);
+      disc(ctx, d.x + Math.cos(a) * (d.r - 3.2), d.y + Math.sin(a) * (d.r - 3.2), 1.1, '#8a6d2c');
+    }
+  }
+}
+
+export const CLOCK = { x: 172, dy: 22 }; // the lobby clock, from the lobby's ceiling
+const dialAt = (L) => ({ x: SHAFT.cx, y: L.floorY[0] - 112, r: 15 });
+
+// ------------------------------------------------------------ floors
+
+// What a house adds along each floor once the plain slabs are down.
+export function houseSlabs(ctx, key, C, L) {
+  const w = X1 - X0;
+  for (let f = 1; f <= L.floors; f++) {
+    const y = L.floorY[f];
+    if (key === 'stillwater') {
+      // A plaid runner: darker checks along the weave.
+      ctx.fillStyle = shade(C.carpet, -0.22);
+      for (let x = X0 + 6; x < SHAFT.x0 - 8; x += 12) ctx.fillRect(x, y - 5, 6, 3);
+      ctx.fillStyle = shade(C.carpet, 0.3);
+      for (let x = X0 + 9; x < SHAFT.x0 - 8; x += 12) ctx.fillRect(x, y - 5, 0.8, 3);
+    } else if (key === 'larch') {
+      // A carved valance under every floor, like the eaves outside.
+      ctx.fillStyle = C.slab;
+      for (let x = X0 + 4; x < SHAFT.x0; x += 8) {
+        ctx.beginPath();
+        ctx.arc(x, y + 6.6, 3.5, 0, Math.PI);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(246,239,224,0.75)';
+      for (let x = X0 + 10; x < SHAFT.x0 - 8; x += 8) ctx.fillRect(x, y - 3.9, 3, 0.9);
+    } else if (key === 'grand') {
+      // A gold line on the slab's edge and gold borders on the runner.
+      box(ctx, X0, y + 3, w, 1, 'rgba(214,180,92,0.85)');
+      box(ctx, X0 + 6, y - 5, SHAFT.x0 - X0 - 12, 0.9, '#d6b45c');
+      box(ctx, X0 + 6, y - 2.9, SHAFT.x0 - X0 - 12, 0.9, '#d6b45c');
+      ctx.fillStyle = shade(C.slab, -0.2);
+      for (let x = X0 + 3; x < X1 - 2; x += 6) ctx.fillRect(x, y + 7, 3, 2.2);
+    }
+  }
+}
+
+// The lobby's own floor (when no floor style has been bought).
+export function houseFloor(ctx, key, C, y0, y1) {
+  const w = X1 - X0, h = y1 - y0;
+  if (key === 'stillwater') {
+    // Wide pine boards.
+    const wood = '#b48a5c';
+    box(ctx, X0, y0, w, h, wood);
+    ctx.fillStyle = shade(wood, -0.16);
+    for (let y = y0 + 6.5; y < y1; y += 6.8) ctx.fillRect(X0, y, w, 1);
+    let i = 0;
+    for (let x = X0 + 24; x < X1; x += 52, i++) for (let r = 0; r < 3; r++) ctx.fillRect(x + ((r + i) % 3) * 15, y0 + r * 6.8, 1, 6.8);
+    box(ctx, X0, y0, w, 2, 'rgba(255,240,215,0.16)');
+  } else if (key === 'larch') {
+    // Slate flags, cool and square cut.
+    box(ctx, X0, y0, w, h, '#8f979a');
+    let row = 0;
+    for (let y = y0; y < y1; y += 10, row++) {
+      let x = X0 - rnd(row, 21) * 20, i = 0;
+      while (x < X1) {
+        const fw = 22 + rnd(row * 9 + i, 22) * 16;
+        const a = Math.max(X0, x + 0.6), b = Math.min(X1, x + fw - 0.6);
+        if (b > a) {
+          box(ctx, a, y + 0.6, b - a, Math.min(8.8, y1 - y - 0.6), ['#b4bcbd', '#a9b2b4', '#bec5c4', '#a2abae'][Math.floor(rnd(row * 5 + i, 23) * 4)]);
+          box(ctx, a, y + 0.6, b - a, 1, 'rgba(255,255,255,0.2)');
+        }
+        x += fw;
+        i++;
+      }
+    }
+    // A red runner in from the door.
+    box(ctx, X0, y0, 62, 7, C.carpet);
+    box(ctx, X0, y0 + 1.4, 62, 0.9, 'rgba(246,239,224,0.7)');
+    box(ctx, X0, y0 + 4.8, 62, 0.9, 'rgba(246,239,224,0.7)');
+  } else if (key === 'grand') {
+    // Marble in a checker, with a gold line at the wall and a red carpet
+    // in from the street.
+    box(ctx, X0, y0, w, h, '#efe8da');
+    const s = 10;
+    ctx.fillStyle = '#5d5a60';
+    for (let x = X0, i = 0; x < X1; x += s, i++) for (let y = y0, j = 0; y < y1; y += s, j++) if ((i + j) % 2 === 0) ctx.fillRect(x, y, Math.min(s, X1 - x), Math.min(s, y1 - y));
+    box(ctx, X0, y0, w, 1.4, '#d6b45c');
+    box(ctx, X0, y0, 58, h, C.carpet);
+    box(ctx, X0, y0, 58, 1.5, '#d6b45c');
+    box(ctx, X0, y1 - 3, 58, 1.5, '#d6b45c');
+    box(ctx, X0 + 56.5, y0, 1.5, h, '#d6b45c');
+  }
+}
+
+// ------------------------------------------------------------ doors
+
+// The frame around a guest room door. `flat` is false for the arched door
+// style, which keeps the renderer's plain frame in the house's wood (the
+// function then returns false).
+export function houseDoorFrame(ctx, key, d, flat) {
+  const w = d.x1 - d.x0, h = d.y1 - d.y0;
+  if (key === 'stillwater') {
+    if (!flat) return false;
+    const wood = '#b08a5e';
+    // Log posts and a log lintel with its ends showing.
+    rr(ctx, d.x0 - 4, d.y0 - 2, w + 11, h + 2, 4, 'rgba(60,40,28,0.12)');
+    box(ctx, d.x0 - 1, d.y0 - 1, w + 2, h + 1, shade(wood, -0.2));
+    for (const px of [d.x0 - 7, d.x1]) {
+      rr(ctx, px, d.y0 - 2, 7, h + 2, 3, wood);
+      box(ctx, px + 1.2, d.y0, 1.4, h - 2, shade(wood, 0.16));
+      box(ctx, px + 5, d.y0, 1.2, h - 2, shade(wood, -0.14));
+    }
+    rr(ctx, d.x0 - 13, d.y0 - 9, w + 26, 9, 4.5, wood);
+    box(ctx, d.x0 - 6, d.y0 - 7.6, w + 12, 1.4, shade(wood, 0.16));
+    box(ctx, d.x0 - 8, d.y0 - 1.4, w + 16, 1.4, shade(wood, -0.16));
+    logEnd(ctx, d.x0 - 9.5, d.y0 - 4.5, 4.2, wood);
+    logEnd(ctx, d.x1 + 9.5, d.y0 - 4.5, 4.2, wood);
+    return true;
+  }
+  if (key === 'larch') {
+    if (!flat) return false;
+    // Dark posts, a carved header with a painted heart, a stone step.
+    rr(ctx, d.x0 - 4, d.y0 - 3, w + 11, h + 3, 3, 'rgba(60,40,28,0.12)');
+    box(ctx, d.x0 - 1, d.y0 - 2, w + 2, h + 2, shade(TIMBER, -0.12));
+    box(ctx, d.x0 - 6, d.y0 - 2, 6, h + 2, TIMBER);
+    box(ctx, d.x1, d.y0 - 2, 6, h + 2, TIMBER);
+    box(ctx, d.x0 - 5, d.y0, 1, h, shade(TIMBER, 0.22));
+    box(ctx, d.x1 + 1, d.y0, 1, h, shade(TIMBER, 0.22));
+    poly(ctx, [[d.x0 - 10, d.y0 - 2], [d.x0 - 7, d.y0 - 8], [d.x1 + 7, d.y0 - 8], [d.x1 + 10, d.y0 - 2]], TIMBER);
+    box(ctx, d.x0 - 7, d.y0 - 8, w + 14, 1, shade(TIMBER, 0.22));
+    // Knee braces in the top corners outside the posts.
+    poly(ctx, [[d.x0 - 6, d.y0 + 8], [d.x0 - 11, d.y0 - 2], [d.x0 - 6, d.y0 - 2]], TIMBER);
+    poly(ctx, [[d.x1 + 6, d.y0 + 8], [d.x1 + 11, d.y0 - 2], [d.x1 + 6, d.y0 - 2]], TIMBER);
+    heart(ctx, d.x1 - 6, d.y0 - 4.6, 2, '#d98a80');
+    return true;
+  }
+  if (key === 'grand') {
+    if (!flat) return false;
+    // A gilt frame: stepped mouldings, rosettes in the corners, a keystone.
+    const gilt = '#dcbd68', pale = '#efdca4';
+    rr(ctx, d.x0 - 4, d.y0 - 3, w + 11, h + 3, 6, 'rgba(60,40,28,0.12)');
+    rr(ctx, d.x0 - 6, d.y0 - 6, w + 12, h + 6, 7, gilt);
+    rr(ctx, d.x0 - 4.4, d.y0 - 4.4, w + 8.8, h + 4.4, 6, pale);
+    rr(ctx, d.x0 - 2.6, d.y0 - 2.6, w + 5.2, h + 2.6, 6, gilt);
+    box(ctx, d.x0 - 7.5, d.y1 - 9, 7.5, 9, shade(gilt, -0.12));
+    box(ctx, d.x1, d.y1 - 9, 7.5, 9, shade(gilt, -0.12));
+    box(ctx, d.x0 - 7.5, d.y1 - 9, 7.5, 1, pale);
+    box(ctx, d.x1, d.y1 - 9, 7.5, 1, pale);
+    for (const px of [d.x0 - 2.5, d.x1 + 2.5]) {
+      disc(ctx, px, d.y0 - 2.5, 3.2, shade(gilt, -0.12));
+      disc(ctx, px, d.y0 - 2.5, 1.5, pale);
+    }
+    const cx = (d.x0 + d.x1) / 2 + 12;
+    poly(ctx, [[cx - 4.5, d.y0 - 8.5], [cx + 4.5, d.y0 - 8.5], [cx + 3, d.y0 - 1.5], [cx - 3, d.y0 - 1.5]], shade(gilt, -0.1));
+    box(ctx, cx - 4.5, d.y0 - 8.5, 9, 1, pale);
+    return true;
+  }
+  return false;
+}
+
+// ------------------------------------------------------------ lamps
+
+// What hangs or stands between two neighbouring doors. x is the line
+// between their rooms, gap the clear wall between the two door frames.
+// Returns false to let the renderer hang its usual lamp.
+export function houseLamp(ctx, key, x, y0, y1, gap) {
+  if (key === 'larch') {
+    if (gap >= 70) return chaletWindow(ctx, x, y0 + 26, 34, Math.min(46, y1 - y0 - 58));
+    // A wrought iron ring of candles.
+    const y = y0 + 9.5;
+    halo(ctx, x, y + 14, 15);
+    box(ctx, x - 0.5, y, 1, 9, '#3f3833');
+    line(ctx, [[x - 9, y + 13], [x, y + 8], [x + 9, y + 13]], '#3f3833', 1, 'butt');
+    rr(ctx, x - 10.5, y + 13, 21, 2.6, 1.3, '#3f3833');
+    for (const dx of [-8, 0, 8]) {
+      box(ctx, x + dx - 1, y + 8.6, 2, 4.6, '#fbf3dc');
+      oval(ctx, x + dx, y + 6.4, 1.3, 2.3, '#f6c35a');
+      oval(ctx, x + dx, y + 7, 0.6, 1.2, '#fff3cf');
+    }
+    return true;
+  }
+  if (key === 'grand') {
+    // A fluted pilaster with a gilt capital, and a two-armed sconce on it.
+    const stone = '#efe4cf';
+    const top = y0 + 12.5, foot = y1 - Math.min(48, Math.round((y1 - y0) * 0.3)) - 2;
+    box(ctx, x - 5, top, 10, foot - top, stone);
+    box(ctx, x - 5, top, 1, foot - top, 'rgba(255,255,255,0.5)');
+    ctx.fillStyle = shade(stone, -0.1);
+    for (const dx of [-2.6, 0.2, 3]) ctx.fillRect(x + dx, top + 7, 0.9, foot - top - 9);
+    rr(ctx, x - 7.5, top, 15, 5, 1.5, '#dcbd68');
+    box(ctx, x - 7.5, top, 15, 1, '#efdca4');
+    disc(ctx, x - 6.5, top + 5, 1.7, '#dcbd68');
+    disc(ctx, x + 6.5, top + 5, 1.7, '#dcbd68');
+    box(ctx, x - 6.5, foot - 3, 13, 3, shade(stone, -0.12));
+    const sy = top + 22;
+    halo(ctx, x - 8, sy - 6, 11);
+    halo(ctx, x + 8, sy - 6, 11);
+    ctx.strokeStyle = '#c9a85a';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(x, sy + 4);
+    ctx.quadraticCurveTo(x - 8, sy + 5, x - 8, sy - 1);
+    ctx.moveTo(x, sy + 4);
+    ctx.quadraticCurveTo(x + 8, sy + 5, x + 8, sy - 1);
+    ctx.stroke();
+    disc(ctx, x, sy + 3, 2.2, '#c9a85a');
+    for (const dx of [-8, 8]) {
+      box(ctx, x + dx - 2.2, sy - 1.6, 4.4, 1.4, '#c9a85a');
+      rr(ctx, x + dx - 1.5, sy - 8, 3, 6.6, 1.5, '#fff6dc');
+    }
+    return true;
+  }
+  return false;
+}
+
+// A chalet window: the range outside, red shutters with a heart cut in each,
+// and a box of winter greens and berries on the sill.
+function chaletWindow(ctx, cx, y, w, h) {
+  const x = cx - w / 2;
+  disc(ctx, cx, y + h / 2, w * 0.82, 'rgba(255,244,214,0.3)');
+  rr(ctx, x - 3, y - 3, w + 6, h + 6, 3, TIMBER);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  const sky = ctx.createLinearGradient(0, y, 0, y + h);
+  sky.addColorStop(0, '#c4dbe3');
+  sky.addColorStop(1, '#eef1e6');
+  ctx.fillStyle = sky;
+  ctx.fillRect(x, y, w, h);
+  peak(ctx, x + w * 0.66, y + 5, y + h, w * 0.6, '#aebfc3', 0.38);
+  peak(ctx, x + w * 0.2, y + h * 0.36, y + h, w * 0.5, '#c2cfd0', 0.32);
+  oval(ctx, x + w / 2, y + h + 4, w * 0.8, 9, SNOW);
+  conifer(ctx, x + 6, y + h * 0.5, y + h, 6, '#86a192', true);
+  ctx.restore();
+  box(ctx, cx - 0.8, y, 1.6, h, CREAM);
+  box(ctx, x, y + h * 0.46, w, 1.6, CREAM);
+  poly(ctx, [[x + 4, y + h * 0.4], [x + 10, y + 3], [x + 13, y + 3], [x + 7, y + h * 0.4]], 'rgba(255,255,255,0.3)');
+  for (const sx of [x - 11, x + w + 3]) {
+    rr(ctx, sx, y - 3, 8, h + 6, 1.5, '#b8544a');
+    box(ctx, sx + 1, y - 1, 1, h + 2, 'rgba(255,255,255,0.18)');
+    box(ctx, sx, y + h * 0.5, 8, 1, shade('#b8544a', -0.18));
+    heart(ctx, sx + 4, y + h * 0.26, 2, '#f3dcd2');
+    heart(ctx, sx + 4, y + h * 0.76, 2, '#f3dcd2');
+  }
+  rr(ctx, x - 5, y + h + 3, w + 10, 6.5, 2, '#8a6240');
+  for (let i = 0; i < 7; i++) {
+    const px = x - 2 + (i * (w + 4)) / 6;
+    disc(ctx, px, y + h + 2, 3.2, i % 2 ? '#6f8f76' : '#7fa287');
+  }
+  for (let i = 0; i < 5; i++) disc(ctx, x + 2 + (i * (w - 4)) / 4, y + h + 1 - (i % 2) * 2, 1.4, '#c2453d');
+  return true;
+}
+
+// ------------------------------------------------------------ lobby
+
+// The street door at the left of the lobby.
+export function houseEntrance(ctx, key, g) {
+  const x = X0 + 2, w = 32, h = 86;
+  rr(ctx, x + 2, g - h - 2, w + 2, h + 2, 4, 'rgba(60,40,28,0.12)');
+  if (key === 'stillwater') {
+    // A plank door between log posts: a four-pane window, iron straps.
+    const wood = '#b08a5e', plank = '#a67450';
+    rr(ctx, x - 1, g - h - 5, w + 2, h + 5, 4, wood);
+    rr(ctx, x + 3, g - h + 2, w - 6, h - 2, 3, plank);
+    ctx.fillStyle = shade(plank, -0.16);
+    for (const px of [x + 9.5, x + 16, x + 22.5]) ctx.fillRect(px, g - h + 3, 1, h - 3);
+    rr(ctx, x + 8, g - h + 9, 16, 20, 2, shade(plank, -0.3));
+    box(ctx, x + 9.5, g - h + 10.5, 13, 17, '#f0d58c');
+    box(ctx, x + 15.5, g - h + 10.5, 1.2, 17, shade(plank, -0.3));
+    box(ctx, x + 9.5, g - h + 18.4, 13, 1.2, shade(plank, -0.3));
+    for (const sy of [g - h + 36, g - 22]) {
+      rr(ctx, x + 3, sy, 20, 3.2, 1.6, '#4e443c');
+      disc(ctx, x + 23, sy + 1.6, 2.4, '#4e443c');
+    }
+    rr(ctx, x + w - 10.5, g - 50, 3.2, 12, 1.6, '#4e443c');
+    rr(ctx, x - 6, g - h - 9, w + 12, 8, 4, wood);
+    box(ctx, x - 1, g - h - 7.6, w + 2, 1.3, shade(wood, 0.16));
+    logEnd(ctx, x - 2.5, g - h - 5, 3.8, wood);
+    logEnd(ctx, x + w + 2.5, g - h - 5, 3.8, wood);
+  } else if (key === 'larch') {
+    // A stout timber door with a heart-shaped pane, a bell on a strap above.
+    rr(ctx, x - 1, g - h - 4, w + 2, h + 4, 3, TIMBER);
+    const plank = '#b9865a';
+    rr(ctx, x + 3, g - h + 1, w - 6, h - 1, 3, plank);
+    ctx.fillStyle = shade(plank, -0.16);
+    for (const px of [x + 11.6, x + 20.2]) ctx.fillRect(px, g - h + 2, 1, h - 2);
+    ctx.strokeStyle = shade(plank, -0.2);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x + 5, g - 34);
+    ctx.lineTo(x + 16, g - 44);
+    ctx.lineTo(x + 27, g - 34);
+    ctx.moveTo(x + 5, g - 8);
+    ctx.lineTo(x + 16, g - 18);
+    ctx.lineTo(x + 27, g - 8);
+    ctx.stroke();
+    heart(ctx, x + 16, g - h + 19, 6.6, shade(plank, -0.3));
+    heart(ctx, x + 16, g - h + 19, 5.2, '#f0d58c');
+    rr(ctx, x + w - 10.5, g - 52, 3.2, 12, 1.6, '#3f3833');
+    poly(ctx, [[x - 5, g - h - 3], [x - 2, g - h - 10], [x + w + 2, g - h - 10], [x + w + 5, g - h - 3]], TIMBER);
+    box(ctx, x - 2, g - h - 10, w + 4, 1, shade(TIMBER, 0.22));
+    heart(ctx, x + 16, g - h - 6, 2.3, '#d98a80');
+    // The bell.
+    box(ctx, x + 14.6, g - h - 34, 2.8, 9, '#8a5a3c');
+    poly(ctx, [[x + 10.5, g - h - 14], [x + 12.5, g - h - 25.5], [x + 19.5, g - h - 25.5], [x + 21.5, g - h - 14]], BRASS);
+    box(ctx, x + 12.5, g - h - 25.5, 7, 1.2, '#ecd596');
+    box(ctx, x + 9.8, g - h - 15, 12.4, 1.8, shade(BRASS, -0.16));
+    disc(ctx, x + 16, g - h - 12.2, 1.6, '#8a6d2c');
+  } else if (key === 'grand') {
+    // A revolving door in a brass drum under a half-round fanlight.
+    const brass = '#d2ad5a', glass = '#cfe1dd';
+    rr(ctx, x - 1, g - h - 3, w + 2, h + 3, 12, brass);
+    rr(ctx, x + 2.5, g - h + 1, w - 5, h - 1, 9.5, glass);
+    box(ctx, x + 2.5, g - h + 14, w - 5, 2.4, brass);
+    // The fanlight's spokes.
+    ctx.strokeStyle = brass;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const a of [-0.9, 0, 0.9]) {
+      ctx.moveTo(x + 16, g - h + 14);
+      ctx.lineTo(x + 16 + Math.sin(a) * 13, g - h + 14 - Math.cos(a) * 12);
+    }
+    ctx.stroke();
+    // The drum: curved glass each side, the centre post, a wing edge on.
+    box(ctx, x + 2.5, g - h + 16.4, 5, h - 28, 'rgba(120,150,150,0.28)');
+    box(ctx, x + w - 7.5, g - h + 16.4, 5, h - 28, 'rgba(120,150,150,0.28)');
+    box(ctx, x + 15, g - h + 16.4, 2, h - 28, brass);
+    poly(ctx, [[x + 17, g - h + 18], [x + 26, g - h + 22], [x + 26, g - 14], [x + 17, g - 12]], 'rgba(255,255,255,0.3)');
+    box(ctx, x + 18.5, g - 46, 6.5, 1.8, brass);
+    box(ctx, x + 7.5, g - 46, 6.5, 1.8, brass);
+    poly(ctx, [[x + 5, g - h + 44], [x + 10, g - h + 24], [x + 12, g - h + 24], [x + 7, g - h + 44]], 'rgba(255,255,255,0.45)');
+    box(ctx, x + 2.5, g - 12, w - 5, 9, shade(brass, -0.1));
+    box(ctx, x + 2.5, g - 12, w - 5, 1, '#ecd596');
+  }
+}
+
+// The pieces on the lobby's back wall that say which hotel this is: painted
+// into the still picture, behind the stations. o: transom (the small window
+// over the linen closet is showing), lit (the lobby has been renovated),
+// art (a bought wall art hangs over the desk, so that spot is taken).
+export function houseLobby(ctx, key, C, L, o = {}) {
+  const top = L.floorTop[0], g = GROUND;
+  if (o.transom) transomView(ctx, key, 196, top + 16, 54, 20);
+  houseClock(ctx, key, CLOCK.x, top + CLOCK.dy);
+  if (key === 'stillwater') {
+    // A red canoe up on its pegs, and crossed paddles over the door.
+    const cx = 126, cy = top + 22;
+    box(ctx, cx - 20, cy + 3, 2.4, 6, '#8a6a4a');
+    box(ctx, cx + 18, cy + 3, 2.4, 6, '#8a6a4a');
+    ctx.fillStyle = 'rgba(60,40,28,0.12)';
+    ctx.beginPath();
+    ctx.moveTo(cx - 31, cy - 2);
+    ctx.quadraticCurveTo(cx, cy + 14, cx + 33, cy - 2);
+    ctx.fill();
+    ctx.fillStyle = CANOE;
+    ctx.beginPath();
+    ctx.moveTo(cx - 33, cy - 5.5);
+    ctx.quadraticCurveTo(cx - 30, cy - 3.6, cx - 24, cy - 3.6);
+    ctx.lineTo(cx + 24, cy - 3.6);
+    ctx.quadraticCurveTo(cx + 30, cy - 3.6, cx + 33, cy - 5.5);
+    ctx.quadraticCurveTo(cx + 28, cy + 6.5, cx + 14, cy + 6.5);
+    ctx.lineTo(cx - 14, cy + 6.5);
+    ctx.quadraticCurveTo(cx - 28, cy + 6.5, cx - 33, cy - 5.5);
+    ctx.fill();
+    box(ctx, cx - 26, cy - 4.2, 52, 1.6, '#e9c9a0');
+    box(ctx, cx - 22, cy + 1, 44, 1.1, 'rgba(246,239,224,0.55)');
+    for (const dx of [-11, 0, 11]) box(ctx, cx + dx - 0.6, cy - 2.6, 1.2, 2.2, '#8a4238');
+    paddles(ctx, X0 + 15, g - 119);
+  } else if (key === 'larch') {
+    // Crossed skis and poles over the coffee bar.
+    const cx = 124, cy = top + 21;
+    for (const [a, c] of [[-0.42, '#b8463f'], [0.42, '#4f7d80']]) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(Math.PI / 2 + a);
+      rr(ctx, -1.8, -27, 3.6, 54, 1.8, c);
+      box(ctx, -1.8, -3, 3.6, 5, '#3b302b');
+      box(ctx, -0.5, -25, 1, 16, 'rgba(255,255,255,0.3)');
+      ctx.restore();
+    }
+    disc(ctx, cx, cy, 3.4, '#8a6240');
+    disc(ctx, cx, cy, 1.5, BRASS);
+  } else if (key === 'grand') {
+    // A chandelier over the middle of the lobby: lit once the lobby has
+    // been done up, dull and a crystal or two short before then.
+    const cx = 124, y = top + 12.5;
+    const lit = !!o.lit;
+    const gold = lit ? '#d6b45c' : '#b3a57e';
+    if (lit) {
+      disc(ctx, cx, y + 13, 30, 'rgba(255,232,170,0.2)');
+      disc(ctx, cx, y + 13, 19, 'rgba(255,240,200,0.26)');
+    }
+    box(ctx, cx - 0.7, y, 1.4, 7, gold);
+    disc(ctx, cx, y + 7.5, 2.4, gold);
+    ctx.strokeStyle = gold;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    for (const dx of [-21, -11, 11, 21]) {
+      ctx.moveTo(cx, y + 9);
+      ctx.quadraticCurveTo(cx + dx * 0.55, y + 20, cx + dx, y + 12.5);
+    }
+    ctx.stroke();
+    for (const dx of [-21, -11, 0, 11, 21]) {
+      const by = dx === 0 ? y + 12 : y + 11;
+      box(ctx, cx + dx - 2.4, by, 4.8, 1.4, gold);
+      rr(ctx, cx + dx - 1.4, by - 6, 2.8, 6, 1.4, lit ? '#fff6dc' : '#e6dcc6');
+      if (lit) oval(ctx, cx + dx, by - 7.6, 1.2, 2, '#f6c35a');
+    }
+    // Crystal drops in two swags.
+    const drops = [[-16, 17], [-10.5, 20.5], [-5, 22.5], [0, 23.4], [5, 22.5], [10.5, 20.5], [16, 17]];
+    drops.forEach(([dx, dy], i) => {
+      if (!lit && (i === 1 || i === 5)) return;
+      poly(ctx, [[cx + dx, y + dy - 2.4], [cx + dx + 1.5, y + dy], [cx + dx, y + dy + 2.8], [cx + dx - 1.5, y + dy]], lit ? '#f4f8f6' : '#d9d6cc');
+    });
+    disc(ctx, cx, y + 27.4, 1.7, lit ? '#f4f8f6' : '#d9d6cc');
+    // A small oval portrait in a gilt frame over the kitchen pass.
+    const px = 283, py = top + 19;
+    oval(ctx, px + 1, py + 1.5, 9.5, 11.5, 'rgba(60,40,28,0.12)');
+    oval(ctx, px, py, 9.5, 11.5, '#dcbd68');
+    oval(ctx, px, py, 7.6, 9.6, '#efdca4');
+    oval(ctx, px, py, 6.6, 8.6, '#7a8f8c');
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(px, py, 6.6, 8.6, 0, 0, Math.PI * 2);
+    ctx.clip();
+    oval(ctx, px, py + 9, 6.5, 6, '#7a3443');
+    disc(ctx, px, py - 0.5, 3.2, '#f0cfb0');
+    oval(ctx, px, py - 3, 3.6, 2.6, '#e6e1d8');
+    ctx.restore();
+  }
+}
+
+function paddles(ctx, cx, cy) {
+  for (const a of [-0.34, 0.34]) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a);
+    box(ctx, -0.9, -17, 1.8, 24, '#c29a6c');
+    rr(ctx, -3.6, 5, 7.2, 15, 3.4, '#c29a6c');
+    box(ctx, -3.6, 15, 7.2, 2.4, CANOE);
+    rr(ctx, -2.6, -19.5, 5.2, 3.4, 1.6, '#a67c52');
+    ctx.restore();
+  }
+}
+
+// The little window over the linen closet, and what each hotel sees from it.
+function transomView(ctx, key, x, y, w, h) {
+  const frame = key === 'grand' ? '#dcbd68' : key === 'larch' ? TIMBER : '#9a7350';
+  rr(ctx, x - 2.5, y - 2.5, w + 5, h + 5, 7, frame);
+  ctx.save();
+  rr(ctx, x, y, w, h, 5);
+  ctx.clip();
+  const sky = ctx.createLinearGradient(0, y, 0, y + h);
+  sky.addColorStop(0, '#bfd6da');
+  sky.addColorStop(1, '#ecebd9');
+  ctx.fillStyle = sky;
+  ctx.fillRect(x, y, w, h);
+  const g = y + h;
+  if (key === 'stillwater') {
+    // The lake: the far shore's pines, a dock, a canoe out on the water.
+    oval(ctx, x + 12, g - 6, 24, 7, '#a9bfae');
+    oval(ctx, x + 48, g - 6, 18, 5, '#b7c9b8');
+    for (const [px, ph] of [[5, 13], [11, 16], [17, 12], [45, 11], [50, 13]]) poly(ctx, [[x + px, g - 6 - ph], [x + px - 3.4, g - 6], [x + px + 3.4, g - 6]], '#86a18e');
+    box(ctx, x, g - 6, w, 6, '#9cc0c6');
+    box(ctx, x + 22, g - 4, 12, 0.8, '#cfe2e2');
+    box(ctx, x + 6, g - 2, 9, 0.8, '#cfe2e2');
+    ctx.fillStyle = CANOE;
+    ctx.beginPath();
+    ctx.ellipse(x + 34, g - 4.6, 5.5, 1.7, 0, 0, Math.PI);
+    ctx.fill();
+  } else if (key === 'larch') {
+    peak(ctx, x + 14, y + 3, g + 4, 22, '#aebfc3', 0.4);
+    peak(ctx, x + 38, y + 1, g + 6, 24, '#c2cfd0', 0.36);
+    oval(ctx, x + w / 2, g + 3, w * 0.7, 6, SNOW);
+    for (const px of [4, 49]) poly(ctx, [[x + px, g - 12], [x + px - 3.6, g - 1], [x + px + 3.6, g - 1]], '#86a192');
+  } else {
+    // The sea: a lighthouse on its point and a sail.
+    box(ctx, x, g - 8, w, 8, '#8fb3bd');
+    box(ctx, x + 8, g - 5, 10, 0.8, '#d7e6e6');
+    box(ctx, x + 26, g - 3, 8, 0.8, '#d7e6e6');
+    oval(ctx, x + 47, g - 7, 10, 3, '#b9b39f');
+    box(ctx, x + 45, g - 19, 4, 12, '#f6efe0');
+    box(ctx, x + 45, g - 15, 4, 2.4, '#c96f5a');
+    box(ctx, x + 44.4, g - 21, 5.2, 2.4, '#4e4a52');
+    poly(ctx, [[x + 18, g - 8], [x + 18, g - 17], [x + 24, g - 8]], '#f6efe0');
+    box(ctx, x + 14.5, g - 8.4, 9, 1.6, '#9a6b4b');
+  }
+  ctx.restore();
+  box(ctx, x + w / 2 - 0.8, y, 1.6, h, frame);
+  poly(ctx, [[x + 5, y + h - 4], [x + 11, y + 3], [x + 14, y + 3], [x + 8, y + h - 4]], 'rgba(255,255,255,0.28)');
+}
+
+// The lobby clock's case, each hotel's own, painted into the still picture.
+// The renderer draws the hands each frame (houseClockFace says where), and
+// clockPendulum swings under the cuckoo clock.
+export const houseClockFace = (key, cx, cy) =>
+  key === 'stillwater' ? { x: cx, y: cy, long: 6.4, short: 4.2 } : key === 'larch' ? { x: cx, y: cy + 1.5, long: 4.6, short: 3 } : { x: cx, y: cy, long: 5.8, short: 3.8 };
+
+export function clockPendulum(ctx, key, cx, cy, t = 0) {
+  if (key !== 'larch') return;
+  ctx.save();
+  ctx.translate(cx, cy + 9);
+  ctx.rotate(t ? Math.sin(t * 3.1) * 0.34 : 0.2);
+  box(ctx, -0.5, 0, 1, 12, '#6f5540');
+  disc(ctx, 0, 12.5, 2.4, BRASS);
+  ctx.restore();
+}
+
+export function houseClock(ctx, key, cx, cy) {
+  if (key === 'stillwater') {
+    // A slice of log, bark and all.
+    disc(ctx, cx + 0.8, cy + 1.4, 12.4, 'rgba(60,40,28,0.14)');
+    disc(ctx, cx, cy, 12.4, '#7a5a3e');
+    disc(ctx, cx, cy, 10.6, '#ecd9b4');
+    ctx.strokeStyle = 'rgba(160,120,80,0.4)';
+    ctx.lineWidth = 0.8;
+    for (const r of [8.4, 5.6, 2.8]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    return;
+  }
+  if (key === 'larch') {
+    // A cuckoo clock: a little chalet over pine cone weights (its pendulum
+    // swings, so it is drawn each frame).
+    for (const dx of [-6.5, 6.5]) {
+      box(ctx, cx + dx - 0.4, cy + 9, 0.8, 9 + (dx > 0 ? 3 : 0), '#6f5540');
+      oval(ctx, cx + dx, cy + 20 + (dx > 0 ? 3 : 0), 1.8, 3, '#8a6240');
+    }
+    rr(ctx, cx - 10, cy - 8, 20, 19, 2.5, '#9a6b4b');
+    poly(ctx, [[cx - 13.5, cy - 6.5], [cx, cy - 17], [cx + 13.5, cy - 6.5], [cx + 10, cy - 6.5], [cx, cy - 13], [cx - 10, cy - 6.5]], TIMBER);
+    poly(ctx, [[cx - 9.5, cy - 7], [cx, cy - 13], [cx + 9.5, cy - 7]], '#8a5f43');
+    rr(ctx, cx - 2.2, cy - 11.4, 4.4, 4, 1, '#3b302b');
+    for (const dx of [-8.2, 8.2]) oval(ctx, cx + dx, cy + 9.4, 2.4, 1.5, '#6f8f76', dx > 0 ? 0.5 : -0.5);
+    disc(ctx, cx, cy + 1.5, 7.3, TIMBER);
+    disc(ctx, cx, cy + 1.5, 6.1, '#fbf6ea');
+    return;
+  }
+  // The Grand: a gilt sunburst.
+  ctx.fillStyle = '#dcbd68';
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2, r = i % 2 ? 12.5 : 15.5;
+    poly(ctx, [[cx + Math.cos(a - 0.11) * 8, cy + Math.sin(a - 0.11) * 8], [cx + Math.cos(a) * r, cy + Math.sin(a) * r], [cx + Math.cos(a + 0.11) * 8, cy + Math.sin(a + 0.11) * 8]], '#dcbd68');
+  }
+  disc(ctx, cx, cy, 9.6, '#c9a85a');
+  disc(ctx, cx, cy, 8, '#fbf6ea');
+}
+
+// ------------------------------------------------------------ outside
+
+// The building's corners and what is fixed to them, outside the walls.
+export function houseOutside(ctx, key, C, L) {
+  const h = GROUND - TOP;
+  if (key === 'stillwater') {
+    // Where the log walls cross at the corner, their ends show.
+    box(ctx, X0 - 4, TOP, 4, h, shade(C.wall, -0.22));
+    for (let y = TOP + 6; y < GROUND - 2; y += 11.5) logEnd(ctx, X0 - 3, y, 4.4, '#b08a5e');
+  } else if (key === 'larch') {
+    // Dark corner posts, and a balcony at every floor on the entrance side:
+    // carved rails, a cap of snow.
+    box(ctx, X0 - 4, TOP, 4, h, TIMBER);
+    box(ctx, X0 - 4, TOP, 1, h, shade(TIMBER, 0.2));
+    box(ctx, X1, TOP, 4, h, TIMBER);
+    for (let f = 1; f <= L.floors; f++) {
+      const y = L.floorY[f];
+      box(ctx, 0, y - 1, X0 - 4, 5, TIMBER);
+      const pine = '#cba878';
+      for (let x = 0.5; x < X0 - 5; x += 4) {
+        box(ctx, x, y - 19, 3.2, 18, pine);
+        box(ctx, x + 2.4, y - 19, 0.8, 18, shade(pine, -0.2));
+      }
+      heart(ctx, 6, y - 10, 1.9, shade(pine, -0.4));
+      rr(ctx, -2, y - 22.5, X0, 4, 2, TIMBER);
+      rr(ctx, -3, y - 25.5, X0 - 1, 4.6, 2.3, SNOW);
+      poly(ctx, [[X0 - 4, y + 4], [X0 - 4, y + 13], [X0 - 12, y + 4]], TIMBER);
+    }
+  } else if (key === 'grand') {
+    // Dressed stone at the corner, long and short.
+    const stone = '#efe6d4';
+    box(ctx, X0 - 5, TOP, 5, h, stone);
+    let i = 0;
+    for (let y = TOP + 3; y < GROUND - 6; y += 13, i++) {
+      rr(ctx, X0 - (i % 2 ? 5 : 8), y, i % 2 ? 5 : 8, 11, 1.5, shade(stone, -0.07));
+      box(ctx, X0 - (i % 2 ? 5 : 8), y, i % 2 ? 5 : 8, 1, '#fbf6ea');
+    }
+    i = 0;
+    for (let y = TOP + 3; y < GROUND - 6; y += 13, i++) {
+      rr(ctx, X1 + 1, y, i % 2 ? 4 : 7, 11, 1.5, shade(stone, -0.07));
+    }
+  }
+}
+
+// ------------------------------------------------------------ moving parts
+
+// The needle on the Grand's lift dial follows the car from floor to floor.
+export function liftDial(ctx, key, L, pos) {
+  if (key !== 'grand') return;
+  const d = dialAt(L);
+  const a = Math.PI + (Math.PI * (Math.min(L.floors, Math.max(0, pos)) + 0.5)) / (L.floors + 1);
+  ctx.strokeStyle = '#7a3443';
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(d.x, d.y - 0.5);
+  ctx.lineTo(d.x + Math.cos(a) * (d.r - 5), d.y - 0.5 + Math.sin(a) * (d.r - 5));
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+  disc(ctx, d.x, d.y - 0.5, 2.2, '#8a6d2c');
+}

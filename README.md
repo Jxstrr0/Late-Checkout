@@ -26,6 +26,7 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 | `js/upgrades.js`, `js/save.js` | Upgrade prices and effects; saved progress, checked field by field on load (`tidySave`) |
 | `js/style.js` | Styles (cosmetic looks): the catalogue, prices, unlocks, buying and wearing, and their save check |
 | `js/style-draw.js` | The styles' art: Maggie's outfits, wallpaper, doors and decor, lobby pieces, wall art, signs, lights and seasons |
+| `js/hotel-art.js` | The buildings of hotels 3 to 5: Stillwater's log lodge on the lake, Larch Ridge's snowy chalet and the Grand Tamarack's mansard roof, marble and brass lift cage |
 | `js/shop.js` | The renovate shop sheet: upgrades and styles, tile thumbnails, and the camera zoom onto what is being bought |
 | `js/passport.js`, `js/passport-stamp.js`, `passport-stamp.html` | The Longlight Passport stamp, the studio kit and its bridge page |
 | `js/seeds.js`, `tools/pick-seeds.js` | The 50 campaign seeds and the tool that picks them |
