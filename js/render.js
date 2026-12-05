@@ -239,7 +239,7 @@ export function createRenderer(canvas) {
     drawFloaters(dt);
     if (ui.hint) drawHand(ui.hint);
     if (ui.renovate) drawRenovateHud(s, ui.renovate);
-    else {
+    else if (ui.hud !== false) {
       drawTopBar(s, dt);
       drawBottomBar(s, dt);
       drawUndo(s);
