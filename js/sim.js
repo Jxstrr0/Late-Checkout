@@ -81,6 +81,7 @@ export function createShift(plan = {}) {
     breakdown: { service: 0, colour: 0, fast: 0, tips: 0, lost: 0, critic: 0 },
     stats: { served: 0, walkouts: 0, arrivals: schedule.length, discarded: 0, bestChain: 0, fastServes: 0, critics: 0 },
     chain: { kind: null, n: 0 },
+    undo: null, // the last rooming or bin drop, which can be taken back for a few seconds
     criticSwing: 0, // summed critic verdicts, applied to the score at closing
     ...goalsFromBest(roughBest(schedule.length)),
     events: [], // one-frame notices for the renderer (score pops, sounds)
@@ -313,6 +314,7 @@ export function assignParty(s, partyId, roomId) {
   const p = partyById(s, partyId);
   const r = roomById(s, roomId);
   if (!p || !r || !inLobby(p) || !canRoom(s, p, r)) return false;
+  s.undo = { kind: 'room', at: s.t, partyId: p.id, roomId: r.id, colour: r.colour, mult: r.mult };
   r.state = 'occupied';
   r.partyId = p.id;
   if (r.colour === p.colour) {
@@ -356,6 +358,61 @@ export function cancelJob(s, index) {
   if (index === 0 && s.owner.action) return false;
   if (index === 0) stopOwner(s.owner);
   s.queue.splice(index, 1);
+  return true;
+}
+
+// Undo: a guest dropped in the wrong room, or an item binned by mistake,
+// can be taken back for a few seconds. A rooming can be undone while the
+// party is still on its way up and none of its bags has left the rack; the
+// room gets its old colour and multiplier back and the rooming points go.
+// Returns the undo on offer, or null.
+export function undoOffer(s) {
+  const u = s.undo;
+  if (!u || s.phase !== 'running' || s.t - u.at > RULES.undoWindow) return null;
+  if (u.kind === 'discard') return s.owner.carry.length < s.rules.cartSlots ? u : null;
+  const p = partyById(s, u.partyId);
+  const r = roomById(s, u.roomId);
+  if (!p || p.state !== 'toRoom' || p.roomId !== r.id || r.partyId !== p.id) return null;
+  if (lobbyCount(s) >= RULES.lobbySlots) return null;
+  const onRack = s.rack.filter((b) => b.partyId === p.id).length;
+  if (onRack !== p.bags || s.porter?.bag?.partyId === p.id) return null;
+  return u;
+}
+
+export function undoLast(s) {
+  const u = undoOffer(s);
+  s.undo = null;
+  if (!u) return false;
+  if (u.kind === 'discard') {
+    s.owner.carry.push(u.item);
+    s.stats.discarded--;
+    s.events.push({ kind: 'undo' });
+    return true;
+  }
+  const p = partyById(s, u.partyId);
+  const r = roomById(s, u.roomId);
+  s.rack = s.rack.filter((b) => b.partyId !== p.id);
+  p.bagsLeft = 0;
+  r.state = 'free';
+  r.partyId = null;
+  r.colour = u.colour;
+  r.mult = u.mult;
+  s.score -= POINTS.room;
+  s.breakdown.service -= POINTS.room;
+  p.roomId = null;
+  p.multAtRooming = 1;
+  // Back to the lobby, the way they came: down the back stairs if they had
+  // started up (a climb in progress turns around), then to their place.
+  const climb = p.climb;
+  p.state = 'arriving';
+  p.slot = null;
+  reflowLobby(s);
+  const slotX = s.layout.lobbySlots[p.slot];
+  if (climb) {
+    p.climb = { from: climb.to, to: climb.from, t: climb.total - climb.t, total: climb.total };
+    p.path = [{ k: 'climb', from: climb.to, to: climb.from }, { k: 'walk', x: slotX }];
+  } else if (p.f !== 0) p.path = planPath(s.layout, p, { f: 0, x: slotX }, 'climb');
+  s.events.push({ kind: 'undo', f: r.f, x: r.x });
   return true;
 }
 
@@ -757,6 +814,7 @@ function finishAction(s, a) {
   if (a.kind === 'discard') {
     const i = o.carry.findIndex((x) => x.id === a.itemId);
     if (i >= 0) {
+      s.undo = { kind: 'discard', at: s.t, item: o.carry[i] };
       o.carry.splice(i, 1);
       s.stats.discarded++;
       s.events.push({ kind: 'discard' });
