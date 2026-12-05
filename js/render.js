@@ -1177,8 +1177,205 @@ export function createRenderer(canvas) {
     }
   }
 
+  // Bo Berry, a long-haired chocolate Chihuahua, naps on a cushion in every
+  // lobby. A tap wakes him for a moment: head up, ears up, tail going.
+  // Coat colours match his portrait on the Longlight site.
+  const BO = { choc: '#5c3020', chocLight: '#7a4630', tan: '#d9a066', cream: '#fbf3e6', nose: '#7a4a3a', eye: '#24110c' };
+  const boPos = (s) => ({ x: 216, y: s.layout.floorY[0] });
+  let boWake = -1e9;
+  function drawBo(s) {
+    const at = boPos(s);
+    ctx.save();
+    ctx.translate(at.x, at.y);
+    ctx.scale(1.25, 1.25);
+    const cx = 0, g = 0;
+    const now = performance.now();
+    const t = motion() ? now / 1000 : 0;
+    const since = now - boWake;
+    const awake = since < 2400;
+    // 0..1: how far his head is up (eases up, holds, settles back down).
+    const up = awake ? Math.min(1, since / 180, (2400 - since) / 400) : 0;
+    // Cushion, in the hotel's carpet colour.
+    ctx.fillStyle = 'rgba(60,40,30,0.16)';
+    ctx.beginPath();
+    ctx.ellipse(cx, g, 18, 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = shade(C.carpet, -0.12);
+    rr(cx - 17, g - 7, 34, 7, 3.5);
+    ctx.fill();
+    ctx.fillStyle = shade(C.carpet, 0.12);
+    rr(cx - 15, g - 8, 30, 4.5, 2.25);
+    ctx.fill();
+    ctx.fillStyle = shade(C.carpet, 0.32);
+    ctx.fillRect(cx - 12, g - 7.6, 24, 0.9);
+    const breathe = motion() && !awake ? Math.sin(t * 1.6) * 0.35 : 0;
+    // Plumed tail: tucked round him asleep, up and wagging awake.
+    ctx.save();
+    ctx.translate(cx - 10, g - 10);
+    ctx.rotate(-0.2 + up * (1.2 + (motion() ? Math.sin(t * 22) * 0.35 : 0)));
+    ctx.fillStyle = BO.choc;
+    ctx.beginPath();
+    ctx.ellipse(-6, 1, 7.5, 3.2, 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = BO.cream;
+    ctx.beginPath();
+    ctx.ellipse(-12, 3, 3.4, 2.4, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = BO.tan;
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(-3, 3.6);
+    ctx.lineTo(-5, 5.4);
+    ctx.moveTo(-7, 3.8);
+    ctx.lineTo(-9, 5.6);
+    ctx.stroke();
+    ctx.restore();
+    // Body, haunch and white chest.
+    ctx.fillStyle = BO.choc;
+    ctx.beginPath();
+    ctx.ellipse(cx - 2, g - 11 - breathe, 11, 5.6 + breathe, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = BO.chocLight;
+    ctx.beginPath();
+    ctx.ellipse(cx - 8, g - 10.5, 5, 4.4, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = BO.chocLight;
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    for (const dx of [-7, -3, 1]) {
+      ctx.moveTo(cx + dx, g - 16.2 - breathe);
+      ctx.lineTo(cx + dx + 1.6, g - 17.6 - breathe);
+    }
+    ctx.stroke();
+    ctx.fillStyle = BO.cream;
+    ctx.beginPath();
+    ctx.ellipse(cx + 5.5, g - 10, 4.6, 4.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(cx - 6, g - 7, 3, 1.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // White front paws.
+    for (const px of [cx + 7, cx + 11.5]) {
+      ctx.beginPath();
+      ctx.ellipse(px, g - 7, 2.8, 1.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Head: resting on his paws, or up and looking at you.
+    const hx = cx + 10, hy = g - 12.5 - up * 6;
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate((1 - up) * 0.22);
+    // Big feathered ears, laid back asleep, pricked up awake.
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(side * 3.4, -3.2);
+      ctx.rotate(side * (0.55 - up * 0.35) + (1 - up) * side * 0.35);
+      ctx.fillStyle = BO.choc;
+      ctx.beginPath();
+      ctx.moveTo(-2.6, 1);
+      ctx.quadraticCurveTo(-1.4, -6.5, 0, -7.6);
+      ctx.quadraticCurveTo(1.6, -6.5, 2.6, 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = BO.tan;
+      ctx.beginPath();
+      ctx.moveTo(-1.2, 0.4);
+      ctx.quadraticCurveTo(-0.6, -4.4, 0, -5.2);
+      ctx.quadraticCurveTo(0.8, -4.4, 1.2, 0.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = BO.tan;
+      ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      ctx.moveTo(side * 2.4, -2.5);
+      ctx.lineTo(side * 4, -3.6);
+      ctx.moveTo(side * 2, -4.6);
+      ctx.lineTo(side * 3.4, -5.8);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.fillStyle = BO.choc;
+    circle(0, 0, 5.4);
+    ctx.fill();
+    // Tan cheeks and eyebrow spots, the white blaze and muzzle.
+    ctx.fillStyle = BO.tan;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(side * 3, 2, 2, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(side * 2.3, -2.5, 1.1, 0.7, side * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = BO.cream;
+    ctx.beginPath();
+    ctx.moveTo(-0.6, -4.6);
+    ctx.lineTo(0.6, -4.6);
+    ctx.lineTo(1.1, 1);
+    ctx.lineTo(-1.1, 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(0, 2.6, 2.6, 2.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = BO.nose;
+    ctx.beginPath();
+    ctx.ellipse(0, 1.5, 1.1, 0.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (up > 0.5) {
+      ctx.fillStyle = BO.eye;
+      for (const side of [-1, 1]) {
+        circle(side * 2.3, -0.5, 1.5);
+        ctx.fill();
+      }
+      ctx.fillStyle = BO.cream;
+      for (const side of [-1, 1]) {
+        circle(side * 2.3 + 0.5, -1, 0.5);
+        ctx.fill();
+      }
+    } else {
+      ctx.strokeStyle = BO.eye;
+      ctx.lineWidth = 0.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (const side of [-1, 1]) {
+        ctx.moveTo(side * 2.3 - 1.2, -0.4);
+        ctx.quadraticCurveTo(side * 2.3, 0.5, side * 2.3 + 1.2, -0.4);
+      }
+      ctx.stroke();
+    }
+    if (festive) {
+      ctx.fillStyle = '#c23f45';
+      ctx.beginPath();
+      ctx.moveTo(-4, -4.2);
+      ctx.quadraticCurveTo(0, -11, 5.5, -7.5);
+      ctx.lineTo(3.8, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fbf6ea';
+      rr(-4.6, -5.4, 9, 2.4, 1.2);
+      ctx.fill();
+      circle(5.8, -7.6, 1.3);
+      ctx.fill();
+    }
+    ctx.restore();
+    // A sleepy "z" drifts up now and then.
+    if (!awake && motion()) {
+      const u = (t / 2.6) % 1;
+      if (u < 0.7) {
+        ctx.save();
+        ctx.globalAlpha = 0.5 * Math.sin((u / 0.7) * Math.PI);
+        text('z', hx + 6 + u * 6, g - 20 - u * 12, 8 + u * 3, C.ink, 'center', 'italic 700');
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
   function eggAt(s, p) {
     if (!s?.layout) return null;
+    const b = boPos(s);
+    if (Math.abs(p.x - b.x - 2) < 22 && p.y > b.y - 32 && p.y < b.y + 4) return 'bo';
     const r = rosePos(s);
     if (Math.abs(p.x - r.x) < 10 && p.y > r.y - 26 && p.y < r.y + 4) return 'rose';
     const c = cherryPos(s);
@@ -1189,6 +1386,16 @@ export function createRenderer(canvas) {
   // A burst of hearts from the rose, of cherries from the sticker; the first
   // find ever also says so.
   function eggPop(s, kind, first) {
+    if (kind === 'bo') {
+      const at = boPos(s);
+      boWake = performance.now();
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI / 2 + (i - 2) * 0.4;
+        floaters.push({ kind: 'rose', x: at.x + 12, y: at.y - 30, vx: Math.cos(a) * 30, vy: Math.sin(a) * 60, age: -i * 0.05, spin: (i - 2) * 0.2 });
+      }
+      pops.push({ x: Math.min(300, Math.max(90, at.x)), y: at.y - 48, pts: 0, age: -0.05, big: true, label: 'Bo Berry ♥', colour: '#7a4630' });
+      return;
+    }
     const at = kind === 'rose' ? rosePos(s) : cherryPos(s);
     const y0 = kind === 'rose' ? at.y - 24 : at.y;
     for (let i = 0; i < 9; i++) {
@@ -1591,6 +1798,7 @@ export function createRenderer(canvas) {
     if (backWall) drawWallArt(ctx, look.art.id, 70, top + 21, 34, 26, tt);
     else drawWallArt(ctx, look.art.id, 168, top + 54, 30, 36, tt);
     drawLobbyPiece(ctx, look.lobbyPiece.id, 223, g, tt);
+    drawBo(s);
     if (tier >= 3) {
       ctx.fillStyle = C.slab;
       ctx.fillRect(196 + 26, top, 2, 14);

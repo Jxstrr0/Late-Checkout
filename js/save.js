@@ -143,7 +143,7 @@ export function tidySave(data) {
   // The hidden rose and cherry, once found.
   if (isObj(data.eggs)) {
     const eggs = {};
-    for (const k of ['rose', 'cherry']) if (data.eggs[k] === true) eggs[k] = true;
+    for (const k of ['rose', 'cherry', 'bo']) if (data.eggs[k] === true) eggs[k] = true;
     if (Object.keys(eggs).length) out.eggs = eggs;
   }
   // When a backup code was last made, and the cloud backup's code and last copy.

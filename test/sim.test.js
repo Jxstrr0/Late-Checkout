@@ -900,6 +900,12 @@ test('switched-off songs and sounds survive the save check, and nothing else doe
   for (const k of HOTEL_KEYS) for (const kind of ['music', 'amb']) assert.equal(TRACKS[k][kind].length, 3, `${k} has three ${kind} versions`);
 });
 
+test('the hidden finds (rose, cherry, Bo Berry) survive the save check, and nothing else does', () => {
+  assert.deepEqual(tidySave({ eggs: { rose: true, cherry: true, bo: true } }).eggs, { rose: true, cherry: true, bo: true });
+  assert.deepEqual(tidySave({ eggs: { bo: true, cat: true, rose: 'yes' } }).eggs, { bo: true });
+  assert.equal(tidySave({ eggs: { bo: 1 } }).eggs, undefined);
+});
+
 test('cloud codes are 16 unambiguous characters, and typed codes are cleaned', () => {
   const seen = new Set();
   for (let i = 0; i < 200; i++) {
