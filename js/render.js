@@ -266,7 +266,7 @@ export function createRenderer(canvas) {
     drawSeasonSky(ctx, look.season.id, W, H, tt);
   }
 
-  // The walls, lobby window, doorways and the paintings over the doors only
+  // The roof, walls, lobby window, doorways and the paintings over the doors only
   // change with the hotel, its look, its rooms or the screen, but they are
   // hundreds of little shapes. They are painted once into a still picture
   // and copied in each frame. While the shop's camera glides they are drawn
@@ -277,7 +277,7 @@ export function createRenderer(canvas) {
     const moving = view.scale !== base.scale || view.ox !== base.ox || view.oy !== base.oy;
     if (moving) return paintStill(s);
     const L = s.layout;
-    const key = [s.plan?.hotel, lookVersion, look.paper.id, look.door.id, C.wall, C.lobbyWall, C.carpet, canvas.width, canvas.height, k, view.ox, view.oy,
+    const key = [s.plan?.hotel, lookVersion, look.paper.id, look.door.id, look.carpet.id, C.roof, C.wall, C.lobbyWall, C.carpet, (s.upgrades?.elevator || 0) >= 1, canvas.width, canvas.height, k, view.ox, view.oy,
       L.floors, L.floorTop.join(), L.floorY.join(), !!(s.stations?.has('desk') || s.stations?.has('coffee')),
       L.rooms.map((lr) => { const r = roomById(s, lr.id); return (r.state === 'boarded' ? 'b' : '') + (s.upgrades?.stars?.[r.id] || 0); }).join(),
       !!s.upgrades].join('|');
@@ -300,7 +300,34 @@ export function createRenderer(canvas) {
 
   function paintStill(s) {
     const L = s.layout;
-    const { x0, ground } = BUILDING;
+    const { x0, x1, top, ground } = BUILDING;
+    // Roof: soft rows of shingles and a chimney.
+    ctx.fillStyle = C.roof;
+    ctx.beginPath();
+    ctx.moveTo(x0 - 10, top);
+    ctx.lineTo(x0 + 34, top - 34);
+    ctx.lineTo(x1 - 34, top - 34);
+    ctx.lineTo(x1 + 10, top);
+    ctx.closePath();
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = shade(C.roof, -0.12);
+    for (let row = 0; row < 4; row++) {
+      const y = top - 30 + row * 9;
+      for (let x = x0 - 10 + (row % 2) * 8; x < x1 + 12; x += 16) {
+        ctx.beginPath();
+        ctx.arc(x, y, 8, 0, Math.PI);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    ctx.fillStyle = shade(C.roof, -0.25);
+    ctx.fillRect(x0 - 10, top - 3, x1 - x0 + 20, 4);
+    ctx.fillStyle = shade(C.roof, -0.2);
+    ctx.fillRect(x1 - 62, top - 46, 16, 22);
+    ctx.fillStyle = shade(C.roof, -0.32);
+    ctx.fillRect(x1 - 65, top - 49, 22, 5);
     const st = STYLE[s.plan?.hotel] || STYLE.starlite;
     // Guest floors, then the lobby: paint, wallpaper, the wavy band, a
     // wainscot and mouldings.
@@ -333,39 +360,35 @@ export function createRenderer(canvas) {
       ctx.fill();
     }
     for (const lr of L.rooms) drawDoorway(s, lr, roomById(s, lr.id));
+    // Elevator shaft: cables, the car is drawn later.
+    ctx.fillStyle = C.shaft;
+    ctx.fillRect(SHAFT.x0, top, SHAFT.x1 - SHAFT.x0, ground - top);
+    ctx.fillStyle = C.shaftDark;
+    ctx.fillRect(SHAFT.cx - 9, top, 2, ground - top);
+    ctx.fillRect(SHAFT.cx + 7, top, 2, ground - top);
+    // Elevator upgrades add brass trim to the shaft.
+    const lift = s.upgrades?.elevator || 0;
+    if (lift >= 1) {
+      ctx.fillStyle = '#c9a227';
+      ctx.fillRect(SHAFT.x0, top, 3, ground - top);
+      ctx.fillRect(SHAFT.x1 - 3, top, 3, ground - top);
+    }
+    // Floor slabs with a lit edge, a runner along each corridor, and the
+    // lobby floor.
+    ctx.fillStyle = C.slab;
+    for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0, L.floorY[f] - 2, x1 - x0, 9);
+    ctx.fillStyle = shade(C.slab, 0.18);
+    for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0, L.floorY[f] - 2, x1 - x0, 2);
+    ctx.fillStyle = shade(C.carpet, 0.05);
+    for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0 + 6, L.floorY[f] - 5, SHAFT.x0 - x0 - 12, 3);
+    drawFloorStrip(ctx, look.carpet, x0, x1, ground, H - BOTTOM_BAR, C.carpet);
   }
 
   function drawBuilding(s) {
     const L = s.layout;
     const { x0, x1, top, ground } = BUILDING;
-    // Roof: soft rows of shingles under the season's touches, a chimney
-    // with a lazy curl of smoke, and the sign.
-    ctx.fillStyle = C.roof;
-    ctx.beginPath();
-    ctx.moveTo(x0 - 10, top);
-    ctx.lineTo(x0 + 34, top - 34);
-    ctx.lineTo(x1 - 34, top - 34);
-    ctx.lineTo(x1 + 10, top);
-    ctx.closePath();
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    ctx.fillStyle = shade(C.roof, -0.12);
-    for (let row = 0; row < 4; row++) {
-      const y = top - 30 + row * 9;
-      for (let x = x0 - 10 + (row % 2) * 8; x < x1 + 12; x += 16) {
-        ctx.beginPath();
-        ctx.arc(x, y, 8, 0, Math.PI);
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-    ctx.fillStyle = shade(C.roof, -0.25);
-    ctx.fillRect(x0 - 10, top - 3, x1 - x0 + 20, 4);
-    ctx.fillStyle = shade(C.roof, -0.2);
-    ctx.fillRect(x1 - 62, top - 46, 16, 22);
-    ctx.fillStyle = shade(C.roof, -0.32);
-    ctx.fillRect(x1 - 65, top - 49, 22, 5);
+    drawStill(s);
+    // A lazy curl of chimney smoke.
     if (motion()) {
       const t = performance.now() / 1000;
       for (let i = 0; i < 3; i++) {
@@ -380,38 +403,15 @@ export function createRenderer(canvas) {
     drawSeasonRoof(ctx, look.season.id, x0, x1, top, top - 34);
     const sign = HOTELS[s.plan?.hotel]?.name || 'Test Hotel';
     signWidth = drawSign(ctx, look.sign.id, sign, 195, top - 4, FONT, tt);
-
-    drawStill(s);
     drawLobbyDecor(s);
 
-    // Elevator shaft: cables, a call light per floor; the car is drawn later.
-    ctx.fillStyle = C.shaft;
-    ctx.fillRect(SHAFT.x0, top, SHAFT.x1 - SHAFT.x0, ground - top);
-    ctx.fillStyle = C.shaftDark;
-    ctx.fillRect(SHAFT.cx - 9, top, 2, ground - top);
-    ctx.fillRect(SHAFT.cx + 7, top, 2, ground - top);
-    // Elevator upgrades add brass trim to the shaft.
-    const lift = s.upgrades?.elevator || 0;
-    if (lift >= 1) {
-      ctx.fillStyle = '#c9a227';
-      ctx.fillRect(SHAFT.x0, top, 3, ground - top);
-      ctx.fillRect(SHAFT.x1 - 3, top, 3, ground - top);
-    }
+    // A call light per floor on the shaft.
     for (let f = 0; f <= L.floors; f++) {
       const here = Math.abs(s.elevator.pos - f) < 0.05;
       ctx.fillStyle = here ? C.mustard : C.cream;
       circle(SHAFT.cx, L.floorTop[f] + 14, 5);
       ctx.fill();
     }
-    // Floor slabs with a lit edge, a runner along each corridor, and the
-    // lobby floor.
-    ctx.fillStyle = C.slab;
-    for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0, L.floorY[f] - 2, x1 - x0, 9);
-    ctx.fillStyle = shade(C.slab, 0.18);
-    for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0, L.floorY[f] - 2, x1 - x0, 2);
-    ctx.fillStyle = shade(C.carpet, 0.05);
-    for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0 + 6, L.floorY[f] - 5, SHAFT.x0 - x0 - 12, 3);
-    drawFloorStrip(ctx, look.carpet, x0, x1, ground, H - BOTTOM_BAR, C.carpet);
     drawSeasonGround(ctx, look.season.id, x0, x1, ground, W);
     // String lights along the eaves, over the top floor.
     drawStringLights(ctx, look.lights, x0 - 6, x1 + 6, top + 1, tt + 1.3);
