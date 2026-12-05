@@ -1,5 +1,6 @@
-// Canvas renderer. Grey-box stage: flat rounded shapes in the Crisp Gouache
-// palette, no illustration yet (art is stage 7). Draws from sim state only.
+// Canvas renderer in the Crisp Gouache style (art board B1): a muted
+// storybook palette, soft rounded shapes with no outlines, crisp edges and a
+// faint paper grain, all drawn in code. Draws from sim state only.
 
 import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT } from './layout.js';
 import { COLOURS, RULES, ENDLESS, HOTELS } from './config.js';
@@ -34,6 +35,33 @@ const C = {
   car: '#e9e4d8',
 };
 const FONT = '"Fraunces", Georgia, "Times New Roman", serif';
+
+// Each hotel's own colours: walls, roof, floors and carpet.
+const LOOKS = {
+  starlite: { wall: '#efdfc2', wallBand: '#f4e9d6', lobbyWall: '#e9d3af', roof: '#c96f5a', slab: '#8c6b52', carpet: '#b5584b' },
+  marlow: { wall: '#ecd9d0', wallBand: '#f4e7e1', lobbyWall: '#e2c7ba', roof: '#7d5f8f', slab: '#6f5a66', carpet: '#7a5f8a' },
+  stillwater: { wall: '#ead7b8', wallBand: '#f2e4cc', lobbyWall: '#d9bb93', roof: '#7d5439', slab: '#7a5a3e', carpet: '#5f7d6b' },
+  larch: { wall: '#e4ddcc', wallBand: '#efe9dc', lobbyWall: '#d7cbb1', roof: '#5f7d6b', slab: '#6b5a48', carpet: '#9b5b45' },
+  grand: { wall: '#f1e6d2', wallBand: '#f8f0e2', lobbyWall: '#e8d6b6', roof: '#4f86a0', slab: '#7a6045', carpet: '#8a3f45' },
+};
+
+// A faint paper grain laid over the whole scene.
+let grain = null;
+function grainPattern(ctx) {
+  if (grain) return grain;
+  const c = document.createElement('canvas');
+  c.width = c.height = 160;
+  const g = c.getContext('2d');
+  const img = g.createImageData(160, 160);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = Math.random() < 0.5 ? 0 : 255;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = Math.random() * 40;
+  }
+  g.putImageData(img, 0, 0);
+  grain = ctx.createPattern(c, 'repeat');
+  return grain;
+}
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
@@ -77,6 +105,7 @@ export function createRenderer(canvas) {
     ctx.rect(0, 0, W, H);
     ctx.clip();
 
+    Object.assign(C, LOOKS[s.plan?.hotel] || LOOKS.starlite);
     drawSky(s);
     drawBuilding(s);
     for (const r of s.layout.rooms) drawRoom(s, r, ui);
@@ -100,6 +129,11 @@ export function createRenderer(canvas) {
       const dp = partyById(s, ui.drag.partyId);
       if (dp) drawParty(ui.drag.x, ui.drag.y - 14, dp, 1, true, 0);
     }
+    ctx.save();
+    ctx.globalAlpha = 0.32;
+    ctx.fillStyle = grainPattern(ctx);
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
     ctx.restore();
   }
 
@@ -148,6 +182,7 @@ export function createRenderer(canvas) {
     ctx.fillRect(x0, L.floorTop[0], SHAFT.x0 - x0, ground - L.floorTop[0]);
     ctx.fillStyle = C.wallBand;
     wave(x0, SHAFT.x0, L.floorTop[0] + 110, 18);
+    drawLobbyDecor(s);
     // Lobby window (the desk and coffee bar take that wall in later hotels).
     if (s.stations?.has('desk') || s.stations?.has('coffee')) {
       ctx.fillStyle = '#c7d8d6';
@@ -168,6 +203,13 @@ export function createRenderer(canvas) {
     ctx.fillStyle = C.shaftDark;
     ctx.fillRect(SHAFT.cx - 9, top, 2, ground - top);
     ctx.fillRect(SHAFT.cx + 7, top, 2, ground - top);
+    // Elevator upgrades add brass trim to the shaft.
+    const lift = s.upgrades?.elevator || 0;
+    if (lift >= 1) {
+      ctx.fillStyle = '#c9a227';
+      ctx.fillRect(SHAFT.x0, top, 3, ground - top);
+      ctx.fillRect(SHAFT.x1 - 3, top, 3, ground - top);
+    }
     for (let f = 0; f <= L.floors; f++) {
       const here = Math.abs(s.elevator.pos - f) < 0.05;
       ctx.fillStyle = here ? C.mustard : C.cream;
@@ -371,13 +413,44 @@ export function createRenderer(canvas) {
       }
     }
 
-    // Room stars along the bottom of the door.
+    // Room stars along the bottom of the door, and each star repairs the
+    // room's look: no stars means a peeling door and a crooked number; two
+    // add a brass kick plate; three, a warm wall lamp.
     const stars = s.upgrades?.stars?.[r.id] || 0;
+    if (stars === 0) {
+      ctx.fillStyle = 'rgba(246,239,224,0.35)';
+      ctx.beginPath();
+      ctx.moveTo(d.x1, d.y0 + 14);
+      ctx.lineTo(d.x1 - 12, d.y0 + 20);
+      ctx.lineTo(d.x1 - 4, d.y0 + 30);
+      ctx.lineTo(d.x1, d.y0 + 26);
+      ctx.fill();
+    }
+    if (stars >= 2) {
+      ctx.fillStyle = 'rgba(214,164,65,0.75)';
+      rr(d.x0 + 4, d.y1 - 18, d.x1 - d.x0 - 8, 14, 4);
+      ctx.fill();
+    }
+    if (stars >= 3) {
+      const lx = d.x1 + 12, ly = d.y0 + 4;
+      ctx.fillStyle = 'rgba(251,233,183,0.45)';
+      circle(lx, ly, 11);
+      ctx.fill();
+      ctx.fillStyle = '#fbe9b7';
+      rr(lx - 4, ly - 6, 8, 10, 3);
+      ctx.fill();
+    }
     for (let i = 0; i < stars; i++) star(lr.x + (i - (stars - 1) / 2) * 13, d.y1 - 11, 5, C.cream);
     if (ui.renovate) priceTag(lr.x, d.y0 + (d.y1 - d.y0) / 2, ui.renovate.price({ kind: 'star', id: r.id }));
 
-    // Room number and colour multiplier.
-    text(r.id, d.x0 - 2, d.y0 - 7, 13, C.ink, 'left', '700');
+    // Room number (crooked until the room has a star) and colour multiplier.
+    if (stars === 0 && s.upgrades) {
+      ctx.save();
+      ctx.translate(d.x0 - 2, d.y0 - 7);
+      ctx.rotate(0.12);
+      text(r.id, 0, 0, 13, C.ink, 'left', '700');
+      ctx.restore();
+    } else text(r.id, d.x0 - 2, d.y0 - 7, 13, C.ink, 'left', '700');
     if (r.mult > 1) {
       ctx.fillStyle = C.cream;
       circle(d.x0 + 4, d.y0 + 6, 13);
@@ -442,6 +515,56 @@ export function createRenderer(canvas) {
 
   // ------------------------------------------------------------ people
 
+  // The hotel visibly improves as it is renovated. Lobby tiers add a rug, a
+  // plant and a pendant lamp; an unrenovated lobby has a water stain.
+  function drawLobbyDecor(s) {
+    const L = s.layout;
+    const g = L.floorY[0], top = L.floorTop[0];
+    const tier = s.upgrades?.lobby || 0;
+    if (tier === 0) {
+      ctx.fillStyle = 'rgba(140,107,82,0.16)';
+      ctx.beginPath();
+      ctx.ellipse(250, top + 14, 26, 12, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(262, top + 24, 12, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (tier >= 1) {
+      ctx.fillStyle = C.carpet;
+      ctx.globalAlpha = 0.55;
+      rr(24, g - 6, 140, 8, 4);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    if (tier >= 2) {
+      ctx.fillStyle = '#c96f5a';
+      ctx.beginPath();
+      ctx.moveTo(146, g);
+      ctx.lineTo(142, g - 16);
+      ctx.lineTo(160, g - 16);
+      ctx.lineTo(156, g);
+      ctx.fill();
+      ctx.fillStyle = '#7fa287';
+      for (const [dx, dy, a] of [[-6, -26, -0.4], [0, -32, 0], [6, -26, 0.4]]) {
+        ctx.beginPath();
+        ctx.ellipse(151 + dx, g - 4 + dy + 10, 5, 11, a, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    if (tier >= 3) {
+      ctx.fillStyle = C.slab;
+      ctx.fillRect(196 + 26, top, 2, 14);
+      ctx.fillStyle = '#fbe9b7';
+      ctx.beginPath();
+      ctx.moveTo(213, top + 22);
+      ctx.lineTo(237, top + 22);
+      ctx.lineTo(231, top + 12);
+      ctx.lineTo(219, top + 12);
+      ctx.fill();
+    }
+  }
+
   function posOf(s, m) {
     const L = s.layout;
     const lerpFloor = (pos) => {
@@ -464,7 +587,7 @@ export function createRenderer(canvas) {
     const w = SHAFT.x1 - SHAFT.x0 - 12, h = 78;
     const x0 = SHAFT.x0 + 6;
     if (!front) {
-      ctx.fillStyle = C.car;
+      ctx.fillStyle = (s.upgrades?.elevator || 0) >= 2 ? '#efe0b8' : C.car;
       rr(x0, y - h, w, h, 6);
       ctx.fill();
       ctx.fillStyle = C.shaftDark;
@@ -536,113 +659,181 @@ export function createRenderer(canvas) {
     ctx.fill();
   }
 
+  // A guest: big round head, hair cap, dot eyes, rosy cheeks, a soft body in
+  // the party colour, and a mark for the type.
   function drawGuest(x, y, colourKey, alpha = 1, lifted = false, phase = 0, scale = 1, type = 'tourist') {
     const col = COLOURS[colourKey] || C.barSoft;
     ctx.save();
     ctx.globalAlpha *= alpha;
-    if (lifted) {
-      ctx.fillStyle = 'rgba(60,40,30,0.15)';
-      ctx.beginPath();
-      ctx.ellipse(x, y + 18, 16, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    ctx.fillStyle = 'rgba(60,40,30,0.16)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + (lifted ? 18 : 1), 13 * scale, 3.5 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
     const bob = Math.sin(phase * 9) * 0.8;
     ctx.translate(x, y);
     ctx.scale(scale, scale);
     ctx.fillStyle = '#5c4535';
-    ctx.fillRect(-7, -14, 5, 14);
-    ctx.fillRect(2, -14, 5, 14);
+    rr(-8, -15, 6, 15, 2);
+    ctx.fill();
+    rr(2, -15, 6, 15, 2);
+    ctx.fill();
     if (type === 'backpacker') {
       ctx.fillStyle = '#8a6a4a';
-      rr(-16, -38 + bob, 10, 22, 4);
+      rr(-17, -38 + bob, 10, 22, 4);
       ctx.fill();
     }
     ctx.fillStyle = col;
-    rr(-11, -40 + bob, 22, 30, 10);
+    rr(-12, -40 + bob, 24, 29, 11);
     ctx.fill();
     if (type === 'business') {
       ctx.fillStyle = '#3f4652';
-      ctx.fillRect(-2, -38 + bob, 4, 16);
+      ctx.fillRect(-2, -38 + bob, 4, 15);
       ctx.fillStyle = '#5c4535';
-      rr(10, -18, 12, 9, 2);
+      rr(11, -19, 12, 9, 2);
       ctx.fill();
     }
+    const hy = -52 + bob;
     ctx.fillStyle = C.skin;
-    circle(0, -48 + bob, 10);
+    circle(0, hy, 12);
     ctx.fill();
     ctx.fillStyle = type === 'retirees' ? '#d9d4cc' : C.guestHair;
     ctx.beginPath();
-    ctx.arc(0, -50 + bob, 10, Math.PI, 0);
+    ctx.arc(0, hy - 1, 12, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.quadraticCurveTo(0, hy - 6, -11.4, hy - 4);
+    ctx.fill();
+    ctx.fillStyle = C.ink;
+    circle(-4.2, hy + 1, 1.6);
+    ctx.fill();
+    circle(4.2, hy + 1, 1.6);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(217,120,110,0.45)';
+    circle(-7, hy + 5, 2.6);
+    ctx.fill();
+    circle(7, hy + 5, 2.6);
     ctx.fill();
     if (type === 'tourist') {
       ctx.fillStyle = '#efe2c4';
       ctx.beginPath();
-      ctx.ellipse(0, -55 + bob, 15, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, hy - 9, 16, 4, 0, 0, Math.PI * 2);
       ctx.fill();
-      rr(-8, -63 + bob, 16, 9, 4);
+      rr(-8, hy - 18, 16, 10, 4);
       ctx.fill();
     } else if (type === 'tourGroup') {
       ctx.fillStyle = C.carpet;
       ctx.beginPath();
-      ctx.arc(0, -53 + bob, 10, Math.PI, 0);
+      ctx.arc(0, hy - 4, 11, Math.PI, 0);
       ctx.fill();
-      ctx.fillRect(0, -56 + bob, 13, 3);
+      ctx.fillRect(0, hy - 6, 14, 3);
     } else if (type === 'lightSleeper') {
       ctx.fillStyle = '#9b8fc0';
-      ctx.fillRect(-10, -51 + bob, 20, 5);
+      rr(-11, hy - 6, 22, 5, 2);
+      ctx.fill();
     }
     ctx.restore();
   }
 
+  // Maggie (sketch M1): auburn top bun, big round glasses, mustard cardigan
+  // over a cream tee, rolled jeans, white sneakers, big head on a slim body.
   function drawOwner(s) {
     const o = s.owner;
     const { x, y } = posOf(s, o);
     const walking = o.path.length > 0 && !o.lift;
     const bob = walking ? Math.abs(Math.sin(s.t * 10)) * 1.5 : 0;
-    // Legs and sneakers.
+    const step = walking ? Math.sin(s.t * 10) * 1.5 : 0;
+    ctx.fillStyle = 'rgba(60,40,30,0.18)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 1, 14, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Jeans with rolled cuffs, white sneakers with brown soles.
     ctx.fillStyle = C.jeans;
-    ctx.fillRect(x - 7, y - 16, 6, 14);
-    ctx.fillRect(x + 1, y - 16, 6, 14);
-    ctx.fillStyle = C.cream;
-    rr(x - 9, y - 4, 8, 5, 2);
+    ctx.fillRect(x - 7, y - 18 + step, 6, 13);
+    ctx.fillRect(x + 1, y - 18 - step, 6, 13);
+    ctx.fillStyle = '#8fa9c2';
+    rr(x - 8, y - 7 + step, 8, 3, 1);
     ctx.fill();
-    rr(x + 1, y - 4, 8, 5, 2);
+    rr(x, y - 7 - step, 8, 3, 1);
     ctx.fill();
-    // Mustard cardigan over cream tee.
+    ctx.fillStyle = '#faf6ee';
+    rr(x - 9, y - 4, 8, 4, 2);
+    ctx.fill();
+    rr(x + 1, y - 4, 8, 4, 2);
+    ctx.fill();
+    ctx.fillStyle = '#8c6b52';
+    ctx.fillRect(x - 9, y - 1, 8, 1.5);
+    ctx.fillRect(x + 1, y - 1, 8, 1.5);
+    // Mustard cardigan, cream tee, seams and hands.
+    const by = y - 44 - bob;
     ctx.fillStyle = C.mustard;
-    rr(x - 12, y - 42 - bob, 24, 28, 10);
+    rr(x - 12, by, 24, 28, 10);
     ctx.fill();
-    ctx.fillStyle = C.cream;
-    ctx.fillRect(x - 3, y - 40 - bob, 6, 24);
-    // Head, bun and glasses.
-    const hy = y - 52 - bob;
+    ctx.fillStyle = '#faf1e0';
+    ctx.fillRect(x - 3, by + 2, 6, 25);
+    ctx.fillStyle = '#c1913a';
+    ctx.fillRect(x - 4.5, by + 2, 1.2, 25);
+    ctx.fillRect(x + 3.3, by + 2, 1.2, 25);
     ctx.fillStyle = C.skin;
-    circle(x, hy, 11);
+    circle(x - 12, by + 24, 3);
+    ctx.fill();
+    circle(x + 12, by + 24, 3);
+    ctx.fill();
+    // Head: ears, hair with a top bun, round glasses, cheeks, a smile.
+    const hy = y - 56 - bob;
+    ctx.fillStyle = C.skin;
+    circle(x - 12.5, hy + 1, 2.6);
+    ctx.fill();
+    circle(x + 12.5, hy + 1, 2.6);
+    ctx.fill();
+    circle(x, hy, 13);
     ctx.fill();
     ctx.fillStyle = C.hair;
     ctx.beginPath();
-    ctx.arc(x, hy - 1, 11, Math.PI * 1.02, Math.PI * 1.98);
+    ctx.arc(x, hy - 1, 13, Math.PI * 1.03, Math.PI * 1.97);
+    ctx.quadraticCurveTo(x, hy - 7, x - 12.9, hy - 3);
     ctx.fill();
-    circle(x, hy - 14, 5.5);
+    circle(x, hy - 16, 6);
     ctx.fill();
-    ctx.strokeStyle = '#6e5a4c';
-    ctx.lineWidth = 1.5;
-    circle(x - 4.5 + o.facing, hy + 1, 3.6);
+    ctx.fillStyle = 'rgba(217,120,110,0.45)';
+    circle(x - 7.5, hy + 5.5, 2.8);
+    ctx.fill();
+    circle(x + 7.5, hy + 5.5, 2.8);
+    ctx.fill();
+    const gx = o.facing * 0.8;
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    circle(x - 5 + gx, hy + 1, 4.2);
+    ctx.fill();
+    circle(x + 5 + gx, hy + 1, 4.2);
+    ctx.fill();
+    ctx.strokeStyle = '#7a5f50';
+    ctx.lineWidth = 1.4;
+    circle(x - 5 + gx, hy + 1, 4.2);
     ctx.stroke();
-    circle(x + 4.5 + o.facing, hy + 1, 3.6);
+    circle(x + 5 + gx, hy + 1, 4.2);
+    ctx.stroke();
+    ctx.fillStyle = C.ink;
+    circle(x - 5 + gx * 1.5, hy + 1.3, 1.3);
+    ctx.fill();
+    circle(x + 5 + gx * 1.5, hy + 1.3, 1.3);
+    ctx.fill();
+    ctx.strokeStyle = '#7a5f50';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(x + gx, hy + 6, 2.6, 0.2 * Math.PI, 0.8 * Math.PI);
     ctx.stroke();
     // Service cart in front of her.
     const cx = x + o.facing * 24;
     ctx.fillStyle = C.slab;
     ctx.fillRect(Math.min(x + o.facing * 10, cx), y - 30, Math.abs(cx - x - o.facing * 10), 3);
-    ctx.fillRect(cx - 13, y - 12, 26, 4);
+    ctx.fillStyle = C.mustard;
+    rr(cx - 14, y - 13, 28, 5, 2);
+    ctx.fill();
+    ctx.fillStyle = C.ink;
     circle(cx - 8, y - 3, 3);
     ctx.fill();
     circle(cx + 8, y - 3, 3);
     ctx.fill();
-    o.carry.forEach((it, i) => item(it.kind, cx - 13 + i * 13, y - 25 - (i % 2) * 2, 13, it.colour));
+    o.carry.forEach((it, i) => item(it.kind, cx - 13 + i * 13, y - 26 - (i % 2) * 2, 13, it.colour));
     // Work in progress.
-    if (o.action && o.action.kind !== 'clean') ring(x, hy - 26, 8, o.action.t / o.action.total, C.money);
+    if (o.action && o.action.kind !== 'clean' && o.action.total < Infinity) ring(x, hy - 30, 8, o.action.t / o.action.total, C.money);
   }
 
   // ------------------------------------------------------------ queue badges
@@ -714,9 +905,19 @@ export function createRenderer(canvas) {
     ctx.fillStyle = C.cream;
     rr(10, 12, 104, 40, 20);
     ctx.fill();
-    ctx.fillStyle = C.ink;
-    ctx.fillRect(24, 24, 4, 16);
-    ctx.fillRect(32, 24, 4, 16);
+    // Clock face (tap the clock to pause).
+    ctx.fillStyle = C.mustard;
+    circle(30, 32, 11);
+    ctx.fill();
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(30, 32);
+    ctx.lineTo(30, 25);
+    ctx.moveTo(30, 32);
+    ctx.lineTo(35, 32);
+    ctx.stroke();
     const shown = s.endless ? Math.floor(s.clock) : Math.ceil(s.clock); // endless counts up
     const m = Math.floor(shown / 60), sec = shown % 60;
     const late = !s.endless && s.clock < 15 && s.clock > 0;
