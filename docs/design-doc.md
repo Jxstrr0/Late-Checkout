@@ -21,11 +21,13 @@ A shift is one day at the hotel: parties arrive, stay and leave, and the score a
 5. **Check out.** The party rings for checkout and you collect payment at the door. The tip scales with the hearts they have left.
 6. **Turn the room.** The room stays dirty until you clean it, and only then can it take a new party.
 
-Arrivals stop when the clock runs out, and the shift ends when the last party leaves. Shifts run 2 to 3 minutes in the first hotel and build to 4 to 5 minutes by the fifth.
+Arrivals stop when the clock runs out, and the shift ends when the last party leaves.
+
+**Fast finish** (added December 2026, at Kelbo's request). The shift closes as soon as the last guest is on the way out, even with time left on the clock. Once every guest has arrived and nobody needs the owner (the lobby and rack are empty, no room is dusty or broken, the queue is clear and each remaining guest is resting), time runs four times as fast, with a fast-forward mark in the clock, until someone needs her again. The rules and score are the same; only the waiting is shorter. Shifts run 2 to 3 minutes in the first hotel and build to 4 to 5 minutes by the fifth.
 
 Three rules create the pressure:
 
-- **Queue.** Every tap adds a job to a queue of up to six. The owner walks them in order, so route planning is the skill.
+- **Queue.** Every tap adds a job to a queue of up to six. The owner walks them in order, so route planning is the skill. A tap on a clean, empty room is turned away, since there is nothing to do there.
 - **Cart.** The cart carries two items at first. A wrong pickup costs a trip to the discard bin.
 - **Floors.** The elevator takes time, so grouping jobs by floor beats bouncing between them.
 

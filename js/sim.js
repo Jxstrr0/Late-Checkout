@@ -343,6 +343,16 @@ export function assignParty(s, partyId, roomId) {
 //        | { kind: 'bin', itemId? }
 export function queueJob(s, target) {
   if (s.phase !== 'running') return false;
+  // A clean, empty room has nothing to do now or later (until a guest is
+  // roomed there), so a stray tap on one is turned away rather than sending
+  // her on a wasted trip.
+  if (target.kind === 'room') {
+    const r = roomById(s, target.id);
+    if (!r || r.state === 'boarded' || (r.state === 'free' && !r.broken)) {
+      s.events.push({ kind: 'fizzle', ...(r ? { f: r.f, x: r.x } : {}) });
+      return false;
+    }
+  }
   if (s.queue.length >= RULES.queueMax) {
     s.events.push({ kind: 'queueFull' });
     return false;
@@ -904,6 +914,22 @@ function serveRequest(s, p, r) {
   p.timer = -extra;
 }
 
+// Fast finish: once every guest has arrived and nobody needs Maggie (the
+// lobby and rack are empty, each guest left is resting, walking or on the
+// way out, no room is dusty or broken, and her queue is clear), the shift
+// runs fast until something needs her again. Same rules, same score: only
+// the waiting gets shorter. Tapping anything queues a job and stops it.
+export function hurrying(s) {
+  if (s.phase !== 'running' || s.endless || !arrivalsOver(s)) return false;
+  const o = s.owner;
+  if (s.queue.length || o.action || o.path.length || s.rack.length) return false;
+  if (s.porter && (s.porter.state !== 'idle' || s.porter.path.length)) return false;
+  if (s.rooms.some((r) => r.state === 'dirty' || r.broken)) return false;
+  return s.parties.every((p) => !inLobby(p) && !draining(s, p));
+}
+
+const arrivalsOver = (s) => s.nextArrival >= s.schedule.length && s.waitingOutside.length === 0;
+
 function checkEnd(s) {
   // Endless mode closes on the third walkout.
   if (s.endless) {
@@ -913,12 +939,17 @@ function checkEnd(s) {
     s.events.push({ kind: 'end' });
     return;
   }
-  const done =
-    s.clock <= 0 &&
-    s.nextArrival >= s.schedule.length &&
-    s.waitingOutside.length === 0 &&
-    s.parties.length === 0;
-  if (done) {
+  // The shift closes once every guest has arrived and the last one is on
+  // the way out: there is no waiting out the clock, or for them to reach
+  // the street. A short beat lets the last tip land before the results.
+  // (A shift with no schedule at all, as in the tests, runs to its clock.)
+  const done = arrivalsOver(s) && (s.schedule.length > 0 || s.clock <= 0) && s.parties.every((p) => p.state === 'leaving');
+  if (!done) {
+    s.closingAt = null;
+    return;
+  }
+  s.closingAt ??= s.t;
+  if (s.t - s.closingAt >= RULES.closeBeat) {
     if (s.criticSwing) {
       const pts = Math.round(Math.abs(s.score) * s.criticSwing);
       s.score += pts;

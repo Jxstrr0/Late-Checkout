@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { newCloudCode, showCode, cleanCode } from '../js/cloud.js';
-import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast } from '../js/sim.js';
+import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying } from '../js/sim.js';
 import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
@@ -109,6 +109,7 @@ test('colour match raises the room multiplier, a different colour resets it', ()
 
 test('queue holds six jobs; cancelling works, but not mid-action', () => {
   const s = quiet();
+  for (const r of s.rooms) r.state = 'dirty';
   for (let i = 0; i < 8; i++) queueJob(s, { kind: 'room', id: s.rooms[i % 4].id });
   assert.equal(s.queue.length, RULES.queueMax);
   assert.ok(cancelJob(s, 3));
@@ -121,6 +122,52 @@ test('queue holds six jobs; cancelling works, but not mid-action', () => {
   runUntil(s, () => s.owner.action);
   assert.equal(s.owner.action.kind, 'clean');
   assert.ok(!cancelJob(s, 0), 'cannot cancel a clean in progress');
+});
+
+test('a tap on a clean, empty room is turned away; a dusty one queues', () => {
+  const s = quiet();
+  const r = roomById(s, '201');
+  assert.ok(!queueJob(s, { kind: 'room', id: '201' }), 'nothing to do in a free room');
+  assert.equal(s.queue.length, 0);
+  r.state = 'dirty';
+  assert.ok(queueJob(s, { kind: 'room', id: '201' }));
+  const p = guest(s);
+  assignParty(s, p.id, '202');
+  assert.ok(queueJob(s, { kind: 'room', id: '202' }), 'an occupied room queues');
+});
+
+test('fast finish: the quiet end of a shift runs fast, and closes once the last guest leaves', () => {
+  // A one-party shift: the clock still has time when the last guest goes.
+  const s = createShift({ seed: 'ff', length: 120 });
+  s.schedule = [{ at: 1, type: 'backpacker', colour: 'plum', size: 1, requests: [], stay: 12 }];
+  s.stats.arrivals = 1;
+  runUntil(s, () => s.parties.some((p) => p.state === 'lobby'));
+  assert.ok(!hurrying(s), 'a guest waits in the lobby');
+  const p = s.parties[0];
+  assignParty(s, p.id, '101');
+  runUntil(s, () => p.state === 'resting');
+  assert.ok(hurrying(s), 'nothing to do while they rest');
+  queueJob(s, { kind: 'rack' });
+  assert.ok(!hurrying(s), 'a queued job stops it');
+  runUntil(s, () => s.queue.length === 0);
+  runUntil(s, () => p.state === 'checkout');
+  assert.ok(!hurrying(s), 'a guest waiting to check out');
+  queueJob(s, { kind: 'room', id: '101' });
+  runUntil(s, () => p.state === 'leaving');
+  assert.equal(s.phase, 'running', 'a beat for the last tip');
+  runUntil(s, () => s.phase === 'ended', 3);
+  assert.equal(s.phase, 'ended');
+  assert.ok(s.clock > 60, `closed with ${s.clock.toFixed(0)} s still on the clock`);
+});
+
+test('fast finish never runs in endless mode, or before the last arrival', () => {
+  const e = createShift(endlessPlan('starlite', emptyUpgrades()));
+  run(e, 1);
+  assert.ok(!hurrying(e));
+  const s = createShift({ seed: 'ff2' });
+  run(s, 1);
+  assert.equal(s.parties.length, 0);
+  assert.ok(!hurrying(s), 'guests are still to come');
 });
 
 test('elevator: grouping jobs by floor beats bouncing between floors', () => {
