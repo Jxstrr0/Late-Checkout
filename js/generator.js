@@ -6,7 +6,7 @@
 // running shift, and buildSchedule() lays its arrivals.
 import { makeRng } from './rng.js';
 import { CAMPAIGN_SEEDS } from './seeds.js';
-import { COLOUR_KEYS, GUESTS, SHIFT, CURVES, CURVE_KEYS, SPECIALS, HOTELS, HOTEL_KEYS, HOTEL_GUESTS, ENDLESS, DAILY, REQUESTS, RULES, BREAKDOWNS } from './config.js';
+import { COLOUR_KEYS, GUESTS, SHIFT, CURVES, CURVE_KEYS, SPECIALS, HOTELS, HOTEL_KEYS, HOTEL_GUESTS, ENDLESS, DAILY, HOLIDAY, REQUESTS, RULES, BREAKDOWNS } from './config.js';
 
 // The campaign plays fixed seeds, so a failed shift replays exactly the same.
 // tools/pick-seeds.js picks them from the generator and play-checks them.
@@ -97,6 +97,34 @@ export function dailyPlan(date = new Date()) {
     length: DAILY.length,
     special: null,
   };
+}
+
+// The Holiday Shift: the same snowy Christmas Eve every year, on a Starlite
+// with every room open.
+export function holidayPlan() {
+  const h = HOTELS[HOLIDAY.hotel];
+  const sp = SPECIALS.christmasEve;
+  return {
+    mode: 'holiday',
+    holiday: true,
+    seed: HOLIDAY.seed,
+    hotel: HOLIDAY.hotel,
+    roomsPerFloor: h.roomsPerFloor,
+    upgrades: { stars: {}, lobby: 0, shoes: 0, cart: 0, elevator: 0, opened: [...h.boarded] },
+    mix: HOLIDAY.mix,
+    weights: sp.weights,
+    stations: unlockedStations(HOLIDAY.hotel, h.shifts),
+    curve: 'steady',
+    length: HOLIDAY.length,
+    special: 'christmasEve',
+  };
+}
+
+// Is it the holiday season (1 December to 6 January) on the player's calendar?
+export function holidaySeason(d = new Date()) {
+  const m = d.getMonth(), day = d.getDate();
+  const [fm, fd] = HOLIDAY.from, [tm, td] = HOLIDAY.to;
+  return (m === fm && day >= fd) || (m === tm && day <= td);
 }
 
 // Local calendar date, so the Daily Shift turns over at the player's midnight.

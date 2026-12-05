@@ -111,6 +111,7 @@ export function createRenderer(canvas) {
   const opts = { motion: true, bigText: false, shapes: false };
   const motion = () => opts.motion;
   let flash = 0; // queue-full flash timer
+  let festive = false; // the Holiday Shift: guests in Santa hats
 
   // The camera: `base` fits the whole 390 x 844 screen; while the shop sheet
   // is open, focus() eases the view onto one part of the hotel (a logical
@@ -212,6 +213,7 @@ export function createRenderer(canvas) {
     if (walls) Object.assign(C, walls);
     if (look.roof.colour) C.roof = look.roof.colour;
     if (look.carpet.colour) C.carpet = look.carpet.colour;
+    festive = !!s.plan?.holiday;
     drawSky(s);
     drawBuilding(s);
     for (const r of s.layout.rooms) drawRoom(s, r, ui);
@@ -1563,7 +1565,23 @@ export function createRenderer(canvas) {
       ctx.fill();
       ctx.fillRect(-2, hy - 0.5, 4, 1.2);
     }
-    if (type === 'tourist') {
+    const kid = type === 'family' && scale < 0.9 && o.role % 2 === 1;
+    if (festive && !kid) {
+      // Christmas Eve: a Santa hat, its tip flopping to one side.
+      const flop = o.role % 2 ? -1 : 1;
+      ctx.fillStyle = '#c2453d';
+      ctx.beginPath();
+      ctx.moveTo(-11, hy - 6);
+      ctx.quadraticCurveTo(-4, hy - 24, flop * 9, hy - 20);
+      ctx.quadraticCurveTo(flop * 6, hy - 14, 11, hy - 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fbf6ea';
+      rr(-12.5, hy - 9, 25, 5.5, 2.75);
+      ctx.fill();
+      circle(flop * 9.5, hy - 20, 3.2);
+      ctx.fill();
+    } else if (type === 'tourist') {
       ctx.fillStyle = '#efe2c4';
       ctx.beginPath();
       ctx.ellipse(0, hy - 9, 16, 4, 0, 0, Math.PI * 2);
@@ -1588,7 +1606,7 @@ export function createRenderer(canvas) {
         circle(fx, hy - 10 + Math.abs(fx) * 0.15, 2.4);
         ctx.fill();
       }
-    } else if (type === 'family' && scale < 0.9 && o.role % 2 === 1) {
+    } else if (kid) {
       // A kid with a balloon.
       ctx.strokeStyle = '#7a6858';
       ctx.lineWidth = 1;
@@ -2443,9 +2461,10 @@ export function createRenderer(canvas) {
   // guests are a plain silhouette.
   const PORTRAIT_SIZE = { family: 3, honeymooners: 2, retirees: 2, tourGroup: 2 };
   function portrait(target, type, colourKey, locked) {
-    const keep = ctx;
+    const keep = ctx, keepFestive = festive;
     const w = target.width, h = target.height;
     ctx = target.getContext('2d');
+    festive = false;
     try {
       Object.assign(C, LOOKS.starlite);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2471,6 +2490,7 @@ export function createRenderer(canvas) {
         ctx.fill();
       }
     } finally {
+      festive = keepFestive;
       ctx = keep;
     }
   }

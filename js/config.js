@@ -151,6 +151,7 @@ export const SPECIALS = {
   laundryBacklog: { name: 'Laundry backlog', note: 'Cleaning takes twice as long', clean: 2 },
   criticInTown: { name: 'Critic in town', note: 'A Critic is coming, and their review counts double', critic: 2 },
   fullHouse: { name: 'Full house', note: 'Every room starts occupied and due to check out', fullHouse: true },
+  christmasEve: { name: 'Christmas Eve', note: 'Families and newlyweds home for the holidays, and the snow keeps everyone in a little longer', weights: { family: 4, honeymooners: 3 }, stay: 1.2 },
 };
 
 // Endless mode: arrivals keep coming, a little faster each wave, until the
@@ -158,6 +159,15 @@ export const SPECIALS = {
 // every player, so it runs on the hotel as it starts (no upgrades).
 export const ENDLESS = { walkouts: 3, wave: 60, paceUp: 0.12, maxIntensity: 2.6 };
 export const DAILY = { hotel: 'starlite', length: 180, openAll: true };
+
+// The Holiday Shift: a snowy Christmas Eve at the Starlite, open from
+// 1 December to 6 January (months count from 0). Meeting its goal gives
+// Maggie a Santa hat and a holiday jumper.
+export const HOLIDAY = {
+  hotel: 'starlite', length: 150, seed: 'christmas-eve', from: [11, 1], to: [0, 6],
+  mix: ['tourist', 'business', 'family', 'honeymooners', 'retirees'],
+  gifts: ['hat:santa', 'top:holiday'],
+};
 
 // The five hotels (design doc, "Structure"). Rooms per guest floor are the
 // renovated layout; boarded rooms start closed and open as an upgrade.

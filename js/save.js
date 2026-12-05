@@ -102,6 +102,11 @@ export function tidySave(data) {
   if (isObj(data.daily)) for (const d of Object.keys(data.daily).sort().slice(-30)) {
     if (DAY.test(d) && typeof data.daily[d] === 'number' && Number.isFinite(data.daily[d])) out.daily[d] = num(data.daily[d], -MAX_MONEY, MAX_MONEY, 0);
   }
+  // The Holiday Shift: best score, and whether its gift was given.
+  if (isObj(data.holiday)) {
+    const hb = data.holiday.best;
+    out.holiday = { best: typeof hb === 'number' && Number.isFinite(hb) ? num(hb, -MAX_MONEY, MAX_MONEY, 0) : null, gift: data.holiday.gift === true };
+  }
   if (isObj(data.endless) && typeof data.endless.best === 'number' && Number.isFinite(data.endless.best)) {
     out.endless = { best: num(data.endless.best, -MAX_MONEY, MAX_MONEY, 0), time: num(data.endless.time, 0, 1e6, 0) };
   }
@@ -218,6 +223,23 @@ export function recordEndless(save, score, time) {
   const newBest = prev == null || score > prev;
   if (newBest) next.endless = { best: score, time };
   return { save: next, best: next.endless.best, newBest };
+}
+
+// The Holiday Shift keeps a best score and pays no cash. Meeting its goal
+// once gives Maggie the holiday styles (owned, ready in the shop).
+export function recordHoliday(save, score, met, gifts = []) {
+  const next = structuredClone(save);
+  const prev = next.holiday?.best ?? null;
+  const newBest = prev == null || score > prev;
+  next.holiday = { best: newBest ? score : prev, gift: !!next.holiday?.gift };
+  let gift = false;
+  if (met && !next.holiday.gift) {
+    next.holiday.gift = gift = true;
+    next.style ||= { owned: [], maggie: {}, hotels: {} };
+    next.style.owned ||= [];
+    for (const k of gifts) if (!next.style.owned.includes(k)) next.style.owned.push(k);
+  }
+  return { save: next, best: next.holiday.best, newBest, gift };
 }
 
 // Lifetime stats, and the guest book: every guest type checked out at least
