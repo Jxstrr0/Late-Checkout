@@ -5,7 +5,11 @@ import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
 import { freshSave, loadSave, writeSave, recordShift } from '../js/save.js';
 import { startShift } from '../js/shift.js';
-import { HOTELS, UPGRADES } from '../js/config.js';
+import { HOTELS, UPGRADES, CURVES, SPECIALS, ENDLESS } from '../js/config.js';
+import { campaignPlan, dailyPlan, endlessPlan, unlockedGuests, shiftLength, buildSchedule, endlessIntensity } from '../js/generator.js';
+import { makeRng } from '../js/rng.js';
+import { estimateBest, botScore } from '../js/shift.js';
+import { modesUnlocked, recordDaily, recordEndless } from '../js/save.js';
 
 const DT = 1 / 60;
 const run = (s, secs, fn) => {
@@ -455,6 +459,114 @@ test('bot plays all ten guest types in the three-floor hotel without errors', ()
     walk += s.stats.walkouts; n += s.stats.arrivals;
   }
   console.log(`   all ten: ${(n / 20).toFixed(1)} parties, ${(walk / 20).toFixed(1)} walkouts per shift`);
+});
+
+// ------------------------------------------------------------ stage 6: generator
+
+const count = (arr, lo, hi) => arr.filter((a) => a.at >= lo && a.at < hi).length;
+const sched = (plan, seeds = 30) => Array.from({ length: seeds }, (_, i) => buildSchedule(makeRng('c' + i), plan));
+
+test('campaign plans are fixed by hotel and shift number', () => {
+  const a = campaignPlan('starlite', 4), b = campaignPlan('starlite', 4);
+  assert.deepEqual(createShift(a).schedule, createShift(b).schedule);
+  assert.equal(campaignPlan('starlite', 1).curve, 'steady');
+  assert.ok(Object.keys(CURVES).includes(a.curve));
+  const curves = new Set(Array.from({ length: 10 }, (_, i) => campaignPlan('starlite', i + 1).curve));
+  assert.ok(curves.size >= 3, 'the Starlite plays several curves');
+});
+
+test('guests unlock one a shift and shifts lengthen across the hotel', () => {
+  assert.deepEqual(unlockedGuests('starlite', 1), ['tourist']);
+  assert.deepEqual(unlockedGuests('starlite', 2), ['tourist', 'backpacker']);
+  assert.deepEqual(unlockedGuests('starlite', 7), ['tourist', 'backpacker', 'business']);
+  assert.equal(shiftLength('starlite', 1), 120);
+  assert.equal(shiftLength('starlite', 10), 180);
+  assert.equal(createShift(campaignPlan('starlite', 10)).clock, 180);
+});
+
+test('arrival curves shape when guests come', () => {
+  const base = { mix: ['tourist'], length: 180 };
+  const all = (curve) => sched({ ...base, curve }).flat();
+  const rush = all('twoRushes');
+  assert.ok(count(rush, 35, 65) > count(rush, 80, 110) * 1.4, 'first rush is busier than the lull');
+  assert.ok(count(rush, 112, 140) > count(rush, 80, 110) * 1.4, 'second rush is busier than the lull');
+  const surge = all('lateSurge');
+  assert.ok(count(surge, 130, 176) > count(surge, 2, 48) * 1.5, 'late surge ends busy');
+  for (const s of sched({ ...base, curve: 'tourBus' })) {
+    const bus = s.some((a, i) => s[i + 2] && s[i + 2].at - a.at < 4);
+    assert.ok(bus, 'a tour bus drops three parties within seconds');
+  }
+});
+
+test('special shifts bend the rules', () => {
+  const p = { mix: unlockedGuests('starlite', 10), length: 180 };
+  const types = sched({ ...p, special: 'convention', weights: SPECIALS.convention.weights }).flat().map((a) => a.type);
+  assert.ok(types.filter((t) => t === 'business').length / types.length > 0.55, 'convention is mostly business travellers');
+  const n = (sp) => sched({ ...p, special: sp }).flat().length;
+  assert.ok(n('longWeekend') > n(null) * 1.2, 'long weekend brings more parties');
+  const stay = (sp) => sched({ ...p, special: sp }).flat().reduce((t, a) => t + a.stay, 0) / n(sp);
+  assert.ok(stay('blizzard') > stay(null) * 1.5, 'blizzard stays run long');
+  for (const s of sched({ ...p, special: 'criticInTown' })) assert.ok(s.some((a) => a.type === 'critic'), 'a critic is guaranteed');
+  assert.equal(createShift({ special: 'criticInTown' }).rules.criticSwing, QUIRKS.criticSwing * 2);
+  assert.equal(createShift({ special: 'elevatorRepairs' }).rules.liftPerFloor, RULES.liftPerFloor * 2);
+  assert.equal(createShift({ special: 'laundryBacklog' }).rules.cleanTime, RULES.cleanTime * 2);
+});
+
+test('full house starts with every open room occupied and checking out', () => {
+  const s = createShift(campaignPlan('starlite', 8));
+  assert.equal(s.special, 'fullHouse');
+  const open = s.rooms.filter((r) => r.state !== 'boarded');
+  assert.ok(open.length >= 4 && open.every((r) => r.state === 'occupied'));
+  assert.equal(s.schedule[0].at >= 12, true, 'arrivals wait while the house empties');
+  runUntil(s, () => s.parties.every((p) => p.state === 'checkout'), 20);
+  assert.ok(s.parties.every((p) => p.state === 'checkout'), 'all due to check out');
+  const r = open[0];
+  queueJob(s, { kind: 'room', id: r.id });
+  runUntil(s, () => r.state === 'dirty', 20);
+  assert.equal(r.state, 'dirty');
+});
+
+test('the Daily Shift is the same for everyone on a date', () => {
+  const a = dailyPlan(new Date(2026, 11, 5, 9)), b = dailyPlan(new Date(2026, 11, 5, 23));
+  assert.equal(a.seed, 'daily-2026-12-05');
+  assert.deepEqual(createShift(a).schedule, createShift(b).schedule);
+  assert.notDeepEqual(createShift(dailyPlan(new Date(2026, 11, 6))).schedule, createShift(a).schedule);
+  assert.equal(a.special, null);
+  assert.equal(createShift(a).rooms.filter((r) => r.state === 'boarded').length, 0, 'every room open');
+});
+
+test('endless mode keeps coming, faster, until the third walkout', () => {
+  assert.ok(endlessIntensity(ENDLESS.wave * 4) > endlessIntensity(0));
+  const s = startShift(endlessPlan('starlite', emptyUpgrades(), 'e1'));
+  assert.equal(s.goal, null);
+  run(s, 60 * 20); // nobody serves, so guests walk out
+  assert.equal(s.phase, 'ended');
+  assert.equal(s.stats.walkouts, ENDLESS.walkouts);
+  const b = createShift(endlessPlan('starlite', emptyUpgrades(), 'e2'));
+  run(b, 300, botTick);
+  assert.ok(b.schedule.length > 20 && b.t >= 200, `a bot lasts a while (${b.t.toFixed(0)}s)`);
+  assert.ok(b.clock === b.t, 'clock counts up');
+});
+
+test('goal estimate keeps the best of several bot habits', () => {
+  const p = { ...campaignPlan('starlite', 6), upgrades: undefined };
+  assert.ok(estimateBest(p) >= botScore(p));
+});
+
+test('clearing the Starlite opens the Daily Shift and endless mode', () => {
+  let save = freshSave();
+  assert.equal(modesUnlocked(save), false);
+  save = recordShift(save, 'starlite', 10, { score: 100, goal: 200, expert: 300 }).save;
+  assert.equal(modesUnlocked(save), false);
+  save = recordShift(save, 'starlite', 10, { score: 250, goal: 200, expert: 300 }).save;
+  assert.equal(modesUnlocked(save), true);
+  let r = recordDaily(save, '2026-12-05', 900);
+  r = recordDaily(r.save, '2026-12-05', 700);
+  assert.equal(r.best, 900);
+  assert.equal(r.newBest, false);
+  assert.equal(r.save.cash, save.cash, 'the Daily Shift pays no cash');
+  const e = recordEndless(save, 1200, 245);
+  assert.deepEqual(e.save.endless, { best: 1200, time: 245 });
 });
 
 console.log(`${passed} tests passed`);

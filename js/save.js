@@ -8,6 +8,8 @@ export function freshSave() {
   return {
     cash: 0,
     keys: 0, // gold keys, spent on the owner's suite in stage 7
+    daily: {}, // best Daily Shift score by date
+    endless: { best: null, time: 0 },
     hotels: { starlite: { unlocked: 1, best: {}, expert: {}, upgrades: emptyUpgrades() } },
   };
 }
@@ -42,6 +44,7 @@ export function recordShift(save, hotelKey, shiftNo, { score, goal, expert }, ma
   h.best[shiftNo] = Math.max(h.best[shiftNo] ?? -Infinity, score);
   const met = score >= goal;
   if (met) h.unlocked = Math.min(maxShifts, Math.max(h.unlocked, shiftNo + 1));
+  if (met && shiftNo >= maxShifts) h.cleared = true;
   let newKey = false;
   if (score >= expert && !h.expert[shiftNo]) {
     h.expert[shiftNo] = true;
@@ -49,4 +52,29 @@ export function recordShift(save, hotelKey, shiftNo, { score, goal, expert }, ma
     newKey = true;
   }
   return { save: next, met, newKey };
+}
+
+// Clearing the Starlite (the goal on its last shift) unlocks the Daily Shift
+// and endless mode.
+export const modesUnlocked = (save) => !!save.hotels.starlite?.cleared;
+
+// The Daily Shift and endless mode keep a best score but pay no cash, so the
+// campaign's upgrade economy stays as tuned.
+export function recordDaily(save, day, score) {
+  const next = structuredClone(save);
+  const prev = next.daily[day];
+  const newBest = prev == null || score > prev;
+  if (newBest) next.daily[day] = score;
+  // Keep a short history, not every day ever played.
+  const days = Object.keys(next.daily).sort();
+  for (const d of days.slice(0, Math.max(0, days.length - 30))) delete next.daily[d];
+  return { save: next, best: next.daily[day], newBest };
+}
+
+export function recordEndless(save, score, time) {
+  const next = structuredClone(save);
+  const prev = next.endless.best;
+  const newBest = prev == null || score > prev;
+  if (newBest) next.endless = { best: score, time };
+  return { save: next, best: next.endless.best, newBest };
 }

@@ -2,7 +2,7 @@
 // palette, no illustration yet (art is stage 7). Draws from sim state only.
 
 import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT } from './layout.js';
-import { COLOURS, RULES } from './config.js';
+import { COLOURS, RULES, ENDLESS } from './config.js';
 import { heartsShown, roomById, partyById, itemNeeded, canRoom, guestOf, isNoisy } from './sim.js';
 
 const C = {
@@ -607,11 +607,48 @@ export function createRenderer(canvas) {
     ctx.fillStyle = C.ink;
     ctx.fillRect(24, 24, 4, 16);
     ctx.fillRect(32, 24, 4, 16);
-    const m = Math.floor(Math.ceil(s.clock) / 60), sec = Math.ceil(s.clock) % 60;
-    text(`${m}:${String(sec).padStart(2, '0')}`, 76, 40, 21, s.clock < 15 && s.clock > 0 ? C.heart : C.ink, 'center', '700');
+    const shown = s.endless ? Math.floor(s.clock) : Math.ceil(s.clock); // endless counts up
+    const m = Math.floor(shown / 60), sec = shown % 60;
+    const late = !s.endless && s.clock < 15 && s.clock > 0;
+    text(`${m}:${String(sec).padStart(2, '0')}`, 76, 40, 21, late ? C.heart : C.ink, 'center', '700');
 
-    // Score bar with goal and expert markers.
     const bx = 122, bw = 132, by = 22, bh = 20;
+    if (s.endless) drawLives(s, bx, bw);
+    else drawScoreBar(s, bx, bw, by, bh);
+
+    ctx.fillStyle = C.cream;
+    rr(262, 12, 118, 40, 20);
+    ctx.fill();
+    text(`$${Math.max(s.score, -99999).toLocaleString('en-CA')}`, 321, 40, 21, s.score < 0 ? C.heart : C.ink, 'center', '700');
+  }
+
+  // Endless mode: three walkouts end the shift, drawn as doors that close.
+  function drawLives(s, bx, bw) {
+    const n = ENDLESS.walkouts;
+    for (let i = 0; i < n; i++) {
+      const x = bx + bw / 2 + (i - (n - 1) / 2) * 34 - 11, y = 16;
+      const open = i < s.endless.lives;
+      ctx.fillStyle = C.cream;
+      rr(x - 4, y - 2, 30, 36, 8);
+      ctx.fill();
+      ctx.fillStyle = open ? C.heart : '#cdbfa9';
+      rr(x + 2, y + 3, 18, 26, 4);
+      ctx.fill();
+      if (!open) {
+        ctx.strokeStyle = C.ink;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(x + 5, y + 8);
+        ctx.lineTo(x + 17, y + 24);
+        ctx.moveTo(x + 17, y + 8);
+        ctx.lineTo(x + 5, y + 24);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Score bar with goal and expert markers.
+  function drawScoreBar(s, bx, bw, by, bh) {
     const max = s.expert * 1.15;
     ctx.fillStyle = C.cream;
     rr(bx, by, bw, bh, 10);
@@ -626,11 +663,6 @@ export function createRenderer(canvas) {
     ctx.fillRect(bx + (bw * s.goal) / max - 2, by - 5, 4, bh + 10);
     ctx.fillStyle = C.mustard;
     ctx.fillRect(bx + (bw * s.expert) / max - 2, by - 5, 4, bh + 10);
-
-    ctx.fillStyle = C.cream;
-    rr(262, 12, 118, 40, 20);
-    ctx.fill();
-    text(`$${Math.max(s.score, -99999).toLocaleString('en-CA')}`, 321, 40, 21, s.score < 0 ? C.heart : C.ink, 'center', '700');
   }
 
   // Cart slots: two big tiles, or a 2 x 2 grid of 44 px tiles once upgraded.

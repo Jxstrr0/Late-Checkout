@@ -4,16 +4,22 @@
 import { assignParty, queueJob, itemNeeded, targetPos, canRoom, guestOf, isNoisy, partyById } from './sim.js';
 import { RULES } from './config.js';
 
-const FLOOR_COST = 0.6; // hearts of urgency one floor of travel is worth
+// Habits: how much a floor of travel is worth in hearts of urgency, and how
+// many jobs to keep queued. Goal estimates try a few and keep the best.
+export const HABITS = [
+  { floorCost: 0.6, depth: 2 },
+  { floorCost: 0.25, depth: 2 },
+  { floorCost: 1.2, depth: 3 },
+];
 
-export function botTick(s) {
+export function botTick(s, habits = HABITS[0]) {
   // Room waiting parties, colour matches first.
   for (const p of s.parties.filter((p) => p.state === 'lobby' || p.state === 'arriving')) {
     const r = pickRoom(s, p);
     if (r) assignParty(s, p.id, r.id);
   }
-  if (s.queue.length >= 2) return;
-  const job = bestJob(s);
+  if (s.queue.length >= habits.depth) return;
+  const job = bestJob(s, habits.floorCost);
   if (job) queueJob(s, job);
 }
 
@@ -31,7 +37,7 @@ function pickRoom(s, p) {
   return free[0] || null;
 }
 
-function bestJob(s) {
+function bestJob(s, floorCost) {
   const o = s.owner;
   const q = s.queue;
   const lastFloor = q.length ? targetPos(s, q[q.length - 1].target).f : o.f;
@@ -42,7 +48,7 @@ function bestJob(s) {
   const discards = binQueued ? 1 : 0;
   const free = s.rules.cartSlots - o.carry.length - fetches + discards;
   const out = [];
-  const add = (target, urgency) => out.push({ target, score: urgency + FLOOR_COST * Math.abs(targetPos(s, target).f - lastFloor) });
+  const add = (target, urgency) => out.push({ target, score: urgency + floorCost * Math.abs(targetPos(s, target).f - lastFloor) });
 
   const junk = o.carry.find((i) => !itemNeeded(s, i));
   if (junk && !binQueued) add({ kind: 'bin', itemId: junk.id }, free <= 0 ? 0 : 4);
