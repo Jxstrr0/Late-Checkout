@@ -29,39 +29,39 @@ export const CAMPAIGN_SEEDS = {
     10: 'marlow-10-5'
   },
   stillwater: {
-    1: 'stillwater-1-6',
-    2: 'stillwater-2-2',
-    3: 'stillwater-3-8',
-    4: 'stillwater-4',
-    5: 'stillwater-5',
-    6: 'stillwater-6-3',
-    7: 'stillwater-7-4',
-    8: 'stillwater-8-1',
-    9: 'stillwater-9',
-    10: 'stillwater-10-4'
+    1: 'stillwater-1-1',
+    2: 'stillwater-2-5',
+    3: 'stillwater-3-7',
+    4: 'stillwater-4-7',
+    5: 'stillwater-5-5',
+    6: 'stillwater-6-4',
+    7: 'stillwater-7-6',
+    8: 'stillwater-8-8',
+    9: 'stillwater-9-1',
+    10: 'stillwater-10-5'
   },
   larch: {
-    1: 'larch-1-9',
-    2: 'larch-2-7',
-    3: 'larch-3-6',
-    4: 'larch-4-3',
-    5: 'larch-5-7',
-    6: 'larch-6-5',
-    7: 'larch-7-9',
-    8: 'larch-8-1',
-    9: 'larch-9-5',
-    10: 'larch-10-6'
+    1: 'larch-1-7',
+    2: 'larch-2-5',
+    3: 'larch-3',
+    4: 'larch-4',
+    5: 'larch-5-6',
+    6: 'larch-6-2',
+    7: 'larch-7',
+    8: 'larch-8-9',
+    9: 'larch-9-8',
+    10: 'larch-10-3'
   },
   grand: {
-    1: 'grand-1-6',
-    2: 'grand-2-2',
+    1: 'grand-1-5',
+    2: 'grand-2-6',
     3: 'grand-3-3',
-    4: 'grand-4-2',
-    5: 'grand-5',
-    6: 'grand-6-5',
-    7: 'grand-7-8',
+    4: 'grand-4-6',
+    5: 'grand-5-3',
+    6: 'grand-6-9',
+    7: 'grand-7-1',
     8: 'grand-8-7',
-    9: 'grand-9-1',
-    10: 'grand-10-3'
+    9: 'grand-9-6',
+    10: 'grand-10-7'
   }
 };

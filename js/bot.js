@@ -1,7 +1,7 @@
 // A greedy player used by the tests and to estimate each shift's best score.
 // Each tick it keeps two jobs queued, picking the most urgent one (fewest
 // hearts left) and preferring jobs on the floor it will already be on.
-import { assignParty, queueJob, itemNeeded, targetPos, canRoom, guestOf, isNoisy, partyById, deskCallers } from './sim.js';
+import { assignParty, queueJob, itemNeeded, targetPos, canRoom, bigParty, guestOf, isNoisy, partyById, deskCallers } from './sim.js';
 import { RULES, DESK_CALLS } from './config.js';
 
 // Habits: how much a floor of travel is worth in hearts of urgency, and how
@@ -32,8 +32,13 @@ function pickRoom(s, p) {
     return q && guestOf(q).lightSleeper;
   });
   const noisyNext = (r) => s.neighbours[r.id].some((id) => isNoisy(s, id));
-  const score = (r) => (r.colour === p.colour ? 0 : 1) + (g.lightSleeper && noisyNext(r) ? 3 : 0) + (g.noisy && sleeperNext(r) ? 3 : 0);
-  const free = s.rooms.filter((r) => canRoom(s, p, r)).sort((a, b) => score(a) - score(b));
+  // Keep large rooms for big parties: a small party takes a large room only
+  // when no small one is free.
+  const free = s.rooms.filter((r) => canRoom(s, p, r));
+  const smallFree = free.some((r) => !r.large);
+  const hog = (r) => (!bigParty(s, p) && r.large && smallFree ? 1.5 : 0);
+  const score = (r) => (r.colour === p.colour ? 0 : 1) + (g.lightSleeper && noisyNext(r) ? 3 : 0) + (g.noisy && sleeperNext(r) ? 3 : 0) + hog(r);
+  free.sort((a, b) => score(a) - score(b));
   return free[0] || null;
 }
 

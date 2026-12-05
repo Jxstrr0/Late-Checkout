@@ -67,7 +67,7 @@ for (const [name, up] of [['as found', emptyUpgrades()], ['renovated', full]]) {
 console.log('\nTest hotel (all ten guests, 6 rooms)');
 const row = REACTIONS.map((r) => {
   let met = 0;
-  for (let i = 0; i < N; i++) if ((() => { const s = play({ mode: 'test', seed: 'bal-all' + i, roomsPerFloor: [2, 2, 2], mix: GUEST_KEYS, stations: EXTRA_STATIONS, pace: 1.5 }, r); return s.score >= s.goal; })()) met++;
+  for (let i = 0; i < N; i++) if ((() => { const s = play({ mode: 'test', seed: 'bal-all' + i, roomsPerFloor: [2, 2, 2], large: ['101', '201', '301'], mix: GUEST_KEYS, stations: EXTRA_STATIONS, pace: 1.5 }, r); return s.score >= s.goal; })()) met++;
   return `${met}/${N}`;
 });
 console.log(`  goal met ${row.join('   ')}`);

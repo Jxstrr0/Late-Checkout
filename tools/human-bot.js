@@ -12,7 +12,7 @@
 //   seconds (lapse).
 //
 // Each skill level is a set of these numbers. Not shipped with the game.
-import { assignParty, queueJob, itemNeeded, targetPos, canRoom, guestOf, isNoisy, partyById, deskCallers } from '../js/sim.js';
+import { assignParty, queueJob, itemNeeded, targetPos, canRoom, bigParty, guestOf, isNoisy, partyById, deskCallers } from '../js/sim.js';
 import { RULES } from '../js/config.js';
 import { makeRng } from '../js/rng.js';
 
@@ -65,7 +65,10 @@ function pickRoom(s, p, k, rng) {
   });
   const noisyNext = (r) => s.neighbours[r.id].some((id) => isNoisy(s, id));
   const matchy = rng.next() < k.colourCare;
-  const score = (r) => (matchy && r.colour === p.colour ? 0 : 1) + (careful && g.lightSleeper && noisyNext(r) ? 3 : 0) + (careful && g.noisy && sleeperNext(r) ? 3 : 0) + rng.next() * 0.5;
+  // Keeping large rooms for big parties is one more thing to remember.
+  const smallFree = free.some((r) => !r.large);
+  const hog = (r) => (careful && !bigParty(s, p) && r.large && smallFree ? 1.5 : 0);
+  const score = (r) => (matchy && r.colour === p.colour ? 0 : 1) + (careful && g.lightSleeper && noisyNext(r) ? 3 : 0) + (careful && g.noisy && sleeperNext(r) ? 3 : 0) + hog(r) + rng.next() * 0.5;
   return free.sort((a, b) => score(a) - score(b))[0];
 }
 

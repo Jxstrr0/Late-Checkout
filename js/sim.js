@@ -2,7 +2,7 @@
 // browser alike. The renderer reads the state; input calls the actions.
 
 import { makeRng } from './rng.js';
-import { COLOUR_KEYS, GUESTS, RULES, POINTS, SHIFT, CHAIN_JOBS, QUIRKS, SPECIALS, ENDLESS, REQUESTS, DESK_CALLS, STARS } from './config.js';
+import { COLOUR_KEYS, GUESTS, RULES, POINTS, SHIFT, CHAIN_JOBS, QUIRKS, SPECIALS, ENDLESS, REQUESTS, DESK_CALLS, STARS, HOTELS } from './config.js';
 import { buildSchedule, extendEndless } from './generator.js';
 import { buildLayout } from './layout.js';
 import { effects } from './upgrades.js';
@@ -20,7 +20,10 @@ export function createShift(plan = {}) {
   const length = endless ? 0 : plan.length ?? SHIFT.arrivalWindow;
   const sp = SPECIALS[special] || {};
   const rng = makeRng(seed);
-  const layout = buildLayout(roomsPerFloor);
+  // Large rooms (Hotels 3 to 5): a party of three or more needs one. The
+  // plan can name its own (the test hotel); otherwise the hotel's.
+  const large = plan.large ?? HOTELS[hotel]?.large ?? [];
+  const layout = buildLayout(roomsPerFloor, large);
   const rules = effects(upgrades, hotel);
   // Special shifts bend the rules for one shift.
   rules.liftPerFloor *= sp.lift || 1;
@@ -31,6 +34,7 @@ export function createShift(plan = {}) {
     id: r.id,
     f: r.f,
     x: r.x,
+    large: r.large,
     colour: COLOUR_KEYS[i % COLOUR_KEYS.length],
     mult: 1,
     state: rules.boarded.includes(r.id) ? 'boarded' : 'free', // free | occupied | dirty | boarded
@@ -56,6 +60,7 @@ export function createShift(plan = {}) {
     rooms,
     neighbours: neighboursOf(layout),
     topFloor: layout.floors,
+    sizeRule: layout.rooms.some((r) => r.large), // big parties need a large room
     mix,
     parties: [],
     schedule,
@@ -169,9 +174,12 @@ export function goalsFromBest(best, share = SHIFT.goalShare) {
 export const heartsShown = (p) => Math.max(0, Math.ceil(p.hearts - 1e-9));
 export const guestOf = (p) => GUESTS[p.type];
 
-// VIPs only take rooms on the top floor.
+// VIPs only take rooms on the top floor. Where there are large rooms, a
+// party of three or more needs one (a party of one or two takes any room).
+export const bigParty = (s, p) => !!s.sizeRule && (p.size || 1) >= RULES.bigParty;
 export function canRoom(s, p, r) {
   if (!p || !r || r.state !== 'free') return false;
+  if (bigParty(s, p) && !r.large) return false;
   return !guestOf(p).vip || r.f === s.topFloor;
 }
 
@@ -336,7 +344,12 @@ export function assignParty(s, partyId, roomId) {
   if (s.phase !== 'running') return false;
   const p = partyById(s, partyId);
   const r = roomById(s, roomId);
-  if (!p || !r || !inLobby(p) || !canRoom(s, p, r)) return false;
+  if (!p || !r || !inLobby(p)) return false;
+  if (!canRoom(s, p, r)) {
+    // A big party dropped on a free small room: the door says "3+".
+    if (r.state === 'free' && bigParty(s, p) && !r.large) s.events.push({ kind: 'tooSmall', roomId: r.id, f: r.f, x: r.x });
+    return false;
+  }
   s.undo = { kind: 'room', at: s.t, partyId: p.id, roomId: r.id, colour: r.colour, mult: r.mult };
   r.state = 'occupied';
   r.partyId = p.id;

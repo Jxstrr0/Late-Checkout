@@ -8,7 +8,7 @@ Late Checkout is a tap-to-queue hotel time-management game in the Hotel Dash mou
 
 It keeps the genre's mechanics, not its assets. The cutaway hotel, the elevator, the cart with limited slots, colour matching and renovation all carry over. The lead character, art, names and world are original.
 
-The twist is systems over content. Hotel Dash shipped dozens of hand-built levels. Here, every shift is generated from rules: ten guest types, ten stations and an arrival curve. The same generator builds the 50 campaign shifts (picked and play-checked), a seeded Daily Shift and an endless mode.
+The twist is systems over content. Hotel Dash shipped dozens of hand-built levels. Here, every shift is generated from rules: eleven guest types, ten stations and an arrival curve. The same generator builds the 50 campaign shifts (picked and play-checked), a seeded Daily Shift and an endless mode.
 
 ## One shift
 
@@ -33,7 +33,7 @@ Three rules create the pressure:
 
 ## Guests
 
-Ten guest types, each a small bundle of numbers plus at most one quirk. Patience is the seconds of waiting it takes to lose one heart, and a party at zero hearts walks out.
+Eleven guest types, each a small bundle of numbers plus at most one quirk. Patience is the seconds of waiting it takes to lose one heart, and a party at zero hearts walks out.
 
 | Guest | Patience (sec per heart) | Tip | Script (asks for, in order) | Quirk |
 | --- | --- | --- | --- | --- |
@@ -47,6 +47,9 @@ Ten guest types, each a small bundle of numbers plus at most one quirk. Patience
 | Light sleeper | 9 | x1.4 | Pillow | Loses hearts twice as fast beside a noisy room |
 | Critic | 8 | x1.0 | Towel, pillow (a Tourist's longest script) | Looks like a Tourist until checkout; final hearts move the shift score up or down by up to 10% |
 | VIP | 5 | x3.0 | Meal, towel, late checkout | Wants the top floor; at 5 hearts, every party on that floor gains a heart |
+| Anglers | 13 | x1.2 | Wake-up call, meal | Always three, so always a large room (Hotel 3 on) |
+
+**Room size** (added December 2026, from the Hotel Dash comparison). In Hotels 3 to 5, a party of three or more (a Family or the Anglers) needs a large room; a party of one or two may take any room. Large rooms have a wider tile and double doors, so size reads without colour: Stillwater 101, 201 and 301; Larch Ridge's two wide top floors (301, 401, and the boarded 302 and 402); the Grand's 101, 201, 301 and the boarded 403 (its starting top floor stays small, so a Family can't take a VIP's room). Dragging a big party lights only the large free rooms; a drop on a small room shakes the door and flashes a "3+" plaque, with no penalty, and a big party waiting in the lobby carries the same plaque. About one arrival in five is a big party in each of these hotels. A one-time coach card explains it the first time. Hotels 1 and 2, the Daily and the Holiday Shift have no size rule. The "Try every guest and station" hotel has one large room a floor.
 
 **Guest scripts** (added December 2026, from the Hotel Dash comparison). Every guest type asks for the same things in the same order, every time, so a player who recognizes a guest can load the cart before the request bubble appears. A step can name a fallback for shifts where its station isn't open yet, and a last "maybe" step is asked for on half of stays. Breakdowns stay random hotel faults. A star guest keeps their own type's script. The guest book shows each guest's script as pictures and in words.
 
@@ -148,7 +151,7 @@ Five hotels of ten shifts each, set on the fictional Tamarack Coast and picked f
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Starlite Motel (roadside motor inn) | 2 | 4 to 6 | Core seven | Tourist, Backpacker, Business traveller | 2 to 3 min |
 | 2 | Hotel Marlow (downtown boutique) | 3 | 6 to 8 | Kitchen | Family, Honeymooners | 3 min |
-| 3 | Stillwater Lodge (lakeside lodge) | 3 | 6 to 9 | Coffee bar | Retirees, Tour group | 3 to 4 min |
+| 3 | Stillwater Lodge (lakeside lodge) | 3 | 6 to 9 | Coffee bar | Retirees, Tour group, Anglers | 3 to 4 min |
 | 4 | Larch Ridge Resort (mountain resort) | 4 | 8 to 10 | Maintenance closet | Light sleeper, Critic | 4 min |
 | 5 | The Grand Tamarack (grand hotel) | 4 | 8 to 12 | None | VIP | 4 to 5 min |
 

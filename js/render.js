@@ -4,7 +4,7 @@
 
 import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT } from './layout.js';
 import { COLOURS, RULES, ENDLESS, HOTELS } from './config.js';
-import { heartsShown, roomById, partyById, itemNeeded, canRoom, guestOf, isNoisy, deskCallers, undoOffer, hurrying } from './sim.js';
+import { heartsShown, roomById, partyById, itemNeeded, canRoom, bigParty, guestOf, isNoisy, deskCallers, undoOffer, hurrying } from './sim.js';
 import { lookFor } from './style.js';
 import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonSky, drawSeasonRoof, drawSeasonGround, drawMaggie, drawCartBody } from './style-draw.js';
 import { createBo, drawBoPortrait, BO_SPOT } from './bo.js';
@@ -181,6 +181,7 @@ export function createRenderer(canvas) {
 
   const toLogical = (cx, cy) => ({ x: (cx - view.ox) / view.scale, y: (cy - view.oy) / view.scale });
 
+  const shakes = new Map(); // roomId -> when its door started shaking
   function takeEvents(s, events) {
     for (const e of events) {
       if (e.kind === 'pop') pops.push({ ...e, y: s.layout.floorY[e.f] - (e.f === 0 ? 96 : 118) - (e.lift || 0) * 22, age: 0 });
@@ -190,6 +191,12 @@ export function createRenderer(canvas) {
       if (e.kind === 'critic') {
         const pct = Math.round(e.swing * 100);
         pops.push({ ...e, pts: 0, label: `\u2605 ${pct >= 0 ? '+' : ''}${pct}%`, colour: pct >= 0 ? C.money : C.heart, y: s.layout.floorY[e.f] - 140, age: -0.3 });
+      }
+      if (e.kind === 'tooSmall') {
+        // A big party dropped on a small room: the door shakes and a "3+"
+        // plaque flashes over it. No penalty.
+        shakes.set(e.roomId, performance.now());
+        pops.push({ ...e, pts: 0, label: `${RULES.bigParty}+`, colour: C.ink, y: s.layout.floorY[e.f] - 128, age: 0, big: true });
       }
       if (e.kind === 'delight') pops.push({ ...e, pts: 0, label: '+1 \u2665 floor', colour: C.heart, y: s.layout.floorY[e.f] - 140, age: 0 });
     }
@@ -232,7 +239,19 @@ export function createRenderer(canvas) {
     festive = !!s.plan?.holiday;
     drawSky(s);
     drawBuilding(s);
-    for (const r of s.layout.rooms) drawRoom(s, r, ui);
+    for (const r of s.layout.rooms) {
+      const since = shakes.get(r.id);
+      const age = since != null ? (performance.now() - since) / 1000 : 9;
+      if (age > 0.45) {
+        if (since != null) shakes.delete(r.id);
+        drawRoom(s, r, ui);
+        continue;
+      }
+      ctx.save();
+      ctx.translate((motion() ? Math.sin(age * 55) * 4 * (1 - age / 0.45) : 0), 0);
+      drawRoom(s, r, ui);
+      ctx.restore();
+    }
     drawLobby(s);
     drawCar(s, false);
     drawParties(s, ui);
@@ -1444,7 +1463,19 @@ export function createRenderer(canvas) {
     ctx.fillStyle = col;
     doorPath(ctx, d, look.door.id);
     ctx.fill();
-    doorDetail(ctx, d, look.door.id);
+    if (lr.large) {
+      // A large room has double doors: two leaves, mirrored, with their
+      // handles meeting at the seam (size reads without colour).
+      const half = { ...d, x1: (d.x0 + d.x1) / 2 };
+      doorDetail(ctx, half, look.door.id);
+      ctx.save();
+      ctx.translate(d.x0 + d.x1, 0);
+      ctx.scale(-1, 1);
+      doorDetail(ctx, half, look.door.id);
+      ctx.restore();
+      ctx.fillStyle = 'rgba(40,20,10,0.32)';
+      ctx.fillRect(half.x1 - 0.8, d.y0 + 4, 1.6, d.y1 - d.y0 - 4);
+    } else doorDetail(ctx, d, look.door.id);
     doorDecor(ctx, d, look.doorDecor.id, tt);
     if (opts.shapes) {
       // The colour's shape sits in the top panel, or lower down when the
@@ -1768,7 +1799,10 @@ export function createRenderer(canvas) {
         ctx.fill();
       }
       drawParty(x, y, p, p.state === 'leaving' ? 0.55 : 1, false, s.t + p.id, heartsShown(p));
-      if (p.state === 'lobby' || p.state === 'arriving') hearts(x, y - 66, heartsShown(p), 0.5);
+      if (p.state === 'lobby' || p.state === 'arriving') {
+        hearts(x, y - 66, heartsShown(p), 0.5);
+        if (bigParty(s, p)) sizePlaque(x - 22, y - 80);
+      }
     }
   }
 
@@ -1796,6 +1830,18 @@ export function createRenderer(canvas) {
     if (type === 'vip') crown(hx, hy - 14);
     if (type === 'star') starTwinkles(x, y, phase, n);
     ctx.restore();
+  }
+
+  // A big party in a hotel with large rooms carries a small "3+" plaque, the
+  // same one a small door flashes when they are dropped on it.
+  function sizePlaque(x, y) {
+    ctx.fillStyle = C.cream;
+    rr(x - 11, y - 8, 22, 15, 5);
+    ctx.fill();
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    text(`${RULES.bigParty}+`, x, y + 3.5, 10, C.ink, 'center', '800');
   }
 
   // A star guest: a few gold twinkles that come and go around them.
@@ -1850,7 +1896,7 @@ export function createRenderer(canvas) {
     ctx.translate(x, y);
     ctx.scale(scale, scale);
     // Legs and shoes, stepping when walking.
-    const trousers = type === 'business' ? '#3f4652' : type === 'retirees' ? '#8c8478' : type === 'star' ? '#efe2c4' : '#5c4535';
+    const trousers = type === 'business' ? '#3f4652' : type === 'retirees' ? '#8c8478' : type === 'star' ? '#efe2c4' : type === 'anglers' ? '#6f6a4e' : '#5c4535';
     for (const [lx, k] of [[-8, 1], [2, -1]]) {
       const lift = Math.max(0, step * k) * 3;
       ctx.fillStyle = trousers;
@@ -1991,6 +2037,43 @@ export function createRenderer(canvas) {
         ctx.fillRect(-23, -8.5, 4, 1.4);
         ctx.restore();
       }
+    } else if (type === 'anglers') {
+      // A fishing vest with pockets over the party colour, and for the first
+      // of the three a rod over the shoulder with its line and float.
+      ctx.fillStyle = '#9a8f62';
+      rr(-12, -38 + bob, 8, 26, 4);
+      ctx.fill();
+      rr(4, -38 + bob, 8, 26, 4);
+      ctx.fill();
+      ctx.fillStyle = '#7f7550';
+      for (const vx of [-11, 5]) { rr(vx, -27 + bob, 6, 5, 1.5); ctx.fill(); }
+      if (o.role === 0) {
+        ctx.strokeStyle = '#6b4a2e';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(10, -22 + bob);
+        ctx.lineTo(24, -84 + bob);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(78,61,49,0.55)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(24, -84 + bob);
+        ctx.quadraticCurveTo(31, -70 + bob, 29, -52 + bob);
+        ctx.stroke();
+        ctx.fillStyle = C.heart;
+        circle(29, -50 + bob, 2.2);
+        ctx.fill();
+        ctx.fillStyle = C.cream;
+        ctx.fillRect(27, -50 + bob, 4, 1.4);
+      } else if (o.role === 2 && scale >= 0.9) {
+        // A tackle box in hand.
+        ctx.fillStyle = '#4f7a5a';
+        rr(11, -16, 12, 9, 2);
+        ctx.fill();
+        ctx.fillStyle = '#3c5e45';
+        ctx.fillRect(11, -13, 12, 1.6);
+      }
     } else if (type === 'tourGroup' && o.role === 0) {
       ctx.strokeStyle = '#7a6858';
       ctx.lineWidth = 1.6;
@@ -2125,6 +2208,23 @@ export function createRenderer(canvas) {
       ctx.fillStyle = GOLD;
       ctx.fillRect(-8.5, -3.5, 17, 3);
       ctx.restore();
+    } else if (type === 'anglers') {
+      // A floppy bucket hat with a fly hooked in the band.
+      ctx.fillStyle = '#7d8a5a';
+      ctx.beginPath();
+      ctx.moveTo(-15, hy - 5);
+      ctx.quadraticCurveTo(0, hy - 10, 15, hy - 5);
+      ctx.lineTo(10, hy - 9);
+      ctx.lineTo(-10, hy - 9);
+      ctx.closePath();
+      ctx.fill();
+      rr(-9.5, hy - 19, 19, 11, 5);
+      ctx.fill();
+      ctx.fillStyle = '#66724a';
+      ctx.fillRect(-9.5, hy - 11.5, 19, 2.6);
+      ctx.fillStyle = (o.role || 0) % 2 ? C.mustard : C.heart;
+      circle(5.5, hy - 10.5, 1.8);
+      ctx.fill();
     } else if (type === 'tourGroup') {
       ctx.fillStyle = C.carpet;
       ctx.beginPath();
@@ -2995,7 +3095,7 @@ export function createRenderer(canvas) {
 
   // A guest drawn on a small canvas of its own, for the guest book. Locked
   // guests are a plain silhouette.
-  const PORTRAIT_SIZE = { family: 3, honeymooners: 2, retirees: 2, tourGroup: 2 };
+  const PORTRAIT_SIZE = { family: 3, honeymooners: 2, retirees: 2, tourGroup: 2, anglers: 3 };
   function portrait(target, type, colourKey, locked) {
     const keep = ctx, keepFestive = festive;
     const w = target.width, h = target.height;
