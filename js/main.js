@@ -90,6 +90,21 @@ const settings = () => settingsOf(save);
 audio.setEnabled(settings());
 window.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 
+// No zoom and no highlight on a phone (the CSS does most of it). iOS ignores
+// the viewport's "no zoom" in Safari, so pinches and double-taps are stopped
+// here too, and a long press never starts a text selection or the
+// copy/look-up menu, except in the backup code boxes, where copying and
+// typing a code still has to work.
+const canSelect = (t) => {
+  const el = t && t.nodeType === 3 ? t.parentElement : t; // a text node's box
+  return el instanceof Element && !!el.closest('input, textarea, .codebox span');
+};
+for (const type of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) {
+  document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+}
+document.addEventListener('selectstart', (e) => { if (!canSelect(e.target)) e.preventDefault(); });
+document.addEventListener('contextmenu', (e) => { if (!canSelect(e.target)) e.preventDefault(); });
+
 // Saving: every change writes at once, and the save is written again when
 // the app goes to the background or closes, because iOS can end a home
 // screen app at any moment. Ask for storage the browser won't clear to free
