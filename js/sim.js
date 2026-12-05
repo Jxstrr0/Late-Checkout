@@ -525,6 +525,7 @@ export function step(s, dt) {
   s.t += dt;
   s.clock = s.endless ? s.t : Math.max(0, s.clock - dt);
   arrivals(s);
+  updateOutside(s, dt);
   updateKitchen(s, dt);
   updateBaskets(s, dt);
   updateLaundry(s, dt);
@@ -545,13 +546,36 @@ function arrivals(s) {
     s.endless.nextT = w.next;
   }
   while (s.nextArrival < s.schedule.length && s.schedule[s.nextArrival].at <= elapsed) {
-    s.waitingOutside.push(s.schedule[s.nextArrival++]);
+    const a = s.schedule[s.nextArrival++];
+    // In endless, a guest left outside a full lobby starts losing patience
+    // at once (lost: hearts gone before they get in; see updateOutside).
+    s.waitingOutside.push(s.endless ? { ...a, lost: 0 } : a);
   }
   while (s.waitingOutside.length && lobbyCount(s) < RULES.lobbySlots) {
     const p = newParty(s, s.waitingOutside.shift());
     s.parties.push(p);
     reflowLobby(s);
     s.events.push({ kind: 'arrive' });
+  }
+}
+
+// Endless only: guests waiting outside a full lobby lose hearts faster
+// than in it (RULES.outsideDrain), so a pace the owner can't keep up with ends in walkouts
+// rather than an endless queue on the street. They come in with what is
+// left; one who runs out walks off without ever getting in.
+function updateOutside(s, dt) {
+  if (!s.endless || !s.waitingOutside.length) return;
+  for (let i = s.waitingOutside.length - 1; i >= 0; i--) {
+    const a = s.waitingOutside[i];
+    const g = GUESTS[a.type];
+    a.lost += (dt * RULES.outsideDrain) / g.patience; // the street has no lobby comforts
+    if (a.lost < RULES.hearts) continue;
+    s.waitingOutside.splice(i, 1);
+    const at = { f: 0, x: s.layout.lobbySlots[0] };
+    addScore(s, POINTS.walkout, 'lost', at);
+    s.stats.walkouts++;
+    if (g.critic) criticVerdict(s, 0, at, g.criticMul);
+    s.events.push({ kind: 'walkout', outside: true });
   }
 }
 
@@ -562,8 +586,8 @@ function newParty(s, a) {
     type: a.type,
     colour: a.colour,
     size: a.size,
-    hearts: RULES.hearts,
-    minHearts: RULES.hearts,
+    hearts: RULES.hearts - (a.lost || 0),
+    minHearts: RULES.hearts - (a.lost || 0),
     patience: g.patience,
     bags: g.bags,
     bagsLeft: 0,

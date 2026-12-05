@@ -670,9 +670,9 @@ test('endless mode keeps coming, faster, until the third walkout', () => {
   run(s, 60 * 20); // nobody serves, so guests walk out
   assert.equal(s.phase, 'ended');
   assert.equal(s.stats.walkouts, ENDLESS.levels.high.walkouts);
-  const b = createShift(endlessPlan('starlite', emptyUpgrades(), 'e2'));
+  const b = createShift(endlessPlan('starlite', emptyUpgrades(), 'e2', 'off'));
   run(b, 300, botTick);
-  assert.ok(b.schedule.length > 20 && b.t >= 200, `a bot lasts a while (${b.t.toFixed(0)}s)`);
+  assert.ok(b.schedule.length > 20 && b.t >= 120, `a bot lasts a while in Off-season (${b.t.toFixed(0)}s)`);
   assert.ok(b.clock === b.t, 'clock counts up');
 });
 
@@ -714,10 +714,8 @@ test('endless: three levels set the pace and the walkouts', () => {
   const L = ENDLESS.levels;
   assert.deepEqual(ENDLESS_LEVELS, ['off', 'high', 'peak']);
   assert.deepEqual([L.off.name, L.high.name, L.peak.name], ['Off-season', 'High season', 'Peak week']);
-  // The handoff's numbers; High season is the original endless mode.
-  assert.deepEqual([L.off.start, L.high.start, L.peak.start], [0.8, 1, 1.25]);
-  assert.deepEqual([L.off.paceUp, L.high.paceUp, L.peak.paceUp], [0.08, 0.12, 0.16]);
-  assert.deepEqual([L.off.maxIntensity, L.high.maxIntensity, L.peak.maxIntensity], [2.2, 2.6, 3.2]);
+  // Each level is harder than the one before on every count.
+  for (const k of ['start', 'paceUp', 'maxIntensity']) assert.ok(L.off[k] < L.high[k] && L.high[k] < L.peak[k], k);
   assert.deepEqual([L.off.walkouts, L.high.walkouts, L.peak.walkouts], [5, 3, 2]);
   for (const l of ENDLESS_LEVELS) {
     assert.equal(endlessIntensity(0, l), L[l].start);
@@ -734,6 +732,24 @@ test('endless: three levels set the pace and the walkouts', () => {
   // Peak week brings more guests in the first five minutes than Off-season.
   const count = (l) => { const s = createShift(endlessPlan('larch', emptyUpgrades(), 'cmp', l)); s.endless.lives = 99; s.endless.walkouts = 99; run(s, 300); return s.schedule.length; };
   assert.ok(count('peak') > count('off'));
+});
+
+test('endless: guests left outside a full lobby lose patience and can walk off', () => {
+  const s = createShift(endlessPlan('starlite', emptyUpgrades(), 'out', 'peak'));
+  s.endless.lives = s.endless.walkouts = 99;
+  let outside = 0, firstLost = null;
+  for (let i = 0; i < 60 * 200; i++) {
+    step(s, 1 / 60);
+    if (firstLost == null && s.waitingOutside.length) firstLost = s.waitingOutside[0].lost;
+    outside += s.events.filter((e) => e.kind === 'walkout' && e.outside).length;
+    s.events.length = 0;
+  }
+  assert.ok(firstLost != null && outside > 0, 'nobody serves, so the street queue walks off too');
+  // Anyone who got in from the street came in with fewer hearts.
+  assert.ok(s.parties.some((p) => p.minHearts < RULES.hearts));
+  // The campaign never has a street queue that walks off.
+  const c = createShift(campaignPlan('marlow', 9));
+  for (let i = 0; i < 60 * 240; i++) { step(c, 1 / 60); assert.ok(!c.events.some((e) => e.outside)); c.events.length = 0; }
 });
 
 test('endless: every hotel has a board, with its own guests and stations and no specials', () => {
@@ -778,7 +794,8 @@ test('endless: fifteen boards, each with a best score and a longest time', () =>
   const ids = (sv) => earnTrophies(sv, null, '2026-12-05').earned.map((t) => t.id);
   assert.ok(ids(r.save).includes('night-owl'));
   assert.ok(!ids(r.save).includes('still-standing'));
-  assert.ok(ids(recordEndless(r.save, 'larch', 'peak', 900, 301).save).includes('still-standing'));
+  assert.ok(!ids(recordEndless(r.save, 'larch', 'peak', 900, 179).save).includes('still-standing'));
+  assert.ok(ids(recordEndless(r.save, 'larch', 'peak', 900, 181).save).includes('still-standing'));
   // Night rounds: a run in every hotel.
   let all = r.save;
   for (const k of ['starlite', 'stillwater', 'larch']) all = recordEndless(all, k, 'high', 100, 20).save;

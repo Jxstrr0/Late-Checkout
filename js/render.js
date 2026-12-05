@@ -2571,7 +2571,24 @@ export function createRenderer(canvas) {
     });
   }
 
+  // Endless: guests waiting on the street while the lobby is full, shown
+  // above the street door as "+N" with the hearts of the one who has
+  // waited longest, since they can walk off from out there.
+  function drawStreetQueue(s) {
+    const q = s.endless && s.waitingOutside;
+    if (!q?.length) return;
+    const left = Math.max(0, RULES.hearts - Math.max(...q.map((a) => a.lost || 0)));
+    // Between the wall stations and the lobby guests' hearts.
+    const x = BUILDING.x0 + 4, y = BUILDING.ground - 104;
+    ctx.fillStyle = 'rgba(60,40,28,0.82)';
+    rr(x, y, 58, 25, 8);
+    ctx.fill();
+    text(`+${q.length}`, x + 29, y + 11, 11, C.cream, 'center', '800');
+    hearts(x + 29, y + 18.5, Math.ceil(left), 0.42);
+  }
+
   function drawBadges(s) {
+    drawStreetQueue(s);
     for (const b of badgeSpots(s)) {
       ctx.fillStyle = b.i === 0 ? C.mustard : C.bar;
       circle(b.x, b.y, 13);

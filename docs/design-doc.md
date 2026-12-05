@@ -141,7 +141,7 @@ Each hotel starts run-down with its own set of upgrades, and it visibly improves
 | Larch Ridge Resort | Greta Lindqvist, a retired ski champion | 26 | x2.8 | A light sleeper, so a quiet room | Repair (the heater), towel, meal | A pair of wooden skis |
 | The Grand Tamarack | Cornelius Vane, the critic who never takes their sunglasses off | 32 | x2.0 | Top floor; final hearts swing the score like a Critic's, doubled | Pressing, meal, towel, late checkout | A framed five-star review |
 
-**Trophies** (added December 2026, at Kelbo's request). Thirty-one little rosettes for long-term goals sit on a trophy shelf, opened from the world map. Some come from a single shift (no walkouts with eight guests or more, every guest out at five hearts, a room at ×4, a critic sent home at five hearts); the rest from the career (a chain of five, 100 fast deliveries, gold keys, each hotel cleared, every guest met, 100 five-heart stays, 500 checkouts, 25 VIPs, star guests, a seven-day Daily streak, five minutes in endless, endless played in all five hotels, five minutes in Peak week, $100,000 earned, the owner's suite, five styles, the Holiday Shift, all five guests of honour's keepsakes). Three are secret until earned. Trophies earned in a shift show on the results card; others arrive as a small note once the owner is out of a shift, never during one. Unearned trophies show how to earn them and how far along they are. A save from before trophies shelves the ones it has already earned, quietly.
+**Trophies** (added December 2026, at Kelbo's request). Thirty-one little rosettes for long-term goals sit on a trophy shelf, opened from the world map. Some come from a single shift (no walkouts with eight guests or more, every guest out at five hearts, a room at ×4, a critic sent home at five hearts); the rest from the career (a chain of five, 100 fast deliveries, gold keys, each hotel cleared, every guest met, 100 five-heart stays, 500 checkouts, 25 VIPs, star guests, a seven-day Daily streak, five minutes in endless, endless played in all five hotels, three minutes in Peak week, $100,000 earned, the owner's suite, five styles, the Holiday Shift, all five guests of honour's keepsakes). Three are secret until earned. Trophies earned in a shift show on the results card; others arrive as a small note once the owner is out of a shift, never during one. Unearned trophies show how to earn them and how far along they are. A save from before trophies shelves the ones it has already earned, quietly.
 
 ## Shift generator
 
@@ -183,16 +183,16 @@ Five hotels of ten shifts each, set on the fictional Tamarack Coast and picked f
 
 Each hotel includes one or two special shifts, placed after shift 3. Endless mode and the Daily Shift unlock once the Starlite Motel is cleared.
 
-**Endless boards** (added December 2026). Every hotel has its own endless board, opened by clearing that hotel's shift 10, in three difficulties: fifteen boards, each with its own best score and longest time. A board plays the hotel's layout and pace, every guest and station unlocked through that hotel (room size, baskets and laundry where the hotel has them) and the player's own upgrades for that hotel. Star guests can turn up in any wave; there are no special shifts and no guest of honour. Arrivals come in 60-second waves, each a little busier, until the pace reaches its top and holds; the run ends at the level's last walkout. Endless pays no cash.
+**Endless boards** (added December 2026). Every hotel has its own endless board, opened by clearing that hotel's shift 10, in three difficulties: fifteen boards, each with its own best score and longest time. A board plays the hotel's layout and pace, every guest and station unlocked through that hotel (room size, baskets and laundry where the hotel has them) and the player's own upgrades for that hotel. Star guests can turn up in any wave; there are no special shifts and no guest of honour. Arrivals come in 60-second waves, each busier, until the pace reaches its top and holds; the run ends at the level's last walkout. Guests who arrive while the lobby is full wait outside and lose hearts twice as fast as normal (endless only), so a pace the owner can't keep up with ends in walkouts rather than a queue on the street. Endless pays no cash.
 
 | | Off-season | High season | Peak week |
 | --- | --- | --- | --- |
-| Starting arrival intensity | 0.8 | 1.0 | 1.25 |
-| Faster every 60 s wave by | 0.08 | 0.12 | 0.16 |
-| Top intensity | 2.2 | 2.6 | 3.2 |
+| Starting arrival intensity | 1.6 | 2.5 | 4 |
+| Faster every 60 s wave by | 0.3 | 0.5 | 0.8 |
+| Top intensity | 4 | 5.5 | 8 |
 | Walkouts that end the run | 5 | 3 | 2 |
 
-High season is the original endless mode, so a save's old endless best moves to the Starlite's High season board. Map, then Endless, opens a picker: the five hotels (a locked one says "Clear shift 10"), then the three levels, each with its best score and longest time. The map's "Endless best" line and the Longlight Passport stamp show the best across all boards.
+The handoff's first numbers (0.8 to 1.25 at the start, High season matching the original endless mode) let a decent player last 6 to 26 minutes. Kelbo chose to tighten them (5 December 2026), so a decent player in a renovated hotel now lasts about 6 minutes in Off-season, 3 in High season and 2 in Peak week. A save's old endless best moves to the Starlite's High season board. Map, then Endless, opens a picker: the five hotels (a locked one says "Clear shift 10"), then the three levels, each with its best score and longest time. The map's "Endless best" line and the Longlight Passport stamp show the best across all boards.
 
 Story is light: a few comic panels open the game and each hotel, following Maggie from the Starlite Motel to The Grand Tamarack. Maggie's look is sketch M1 on the art style canvas: auburn hair in a top bun, big round glasses, a mustard cardigan over a cream tee, rolled jeans and white sneakers, with a big head on a slim body.
 
