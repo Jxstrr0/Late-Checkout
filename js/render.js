@@ -50,11 +50,11 @@ export const LOOKS = {
 // Each hotel's interior: wallpaper, wainscot, picture frames and the
 // little paintings that hang above the doors.
 const STYLE = {
-  starlite: { pattern: 'stars', wains: 'boards', frame: '#9a6b4b', art: ['sun', 'cactus', 'road', 'sea'] },
-  marlow: { pattern: 'stripes', wains: 'panels', frame: '#b8862c', art: ['city', 'vase', 'portrait', 'moon'] },
-  stillwater: { pattern: 'planks', wains: 'boards', frame: '#7a5a3e', art: ['lake', 'pine', 'canoe', 'sun'] },
-  larch: { pattern: 'planks', wains: 'panels', frame: '#6b5a48', art: ['peak', 'pine', 'lake', 'moon'] },
-  grand: { pattern: 'diamonds', wains: 'panels', frame: '#c9a227', art: ['sea', 'lighthouse', 'portrait', 'vase'] },
+  starlite: { pattern: 'stars', wains: 'boards', frame: '#9a6b4b', art: ['sun', 'cactus', 'road', 'sea'], lamp: 'dome', prop: 'antenna' },
+  marlow: { pattern: 'stripes', wains: 'panels', frame: '#b8862c', art: ['city', 'vase', 'portrait', 'moon'], lamp: 'drum', prop: 'tank' },
+  stillwater: { pattern: 'planks', wains: 'boards', frame: '#7a5a3e', art: ['lake', 'pine', 'canoe', 'sun'], lamp: 'lantern', prop: 'vane' },
+  larch: { pattern: 'planks', wains: 'panels', frame: '#6b5a48', art: ['peak', 'pine', 'lake', 'moon'], lamp: 'lantern', prop: 'cupola' },
+  grand: { pattern: 'diamonds', wains: 'panels', frame: '#c9a227', art: ['sea', 'lighthouse', 'portrait', 'vase'], lamp: 'bell', prop: 'flag', inlay: true },
 };
 
 // Mix a colour toward white (k > 0) or toward black (k < 0).
@@ -324,14 +324,44 @@ export function createRenderer(canvas) {
         ctx.fill();
       }
     }
+    // A sunlit lip on each tile.
+    ctx.strokeStyle = shade(C.roof, 0.14);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let row = 0; row < 4; row++) {
+      const y = top - 30 + row * 9;
+      for (let x = x0 - 10 + (row % 2) * 8; x < x1 + 12; x += 16) {
+        ctx.moveTo(x + 7.5 * Math.cos(0.75 * Math.PI), y + 7.5 * Math.sin(0.75 * Math.PI));
+        ctx.arc(x, y, 7.5, 0.75 * Math.PI, 0.35 * Math.PI, true);
+      }
+    }
+    ctx.stroke();
     ctx.restore();
+    // Ridge cap and gutter.
+    ctx.fillStyle = shade(C.roof, -0.2);
+    rr(x0 + 30, top - 37, x1 - x0 - 60, 5, 2.5);
+    ctx.fill();
+    ctx.fillStyle = shade(C.roof, 0.12);
+    ctx.fillRect(x0 + 33, top - 36.5, x1 - x0 - 66, 1);
     ctx.fillStyle = shade(C.roof, -0.25);
     ctx.fillRect(x0 - 10, top - 3, x1 - x0 + 20, 4);
+    ctx.fillStyle = shade(C.roof, 0.08);
+    ctx.fillRect(x0 - 10, top - 3, x1 - x0 + 20, 1);
+    // Brick chimney.
     ctx.fillStyle = shade(C.roof, -0.2);
     ctx.fillRect(x1 - 62, top - 46, 16, 22);
+    ctx.fillStyle = shade(C.roof, -0.3);
+    for (let i = 0; i < 5; i++) {
+      const y = top - 41 + i * 4;
+      ctx.fillRect(x1 - 62, y, 16, 1);
+      ctx.fillRect(x1 - 62 + (i % 2 ? 4 : 9), y + 1, 1, 3);
+    }
     ctx.fillStyle = shade(C.roof, -0.32);
     ctx.fillRect(x1 - 65, top - 49, 22, 5);
+    ctx.fillStyle = shade(C.roof, -0.12);
+    ctx.fillRect(x1 - 65, top - 49, 22, 1);
     const st = STYLE[s.plan?.hotel] || STYLE.starlite;
+    roofProp(st.prop, x0 + 52, top - 35);
     // Guest floors, then the lobby: paint, wallpaper, the wavy band, a
     // wainscot and mouldings.
     const paper = paperPattern(ctx, look.paper.id, C.wall);
@@ -362,13 +392,42 @@ export function createRenderer(canvas) {
       rr(28, wy + 62, 120, 6, 3);
       ctx.fill();
     }
+    entrance(st, ground);
     for (const lr of L.rooms) drawDoorway(s, lr, roomById(s, lr.id));
-    // Elevator shaft: cables, the car is drawn later.
+    // A ceiling lamp between neighbouring rooms, in the hotel's own style.
+    for (let f = 1; f <= L.floors; f++) {
+      const row = L.rooms.filter((lr) => lr.f === f);
+      const glow = Math.min(34, (L.floorY[f] - L.floorTop[f]) * 0.3);
+      for (let i = 1; i < row.length; i++) ceilingLamp(st.lamp, row[i].cell.x0, L.floorTop[f] + 10, glow);
+    }
+    // Elevator shaft: panelled walls, cables on their brackets, and a brass
+    // floor plate by each call light. The car is drawn later.
     ctx.fillStyle = C.shaft;
     ctx.fillRect(SHAFT.x0, top, SHAFT.x1 - SHAFT.x0, ground - top);
+    ctx.fillStyle = 'rgba(70,80,76,0.045)';
+    for (let y = top + 34; y < ground; y += 34) ctx.fillRect(SHAFT.x0, y, SHAFT.x1 - SHAFT.x0, 1);
+    ctx.fillStyle = 'rgba(70,80,76,0.12)';
+    ctx.fillRect(SHAFT.x0, top, 4, ground - top);
     ctx.fillStyle = C.shaftDark;
     ctx.fillRect(SHAFT.cx - 9, top, 2, ground - top);
     ctx.fillRect(SHAFT.cx + 7, top, 2, ground - top);
+    ctx.fillStyle = shade(C.shaftDark, -0.15);
+    for (let y = top + 40; y < ground; y += 102) {
+      ctx.fillRect(SHAFT.cx - 11, y, 6, 3);
+      ctx.fillRect(SHAFT.cx + 5, y, 6, 3);
+    }
+    for (let f = 0; f <= L.floors; f++) {
+      const py = L.floorTop[f] + 14;
+      ctx.fillStyle = 'rgba(60,40,28,0.15)';
+      rr(SHAFT.cx + 10, py - 4.5, 13, 11, 3);
+      ctx.fill();
+      ctx.fillStyle = '#d2ad5a';
+      rr(SHAFT.cx + 10, py - 5.5, 13, 11, 3);
+      ctx.fill();
+      ctx.fillStyle = '#e8cd8a';
+      ctx.fillRect(SHAFT.cx + 12, py - 4.5, 9, 1);
+      text(f === 0 ? 'L' : String(f), SHAFT.cx + 16.5, py + 3, 8, C.ink, 'center', '800');
+    }
     // Elevator upgrades add brass trim to the shaft.
     const lift = s.upgrades?.elevator || 0;
     if (lift >= 1) {
@@ -382,9 +441,240 @@ export function createRenderer(canvas) {
     for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0, L.floorY[f] - 2, x1 - x0, 9);
     ctx.fillStyle = shade(C.slab, 0.18);
     for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0, L.floorY[f] - 2, x1 - x0, 2);
+    // Board joints along each slab and a shadowed underside.
+    for (let f = 1; f <= L.floors; f++) {
+      const y = L.floorY[f];
+      ctx.fillStyle = shade(C.slab, -0.16);
+      for (let x = x0 + 14 + (f % 2) * 23; x < x1; x += 46) ctx.fillRect(x, y + 1, 1, 5);
+      ctx.fillStyle = shade(C.slab, -0.22);
+      ctx.fillRect(x0, y + 6, x1 - x0, 1);
+    }
     ctx.fillStyle = shade(C.carpet, 0.05);
     for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0 + 6, L.floorY[f] - 5, SHAFT.x0 - x0 - 12, 3);
+    // The runner's woven edge.
+    ctx.fillStyle = shade(C.carpet, 0.3);
+    for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0 + 6, L.floorY[f] - 5, SHAFT.x0 - x0 - 12, 0.8);
     drawFloorStrip(ctx, look.carpet, x0, x1, ground, H - BOTTOM_BAR, C.carpet);
+    // A doormat inside the entrance.
+    ctx.fillStyle = shade(C.carpet, -0.28);
+    rr(x0 + 1, ground - 1, 34, 4, 2);
+    ctx.fill();
+    // Corner boards, and a downpipe from the gutter.
+    ctx.fillStyle = shade(C.slab, 0.12);
+    ctx.fillRect(x0 - 3, top, 3, ground - top);
+    ctx.fillRect(x1, top, 3, ground - top);
+    ctx.fillStyle = shade(C.slab, 0.32);
+    ctx.fillRect(x0 - 3, top, 1, ground - top);
+    ctx.fillRect(x1, top, 1, ground - top);
+    const pipe = '#a49c90';
+    ctx.fillStyle = pipe;
+    ctx.fillRect(x1 + 5, top, 4, ground - top - 6);
+    rr(x1 + 5, ground - 9, 11, 4, 2);
+    ctx.fill();
+    ctx.fillStyle = '#c3bcb0';
+    ctx.fillRect(x1 + 5.5, top, 1, ground - top - 8);
+    ctx.fillStyle = '#857d72';
+    for (let y = top + 40; y < ground - 20; y += 90) ctx.fillRect(x1 + 3, y, 8, 2);
+  }
+
+  // Something on the ridge that says which hotel this is.
+  function roofProp(kind, x, y) {
+    if (kind === 'antenna') {
+      ctx.strokeStyle = '#6f6156';
+      ctx.lineWidth = 1.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y - 21);
+      for (const [dy, w] of [[19, 9], [15, 7], [11, 5]]) {
+        ctx.moveTo(x - w, y - dy + 1.5);
+        ctx.lineTo(x + w, y - dy - 1.5);
+      }
+      ctx.moveTo(x, y - 6);
+      ctx.lineTo(x + 7, y);
+      ctx.stroke();
+    } else if (kind === 'tank') {
+      ctx.strokeStyle = '#5b4a3b';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x - 6, y);
+      ctx.lineTo(x - 5, y - 6);
+      ctx.moveTo(x + 6, y);
+      ctx.lineTo(x + 5, y - 6);
+      ctx.moveTo(x - 5, y - 1);
+      ctx.lineTo(x + 5, y - 5);
+      ctx.stroke();
+      ctx.fillStyle = '#9a7556';
+      rr(x - 8, y - 18, 16, 12, 2);
+      ctx.fill();
+      ctx.fillStyle = '#7d5c43';
+      ctx.fillRect(x - 8, y - 15, 16, 1.2);
+      ctx.fillRect(x - 8, y - 10, 16, 1.2);
+      ctx.beginPath();
+      ctx.moveTo(x - 9, y - 18);
+      ctx.lineTo(x, y - 23);
+      ctx.lineTo(x + 9, y - 18);
+      ctx.closePath();
+      ctx.fill();
+    } else if (kind === 'vane') {
+      ctx.strokeStyle = '#4e3d31';
+      ctx.fillStyle = '#4e3d31';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y - 20);
+      ctx.moveTo(x - 4, y - 8);
+      ctx.lineTo(x + 4, y - 8);
+      ctx.moveTo(x - 9, y - 15);
+      ctx.lineTo(x + 7, y - 15);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + 10, y - 15);
+      ctx.lineTo(x + 6, y - 17.5);
+      ctx.lineTo(x + 6, y - 12.5);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(x - 10, y - 18);
+      ctx.lineTo(x - 6, y - 15);
+      ctx.lineTo(x - 10, y - 12);
+      ctx.lineTo(x - 8, y - 15);
+      ctx.fill();
+      circle(x, y - 20.5, 1.5);
+      ctx.fill();
+    } else if (kind === 'cupola') {
+      ctx.fillStyle = shade(C.wall, -0.06);
+      ctx.fillRect(x - 8, y - 12, 16, 12);
+      ctx.fillStyle = '#f2c46d';
+      rr(x - 3.5, y - 10, 7, 8, 3.5);
+      ctx.fill();
+      ctx.fillStyle = shade(C.wall, -0.3);
+      ctx.fillRect(x - 0.5, y - 10, 1, 8);
+      ctx.fillStyle = shade(C.roof, -0.18);
+      ctx.beginPath();
+      ctx.moveTo(x - 11, y - 11);
+      ctx.lineTo(x, y - 20);
+      ctx.lineTo(x + 11, y - 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#c9a227';
+      ctx.fillRect(x - 0.6, y - 24, 1.2, 4);
+    } else if (kind === 'flag') {
+      ctx.fillStyle = '#e9e1d2';
+      ctx.fillRect(x - 0.8, y - 22, 1.6, 22);
+      ctx.fillStyle = '#c9a227';
+      circle(x, y - 22.5, 1.6);
+      ctx.fill();
+      ctx.fillStyle = shade(C.slab, -0.1);
+      ctx.fillRect(x - 3, y - 2, 6, 2);
+    }
+  }
+
+  // The street door at the left of the lobby: glass panes in a frame.
+  function entrance(st, g) {
+    const x = BUILDING.x0 + 2, w = 32, h = 86;
+    const frame = shade(st.frame, 0.42);
+    ctx.fillStyle = 'rgba(60,40,28,0.12)';
+    rr(x + 2, g - h - 2, w + 2, h + 2, 4);
+    ctx.fill();
+    ctx.fillStyle = frame;
+    rr(x, g - h, w, h, 4);
+    ctx.fill();
+    ctx.strokeStyle = shade(st.frame, 0.15);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    const glass = '#cddfdc';
+    ctx.fillStyle = glass;
+    rr(x + 3, g - h + 3, w - 6, 9, 2);
+    ctx.fill();
+    ctx.fillRect(x + 3, g - h + 15, 12, h - 30);
+    ctx.fillRect(x + w - 15, g - h + 15, 12, h - 30);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    for (const px of [x + 3, x + w - 15]) {
+      ctx.beginPath();
+      ctx.moveTo(px + 2, g - h + 28);
+      ctx.lineTo(px + 7, g - h + 20);
+      ctx.lineTo(px + 9, g - h + 20);
+      ctx.lineTo(px + 4, g - h + 28);
+      ctx.fill();
+    }
+    ctx.fillStyle = shade(st.frame, 0.25);
+    ctx.fillRect(x + 3, g - 14, w - 6, 11);
+    ctx.fillStyle = '#d2ad5a';
+    rr(x + 5, g - 44, 8, 2.4, 1.2);
+    ctx.fill();
+    rr(x + w - 13, g - 44, 8, 2.4, 1.2);
+    ctx.fill();
+  }
+
+  // A small ceiling lamp with a warm halo, in the hotel's own style.
+  function ceilingLamp(kind, x, y, glow) {
+    const drop = kind === 'dome' ? 0 : glow > 24 ? 9 : 6;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1.45, 1.45);
+    x = 0;
+    y = 0;
+    const ly = drop / 1.45;
+    ctx.fillStyle = 'rgba(255,226,160,0.35)';
+    circle(0, ly + 4, 10);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,236,190,0.4)';
+    circle(0, ly + 4, 6.5);
+    ctx.fill();
+    if (drop) {
+      ctx.fillStyle = '#7a6858';
+      ctx.fillRect(-0.4, -2, 0.8, ly + 2);
+    }
+    ctx.fillStyle = '#c9a227';
+    rr(-3, -3, 6, 2.5, 1);
+    ctx.fill();
+    if (kind === 'dome') {
+      ctx.fillStyle = '#fbf1d8';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 0.5, 6, 4.5, 0, 0, Math.PI);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(214,164,65,0.5)';
+      ctx.fillRect(x - 6, y - 0.8, 12, 1);
+    } else if (kind === 'drum') {
+      ctx.fillStyle = '#f3e2c4';
+      ctx.beginPath();
+      ctx.moveTo(x - 3.5, ly);
+      ctx.lineTo(x + 3.5, ly);
+      ctx.lineTo(x + 5.5, ly + 6);
+      ctx.lineTo(x - 5.5, ly + 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#b8862c';
+      ctx.fillRect(x - 5.5, ly + 5, 11, 1.2);
+    } else if (kind === 'lantern') {
+      ctx.fillStyle = '#4e3d31';
+      ctx.beginPath();
+      ctx.moveTo(x - 4.5, ly + 1.5);
+      ctx.lineTo(x, ly - 1.5);
+      ctx.lineTo(x + 4.5, ly + 1.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#f2c46d';
+      ctx.fillRect(x - 3, ly + 1.5, 6, 6.5);
+      ctx.fillStyle = '#4e3d31';
+      ctx.fillRect(x - 3.5, ly + 1.5, 1, 6.5);
+      ctx.fillRect(x + 2.5, ly + 1.5, 1, 6.5);
+      ctx.fillRect(x - 4, ly + 8, 8, 1.4);
+    } else {
+      ctx.fillStyle = '#fbf3dc';
+      ctx.beginPath();
+      ctx.moveTo(x - 1.5, ly);
+      ctx.quadraticCurveTo(x - 2.5, ly + 4, x - 5, ly + 6);
+      ctx.lineTo(x + 5, ly + 6);
+      ctx.quadraticCurveTo(x + 2.5, ly + 4, x + 1.5, ly);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#c9a227';
+      ctx.fillRect(x - 5, ly + 5.5, 10, 1);
+      circle(x, ly + 7.5, 1.2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawBuilding(s) {
@@ -402,6 +692,18 @@ export function createRenderer(canvas) {
         ctx.fill();
       }
       ctx.globalAlpha = 1;
+    }
+    // The Grand's pennant stirs on its pole.
+    if (s.plan?.hotel === 'grand') {
+      const t = motion() ? performance.now() / 1000 : 0;
+      const fx = x0 + 53, fy = top - 56;
+      ctx.fillStyle = C.carpet;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.quadraticCurveTo(fx + 7, fy + 1 + Math.sin(t * 3) * 1.5, fx + 14, fy + 3.5 + Math.sin(t * 3 + 1) * 1.2);
+      ctx.quadraticCurveTo(fx + 7, fy + 6 + Math.sin(t * 3 + 0.5) * 1.5, fx, fy + 8);
+      ctx.closePath();
+      ctx.fill();
     }
     drawSeasonRoof(ctx, look.season.id, x0, x1, top, top - 34);
     const sign = HOTELS[s.plan?.hotel]?.name || 'Test Hotel';
@@ -438,26 +740,55 @@ export function createRenderer(canvas) {
     ctx.fillStyle = shade(base, -0.09);
     ctx.fillRect(x0, wy, x1 - x0, wh);
     if (st.wains === 'panels') {
-      ctx.fillStyle = shade(base, -0.13);
       const n = Math.max(1, Math.round((x1 - x0) / 48));
-      const pw = (x1 - x0) / n;
+      const pw = (x1 - x0) / n, ph = wh - 18;
       for (let i = 0; i < n; i++) {
-        rr(x0 + i * pw + 6, wy + 8, pw - 12, wh - 18, 4);
+        const px = x0 + i * pw + 6;
+        ctx.fillStyle = shade(base, -0.13);
+        rr(px, wy + 8, pw - 12, ph, 4);
         ctx.fill();
+        ctx.fillStyle = shade(base, -0.2);
+        ctx.fillRect(px + 3, wy + 8, pw - 18, 1);
+        ctx.fillStyle = shade(base, 0.06);
+        ctx.fillRect(px + 3, wy + 7 + ph, pw - 18, 1);
+        if (st.inlay && ph > 9) {
+          ctx.strokeStyle = 'rgba(201,162,39,0.5)';
+          ctx.lineWidth = 0.8;
+          rr(px + 3, wy + 11, pw - 18, ph - 6, 2);
+          ctx.stroke();
+        }
       }
     } else {
-      ctx.fillStyle = shade(base, -0.14);
+      ctx.fillStyle = shade(base, -0.11);
+      for (let x = x0 + 9; x < x1; x += 22) ctx.fillRect(x + 1.2, wy, 9.8, wh);
+      ctx.fillStyle = shade(base, -0.15);
       for (let x = x0 + 9; x < x1; x += 11) ctx.fillRect(x, wy + 4, 1.2, wh - 8);
     }
     ctx.fillStyle = shade(base, -0.24);
     ctx.fillRect(x0, wy - 2, x1 - x0, 4);
     ctx.fillStyle = shade(base, 0.25);
     ctx.fillRect(x0, wy - 2, x1 - x0, 1);
-    // Ceiling moulding.
+    // Baseboard (the corridor runner covers its foot).
+    const bb = f === 0 ? 0 : 5;
+    ctx.fillStyle = shade(base, -0.3);
+    ctx.fillRect(x0, y1 - bb - 6, x1 - x0, 6);
+    ctx.fillStyle = shade(base, 0.12);
+    ctx.fillRect(x0, y1 - bb - 6, x1 - x0, 1);
+    // Ceiling moulding (only the top floor's shows; a slab covers the rest),
+    // then a cornice and a soft shadow under the floor above.
     ctx.fillStyle = shade(base, -0.14);
     ctx.fillRect(x0, y0, x1 - x0, 4);
     ctx.fillStyle = shade(base, 0.2);
     ctx.fillRect(x0, y0 + 4, x1 - x0, 1.5);
+    ctx.fillStyle = shade(base, -0.12);
+    ctx.fillRect(x0, y0 + 7, x1 - x0, 2);
+    ctx.fillStyle = shade(base, 0.18);
+    ctx.fillRect(x0, y0 + 9, x1 - x0, 1);
+    const sh = ctx.createLinearGradient(0, y0 + 10, 0, y0 + 22);
+    sh.addColorStop(0, 'rgba(60,40,28,0.09)');
+    sh.addColorStop(1, 'rgba(60,40,28,0)');
+    ctx.fillStyle = sh;
+    ctx.fillRect(x0, y0 + 10, x1 - x0, 12);
   }
 
   // What the lobby window looks out on, for each hotel.
@@ -1160,6 +1491,19 @@ export function createRenderer(canvas) {
     ctx.fillStyle = shade(st.frame, 0.42);
     doorPath(ctx, { x0: d.x0 - 5, y0: d.y0 - 5, x1: d.x1 + 5, y1: d.y1 }, door);
     ctx.fill();
+    ctx.strokeStyle = shade(st.frame, 0.18);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = shade(st.frame, 0.6);
+    doorPath(ctx, { x0: d.x0 - 3.5, y0: d.y0 - 3.5, x1: d.x1 + 3.5, y1: d.y1 }, door);
+    ctx.fill();
+    ctx.fillStyle = shade(st.frame, 0.42);
+    doorPath(ctx, { x0: d.x0 - 2.5, y0: d.y0 - 2.5, x1: d.x1 + 2.5, y1: d.y1 }, door);
+    ctx.fill();
+    // Plinth blocks at the foot of the frame.
+    ctx.fillStyle = shade(st.frame, 0.28);
+    ctx.fillRect(d.x0 - 6, d.y1 - 11, 6, 11);
+    ctx.fillRect(d.x1, d.y1 - 11, 6, 11);
     // Painting.
     const top = lr.cell.y0 + 10, room = d.y0 - 44 - top;
     if (room >= 24 && r.state !== 'boarded') {
