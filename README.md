@@ -35,6 +35,7 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 | `js/bo.js` | Bo Berry, the hotel dog: his art, his bed in each lobby, what he does when left alone and when patted |
 | `js/scenes.js` | SVG for the world map and the owner's suite |
 | `js/story.js`, `js/tutorial.js` | Comic panels; first-shift coaching |
+| `js/keepsakes.js` | The guests of honour's keepsakes, drawn for the suite's shelf and the closing panels |
 | `js/audio.js` | Three music and three ambience versions per hotel (files in `audio/`), taking turns; synthesised sound effects |
 | `js/main.js` | Screens and the frame loop |
 
@@ -59,7 +60,7 @@ All seven stages are built. The 50 campaign seeds are bot-checked; they still wa
 
 - Studio setup (1.2.0.0): a four-number version, a page policy, cookieless visit counts, a save check on load and on restore, the Longlight Passport stamp and button in Settings, pinned workflows with Dependabot, and the release workflow the studio site reads.
 - Renovate shop (1.9): small "+" badges replace the price tags on the renovate screen, and a shop sheet slides up with an Upgrades tab and five style tabs (Maggie, Rooms, Walls, Lobby, Outside), 124 looks in all. Tap a look to try it on the hotel before buying it. Maggie's outfit follows her everywhere; each hotel keeps its own look, and a look bought once works in every hotel.
-- Hotel Dash comparison (1.21 to 1.27): every guest type asks for the same things in the same order, a "Checking in" row on the brief card, fast service that pays more in Hotels 2 to 5, room size and the Anglers in Hotels 3 to 5, welcome baskets in Hotels 2 to 5, the Stickler at Larch Ridge, and at the Grand the laundry press (collect a jacket, press it, bring it back), the Gala couple, the Novelist and Gala night.
+- Hotel Dash comparison (1.21 to 1.28): every guest type asks for the same things in the same order, a "Checking in" row on the brief card, fast service that pays more in Hotels 2 to 5, room size and the Anglers in Hotels 3 to 5, welcome baskets in Hotels 2 to 5, the Stickler at Larch Ridge, and at the Grand the laundry press (collect a jacket, press it, bring it back), the Gala couple, the Novelist and Gala night (1.27); a guest of honour on every hotel's shift 10, with five keepsakes for the suite (1.28).
 - Quality of life (1.4 to 1.7): auto-pause on app switches, Control Centre and phone calls, with a 3-2-1 count-in on Resume; quick Retry and Restart; tap a comic to turn the page, read any seen comic again, and replay the tutorial from Settings. Comfort settings: Motion (off follows the phone's reduced-motion setting), Larger text and Colour shapes (◆ ▲ ● ■ on doors, guests and bags). Undo for a guest dropped in the wrong room or an item binned by mistake (4 seconds). A Guest book on the map with lifetime stats and a page per guest type, a Daily Shift nudge with a streak, and an optional app icon badge while today's Daily Shift waits.
 
 ## Cloud backup

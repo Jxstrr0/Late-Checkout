@@ -3,7 +3,7 @@
 // faint paper grain, all drawn in code. Draws from sim state only.
 
 import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT } from './layout.js';
-import { COLOURS, RULES, ENDLESS, HOTELS } from './config.js';
+import { COLOURS, RULES, ENDLESS, HOTELS, HONOURS } from './config.js';
 import { heartsShown, roomById, partyById, itemNeeded, canRoom, bigParty, guestOf, isNoisy, deskCallers, undoOffer, hurrying } from './sim.js';
 import { lookFor } from './style.js';
 import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonSky, drawSeasonRoof, drawSeasonGround, drawMaggie, drawCartBody } from './style-draw.js';
@@ -1696,6 +1696,7 @@ export function createRenderer(canvas) {
       else if (g.lightSleeper) { ctx.fillStyle = '#9b8fc0'; rr(mx - 9, my - 3, 18, 6, 3); ctx.fill(); }
       else if (g.vip) crown(mx, my);
       if (p.star) star(mx, my - (isNoisy(s, r.id) || g.lightSleeper || g.vip ? 16 : 0), 7, GOLD);
+      if (p.honour) rosette(mx, my - (isNoisy(s, r.id) || g.lightSleeper || g.vip ? 18 : 0), 1.05);
     }
   }
 
@@ -1903,10 +1904,12 @@ export function createRenderer(canvas) {
   // A party: one to four figures in the party colour, with a mark for the type
   // (the critic passes for a tourist until checkout).
   function drawParty(x, y, p, alpha, lifted, phase, mood) {
-    const type = p.star ? 'star' : guestOf(p).looksLike || p.type;
+    // A guest of honour is drawn as their look, with a touch of their own
+    // (Cornelius Vane is 'vane': sunglasses and a trilby).
+    const type = p.honour === 'grand' ? 'vane' : p.star ? 'star' : p.honour ? p.type : guestOf(p).looksLike || p.type;
     const walking = ['arriving', 'toRoom', 'leaving'].includes(p.state) && !lifted;
     const n = p.size || 1;
-    const kids = type === 'family' ? n - 2 : 0;
+    const kids = type === 'family' ? n - 2 : p.honour === 'stillwater' ? 2 : 0; // Walt Pedersen's two grandkids
     const spread = n > 1 ? 7 : 0;
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -1923,7 +1926,31 @@ export function createRenderer(canvas) {
     if (type === 'honeymooners') heart(x, y - 66, 6, C.heart);
     if (type === 'vip') crown(hx, hy - 14);
     if (type === 'star') starTwinkles(x, y, phase, n);
+    if (p.honour) rosette(hx + 9, y - 34, 1);
     ctx.restore();
+  }
+
+  // The gold rosette a guest of honour wears, and the one by their door.
+  function rosette(x, y, k = 1) {
+    ctx.fillStyle = C.heart;
+    for (const dx of [-2.6, 2.6]) {
+      ctx.beginPath();
+      ctx.moveTo(x + dx * k - 2 * k, y + 2 * k);
+      ctx.lineTo(x + dx * k * 1.5 - 2 * k, y + 11 * k);
+      ctx.lineTo(x + dx * k * 1.2, y + 8.5 * k);
+      ctx.lineTo(x + dx * k * 1.5 + 2 * k, y + 11 * k);
+      ctx.lineTo(x + dx * k + 2 * k, y + 2 * k);
+      ctx.fill();
+    }
+    ctx.fillStyle = GOLD;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      circle(x + Math.cos(a) * 4 * k, y + Math.sin(a) * 4 * k, 2.4 * k);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#f3dc9a';
+    circle(x, y, 3 * k);
+    ctx.fill();
   }
 
   // A big party in a hotel with large rooms carries a small "3+" plaque, the
@@ -1990,7 +2017,7 @@ export function createRenderer(canvas) {
     ctx.translate(x, y);
     ctx.scale(scale, scale);
     // Legs and shoes, stepping when walking.
-    const trousers = type === 'business' ? '#3f4652' : type === 'retirees' ? '#8c8478' : type === 'star' ? '#efe2c4' : type === 'anglers' ? '#6f6a4e' : type === 'galaCouple' ? '#2d2622' : type === 'stickler' ? '#5f5a63' : type === 'novelist' ? '#7a5a3e' : '#5c4535';
+    const trousers = type === 'business' ? '#3f4652' : type === 'retirees' ? '#8c8478' : type === 'star' ? '#efe2c4' : type === 'anglers' ? '#6f6a4e' : type === 'galaCouple' ? '#2d2622' : type === 'stickler' ? '#5f5a63' : type === 'vane' ? '#3f3a36' : type === 'novelist' ? '#7a5a3e' : '#5c4535';
     for (const [lx, k] of [[-8, 1], [2, -1]]) {
       const lift = Math.max(0, step * k) * 3;
       ctx.fillStyle = trousers;
@@ -2326,7 +2353,7 @@ export function createRenderer(canvas) {
       ctx.arc(4.2, hy + 1, 3, 0, Math.PI * 2);
       ctx.stroke();
     }
-    if (type === 'vip') {
+    if (type === 'vip' || type === 'vane') {
       ctx.fillStyle = '#2d2622';
       rr(-8.5, hy - 1.5, 7, 4.5, 2);
       ctx.fill();
@@ -2415,6 +2442,16 @@ export function createRenderer(canvas) {
       ctx.fillStyle = (o.role || 0) % 2 ? C.mustard : C.heart;
       circle(5.5, hy - 10.5, 1.8);
       ctx.fill();
+    } else if (type === 'vane') {
+      // A grey trilby with a black band.
+      ctx.fillStyle = '#6f6a63';
+      ctx.beginPath();
+      ctx.ellipse(0, hy - 9, 15, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      rr(-8.5, hy - 19, 17, 11, 4);
+      ctx.fill();
+      ctx.fillStyle = '#2d2622';
+      ctx.fillRect(-8.5, hy - 12, 17, 2.6);
     } else if (type === 'novelist') {
       // A soft beret, tipped to one side.
       ctx.save();
@@ -3401,7 +3438,8 @@ export function createRenderer(canvas) {
       ctx.clearRect(0, 0, w, h);
       const k = h / 92;
       ctx.setTransform(k, 0, 0, k, 0, 0);
-      const p = type === 'star' ? { type: 'tourist', star: true, colour: colourKey, size: 1 } : { type, colour: colourKey, size: PORTRAIT_SIZE[type] || 1 };
+      const hk = type.startsWith('honour:') ? type.slice(7) : null;
+      const p = hk ? { type: HONOURS[hk].look, honour: hk, colour: colourKey, size: HONOURS[hk].size[0] } : type === 'star' ? { type: 'tourist', star: true, colour: colourKey, size: 1 } : { type, colour: colourKey, size: PORTRAIT_SIZE[type] || 1 };
       if (type === 'bo') drawBoPortrait(ctx, w / k / 2, 84); // the hotel dog's page
       else drawParty(w / k / 2, 84, p, 1, false, 0);
       if (locked) {

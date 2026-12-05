@@ -6,7 +6,7 @@
 // running shift, and buildSchedule() lays its arrivals.
 import { makeRng } from './rng.js';
 import { CAMPAIGN_SEEDS } from './seeds.js';
-import { COLOUR_KEYS, GUESTS, SHIFT, CURVES, CURVE_KEYS, SPECIALS, HOTELS, HOTEL_KEYS, HOTEL_GUESTS, ENDLESS, DAILY, HOLIDAY, REQUESTS, RULES, BREAKDOWNS } from './config.js';
+import { COLOUR_KEYS, GUESTS, SHIFT, CURVES, CURVE_KEYS, SPECIALS, HOTELS, HOTEL_KEYS, HOTEL_GUESTS, ENDLESS, DAILY, HOLIDAY, REQUESTS, RULES, BREAKDOWNS, HONOURS, HONOUR } from './config.js';
 
 // The campaign plays fixed seeds, so a failed shift replays exactly the same.
 // tools/pick-seeds.js picks them from the generator and play-checks them.
@@ -51,7 +51,8 @@ export function shiftLength(hotelKey, n) {
 // curve picked by the seed (shift 1 is always steady) and any special shift.
 export function campaignPlan(hotelKey, n, upgrades, seed = campaignSeed(hotelKey, n)) {
   const h = HOTELS[hotelKey];
-  const special = h.specials?.[n] || null;
+  // Shift 10 of every hotel is its finale: a guest of honour.
+  const special = h.specials?.[n] || (n === h.shifts ? 'guestOfHonour' : null);
   const sp = SPECIALS[special] || {};
   const pick = makeRng(`curve:${seed}`);
   const plan = {
@@ -69,6 +70,7 @@ export function campaignPlan(hotelKey, n, upgrades, seed = campaignSeed(hotelKey
     curve: n === 1 ? 'steady' : pick.pick(CURVE_KEYS),
     length: shiftLength(hotelKey, n),
     special,
+    honour: special === 'guestOfHonour' ? hotelKey : null,
   };
   if (sp.mix) plan.mix = [...new Set([...plan.mix, ...sp.mix])];
   // A hotel can set its own guest weights (big parties in Hotels 3 to 5);
@@ -210,6 +212,25 @@ export function makeArrival(rng, type, at, opts = {}) {
   return a;
 }
 
+// A guest of honour (a hotel's shift 10): their own fixed script and party,
+// in a colour of their own draw. A repair in the script comes as a
+// breakdown early in the stay, like the Stickler's.
+export function makeHonour(rng, hotelKey, at, opts = {}) {
+  const H = HONOURS[hotelKey];
+  const kinds = opts.kinds || ['towel', 'pillow'];
+  const a = {
+    at,
+    type: H.look,
+    honour: hotelKey,
+    colour: rng.pick(COLOUR_KEYS),
+    size: H.size[0],
+    requests: H.script.filter((it) => !REQUESTS[it]?.breakdown && kinds.includes(it)),
+    stay: rng.range(H.stay[0], H.stay[1]) * (opts.stayMul || 1),
+  };
+  if (H.breakdown && opts.breakdowns) a.breakdown = { at: rng.range(0.05, 0.15) * a.stay, kind: H.breakdown };
+  return a;
+}
+
 // Lays arrivals from time t0 up to t1 at the given intensity (a function of
 // time). A tour group is four parties at once, so the next gap doubles.
 // Returns the arrivals and the time the next one would come.
@@ -243,6 +264,13 @@ export function buildSchedule(rng, plan) {
     const n = rng.int(b.parties[0], b.parties[1]);
     const solo = plan.mix.filter((t) => !GUESTS[t].group);
     for (let i = 0; i < n; i++) arrivals.push(makeArrival(rng, pickType(rng, solo.length ? solo : plan.mix, plan.weights), at + i * b.spacing, opts));
+  }
+
+  // A guest of honour checks in 40% to 50% of the way through, from a draw
+  // of their own, so the rest of the shift is laid as it would be anyway.
+  if (plan.honour && HONOURS[plan.honour]) {
+    const hr = makeRng(`honour:${plan.seed}`);
+    arrivals.push(makeHonour(hr, plan.honour, hr.range(HONOUR.window[0], HONOUR.window[1]) * len, opts));
   }
 
   // Critic in town: a Critic is guaranteed, arriving in the middle of the shift.

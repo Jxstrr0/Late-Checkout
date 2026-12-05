@@ -67,6 +67,31 @@ export const STARS = {
   fromStarlite: 3, // first Starlite shift that can have one
 };
 
+// Guests of honour (December 2026): every hotel's shift 10 is a special
+// shift with one named, one-off guest who checks in 40% to 50% of the way
+// through, keeps to a fixed script and tips double (twice their look's
+// type). Four hearts or more at checkout earns a keepsake for the owner's
+// suite and a closing comic panel. look = the guest type they are drawn as
+// (and counted under nowhere: they are their own page of the story).
+// topFloor = a top-floor room only; criticMul = their final hearts swing
+// the shift's score like a Critic's, this many times over.
+export const HONOURS = {
+  starlite: { name: 'Dolores Finch', who: 'sold Maggie the motel, and is back for one night', look: 'retirees', size: [1, 1], bags: 1, patience: 30, tip: 2.0, stay: [20, 26], script: ['towel', 'pillow', 'wakeup'], keepsake: 'vacancy' },
+  marlow: { name: 'Abel Marlow', who: 'the retiring owner', look: 'business', size: [1, 1], bags: 1, patience: 30, tip: 3.0, stay: [22, 28], script: ['meal', 'meal', 'late'], keepsake: 'bell' },
+  stillwater: { name: 'Walt Pedersen', who: 'here every summer since 1974, with two grandkids', look: 'anglers', size: [3, 3], bags: 2, patience: 32, tip: 2.4, stay: [22, 28], script: ['wakeup', 'meal', 'pillow'], keepsake: 'fly' },
+  larch: { name: 'Greta Lindqvist', who: 'a retired ski champion who sleeps lightly', look: 'lightSleeper', size: [1, 1], bags: 1, patience: 26, tip: 2.8, stay: [20, 26], script: ['repair', 'towel', 'meal'], breakdown: 'heat', lightSleeper: true, keepsake: 'skis' },
+  grand: { name: 'Cornelius Vane', who: 'the critic who never takes their sunglasses off', look: 'critic', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [24, 30], script: ['pressing', 'meal', 'towel', 'late'], topFloor: true, critic: true, criticMul: 2, keepsake: 'review' },
+};
+export const HONOUR = { window: [0.4, 0.5], keepsakeHearts: 4 };
+// The keepsakes, in hotel order, for the suite's shelf.
+export const KEEPSAKES = {
+  vacancy: { name: 'The old neon Vacancy sign', hotel: 'starlite' },
+  bell: { name: 'A brass desk bell', hotel: 'marlow' },
+  fly: { name: 'A framed fishing fly', hotel: 'stillwater' },
+  skis: { name: 'A pair of wooden skis', hotel: 'larch' },
+  review: { name: 'A framed five-star review', hotel: 'grand' },
+};
+
 export const QUIRKS = {
   noiseDrain: 1.5, // waiting guests beside a noisy room lose hearts this much faster (tuning)
   lightSleeperDrain: 2, // light sleepers beside a noisy room: twice as fast (doc)
@@ -213,6 +238,7 @@ export const SPECIALS = {
   laundryBacklog: { name: 'Laundry backlog', note: 'Cleaning and pressing take twice as long', clean: 2, press: 2 },
   criticInTown: { name: 'Critic in town', note: 'A Critic is coming, and their review counts double', critic: 2 },
   fullHouse: { name: 'Full house', note: 'Every room starts occupied and due to check out', fullHouse: true },
+  guestOfHonour: { name: 'Guest of honour', note: 'A guest of honour checks in partway through', honour: true },
   galaNight: { name: 'Gala night', note: 'Gala couples and VIPs dress up for the ballroom', weights: { galaCouple: 8, vip: 3 } }, // the handoff's 5 and 2 left them under a quarter of arrivals
   christmasEve: { name: 'Christmas Eve', note: 'Families and newlyweds home for the holidays, and the snow keeps everyone in a little longer', weights: { family: 4, honeymooners: 3 }, stay: 1.2 },
 };

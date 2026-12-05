@@ -2,7 +2,7 @@
 // browser alike. The renderer reads the state; input calls the actions.
 
 import { makeRng } from './rng.js';
-import { COLOUR_KEYS, GUESTS, RULES, POINTS, SHIFT, CHAIN_JOBS, QUIRKS, SPECIALS, ENDLESS, REQUESTS, DESK_CALLS, STARS, HOTELS } from './config.js';
+import { COLOUR_KEYS, GUESTS, RULES, POINTS, SHIFT, CHAIN_JOBS, QUIRKS, SPECIALS, ENDLESS, REQUESTS, DESK_CALLS, STARS, HOTELS, HONOURS, HONOUR } from './config.js';
 import { buildSchedule, extendEndless } from './generator.js';
 import { buildLayout } from './layout.js';
 import { effects } from './upgrades.js';
@@ -178,7 +178,9 @@ export function goalsFromBest(best, share = SHIFT.goalShare) {
 // ---------------------------------------------------------------- helpers
 
 export const heartsShown = (p) => Math.max(0, Math.ceil(p.hearts - 1e-9));
-export const guestOf = (p) => GUESTS[p.type];
+// A guest of honour has their own rules (config.js HONOURS); everyone else
+// their type's.
+export const guestOf = (p) => (p.honour ? HONOURS[p.honour] : GUESTS[p.type]);
 
 // VIPs only take rooms on the top floor. Where there are large rooms, a
 // party of three or more needs one (a party of one or two takes any room).
@@ -186,7 +188,8 @@ export const bigParty = (s, p) => !!s.sizeRule && (p.size || 1) >= RULES.bigPart
 export function canRoom(s, p, r) {
   if (!p || !r || r.state !== 'free') return false;
   if (bigParty(s, p) && !r.large) return false;
-  return !guestOf(p).vip || r.f === s.topFloor;
+  const g = guestOf(p);
+  return !(g.vip || g.topFloor) || r.f === s.topFloor;
 }
 
 // A room is noisy while a noisy party (a tour group) is in it.
@@ -553,7 +556,7 @@ function arrivals(s) {
 }
 
 function newParty(s, a) {
-  const g = GUESTS[a.type];
+  const g = a.honour ? HONOURS[a.honour] : GUESTS[a.type];
   return {
     id: uid(),
     type: a.type,
@@ -582,6 +585,7 @@ function newParty(s, a) {
     rested: 0, // seconds rested so far, for breakdowns
     breakdown: a.breakdown || null, // { at, kind }: when in the stay something fails
     star: !!a.star, // a star guest: tips STARS.tip times over
+    honour: a.honour || null, // a guest of honour: the hotel whose finale this is
   };
 }
 
@@ -766,7 +770,8 @@ function walkout(s, p) {
   const at = r ? { f: r.f, x: r.x } : { f: 0, x: p.x };
   addScore(s, POINTS.walkout, 'lost', at);
   s.stats.walkouts++;
-  if (guestOf(p).critic) criticVerdict(s, 0, at);
+  if (guestOf(p).critic) criticVerdict(s, 0, at, guestOf(p).criticMul);
+  if (p.honour) s.stats.honour = { hotel: p.honour, hearts: 0, keepsake: false };
   s.events.push({ kind: 'walkout' });
   if (r) {
     r.mult = 1;
@@ -926,8 +931,8 @@ function vipDelight(s, p, r) {
 }
 
 // The critic's final hearts set a swing of up to +/-10% on the closing score.
-function criticVerdict(s, hearts, at) {
-  const swing = s.rules.criticSwing * ((hearts - 2.5) / 2.5);
+function criticVerdict(s, hearts, at, mul = 1) {
+  const swing = s.rules.criticSwing * (mul || 1) * ((hearts - 2.5) / 2.5);
   s.criticSwing += swing;
   s.stats.critics++;
   if (hearts >= RULES.hearts) s.stats.raves++;
@@ -1061,7 +1066,7 @@ function finishAction(s, a) {
     const honey = g.honeymoon && p.minHearts > QUIRKS.honeymoonFloor - 1 ? 2 : 1;
     const starry = p.star ? STARS.tip : 1;
     const base = POINTS.tipBase * g.tip * honey * starry * (hearts / 5);
-    if (g.critic) criticVerdict(s, hearts, at);
+    if (g.critic) criticVerdict(s, hearts, at, g.criticMul);
     const tip = Math.round(base * p.multAtRooming);
     s.score += tip;
     s.breakdown.tips += Math.round(base);
@@ -1073,11 +1078,18 @@ function finishAction(s, a) {
     }
     chainJob(s, 'checkout', at);
     s.stats.served++;
-    // For the guest book: who checked out, and who left at five hearts.
-    const g5 = (s.stats.guests[p.type] ||= { served: 0, five: 0 });
-    g5.served++;
+    // For the guest book: who checked out, and who left at five hearts. (A
+    // guest of honour isn't a guest type: they earn a keepsake instead.)
+    if (p.honour) {
+      const keepsake = hearts >= HONOUR.keepsakeHearts;
+      s.stats.honour = { hotel: p.honour, hearts, keepsake };
+      s.events.push({ kind: 'honour', keepsake, ...at });
+    } else {
+      const g5 = (s.stats.guests[p.type] ||= { served: 0, five: 0 });
+      g5.served++;
+    }
     if (hearts >= RULES.hearts) {
-      g5.five++;
+      if (!p.honour) s.stats.guests[p.type].five++;
       s.stats.perfect++;
     }
     r.state = 'dirty';

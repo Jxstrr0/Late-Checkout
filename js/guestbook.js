@@ -1,7 +1,7 @@
 // The guest book: one page per guest type, filled in the first time a party
 // of that type checks out. Words only (no DOM), so main.js lays it out and
 // the tests can check every guest has a page.
-import { GUESTS, HOTEL_GUESTS, HOTEL_KEYS, HOTELS, REQUESTS } from './config.js';
+import { GUESTS, HOTEL_GUESTS, HOTEL_KEYS, HOTELS, REQUESTS, HONOURS } from './config.js';
 import { scriptSteps } from './generator.js';
 
 // note = the page's paragraph; quirk = one line for the brief card's guest
@@ -41,8 +41,10 @@ export function guestFacts(type) {
 // stay. icons = one per step, for the row of pictures; words = the same in
 // a sentence ("A towel, then maybe a pillow."). A fallback for shifts
 // without the station is left out: the page shows the guest at their best.
-export function guestScript(type) {
-  const steps = scriptSteps(type);
+export const guestScript = (type) => scriptWords(scriptSteps(type));
+// A guest of honour's script (config.js HONOURS), the same way.
+export const honourScript = (hotelKey) => scriptWords((HONOURS[hotelKey]?.script || []).map((item) => ({ item, maybe: null })));
+function scriptWords(steps) {
   const icons = steps.map((st) => ({ item: st.item, maybe: st.maybe != null }));
   // Repeated asks read as a pair: "two room service orders".
   const parts = [];

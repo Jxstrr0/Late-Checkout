@@ -14,7 +14,7 @@ export const CAMPAIGN_SEEDS = {
     7: 'starlite-7-4',
     8: 'starlite-8-5',
     9: 'starlite-9-2',
-    10: 'starlite-10-7'
+    10: 'starlite-10-1'
   },
   marlow: {
     1: 'marlow-1-4',
@@ -38,7 +38,7 @@ export const CAMPAIGN_SEEDS = {
     7: 'stillwater-7-3',
     8: 'stillwater-8-7',
     9: 'stillwater-9-2',
-    10: 'stillwater-10-7'
+    10: 'stillwater-10-8'
   },
   larch: {
     1: 'larch-1',
@@ -50,7 +50,7 @@ export const CAMPAIGN_SEEDS = {
     7: 'larch-7-4',
     8: 'larch-8-1',
     9: 'larch-9-8',
-    10: 'larch-10-8'
+    10: 'larch-10'
   },
   grand: {
     1: 'grand-1-9',

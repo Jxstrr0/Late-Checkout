@@ -1,7 +1,7 @@
 // Progress saved on the device (localStorage). Every call survives a missing
 // or full storage: the game still runs, it just forgets on reload.
 import { emptyUpgrades } from './upgrades.js';
-import { HOTEL_KEYS, HOTELS, SUITE, UPGRADES, GUEST_KEYS, TRACKS } from './config.js';
+import { HOTEL_KEYS, HOTELS, SUITE, UPGRADES, GUEST_KEYS, TRACKS, KEEPSAKES, HONOURS } from './config.js';
 import { tidyStyle } from './style.js';
 import { TROPHY_IDS } from './trophies.js';
 
@@ -20,6 +20,7 @@ export function freshSave() {
     endless: { best: null, time: 0 },
     hotels: { starlite: hotelEntry() }, // an entry appears when a hotel opens
     // style: { owned, maggie, hotels } appears with the first style bought (js/style.js)
+    // keepsakes: { vacancy: true, ... } appears with the first guest of honour sent home happy
   };
 }
 
@@ -146,6 +147,12 @@ export function tidySave(data) {
     for (const k of ['rose', 'cherry']) if (data.eggs[k] === true) eggs[k] = true;
     if (Object.keys(eggs).length) out.eggs = eggs;
   }
+  // Keepsakes from the guests of honour, one per hotel's shift 10.
+  if (isObj(data.keepsakes)) {
+    const ks = {};
+    for (const id of Object.keys(KEEPSAKES)) if (own(data.keepsakes, id) && data.keepsakes[id] === true) ks[id] = true;
+    if (Object.keys(ks).length) out.keepsakes = ks;
+  }
   // Bo Berry, the hotel dog: how many pats he has had, and the day of the first.
   if (isObj(data.bo)) {
     const pats = int(data.bo.pats, 0, 1e7, 0);
@@ -179,7 +186,8 @@ export function writeSave(save, storage = globalThis.localStorage) {
 // Bank a finished shift: score becomes cash, the goal unlocks the next
 // shift, the first expert score on a shift earns a gold key, and clearing
 // shift 10 opens the next hotel on the coast.
-export function recordShift(save, hotelKey, shiftNo, { score, goal, expert }, maxShifts = 10) {
+export function recordShift(save, hotelKey, shiftNo, result, maxShifts = 10) {
+  const { score, goal, expert } = result;
   const next = structuredClone(save);
   const h = next.hotels[hotelKey];
   next.cash += Math.max(0, score);
@@ -201,7 +209,16 @@ export function recordShift(save, hotelKey, shiftNo, { score, goal, expert }, ma
     next.keys += 1;
     newKey = true;
   }
-  return { save: next, met, newKey, newHotel };
+  // A guest of honour sent home with four hearts or more leaves a keepsake,
+  // whether or not the goal was met, on any play of shift 10.
+  let newKeepsake = null;
+  const hon = result.stats?.honour;
+  const id = hon?.keepsake && HONOURS[hon.hotel]?.keepsake;
+  if (id && !next.keepsakes?.[id]) {
+    next.keepsakes = { ...next.keepsakes, [id]: true };
+    newKeepsake = id;
+  }
+  return { save: next, met, newKey, newHotel, newKeepsake };
 }
 
 // The owner's suite: gold keys furnish it, item by item.
