@@ -89,8 +89,11 @@ export function createRenderer(canvas) {
     if (inCar && s.owner.lift.phase === 'ride') drawCar(s, true);
     drawBadges(s);
     drawPops(dt);
-    drawTopBar(s);
-    drawBottomBar(s, dt);
+    if (ui.renovate) drawRenovateHud(s, ui.renovate);
+    else {
+      drawTopBar(s);
+      drawBottomBar(s, dt);
+    }
     if (ui.drag?.active) {
       const dp = partyById(s, ui.drag.partyId);
       if (dp) drawParty(ui.drag.x, ui.drag.y - 14, dp, 1, true, 0);
@@ -231,6 +234,24 @@ export function createRenderer(canvas) {
       }
     }
 
+    if (r.state === 'boarded') {
+      // Boarded up until the room is bought back.
+      ctx.fillStyle = '#b9a58c';
+      rr(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0, 9);
+      ctx.fill();
+      ctx.fillStyle = '#8c6b52';
+      for (const [dy, tilt] of [[0.25, -0.12], [0.55, 0.1], [0.8, -0.06]]) {
+        ctx.save();
+        ctx.translate((d.x0 + d.x1) / 2, d.y0 + (d.y1 - d.y0) * dy);
+        ctx.rotate(tilt);
+        ctx.fillRect(-(d.x1 - d.x0) / 2 - 5, -6, d.x1 - d.x0 + 10, 12);
+        ctx.restore();
+      }
+      text(r.id, d.x0 - 2, d.y0 - 7, 13, C.ink, 'left', '700');
+      if (ui.renovate) priceTag(lr.x, d.y0 + (d.y1 - d.y0) / 2, ui.renovate.price({ kind: 'room', id: r.id }));
+      return;
+    }
+
     // Door.
     ctx.fillStyle = col;
     rr(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0, 9);
@@ -257,17 +278,22 @@ export function createRenderer(canvas) {
       }
     }
 
+    // Room stars along the bottom of the door.
+    const stars = s.upgrades?.stars?.[r.id] || 0;
+    for (let i = 0; i < stars; i++) star(lr.x + (i - (stars - 1) / 2) * 13, d.y1 - 11, 5, C.cream);
+    if (ui.renovate) priceTag(lr.x, d.y0 + (d.y1 - d.y0) / 2, ui.renovate.price({ kind: 'star', id: r.id }));
+
     // Room number and colour multiplier.
     text(r.id, d.x0 - 2, d.y0 - 7, 13, C.ink, 'left', '700');
     if (r.mult > 1) {
       ctx.fillStyle = C.cream;
-      circle(d.x1 - 6, d.y0 + 4, 13);
+      circle(d.x0 + 4, d.y0 + 6, 13);
       ctx.fill();
-      text(`x${r.mult}`, d.x1 - 6, d.y0 + 9, 13, C.ink, 'center', '700');
+      text(`x${r.mult}`, d.x0 + 4, d.y0 + 11, 13, C.ink, 'center', '700');
     }
 
-    // Status bubble beside the door (icons only); hearts above the door.
-    const bx = d.x1 + 28, by = d.y0 + 22;
+    // Status bubble on the door's top corner (icons only); hearts above the door.
+    const bx = d.x1 - 2, by = d.y0 + 4;
     const acting = s.owner.action;
     if (r.state === 'dirty') {
       bubble(bx, by);
@@ -293,7 +319,7 @@ export function createRenderer(canvas) {
       hearts(lr.x, d.y0 - 27, heartsShown(p), 0.85);
       // Who is inside matters to the neighbours: noise, a light sleeper, a VIP.
       const g = guestOf(p);
-      const mx = d.x1 + 16, my = d.y1 - 18;
+      const mx = d.x1 + 13, my = d.y1 - 16;
       if (isNoisy(s, r.id)) noise(mx, my);
       else if (g.lightSleeper) { ctx.fillStyle = '#9b8fc0'; rr(mx - 9, my - 3, 18, 6, 3); ctx.fill(); }
       else if (g.vip) crown(mx, my);
@@ -528,7 +554,7 @@ export function createRenderer(canvas) {
       if (t.kind === 'room') {
         const lr = L.rooms.find((r) => r.id === t.id);
         x = lr.door.x0 - 15;
-        y = lr.door.y0 + 16 + n * 27;
+        y = lr.door.y0 + 36 + n * 27;
       } else if (t.kind === 'linen') {
         const R = L.stations[t.item].rect;
         x = R.x0 - 16 - n * 26;
@@ -552,6 +578,26 @@ export function createRenderer(canvas) {
   }
 
   // ------------------------------------------------------------ HUD
+
+  // Renovation view: cash and keys on top, price tags on the lobby, the
+  // elevator and Maggie's gear (rooms draw their own tags).
+  function drawRenovateHud(s, R) {
+    const L = s.layout;
+    ctx.fillStyle = C.cream;
+    rr(10, 12, 200, 40, 20);
+    ctx.fill();
+    text(`Cash $${R.cash.toLocaleString('en-CA')}`, 110, 40, 20, C.ink, 'center', '800');
+    ctx.fillStyle = C.cream;
+    rr(220, 12, 160, 40, 20);
+    ctx.fill();
+    text(`Gold keys ${R.keys}`, 300, 40, 18, C.ink, 'center', '700');
+    priceTag(86, L.floorY[0] - 120, R.price({ kind: 'lobby' }), 'Lobby');
+    priceTag(SHAFT.cx, L.floorTop[0] + 40, R.price({ kind: 'elevator' }), 'Lift');
+    const o = s.owner;
+    priceTag(o.x, L.floorY[o.f] - 92, R.gearPrice(), 'Gear');
+    ctx.fillStyle = C.bar;
+    ctx.fillRect(0, H - BOTTOM_BAR, W, BOTTOM_BAR);
+  }
 
   function drawTopBar(s) {
     // Clock (tap to pause).
@@ -587,13 +633,17 @@ export function createRenderer(canvas) {
     text(`$${Math.max(s.score, -99999).toLocaleString('en-CA')}`, 321, 40, 21, s.score < 0 ? C.heart : C.ink, 'center', '700');
   }
 
+  // Cart slots: two big tiles, or a 2 x 2 grid of 44 px tiles once upgraded.
+  function cartSlots(n) {
+    const y0 = H - BOTTOM_BAR;
+    if (n <= 2) return Array.from({ length: n }, (_, i) => ({ x: 16 + i * 70, y: y0 + 18, size: 62 }));
+    return Array.from({ length: n }, (_, i) => ({ x: 16 + (i % 2) * 50, y: y0 + 4 + Math.floor(i / 2) * 48, size: 44 }));
+  }
+
+  let lastSlots = 2;
   function cartSlotAt(p) {
-    const y = H - BOTTOM_BAR + 18;
-    for (let i = 0; i < RULES.cartSlots; i++) {
-      const x = 16 + i * 70;
-      if (p.x >= x && p.x <= x + 62 && p.y >= y && p.y <= y + 62) return i;
-    }
-    return null;
+    const i = cartSlots(lastSlots).findIndex((c) => p.x >= c.x && p.x <= c.x + c.size && p.y >= c.y && p.y <= c.y + c.size);
+    return i < 0 ? null : i;
   }
 
   function chipSpots() {
@@ -605,28 +655,29 @@ export function createRenderer(canvas) {
     ctx.fillStyle = C.bar;
     ctx.fillRect(0, y0, W, BOTTOM_BAR);
     // Cart slots.
-    for (let i = 0; i < RULES.cartSlots; i++) {
-      const x = 16 + i * 70, y = y0 + 18;
+    lastSlots = s.rules.cartSlots;
+    cartSlots(lastSlots).forEach((c, i) => {
       const b = s.owner.carry[i];
+      const k = c.size / 62;
       ctx.fillStyle = b ? C.cream : C.barSoft;
-      rr(x, y, 62, 62, 16);
+      rr(c.x, c.y, c.size, c.size, 16 * k);
       ctx.fill();
       if (b) {
-        item(b.kind, x + 15, y + 12, 32, b.colour);
-        if (b.kind === 'bag') text(b.roomId, x + 31, y + 58, 11, C.ink, 'center', '700');
+        item(b.kind, c.x + 15 * k, c.y + 12 * k, 32 * k, b.colour);
+        if (b.kind === 'bag' && k === 1) text(b.roomId, c.x + 31, c.y + 58, 11, C.ink, 'center', '700');
         if (!itemNeeded(s, b)) {
           // Nobody needs it: it is waiting for the bin.
           ctx.strokeStyle = C.heart;
           ctx.lineWidth = 3;
           ctx.beginPath();
-          ctx.moveTo(x + 44, y + 8);
-          ctx.lineTo(x + 56, y + 20);
-          ctx.moveTo(x + 56, y + 8);
-          ctx.lineTo(x + 44, y + 20);
+          ctx.moveTo(c.x + c.size - 18, c.y + 8);
+          ctx.lineTo(c.x + c.size - 6, c.y + 20);
+          ctx.moveTo(c.x + c.size - 6, c.y + 8);
+          ctx.lineTo(c.x + c.size - 18, c.y + 20);
           ctx.stroke();
         }
       }
-    }
+    });
     // Job queue chips.
     if (flash > 0) flash -= dt;
     for (const c of chipSpots()) {
@@ -775,6 +826,30 @@ export function createRenderer(canvas) {
     ctx.bezierCurveTo(x + s * 0.6, y - s * 0.9, x + s * 1.3, y, x, y + s * 0.9);
     ctx.fill();
   }
+  function star(x, y, r, colour) {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5 - Math.PI / 2;
+      const rad = i % 2 ? r * 0.45 : r;
+      ctx.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Renovation price tag (null price = maxed out).
+  function priceTag(x, y, price, caption) {
+    if (caption) text(caption, x, y - 16, 12, C.ink, 'center', '700', C.cream);
+    const label = price == null ? 'Max' : `$${price.toLocaleString('en-CA')}`;
+    ctx.font = `800 13px ${FONT}`;
+    const w = ctx.measureText(label).width + 16;
+    ctx.fillStyle = price == null ? C.barSoft : C.bar;
+    rr(x - w / 2, y - 12, w, 24, 12);
+    ctx.fill();
+    text(label, x, y + 5, 13, C.cream, 'center', '800');
+  }
+
   function sparkle(x, y, colour) {
     ctx.fillStyle = colour;
     ctx.beginPath();
@@ -798,5 +873,5 @@ export function createRenderer(canvas) {
     ctx.stroke();
   }
 
-  return { resize, draw, takeEvents, toLogical, badgeSpots, chipSpots, cartSlotAt, view, TOP_BAR };
+  return { resize, draw, takeEvents, toLogical, badgeSpots, chipSpots, cartSlotAt, posOf, view, TOP_BAR };
 }

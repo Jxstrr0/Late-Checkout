@@ -31,4 +31,6 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 - Stage 3 (scoring): chains for the same job back to back, fast service, goal and expert shown before each shift, and a results screen with the five-part breakdown against goal and expert lines.
 - Stage 4 (guests): all ten guest types with party sizes and quirks (no-luggage backpackers, short-stay business travellers, two-bag families, honeymoon tips, noisy tour groups, light sleepers, the critic's swing, top-floor VIPs). Starlite shift 1 is Tourists only, later shifts mix in Backpackers and Business travellers, and "Try all ten guests" opens a three-floor test hotel. Add `#demo-all` to watch the bot there.
 
-Next is stage 5 (upgrades): the in-hotel upgrade screen, room stars, gear and saved progress.
+- Stage 5 (upgrades): the Starlite Motel has three rooms a floor with two boarded up. Shift score becomes cash, which you spend on the renovate screen: tap a room for its stars (or to open a boarded room), the lobby for slower waiting, the elevator for a quicker ride, and Maggie for shoes and a bigger cart. Progress (cash, gold keys, best scores, unlocked shifts and upgrades) saves in the browser. Goals ignore upgrades, so upgrades make them easier.
+
+Next is stage 6 (generator): seeds, arrival curves, special shifts, the Daily Shift and endless mode.

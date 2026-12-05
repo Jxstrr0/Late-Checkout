@@ -4,22 +4,24 @@
 import { makeRng } from './rng.js';
 import { COLOUR_KEYS, GUESTS, LINEN, RULES, POINTS, SHIFT, CHAIN_JOBS, QUIRKS } from './config.js';
 import { buildLayout } from './layout.js';
+import { effects } from './upgrades.js';
 
 let nextId = 1;
 const uid = () => nextId++;
 
 // ---------------------------------------------------------------- setup
 
-export function createShift({ seed = 'starlite-1', roomsPerFloor = [2, 2], mix = ['tourist'] } = {}) {
+export function createShift({ seed = 'starlite-1', roomsPerFloor = [2, 2], mix = ['tourist'], upgrades, hotel = null } = {}) {
   const rng = makeRng(seed);
   const layout = buildLayout(roomsPerFloor);
+  const rules = effects(upgrades, hotel);
   const rooms = layout.rooms.map((r, i) => ({
     id: r.id,
     f: r.f,
     x: r.x,
     colour: COLOUR_KEYS[i % COLOUR_KEYS.length],
     mult: 1,
-    state: 'free', // free | occupied | dirty
+    state: rules.boarded.includes(r.id) ? 'boarded' : 'free', // free | occupied | dirty | boarded
     partyId: null,
   }));
   const schedule = buildSchedule(rng, mix);
@@ -27,6 +29,8 @@ export function createShift({ seed = 'starlite-1', roomsPerFloor = [2, 2], mix =
     seed,
     layout,
     rng,
+    rules, // walk speed, elevator, cart slots and drain cuts from upgrades
+    upgrades: upgrades || null,
     t: 0,
     clock: SHIFT.arrivalWindow,
     phase: 'running', // running | ended
@@ -142,6 +146,8 @@ export function isNoisy(s, roomId) {
 // How fast a waiting party loses hearts, with noise from next door.
 export function drainRate(s, p) {
   let rate = 1 / p.patience;
+  if (p.state === 'lobby') rate *= s.rules.lobbyDrain;
+  else if (p.roomId) rate *= s.rules.roomDrain(p.roomId);
   if (p.roomId && p.state !== 'lobby' && s.neighbours[p.roomId].some((id) => isNoisy(s, id))) {
     rate *= guestOf(p).lightSleeper ? QUIRKS.lightSleeperDrain : QUIRKS.noiseDrain;
   }
@@ -236,7 +242,7 @@ function advance(s, m, dt, speed) {
 // One elevator trip: call the car, step in, ride, step out. Returns unused dt.
 function rideLift(s, m, seg, dt) {
   const car = s.elevator;
-  const rate = 1 / RULES.liftPerFloor; // floors per second
+  const rate = 1 / s.rules.liftPerFloor; // floors per second
   m.lift = m.lift || { phase: 'call', t: 0, to: seg.to };
   const L = m.lift;
   const moveCar = (target) => {
@@ -498,7 +504,7 @@ function updateOwner(s, dt) {
     return;
   }
   if (!s.queue.length) {
-    if (o.path.length) advance(s, o, dt, RULES.walkSpeed); // finishing a cancelled ride
+    if (o.path.length) advance(s, o, dt, s.rules.walkSpeed); // finishing a cancelled ride
     return;
   }
   const job = s.queue[0];
@@ -510,7 +516,7 @@ function updateOwner(s, dt) {
     const pre = riding ? [o.path[0]] : [];
     o.path = [...pre, ...planPath(s.layout, from, targetPos(s, job.target))];
   }
-  if (advance(s, o, dt, RULES.walkSpeed)) {
+  if (advance(s, o, dt, s.rules.walkSpeed)) {
     o.walkingTo = null;
     const a = chooseAction(s, job.target);
     if (a) o.action = { ...a, t: 0, targetId: job.target.id };
@@ -524,7 +530,7 @@ function updateOwner(s, dt) {
 // What the owner does on reaching a target depends on what is there now.
 function chooseAction(s, target) {
   const o = s.owner;
-  const full = o.carry.length >= RULES.cartSlots;
+  const full = o.carry.length >= s.rules.cartSlots;
   if (target.kind === 'rack') {
     return !full && s.rack.length ? { kind: 'pickup', total: RULES.pickupTime } : null;
   }
@@ -579,12 +585,12 @@ function finishAction(s, a) {
   const o = s.owner;
   if (a.kind === 'pickup') {
     const bag = s.rack.shift();
-    if (bag && o.carry.length < RULES.cartSlots) o.carry.push(bag);
+    if (bag && o.carry.length < s.rules.cartSlots) o.carry.push(bag);
     else if (bag) s.rack.unshift(bag);
     return;
   }
   if (a.kind === 'linen') {
-    if (o.carry.length < RULES.cartSlots) o.carry.push({ id: uid(), kind: a.item });
+    if (o.carry.length < s.rules.cartSlots) o.carry.push({ id: uid(), kind: a.item });
     return;
   }
   if (a.kind === 'discard') {
