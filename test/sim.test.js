@@ -12,6 +12,7 @@ import { makeRng } from '../js/rng.js';
 import { estimateBest, botScore } from '../js/shift.js';
 import { modesUnlocked, recordDaily, recordEndless, buySuiteItem } from '../js/save.js';
 import { CAMPAIGN_SEEDS } from '../js/seeds.js';
+import { nextStep, hintFor, STEPS } from '../js/tutorial.js';
 import { SUITE, HOTEL_KEYS } from '../js/config.js';
 
 const DT = 1 / 60;
@@ -736,6 +737,23 @@ test('the campaign plays 50 fixed, picked seeds', () => {
     }
   }
   assert.equal(n, 50);
+});
+
+test('the tutorial coaches each first moment, then lets go', () => {
+  const s = createShift(campaignPlan('starlite', 1));
+  const seen = [];
+  const order = [];
+  run(s, 400, (x) => {
+    const st = nextStep(x, seen);
+    if (st) { seen.push(st.id); order.push(st.id); assert.ok(st.text.length < 160, 'cards stay short'); }
+    botTick(x);
+  });
+  assert.equal(order[0], 'room', 'rooming comes first');
+  for (const id of ['room', 'bags', 'request', 'checkout', 'clean']) assert.ok(order.includes(id), `${id} was coached`);
+  const fresh = createShift(campaignPlan('starlite', 1));
+  runUntil(fresh, () => fresh.parties.some((p) => p.state === 'lobby'), 30);
+  const hint = hintFor(STEPS[0], fresh);
+  assert.equal(hint.kind, 'drag');
 });
 
 console.log(`${passed} tests passed`);

@@ -1,0 +1,107 @@
+// The tutorial: coach cards on the Starlite's first shift. Each step waits
+// for its moment in the shift, pauses with one short card (so a running
+// shift stays icons-only), then leaves a pointing hand on the target until
+// the player does it. Pure functions over the sim state; main.js shows them.
+import { SHIFT } from './config.js';
+
+const lobbyParty = (s) => s.parties.find((p) => p.state === 'lobby' || p.state === 'arriving');
+const roomPos = (s, id) => {
+  const r = s.layout.rooms.find((x) => x.id === id);
+  return { x: r.x, y: (r.door.y0 + r.door.y1) / 2 };
+};
+const stationPos = (s, key) => {
+  const R = s.layout.stations[key].rect;
+  return { x: (R.x0 + R.x1) / 2, y: (R.y0 + R.y1) / 2 };
+};
+const lastRoomed = (s) => s.parties.find((p) => p.roomId && p.bagsLeft > 0);
+const asking = (s) => s.parties.find((p) => p.state === 'request');
+const leaving = (s) => s.parties.find((p) => p.state === 'checkout');
+const dusty = (s) => s.rooms.find((r) => r.state === 'dirty');
+
+export const STEPS = [
+  {
+    id: 'room',
+    when: (s) => !!lobbyParty(s),
+    title: 'A guest!',
+    text: 'Drag them from the lobby to a free room. A door in their colour raises that room’s tip multiplier.',
+    hint: (s) => {
+      const p = lobbyParty(s);
+      if (!p) return null;
+      const free = s.rooms.filter((r) => r.state === 'free');
+      const r = free.find((x) => x.colour === p.colour) || free[0];
+      return r && { kind: 'drag', from: { x: p.x, y: s.layout.floorY[0] - 30 }, to: roomPos(s, r.id) };
+    },
+    done: (s) => s.parties.some((p) => p.roomId),
+  },
+  {
+    id: 'bags',
+    when: (s) => s.rack.length > 0,
+    title: 'Their luggage',
+    text: 'Tap the rack to load the bag on your cart, then tap their room to deliver it. Every tap joins your job queue.',
+    hint: (s) => {
+      const p = lastRoomed(s);
+      if (!p) return null;
+      const loaded = s.owner.carry.some((i) => i.kind === 'bag' && i.partyId === p.id) || s.queue.some((j) => j.target.kind === 'rack');
+      return loaded ? { kind: 'tap', at: roomPos(s, p.roomId) } : { kind: 'tap', at: stationPos(s, 'rack') };
+    },
+    done: (s) => !lastRoomed(s),
+  },
+  {
+    id: 'request',
+    when: (s) => !!asking(s),
+    title: 'A request',
+    text: 'The bubble shows what they want. Tap that shelf in the linen closet, then tap their room. Quick service earns a bonus.',
+    hint: (s) => {
+      const p = asking(s);
+      if (!p) return null;
+      const have = s.owner.carry.some((i) => i.kind === p.want) || s.queue.some((j) => j.target.kind === 'linen' && j.target.item === p.want);
+      return have ? { kind: 'tap', at: roomPos(s, p.roomId) } : { kind: 'tap', at: stationPos(s, p.want) };
+    },
+    done: (s) => !asking(s),
+  },
+  {
+    id: 'checkout',
+    when: (s) => !!leaving(s),
+    title: 'Time to go',
+    text: 'A $ means they are ready to check out. Tap the room to collect payment. More hearts left, bigger tip.',
+    hint: (s) => {
+      const p = leaving(s);
+      return p && { kind: 'tap', at: roomPos(s, p.roomId) };
+    },
+    done: (s) => !leaving(s),
+  },
+  {
+    id: 'clean',
+    when: (s) => !!dusty(s),
+    title: 'Turn the room',
+    text: 'A room needs cleaning before the next guest. Tap it and Maggie tidies it in three seconds.',
+    hint: (s) => {
+      const r = dusty(s);
+      return r && { kind: 'tap', at: roomPos(s, r.id) };
+    },
+    done: (s) => !dusty(s),
+  },
+  {
+    id: 'floors',
+    when: (s) => s.t > 40 && s.queue.length >= 2,
+    title: 'Plan your route',
+    text: 'Maggie works the queue in order, and the elevator is slow. Group jobs by floor, and tap a numbered badge to cancel a job.',
+    hint: () => null,
+    done: () => true,
+  },
+];
+
+// The next step to show, given the ids already seen. Steps can come in any
+// order, since guests arrive when they like.
+export function nextStep(s, seen) {
+  if (s.phase !== 'running' || s.t > SHIFT.arrivalWindow * 2) return null;
+  return STEPS.find((st) => !seen.includes(st.id) && st.when(s)) || null;
+}
+
+export const tutorialOver = (seen) => STEPS.every((st) => seen.includes(st.id));
+
+// Kept for the renderer: a hint target in logical pixels.
+export function hintFor(step, s) {
+  if (!step || step.done(s)) return null;
+  return step.hint(s);
+}
