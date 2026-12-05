@@ -27,7 +27,7 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 | `js/seeds.js`, `tools/pick-seeds.js` | The 50 campaign seeds and the tool that picks them |
 | `js/scenes.js` | SVG for the world map and the owner's suite |
 | `js/story.js`, `js/tutorial.js` | Comic panels; first-shift coaching |
-| `js/audio.js` | Synthesised music per hotel and sound effects |
+| `js/audio.js` | Music and ambience loops per hotel (files in `audio/`), synthesised sound effects |
 | `js/main.js` | Screens and the frame loop |
 
 ## Status
