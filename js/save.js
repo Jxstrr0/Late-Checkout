@@ -109,6 +109,16 @@ export function tidySave(data) {
     for (const k of ['motion', 'hints', 'music', 'sfx']) if (typeof data.settings[k] === 'boolean') st[k] = data.settings[k];
     out.settings = st; // settingsOf fills in the rest and moves old switches over
   }
+  // When a backup code was last made, and the cloud backup's code and last copy.
+  const NOW_PLUS = Date.now() + 864e5;
+  if (typeof data.lastBackup === 'number' && Number.isFinite(data.lastBackup)) out.lastBackup = num(data.lastBackup, 0, NOW_PLUS, 0);
+  if (isObj(data.cloud)) {
+    out.cloud = {
+      code: typeof data.cloud.code === 'string' && /^[2-9A-HJKMNP-Z]{16}$/.test(data.cloud.code) ? data.cloud.code : null,
+      on: data.cloud.on !== false,
+      last: typeof data.cloud.last === 'number' && Number.isFinite(data.cloud.last) ? num(data.cloud.last, 0, NOW_PLUS, 0) : 0,
+    };
+  }
   return out;
 }
 
