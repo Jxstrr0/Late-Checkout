@@ -24,6 +24,8 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 | `js/generator.js` | Builds each shift's plan: seed, guest mix, arrival curve, length, special shift; Daily Shift and endless mode |
 | `js/shift.js` | Starts a shift; goal and expert are 60% and 85% of the bot's best score on the same seed |
 | `js/upgrades.js`, `js/save.js` | Upgrade prices and effects; saved progress |
+| `js/seeds.js`, `tools/pick-seeds.js` | The 50 campaign seeds and the tool that picks them |
+| `js/scenes.js` | SVG for the world map and the owner's suite |
 | `js/main.js` | Screens and the frame loop |
 
 ## Status
@@ -36,4 +38,6 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 - Stage 6 (generator): every shift is generated from a seed, the hotel, the shift number and an arrival curve (steady, two rushes, late surge or tour bus). Starlite guests unlock one a shift, shifts grow from 2:00 to 3:00, and shift 5 (Convention) and shift 8 (Full house) are special shifts. Goals come from the best of three bot runs with different habits. Clearing shift 10 opens the Daily Shift (the same shift for everyone that day, seeded by the date) and endless mode (arrivals speed up every minute until the third walkout). Add `#all-modes` to the address to try both without clearing the Starlite.
 - Stage 7, part 1 (stations): the front desk (wake-up calls and late checkouts, answered with a short hold; from Starlite shift 4), the kitchen (a meal cooks for 6 seconds, then waits at the pass), the coffee bar (a coffee restores a waiting party's heart), the maintenance closet (a tap, TV or heater breaks and drains the room until you bring the toolbox), and the porter, who carries luggage for you once bought. "Try every guest and station" opens a test hotel with all of them; add `#demo-all` to watch the bot there.
 
-Still to come in stage 7: the other four hotels and the world map, 50 play-checked seeds, the owner's suite, the tutorial, comic panels, art and audio.
+- Stage 7, part 2 (campaign): all five hotels on the Tamarack Coast world map, each with its own layout, boarded rooms, upgrades (the kitchen in Hotel 2 on, the porter in Hotels 4 and 5) and two special shifts. Clearing shift 10 opens the next hotel; cash carries over and upgrades stay with their hotel. The 50 campaign seeds come from `node tools/pick-seeds.js`, which play-checks candidates with bots that react every 1 s and 2 s. Gold keys furnish the owner's suite, 14 items in all.
+
+Still to come in stage 7: the tutorial, comic panels, art and audio.
