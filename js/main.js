@@ -1405,6 +1405,21 @@ document.addEventListener('visibilitychange', () => {
   updateBadge();
 });
 window.addEventListener('blur', autoPause);
+// Held sideways, a card asks her to turn back (index.html #turn, CSS shows
+// it). A shift pauses underneath; turning back upright counts it back in,
+// unless she paused it herself first.
+const sideways = matchMedia('(orientation: landscape) and (max-height: 540px) and (pointer: coarse)');
+let turnPaused = false;
+const onTurn = () => {
+  if (sideways.matches) {
+    if (state === 'playing' || state === 'countdown') { autoPause(); turnPaused = true; }
+  } else if (turnPaused) {
+    turnPaused = false;
+    if (state === 'paused') countIn();
+  }
+};
+sideways.addEventListener?.('change', onTurn);
+onTurn();
 window.addEventListener('pagehide', autoPause);
 audio.onInterrupt = autoPause;
 window.addEventListener('keydown', (e) => {
