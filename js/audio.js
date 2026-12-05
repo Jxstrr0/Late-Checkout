@@ -39,7 +39,7 @@ export function createAudio() {
   const loops = { music: null, amb: null }; // the playing file loops
   const buffers = new Map(); // file path -> Promise of AudioBuffer (or null)
   let token = 0; // bumps on every hotel change, so slow loads can't start late
-  const on = { music: true, sfx: true };
+  const on = { musicVol: 0.8, ambVol: 0.7, sfxVol: 0.9 }; // 0 to 1 each
   let track = null;
   let trackKey = null;
   let nextNote = 0;
@@ -56,10 +56,11 @@ export function createAudio() {
       master = ctx.createGain();
       master.gain.value = LEVELS.master;
       master.connect(ctx.destination);
-      musicBus = bus(on.music ? LEVELS.music : 0);
-      ambBus = bus(on.music ? LEVELS.amb : 0);
-      synthBus = bus(on.music ? LEVELS.synth : 0);
-      sfxBus = bus(on.sfx ? LEVELS.sfx : 0);
+      musicBus = bus(0);
+      ambBus = bus(0);
+      synthBus = bus(0);
+      sfxBus = bus(0);
+      setEnabled(on);
       if (trackKey) startHotel(trackKey);
     }
     if (ctx.state === 'suspended') ctx.resume();
@@ -292,7 +293,7 @@ export function createAudio() {
   };
 
   function sfx(name, e = {}) {
-    if (!ctx || !on.sfx || ctx.state !== 'running' || !SFX[name]) return;
+    if (!ctx || on.sfxVol <= 0 || ctx.state !== 'running' || !SFX[name]) return;
     SFX[name](e);
   }
 
@@ -315,10 +316,12 @@ export function createAudio() {
   function setEnabled(next) {
     Object.assign(on, next);
     if (!ctx) return;
-    musicBus.gain.setTargetAtTime(on.music ? LEVELS.music : 0, ctx.currentTime, 0.1);
-    ambBus.gain.setTargetAtTime(on.music ? LEVELS.amb : 0, ctx.currentTime, 0.1);
-    synthBus.gain.setTargetAtTime(on.music ? LEVELS.synth : 0, ctx.currentTime, 0.1);
-    sfxBus.gain.setTargetAtTime(on.sfx ? LEVELS.sfx : 0, ctx.currentTime, 0.05);
+    // Volumes are heard on a curve, so the slider's middle sounds like the middle.
+    const v = (x) => Math.max(0, Math.min(1, x)) ** 2;
+    musicBus.gain.setTargetAtTime(LEVELS.music * v(on.musicVol), ctx.currentTime, 0.1);
+    ambBus.gain.setTargetAtTime(LEVELS.amb * v(on.ambVol), ctx.currentTime, 0.1);
+    synthBus.gain.setTargetAtTime(LEVELS.synth * v(on.musicVol), ctx.currentTime, 0.1);
+    sfxBus.gain.setTargetAtTime(LEVELS.sfx * v(on.sfxVol), ctx.currentTime, 0.05);
   }
 
   return { unlock, setMusic, sfx, events, setEnabled, state: on };
