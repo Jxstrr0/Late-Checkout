@@ -7,7 +7,8 @@ import { attachInput } from './input.js';
 import { botTick } from './bot.js';
 import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE } from './config.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
-import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, buySuiteItem } from './save.js';
+import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, buySuiteItem, settingsOf, backupCode, readBackup } from './save.js';
+import { VERSION } from './version.js';
 import { drawCoast, drawSuite } from './scenes.js';
 import { STORY, drawPanel } from './story.js';
 import { createAudio } from './audio.js';
@@ -34,7 +35,7 @@ let preview = null; // the hotel drawn while renovating
 let shiftNo = 1;
 let mode = 'campaign'; // campaign | daily | endless | allGuests (a test hotel with every guest type)
 let plan = null;
-let state = 'title'; // title | map | suite | story | renovate | brief | playing | coach | paused | results
+let state = 'title'; // title | map | suite | story | renovate | brief | playing | coach | paused | results | settings
 let acc = 0;
 let last = performance.now();
 
@@ -42,28 +43,29 @@ const hotelSave = () => save.hotels[hotelKey];
 const upgrades = () => hotelSave().upgrades || emptyUpgrades();
 const persist = () => !demo && writeSave(save);
 
-// Sound: music and ambience per hotel, synthesised effects; on by default, saved.
+// Sound: music and ambience per hotel, synthesised effects; volumes saved.
 const audio = createAudio();
-const settings = () => (save.settings ||= { music: true, sfx: true });
+const settings = () => settingsOf(save);
 audio.setEnabled(settings());
 window.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
-function refreshToggles() {
-  for (const b of document.querySelectorAll('[data-toggle]')) {
-    const k = b.dataset.toggle;
-    b.textContent = `${k === 'music' ? 'Music' : 'Sounds'} ${settings()[k] ? 'on' : 'off'}`;
-    b.setAttribute('aria-pressed', String(settings()[k]));
-  }
+
+// Saving: every change writes at once, and the save is written again when
+// the app goes to the background or closes, because iOS can end a home
+// screen app at any moment. Ask for storage the browser won't clear to free
+// space (granted silently where it is granted at all).
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const ios = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let storageKept = false;
+let storageAsks = 0;
+function keepStorage() {
+  if (demo || storageKept || storageAsks++ > 2 || !navigator.storage?.persist) return;
+  navigator.storage.persisted().then((yes) => (yes ? true : navigator.storage.persist())).then((yes) => { storageKept = !!yes; }).catch(() => {});
 }
-for (const b of document.querySelectorAll('[data-toggle]')) {
-  b.onclick = () => {
-    const k = b.dataset.toggle;
-    settings()[k] = !settings()[k];
-    audio.setEnabled(settings());
-    persist();
-    refreshToggles();
-  };
-}
-refreshToggles();
+keepStorage();
+window.addEventListener('pagehide', () => persist());
+document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
+const BACKUP_NUDGE_DAYS = 14;
+const backupDue = () => !isFresh() && (!save.lastBackup || Date.now() - save.lastBackup > BACKUP_NUDGE_DAYS * 864e5);
 const musicFor = () => {
   if (shift && ['brief', 'playing', 'coach', 'paused', 'results'].includes(state)) return shift.plan?.hotel || 'grand';
   return hotelKey;
@@ -89,7 +91,9 @@ function setState(next) {
   state = next;
   document.documentElement.classList.toggle('inshift', ['playing', 'coach', 'paused'].includes(next));
   ui.renovate = next === 'renovate' ? renovateView() : null;
-  show({ title: 'title', map: 'map', suite: 'suiteScreen', story: 'story', coach: 'coach', brief: 'brief', paused: 'pause', results: 'results' }[next] || null);
+  show({ title: 'title', map: 'map', suite: 'suiteScreen', story: 'story', coach: 'coach', brief: 'brief', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
+  if (next === 'paused') refreshPause();
+  if (next === 'settings') refreshSettings();
   if (next === 'title') refreshTitle();
   if (next === 'map') refreshMap();
   if (next === 'suite') refreshSuite();
@@ -339,9 +343,6 @@ function refreshTitle() {
   $('btnStart').textContent = fresh ? 'Start shift 1' : `Continue: ${HOTELS[hotelKey].name}`;
   $('btnReno').hidden = fresh;
   $('titleProgress').textContent = fresh ? '' : `Cash ${money(save.cash)} · ${keysText(save.keys)} · shift ${h.unlocked} of ${HOTELS[hotelKey].shifts}`;
-  $('btnReset').hidden = fresh;
-  $('btnReset').textContent = 'Reset progress';
-  $('btnReset').dataset.armed = '';
   $('how').hidden = !howOpen;
   $('tagline').hidden = howOpen;
   $('btnHow').hidden = false;
@@ -428,6 +429,8 @@ $('coachSkip').onclick = () => {
 // Five hotels along the Tamarack Coast. Clearing shift 10 opens the next.
 function refreshMap() {
   $('mapCash').textContent = `Cash ${money(save.cash)} · ${keysText(save.keys)}`;
+  $('mapBackup').hidden = !backupDue();
+  keepStorage();
   drawCoast($('coast'), HOTEL_KEYS.map((k) => ({ key: k, open: !!save.hotels[k], here: k === hotelKey, cleared: !!save.hotels[k]?.cleared })));
   const list = $('hotelList');
   list.innerHTML = '';
@@ -487,6 +490,180 @@ function refreshSuite() {
 }
 let suiteFrom = 'map';
 
+// ------------------------------------------------------------ pause and settings
+
+// The pause menu: where the shift stands, then resume, restart, settings or leave.
+function refreshPause() {
+  if (!shift) return;
+  $('pauseHotel').textContent = mode === 'allGuests' ? 'Test hotel' : HOTELS[shift.plan?.hotel || hotelKey]?.name || '';
+  const stat = (v, label) => `<div><b>${v}</b><span>${label}</span></div>`;
+  $('pauseStats').innerHTML = shift.endless
+    ? stat(money(shift.score), 'Score') + stat(clockText(shift.clock), 'Time') + stat(`${shift.endless.lives}`, 'Doors left')
+    : stat(money(shift.score), 'Score') + stat(money(shift.goal), 'Goal') + stat(clockText(Math.max(0, shift.clock)), 'Left');
+  $('btnQuit').dataset.armed = '';
+  $('btnQuit').textContent = 'Leave shift';
+}
+
+// Settings open from the title, the map and the pause menu, and return there.
+let settingsFrom = 'title';
+function openSettings() {
+  settingsFrom = state;
+  setState('settings');
+}
+for (const b of document.querySelectorAll('[data-settings]')) b.onclick = openSettings;
+$('btnPauseSettings').onclick = openSettings;
+$('mapBackup').onclick = () => { openSettings(); $('btnBackup').click(); };
+$('settingsBack').onclick = () => setState(settingsFrom);
+
+function paintSlider(input) {
+  input.style.setProperty('--p', `${input.value}%`);
+  input.parentElement.querySelector('output').textContent = Number(input.value) === 0 ? 'Off' : `${input.value}`;
+}
+for (const input of document.querySelectorAll('[data-vol]')) {
+  input.oninput = () => {
+    settings()[input.dataset.vol] = Number(input.value) / 100;
+    audio.setEnabled(settings());
+    paintSlider(input);
+  };
+  input.onchange = () => {
+    persist();
+    if (input.dataset.vol === 'sfxVol') audio.sfx('pop', {});
+  };
+}
+for (const input of document.querySelectorAll('[data-set]')) {
+  input.onchange = () => {
+    settings()[input.dataset.set] = input.checked;
+    renderer.motion = settings().motion;
+    persist();
+  };
+}
+renderer.motion = settings().motion;
+
+function refreshSettings() {
+  for (const input of document.querySelectorAll('[data-vol]')) {
+    input.value = Math.round((settings()[input.dataset.vol] ?? 0) * 100);
+    paintSlider(input);
+  }
+  for (const input of document.querySelectorAll('[data-set]')) input.checked = !!settings()[input.dataset.set];
+  const opened = Object.keys(save.hotels).length;
+  const keys = Object.values(save.hotels).reduce((n, h) => n + Object.keys(h.expert || {}).length, 0);
+  const where = standalone()
+    ? 'Saved in this home screen app. Deleting its icon deletes the save, so back up first.'
+    : ios()
+      ? 'Saved in Safari on this phone. A home screen copy keeps its own save: back up here, then restore in the app.'
+      : 'Saved in this browser on this device.';
+  const last = save.lastBackup ? `Last backup ${new Date(save.lastBackup).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}.` : 'No backup yet.';
+  $('saveInfo').textContent = isFresh()
+    ? `Nothing saved yet. Progress saves on this device as you play. ${where}`
+    : `${money(save.cash)} cash, ${keysText(keys)} earned, ${opened} of ${HOTEL_KEYS.length} hotels open. ${where} ${last}`;
+  $('backupBox').hidden = true;
+  $('btnReset').dataset.armed = '';
+  $('btnReset').textContent = 'Reset all progress';
+  $('btnReset').hidden = isFresh();
+  // Leaving a shift for the opening comic or a reset would lose it.
+  $('btnStoryAgain').hidden = settingsFrom === 'paused';
+  $('btnTutorialAgain').hidden = settingsFrom === 'paused';
+  $('btnReset').hidden ||= settingsFrom === 'paused';
+  $('versionLine').textContent = `Late Checkout ${VERSION}`;
+}
+
+const today = () => new Date().toLocaleDateString('en-CA');
+$('btnBackup').onclick = () => {
+  $('backupBox').hidden = false;
+  $('backupText').value = backupCode(save);
+  $('backupText').readOnly = true;
+  $('backupHelp').textContent = 'Copy this code into a note, or save it as a file. Restore it here on any device.';
+  $('backupCopy').hidden = false;
+  $('backupSaveFile').hidden = false;
+  $('backupLoad').hidden = true;
+};
+$('btnRestore').onclick = () => {
+  $('backupBox').hidden = false;
+  $('backupText').value = '';
+  $('backupText').readOnly = false;
+  $('backupHelp').textContent = 'Paste a backup code (it starts with LC1:). It replaces the progress on this device.';
+  $('backupCopy').hidden = true;
+  $('backupSaveFile').hidden = true;
+  $('backupLoad').hidden = false;
+  $('backupLoad').dataset.armed = '';
+  $('backupLoad').textContent = 'Load this save';
+  $('backupText').focus();
+};
+$('backupCopy').onclick = async () => {
+  const t = $('backupText');
+  try {
+    await navigator.clipboard.writeText(t.value);
+  } catch {
+    t.select();
+    document.execCommand?.('copy');
+  }
+  markBackedUp();
+  $('backupCopy').textContent = 'Copied';
+  setTimeout(() => ($('backupCopy').textContent = 'Copy'), 1600);
+};
+$('backupSaveFile').onclick = () => {
+  const blob = new Blob([$('backupText').value + '\n'], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `late-checkout-backup-${today()}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  markBackedUp();
+};
+function markBackedUp() {
+  save.lastBackup = Date.now();
+  persist();
+  $('mapBackup').hidden = true;
+}
+$('backupLoad').onclick = () => {
+  const b = $('backupLoad');
+  const data = readBackup($('backupText').value);
+  if (!data) {
+    $('backupHelp').textContent = 'That code doesn’t look like a Late Checkout backup. Check it was copied whole.';
+    return;
+  }
+  if (!b.dataset.armed) {
+    b.dataset.armed = '1';
+    b.textContent = 'Tap again to replace';
+    $('backupHelp').textContent = `This backup has ${money(data.cash)} cash and ${Object.keys(data.hotels).length} hotels open.`;
+    return;
+  }
+  save = data;
+  hotelKey = save.hotel && save.hotels[save.hotel] ? save.hotel : 'starlite';
+  audio.setEnabled(settings());
+  persist();
+  refreshSettings();
+  $('backupHelp').textContent = '';
+  $('saveInfo').textContent = 'Backup restored. ' + $('saveInfo').textContent;
+};
+$('btnReset').onclick = () => {
+  const b = $('btnReset');
+  if (!b.dataset.armed) {
+    b.dataset.armed = '1';
+    b.textContent = 'Tap again to erase all progress';
+    return;
+  }
+  const keep = { ...settings() };
+  save = freshSave();
+  save.settings = keep;
+  hotelKey = 'starlite';
+  persist();
+  settingsFrom = 'title';
+  setState('title');
+};
+$('btnStoryAgain').onclick = () => {
+  const back = settingsFrom;
+  delete (save.seen ||= {})['story-intro'];
+  playStory('intro', () => setState(back));
+};
+$('btnTutorialAgain').onclick = () => {
+  (save.seen ||= {}).tutorial = [];
+  persist();
+  $('btnTutorialAgain').textContent = 'Tutorial reset: it runs on Starlite shift 1';
+};
+
 // ------------------------------------------------------------ loop
 
 function frame(now) {
@@ -528,25 +705,16 @@ $('mapSuite').onclick = () => { suiteFrom = 'map'; setState('suite'); };
 $('mapTitle').onclick = () => setState('title');
 $('suiteBack').onclick = () => setState(suiteFrom);
 $('btnHow').onclick = () => { howOpen = !howOpen; refreshTitle(); };
-$('btnReset').onclick = () => {
-  const b = $('btnReset');
-  if (!b.dataset.armed) {
-    b.dataset.armed = '1';
-    b.textContent = 'Tap again to erase all progress';
-    return;
-  }
-  save = freshSave();
-  hotelKey = 'starlite';
-  audio.setEnabled(settings());
-  refreshToggles();
-  persist();
-  refreshTitle();
-};
 $('btnGo').onclick = () => setState('playing');
 $('btnBriefBack').onclick = () => (mode === 'campaign' ? enterRenovate(shiftNo) : ((shift = null), setState(mode === 'allGuests' ? 'title' : 'map')));
 $('btnResume').onclick = () => setState('playing');
 $('btnRestart').onclick = () => begin(shiftNo);
-$('btnQuit').onclick = () => { shift = null; setState(mode === 'allGuests' ? 'title' : 'map'); };
+$('btnQuit').onclick = () => {
+  const b = $('btnQuit');
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to leave (this shift won’t count)'; return; }
+  shift = null;
+  setState(mode === 'allGuests' ? 'title' : 'map');
+};
 $('btnRetry').onclick = () => begin(shiftNo);
 $('btnNext').onclick = afterResults(() => (mode === 'campaign' ? enterRenovate(shiftNo + 1) : begin(shiftNo + 1)));
 $('btnMenu').onclick = afterResults(() => { shift = null; setState(mode === 'allGuests' ? 'title' : 'map'); });

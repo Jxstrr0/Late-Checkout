@@ -67,6 +67,8 @@ export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   const view = { scale: 1, ox: 0, oy: 0, dpr: 1 };
   const pops = [];
+  const opts = { motion: true };
+  const motion = () => opts.motion;
   let flash = 0; // queue-full flash timer
 
   function resize() {
@@ -119,10 +121,11 @@ export function createRenderer(canvas) {
     if (inCar && s.owner.lift.phase === 'ride') drawCar(s, true);
     drawBadges(s);
     drawPops(dt);
+    drawSparks(dt);
     if (ui.hint) drawHand(ui.hint);
     if (ui.renovate) drawRenovateHud(s, ui.renovate);
     else {
-      drawTopBar(s);
+      drawTopBar(s, dt);
       drawBottomBar(s, dt);
     }
     if (ui.drag?.active) {
@@ -900,80 +903,178 @@ export function createRenderer(canvas) {
     ctx.fillRect(0, H - BOTTOM_BAR, W, BOTTOM_BAR);
   }
 
-  function drawTopBar(s) {
-    // Clock (tap to pause).
+  // Top bar: a pause button, the clock with a ring that drains, and the
+  // score with a track that fills toward a goal flag and an expert key.
+  const bar = { tier: 0, bump: 0, shown: 0, shift: null };
+  function drawTopBar(s, dt) {
+    if (bar.shift !== s) Object.assign(bar, { shift: s, tier: s.goal && s.score >= s.goal ? (s.score >= s.expert ? 2 : 1) : 0, bump: 0, shown: s.score });
+    // Pause.
     ctx.fillStyle = C.cream;
-    rr(10, 12, 104, 40, 20);
+    circle(30, 32, 22);
     ctx.fill();
-    // Clock face (tap the clock to pause).
-    ctx.fillStyle = C.mustard;
-    circle(30, 32, 11);
+    ctx.fillStyle = C.ink;
+    rr(22, 22, 6, 20, 2.5);
     ctx.fill();
-    ctx.strokeStyle = C.ink;
-    ctx.lineWidth = 2.2;
+    rr(32, 22, 6, 20, 2.5);
+    ctx.fill();
+
+    // Clock.
+    ctx.fillStyle = C.cream;
+    rr(58, 10, 92, 44, 22);
+    ctx.fill();
+    const late = !s.endless && s.clock < 15 && s.clock > 0;
+    const total = s.plan?.length || 0;
+    const left = s.endless ? 1 : total > 0 ? Math.max(0, Math.min(1, s.clock / total)) : 1;
+    ctx.lineWidth = 5;
     ctx.lineCap = 'round';
+    ctx.strokeStyle = '#e6d8c4';
     ctx.beginPath();
-    ctx.moveTo(30, 32);
-    ctx.lineTo(30, 25);
-    ctx.moveTo(30, 32);
-    ctx.lineTo(35, 32);
+    ctx.arc(80, 32, 11, 0, Math.PI * 2);
     ctx.stroke();
+    if (left > 0.002) {
+      ctx.strokeStyle = late ? C.heart : C.mustard;
+      ctx.beginPath();
+      ctx.arc(80, 32, 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left);
+      ctx.stroke();
+    }
     const shown = s.endless ? Math.floor(s.clock) : Math.ceil(s.clock); // endless counts up
     const m = Math.floor(shown / 60), sec = shown % 60;
-    const late = !s.endless && s.clock < 15 && s.clock > 0;
-    text(`${m}:${String(sec).padStart(2, '0')}`, 76, 40, 21, late ? C.heart : C.ink, 'center', '700');
+    const pulse = late && motion() ? 1 + 0.06 * Math.max(0, Math.sin(s.clock * Math.PI * 2)) : 1;
+    ctx.save();
+    ctx.translate(120, 33);
+    ctx.scale(pulse, pulse);
+    text(`${m}:${String(sec).padStart(2, '0')}`, 0, 7, 20, late ? C.heart : C.ink, 'center', '800');
+    ctx.restore();
 
-    const bx = 122, bw = 132, by = 22, bh = 20;
-    if (s.endless) drawLives(s, bx, bw);
-    else drawScoreBar(s, bx, bw, by, bh);
-
+    // Score: the number rolls toward the real score.
+    bar.shown += (s.score - bar.shown) * Math.min(1, (dt || 1) * 10);
+    if (Math.abs(s.score - bar.shown) < 1) bar.shown = s.score;
+    const x0 = 158, x1 = 382;
     ctx.fillStyle = C.cream;
-    rr(262, 12, 118, 40, 20);
+    rr(x0, 10, x1 - x0, 44, 22);
     ctx.fill();
-    text(`$${Math.max(s.score, -99999).toLocaleString('en-CA')}`, 321, 40, 21, s.score < 0 ? C.heart : C.ink, 'center', '700');
+    bar.bump = Math.max(0, bar.bump - (dt || 0) * 2.5);
+    const swell = motion() ? 1 + 0.18 * Math.sin(bar.bump * Math.PI) : 1;
+    ctx.save();
+    ctx.translate(172, 29);
+    ctx.scale(swell, swell);
+    const v = Math.round(Math.max(bar.shown, -99999));
+    text(`${v < 0 ? '−' : ''}$${Math.abs(v).toLocaleString('en-CA')}`, 0, 0, 18, s.score < 0 ? C.heart : C.ink, 'left', '800');
+    ctx.restore();
+    if (s.endless) {
+      drawLives(s);
+      return;
+    }
+    if (!s.goal) return;
+    const tier = s.score >= s.expert ? 2 : s.score >= s.goal ? 1 : 0;
+    if (tier > bar.tier) {
+      bar.bump = 1;
+      pops.push({ x: 270, y: 96, pts: 0, age: -0.05, big: true, label: tier === 2 ? 'Expert score!' : 'Goal reached!', colour: tier === 2 ? '#b8862c' : C.money });
+      const sx = markX(s, tier === 2 ? s.expert : s.goal);
+      for (let i = 0; i < 12; i++) sparks.push({ x: sx, y: 41.5, a: (i / 12) * Math.PI * 2, age: 0, colour: tier === 2 ? C.mustard : C.money });
+    }
+    bar.tier = tier;
+    const next = tier === 0 ? `goal $${s.goal.toLocaleString('en-CA')}` : tier === 1 ? `expert $${s.expert.toLocaleString('en-CA')}` : 'expert ✓';
+    text(next, 368, 27, 11, tier === 2 ? '#b8862c' : C.barSoft, 'right', '700');
+    drawScoreBar(s, 172, 196, 37, 9);
   }
 
-  // Endless mode: three walkouts end the shift, drawn as doors that close.
-  function drawLives(s, bx, bw) {
-    const n = ENDLESS.walkouts;
-    for (let i = 0; i < n; i++) {
-      const x = bx + bw / 2 + (i - (n - 1) / 2) * 34 - 11, y = 16;
-      const open = i < s.endless.lives;
-      ctx.fillStyle = C.cream;
-      rr(x - 4, y - 2, 30, 36, 8);
+  const sparks = [];
+  function drawSparks(dt) {
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.age += dt;
+      if (p.age > 0.6) { sparks.splice(i, 1); continue; }
+      const r = 8 + p.age * 44;
+      ctx.globalAlpha = 1 - p.age / 0.6;
+      ctx.fillStyle = p.colour;
+      circle(p.x + Math.cos(p.a) * r, p.y + Math.sin(p.a) * r, 2.8 * (1 - p.age));
       ctx.fill();
-      ctx.fillStyle = open ? C.heart : '#cdbfa9';
-      rr(x + 2, y + 3, 18, 26, 4);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  const markX = (s, v) => 172 + (196 * v) / (s.expert * 1.12);
+
+  // Endless mode: three walkouts end the shift, drawn as small doors that
+  // close one by one.
+  function drawLives(s) {
+    const n = ENDLESS.walkouts;
+    text('walkouts', 262, 46, 11, C.barSoft, 'left', '700');
+    for (let i = 0; i < n; i++) {
+      const x = 318 + i * 20, y = 34;
+      const open = i < s.endless.lives;
+      ctx.fillStyle = open ? C.heart : '#d8cab4';
+      rr(x, y, 13, 17, 3);
+      ctx.fill();
+      ctx.fillStyle = open ? C.cream : '#b9a990';
+      circle(x + 10, y + 9, 1.4);
       ctx.fill();
       if (!open) {
         ctx.strokeStyle = C.ink;
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(x + 5, y + 8);
-        ctx.lineTo(x + 17, y + 24);
-        ctx.moveTo(x + 17, y + 8);
-        ctx.lineTo(x + 5, y + 24);
+        ctx.moveTo(x + 2, y + 3);
+        ctx.lineTo(x + 11, y + 14);
+        ctx.moveTo(x + 11, y + 3);
+        ctx.lineTo(x + 2, y + 14);
         ctx.stroke();
       }
     }
   }
 
-  // Score bar with goal and expert markers.
+  // The score track, with a flag at the goal and a key at expert that
+  // light up when they are passed.
   function drawScoreBar(s, bx, bw, by, bh) {
-    const max = s.expert * 1.15;
-    ctx.fillStyle = C.cream;
-    rr(bx, by, bw, bh, 10);
+    const max = s.expert * 1.12;
+    ctx.fillStyle = '#e9dcc6';
+    rr(bx, by, bw, bh, bh / 2);
     ctx.fill();
-    const fill = Math.max(0, Math.min(1, s.score / max));
+    const fill = Math.max(0, Math.min(1, bar.shown / max));
     if (fill > 0) {
-      ctx.fillStyle = s.score >= s.goal ? C.money : '#86a98d';
-      rr(bx, by, Math.max(bh, bw * fill), bh, 10);
+      ctx.fillStyle = s.score >= s.expert ? C.mustard : s.score >= s.goal ? C.money : '#93b39a';
+      rr(bx, by, Math.max(bh, bw * fill), bh, bh / 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      rr(bx + 3, by + 1.5, Math.max(0, bw * fill - 6), 2.5, 1.25);
       ctx.fill();
     }
-    ctx.fillStyle = C.ink;
-    ctx.fillRect(bx + (bw * s.goal) / max - 2, by - 5, 4, bh + 10);
-    ctx.fillStyle = C.mustard;
-    ctx.fillRect(bx + (bw * s.expert) / max - 2, by - 5, 4, bh + 10);
+    const cy = by + bh / 2;
+    // Goal flag.
+    const gx = bx + (bw * s.goal) / max, got = s.score >= s.goal;
+    ctx.fillStyle = got ? C.money : C.cream;
+    circle(gx, cy, 9);
+    ctx.fill();
+    ctx.strokeStyle = got ? C.money : '#cdbfa9';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = got ? C.cream : C.ink;
+    ctx.fillRect(gx - 3.5, cy - 5, 1.6, 10);
+    ctx.beginPath();
+    ctx.moveTo(gx - 2, cy - 5);
+    ctx.lineTo(gx + 4.5, cy - 2.5);
+    ctx.lineTo(gx - 2, cy);
+    ctx.closePath();
+    ctx.fill();
+    // Expert key.
+    const ex = bx + (bw * s.expert) / max, ok = s.score >= s.expert;
+    ctx.fillStyle = ok ? C.mustard : C.cream;
+    circle(ex, cy, 9);
+    ctx.fill();
+    ctx.strokeStyle = ok ? '#b8862c' : '#cdbfa9';
+    ctx.stroke();
+    keyGlyph(ex, cy, ok ? C.ink : '#b8862c');
+  }
+
+  function keyGlyph(x, y, colour) {
+    ctx.strokeStyle = colour;
+    ctx.fillStyle = colour;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(x - 2.5, y, 2.6, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillRect(x, y - 0.9, 5.5, 1.8);
+    ctx.fillRect(x + 3.5, y, 1.6, 3);
   }
 
   // Cart slots: two big tiles, or a 2 x 2 grid of 44 px tiles once upgraded.
@@ -1109,11 +1210,15 @@ export function createRenderer(canvas) {
       ctx.save();
       if (p.age < 0) { ctx.restore(); continue; }
       ctx.globalAlpha = Math.min(1, 2 * (1.2 - p.age));
-      const size = p.tip ? 22 : p.chain ? 18 : 16;
+      const size = p.big ? 24 : p.tip ? 22 : p.chain ? 18 : 16;
       let label = p.label || (p.pts > 0 ? `+${p.pts}` : `${p.pts}`);
       if (p.chain) label = `x${p.chain} ${label}`;
       const colour = p.colour || (p.pts < 0 ? C.heart : p.chain ? C.ink : p.fast ? '#4f86a0' : C.money);
-      text(label, p.x, p.y - p.age * 30, size, colour, 'center', '800', C.cream);
+      const lift = motion() ? p.age * 30 : 0;
+      const pop = motion() && p.age < 0.15 ? 0.7 + 2 * p.age : 1;
+      ctx.translate(p.x, p.y - lift);
+      ctx.scale(pop, pop);
+      text(label, 0, 0, size, colour, 'center', '800', C.cream);
       ctx.restore();
     }
   }
@@ -1379,5 +1484,9 @@ export function createRenderer(canvas) {
     ctx.stroke();
   }
 
-  return { resize, draw, takeEvents, toLogical, badgeSpots, chipSpots, cartSlotAt, posOf, view, TOP_BAR };
+  return {
+    resize, draw, takeEvents, toLogical, badgeSpots, chipSpots, cartSlotAt, posOf, view, TOP_BAR,
+    get motion() { return opts.motion; },
+    set motion(v) { opts.motion = v !== false; },
+  };
 }

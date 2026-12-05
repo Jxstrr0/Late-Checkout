@@ -11,7 +11,7 @@ import { campaignPlan, dailyPlan, endlessPlan, unlockedGuests, unlockedStations,
 import { forSale } from '../js/upgrades.js';
 import { makeRng } from '../js/rng.js';
 import { estimateBest, botScore } from '../js/shift.js';
-import { modesUnlocked, recordDaily, recordEndless, buySuiteItem } from '../js/save.js';
+import { modesUnlocked, recordDaily, recordEndless, buySuiteItem, backupCode, readBackup, settingsOf } from '../js/save.js';
 import { CAMPAIGN_SEEDS } from '../js/seeds.js';
 import { nextStep, hintFor, STEPS } from '../js/tutorial.js';
 import { SUITE, HOTEL_KEYS } from '../js/config.js';
@@ -755,6 +755,32 @@ test('the tutorial coaches each first moment, then lets go', () => {
   runUntil(fresh, () => fresh.parties.some((p) => p.state === 'lobby'), 30);
   const hint = hintFor(STEPS[0], fresh);
   assert.equal(hint.kind, 'drag');
+});
+
+test('a backup code round-trips the whole save, and junk is refused', () => {
+  const s = freshSave();
+  s.cash = 4321;
+  s.keys = 3;
+  s.suite = ['rug'];
+  s.hotels.marlow = { unlocked: 2, best: { 1: 900 }, expert: {}, upgrades: emptyUpgrades() };
+  s.note = 'Café ♥';
+  const code = backupCode(s);
+  assert.ok(code.startsWith('LC1:'));
+  assert.deepEqual(readBackup(code), s);
+  assert.deepEqual(readBackup(`  ${code.slice(0, 20)}\n${code.slice(20)}  `), s, 'spaces and line breaks from a pasted code are ignored');
+  assert.equal(readBackup('hello'), null);
+  assert.equal(readBackup('LC1:bm90IGpzb24='), null);
+  assert.equal(readBackup('LC1:' + btoa('{"cash":"lots"}')), null);
+});
+
+test('old music and sound switches become volumes', () => {
+  const off = settingsOf({ settings: { music: false, sfx: true } });
+  assert.equal(off.musicVol, 0);
+  assert.equal(off.ambVol, 0);
+  assert.ok(off.sfxVol > 0);
+  assert.ok(!('music' in off) && !('sfx' in off));
+  const fresh = settingsOf({});
+  assert.equal(fresh.motion, true);
 });
 
 test('sw.js is up to date with the game files', () => {
