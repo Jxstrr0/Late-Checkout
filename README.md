@@ -26,6 +26,7 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 | `js/upgrades.js`, `js/save.js` | Upgrade prices and effects; saved progress |
 | `js/seeds.js`, `tools/pick-seeds.js` | The 50 campaign seeds and the tool that picks them |
 | `js/scenes.js` | SVG for the world map and the owner's suite |
+| `js/story.js`, `js/tutorial.js` | Comic panels; first-shift coaching |
 | `js/main.js` | Screens and the frame loop |
 
 ## Status
@@ -40,4 +41,6 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 
 - Stage 7, part 2 (campaign): all five hotels on the Tamarack Coast world map, each with its own layout, boarded rooms, upgrades (the kitchen in Hotel 2 on, the porter in Hotels 4 and 5) and two special shifts. Clearing shift 10 opens the next hotel; cash carries over and upgrades stay with their hotel. The 50 campaign seeds come from `node tools/pick-seeds.js`, which play-checks candidates with bots that react every 1 s and 2 s. Gold keys furnish the owner's suite, 14 items in all.
 
-Still to come in stage 7: the tutorial, comic panels, art and audio.
+- Stage 7, part 3 (story and tutorial): comic panels open the game and each hotel, following Maggie from the Starlite to The Grand Tamarack, with an ending panel after the last hotel. The first Starlite shift coaches each new thing as it first happens, with a short card (the shift pauses) and then a pointing hand until it's done. The card can skip the tutorial.
+
+Still to come in stage 7: art and audio.

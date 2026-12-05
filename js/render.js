@@ -90,6 +90,7 @@ export function createRenderer(canvas) {
     if (inCar && s.owner.lift.phase === 'ride') drawCar(s, true);
     drawBadges(s);
     drawPops(dt);
+    if (ui.hint) drawHand(ui.hint);
     if (ui.renovate) drawRenovateHud(s, ui.renovate);
     else {
       drawTopBar(s);
@@ -840,6 +841,60 @@ export function createRenderer(canvas) {
       ctx.fill();
       text(String(c.i + 1), c.x, c.y + 6, 15, C.ink, 'center', '800');
     }
+  }
+
+  // Tutorial hint: a hand that taps a target, or drags from one place to another.
+  function drawHand(h) {
+    const t = (performance.now() / 1000) % 1.8;
+    let x, y, press;
+    if (h.kind === 'drag') {
+      const u = Math.min(1, Math.max(0, (t - 0.3) / 1.1));
+      const e = u * u * (3 - 2 * u);
+      x = h.from.x + (h.to.x - h.from.x) * e;
+      y = h.from.y + (h.to.y - h.from.y) * e;
+      press = t > 0.2 && t < 1.5;
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.strokeStyle = C.ink;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 7]);
+      ctx.beginPath();
+      ctx.moveTo(h.from.x, h.from.y);
+      ctx.lineTo(h.to.x, h.to.y);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ({ x, y } = h.at);
+      press = t % 0.9 < 0.3;
+      ctx.save();
+      ctx.globalAlpha = 0.5 * (1 - (t % 0.9) / 0.9);
+      ctx.strokeStyle = C.mustard;
+      ctx.lineWidth = 4;
+      circle(x, y, 14 + 22 * ((t % 0.9) / 0.9));
+      ctx.stroke();
+      ctx.restore();
+    }
+    // A simple pointing hand, fingertip at (x, y).
+    const k = press ? 0.92 : 1;
+    ctx.save();
+    ctx.translate(x, y + (press ? 2 : 8));
+    ctx.scale(k, k);
+    ctx.fillStyle = C.cream;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-5, 0);
+    ctx.quadraticCurveTo(0, -6, 5, 0);
+    ctx.lineTo(5, 18);
+    ctx.quadraticCurveTo(16, 14, 18, 24);
+    ctx.lineTo(18, 38);
+    ctx.quadraticCurveTo(10, 50, -4, 46);
+    ctx.quadraticCurveTo(-14, 40, -16, 26);
+    ctx.quadraticCurveTo(-12, 20, -5, 24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawPops(dt) {
