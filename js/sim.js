@@ -925,8 +925,8 @@ function finishAction(s, a) {
 }
 
 function fastBonus(s, secs, at) {
-  if (secs > POINTS.fastWindow) return;
-  addScore(s, POINTS.fast, 'fast', { ...at, lift: 2 }, { fast: true });
+  if (secs > s.rules.fastWindow) return;
+  addScore(s, s.rules.fastBonus, 'fast', { ...at, lift: 2 }, { fast: true });
   s.stats.fastServes++;
 }
 
