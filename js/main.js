@@ -57,6 +57,8 @@ if (!demo) syncStamp(save); // a career saved before the Passport gets its stamp
 
 // Sound: music and ambience per hotel, synthesised effects; volumes saved.
 const audio = createAudio();
+// A new player whose phone asks for reduced motion starts with Motion off.
+if (!demo && !('motion' in (save.settings || {})) && matchMedia('(prefers-reduced-motion: reduce)').matches) (save.settings ||= {}).motion = false;
 const settings = () => settingsOf(save);
 audio.setEnabled(settings());
 window.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
@@ -580,14 +582,23 @@ for (const input of document.querySelectorAll('[data-vol]')) {
     if (input.dataset.vol === 'sfxVol') audio.sfx('pop', {});
   };
 }
+// Comfort settings reach the drawn hotel and the cards alike.
+function applyComfort() {
+  const st = settings();
+  renderer.motion = st.motion;
+  renderer.bigText = st.bigText;
+  renderer.shapes = st.shapes;
+  document.documentElement.classList.toggle('still', !st.motion);
+  document.documentElement.classList.toggle('bigtext', !!st.bigText);
+}
 for (const input of document.querySelectorAll('[data-set]')) {
   input.onchange = () => {
     settings()[input.dataset.set] = input.checked;
-    renderer.motion = settings().motion;
+    applyComfort();
     persist();
   };
 }
-renderer.motion = settings().motion;
+applyComfort();
 
 function refreshSettings() {
   for (const input of document.querySelectorAll('[data-vol]')) {
@@ -691,6 +702,7 @@ $('backupLoad').onclick = () => {
   save = data;
   hotelKey = save.hotel && save.hotels[save.hotel] ? save.hotel : 'starlite';
   audio.setEnabled(settings());
+  applyComfort();
   persist();
   refreshSettings();
   $('backupHelp').textContent = '';
@@ -841,6 +853,7 @@ $('cloudLoad').onclick = async () => {
     save.cloud = { code: cloudFound.code, on: true, last: cloudFound.savedAt };
     hotelKey = save.hotel && save.hotels[save.hotel] ? save.hotel : 'starlite';
     audio.setEnabled(settings());
+    applyComfort();
     writeSave(save);
     cloudFound = null;
     $('cloudRestoreBox').hidden = true;
