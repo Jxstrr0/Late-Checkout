@@ -1,9 +1,10 @@
 // Upgrade rules: what each tier costs and what owning it does to a shift.
 // Pure functions over a plain upgrades object, so they run in tests.
 import { UPGRADES, RULES, HOTELS } from './config.js';
+import { unlockedStations } from './generator.js';
 
 export function emptyUpgrades() {
-  return { stars: {}, lobby: 0, shoes: 0, cart: 0, elevator: 0, opened: [] };
+  return { stars: {}, lobby: 0, shoes: 0, cart: 0, elevator: 0, kitchen: 0, porter: 0, opened: [] };
 }
 
 // Current tier of an upgrade (room stars need the room id).
@@ -16,6 +17,7 @@ export function tierOf(u, kind, roomId) {
 // Price of the next tier, or null when it is maxed out or not for sale.
 export function nextPrice(u, kind, roomId, hotelKey = 'starlite') {
   const def = UPGRADES[kind];
+  if (!forSale(kind, hotelKey)) return null;
   if (kind === 'room') {
     if (!HOTELS[hotelKey]?.boarded.includes(roomId) || u.opened.includes(roomId)) return null;
     return def.price[u.opened.length] ?? def.price[def.price.length - 1];
@@ -23,6 +25,14 @@ export function nextPrice(u, kind, roomId, hotelKey = 'starlite') {
   if (kind === 'star' && !roomOpen(u, roomId, hotelKey)) return null;
   const t = tierOf(u, kind, roomId);
   return t < def.tiers ? def.price[t] : null;
+}
+
+// The kitchen upgrade needs a kitchen; the porter is sold in Hotels 4 and 5.
+export function forSale(kind, hotelKey = 'starlite') {
+  const h = HOTELS[hotelKey];
+  if (kind === 'kitchen') return !!h && unlockedStations(hotelKey, h.shifts).includes('kitchen');
+  if (kind === 'porter') return !!h?.porter;
+  return true;
 }
 
 export const roomOpen = (u, roomId, hotelKey = 'starlite') =>
@@ -46,6 +56,8 @@ export function effects(u = emptyUpgrades(), hotelKey = 'starlite') {
     walkSpeed: RULES.walkSpeed * (1 + UPGRADES.shoes.speedUp * (u.shoes || 0)),
     liftPerFloor: RULES.liftPerFloor * (1 - UPGRADES.elevator.rideCut * (u.elevator || 0)),
     cartSlots: RULES.cartSlots + (u.cart || 0),
+    cookTime: RULES.cookTime - UPGRADES.kitchen.cookCut * (u.kitchen || 0),
+    porter: !!u.porter,
     lobbyDrain: 1 - UPGRADES.lobby.drainCut * (u.lobby || 0),
     roomDrain: (roomId) => 1 - UPGRADES.star.drainCut * (u.stars?.[roomId] || 0),
     boarded: (HOTELS[hotelKey]?.boarded || []).filter((id) => !(u.opened || []).includes(id)),

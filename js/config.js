@@ -46,6 +46,22 @@ export const QUIRKS = {
 // Items the cart can hold. Bags belong to one party; linen is generic.
 export const LINEN = ['towel', 'pillow'];
 
+// What guests ask for and where it is handled. Linen is fetched from the
+// closet, desk calls are answered at the front desk with a short hold, meals
+// come from the kitchen. weight = how often it is asked for (tuning).
+export const REQUESTS = {
+  towel: { station: 'linen', weight: 3 },
+  pillow: { station: 'linen', weight: 3 },
+  wakeup: { station: 'desk', weight: 1.2 }, // a wake-up call
+  late: { station: 'desk', weight: 1, extraStay: 8 }, // a late checkout: they stay longer
+  meal: { station: 'kitchen', weight: 2.5 }, // room service
+};
+export const DESK_CALLS = ['wakeup', 'late'];
+
+// Breakdowns (maintenance closet, Hotel 4 on): a tap, TV or heater fails in
+// an occupied room and drains whoever is in it until fixed with the toolbox.
+export const BREAKDOWNS = ['tap', 'tv', 'heat'];
+
 export const RULES = {
   hearts: 5,
   queueMax: 6,
@@ -63,6 +79,18 @@ export const RULES = {
   guestSpeed: 110, // tuning
   lobbySlots: 4,
   maxMult: 4,
+  holdTime: 1.2, // front desk: the short hold to answer a call (tuning)
+  cookTime: 6, // kitchen: a meal cooks for 6 seconds (doc)
+  orderTime: 0.3, // tuning
+  passMax: 2, // meals that can wait at the pass
+  coffeeTime: 0.2,
+  coffeeHearts: 1, // a coffee restores one heart (doc)
+  pourTime: 0.3,
+  toolTime: 0.2,
+  fixTime: 1.5, // tuning
+  breakdownChance: 0.4, // share of stays with a breakdown, tuning
+  porterSpeed: 130,
+  porterPickup: 0.4,
 };
 
 export const POINTS = {
@@ -128,19 +156,77 @@ export const SPECIALS = {
 export const ENDLESS = { walkouts: 3, wave: 60, paceUp: 0.12, maxIntensity: 2.6 };
 export const DAILY = { hotel: 'starlite', length: 180, openAll: true };
 
-// Hotels. Rooms per guest floor are the renovated layout; boarded rooms
-// start closed and open as an upgrade. Only the Starlite exists until stage 7.
+// The five hotels (design doc, "Structure"). Rooms per guest floor are the
+// renovated layout; boarded rooms start closed and open as an upgrade.
+// guests = index into HOTEL_GUESTS; stations = the shift each new station
+// first appears; specials = hand-placed special shifts by shift number.
 export const HOTELS = {
   starlite: {
     name: 'Starlite Motel',
+    kind: 'roadside motor inn',
     roomsPerFloor: [3, 3],
     boarded: ['103', '203'],
     shifts: 10,
     length: [120, 180], // shift 1 to shift 10, seconds (the doc's 2 to 3 min)
-    guests: 0, // index into HOTEL_GUESTS
+    guests: 0,
+    stations: { desk: 4 },
     specials: { 5: 'convention', 8: 'fullHouse' },
   },
+  marlow: {
+    pace: 1.3, // arrival gaps stretch for bigger hotels with more to do per guest (tuning)
+    name: 'Hotel Marlow',
+    kind: 'downtown boutique',
+    roomsPerFloor: [3, 3, 2],
+    boarded: ['203', '302'],
+    shifts: 10,
+    length: [180, 180],
+    guests: 1,
+    stations: { kitchen: 1 },
+    specials: { 4: 'wedding', 8: 'longWeekend' },
+  },
+  stillwater: {
+    pace: 1.65, // arrival gaps stretch for bigger hotels with more to do per guest (tuning)
+    name: 'Stillwater Lodge',
+    kind: 'lakeside lodge',
+    roomsPerFloor: [3, 3, 3],
+    boarded: ['103', '203', '303'],
+    shifts: 10,
+    length: [180, 240],
+    guests: 2,
+    stations: { coffee: 1 },
+    specials: { 5: 'blizzard', 8: 'powerFlicker' },
+  },
+  larch: {
+    pace: 1.7, // arrival gaps stretch for bigger hotels with more to do per guest (tuning)
+    name: 'Larch Ridge Resort',
+    kind: 'mountain resort',
+    roomsPerFloor: [3, 3, 2, 2],
+    boarded: ['302', '402'],
+    shifts: 10,
+    length: [240, 240],
+    guests: 3,
+    stations: { maintenance: 1 },
+    specials: { 4: 'elevatorRepairs', 7: 'criticInTown' },
+    porter: true,
+  },
+  grand: {
+    pace: 2.15, // arrival gaps stretch for bigger hotels with more to do per guest (tuning)
+    name: 'The Grand Tamarack',
+    kind: 'grand hotel',
+    roomsPerFloor: [3, 3, 3, 3],
+    boarded: ['103', '203', '303', '403'],
+    shifts: 10,
+    length: [240, 300],
+    guests: 4,
+    stations: {},
+    specials: { 5: 'laundryBacklog', 8: 'fullHouse' },
+    porter: true,
+  },
 };
+export const HOTEL_KEYS = Object.keys(HOTELS);
+
+// Stations beyond the core seven's lobby, rack, cart, elevator, linen and bin.
+export const EXTRA_STATIONS = ['desk', 'kitchen', 'coffee', 'maintenance'];
 
 // Upgrades bought between shifts. Prices and effect sizes are tuning; the doc
 // sets the kinds and tiers. Upgrades stay with their hotel; cash carries over.
@@ -150,5 +236,7 @@ export const UPGRADES = {
   shoes: { name: 'Shoes', tiers: 3, price: [350, 700, 1050], speedUp: 0.12 },
   cart: { name: 'Cart', tiers: 2, price: [800, 1600] }, // slots 2 -> 3 -> 4
   elevator: { name: 'Elevator', tiers: 2, price: [600, 1200], rideCut: 0.2 },
-  room: { name: 'Boarded-up room', tiers: 1, price: [1500, 2500] }, // nth room opened
+  room: { name: 'Boarded-up room', tiers: 1, price: [1500, 2500, 3000, 3500] }, // nth room opened
+  kitchen: { name: 'Kitchen', tiers: 2, price: [700, 1400], cookCut: 1.5 }, // seconds off per tier
+  porter: { name: 'Porter', tiers: 1, price: [5000] }, // Hotels 4 and 5: carries luggage only
 };
