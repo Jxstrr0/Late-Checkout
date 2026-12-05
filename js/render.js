@@ -724,12 +724,14 @@ export function createRenderer(canvas) {
 
   // ------------------------------------------------------------ easter eggs
 
-  // A single rose in a bud vase on top of the linen closet, in every hotel,
-  // and a cherry sticker on the elevator doors. Tapping either one answers
-  // with a little burst.
+  // A breakfast tray left outside room 101 (the first room on the first
+  // floor), in every hotel, with a single rose in a bud vase; and a cherry
+  // sticker on the elevator doors. Tapping either one answers with a
+  // little burst.
   const rosePos = (s) => {
-    const T = s.layout.stations.towel.rect;
-    return { x: T.x1 - 10, y: T.y0 - 4 };
+    const L = s.layout;
+    const lr = L.rooms.filter((r) => r.door.y1 === L.floorY[1]).sort((a, b) => a.x - b.x)[0] || L.rooms[0];
+    return { x: lr.door.x1 + 13, y: lr.door.y1 - 3 };
   };
   const cherryPos = (s) => {
     const w = SHAFT.x1 - SHAFT.x0 - 12;
@@ -740,7 +742,32 @@ export function createRenderer(canvas) {
     const at = rosePos(s);
     ctx.save();
     ctx.translate(at.x, at.y);
-    ctx.scale(0.8, 0.8);
+    // The tray: a silver oval with a cup on its saucer.
+    ctx.fillStyle = 'rgba(60,40,28,0.16)';
+    ctx.beginPath();
+    ctx.ellipse(1, 1.5, 12, 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#b9b9b1';
+    ctx.beginPath();
+    ctx.ellipse(0, 0.6, 11.5, 2.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#dcdcd5';
+    ctx.beginPath();
+    ctx.ellipse(0, -0.4, 10.5, 2.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f6f2ea';
+    ctx.beginPath();
+    ctx.ellipse(5.5, -1, 3.6, 1.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    rr(3.3, -5.2, 4.4, 4.2, 1.6);
+    ctx.fill();
+    ctx.strokeStyle = '#f6f2ea';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(8, -3.2, 1.3, -Math.PI / 2, Math.PI / 2);
+    ctx.stroke();
+    ctx.translate(-4, -0.8);
+    ctx.scale(0.72, 0.72);
     const x = 0, y = 0;
     const sway = motion() ? Math.sin(performance.now() / 900) * 0.05 : 0;
     // Vase.
@@ -819,7 +846,7 @@ export function createRenderer(canvas) {
   function eggAt(s, p) {
     if (!s?.layout) return null;
     const r = rosePos(s);
-    if (Math.abs(p.x - r.x) < 14 && p.y > r.y - 34 && p.y < r.y + 2) return 'rose';
+    if (Math.abs(p.x - r.x) < 10 && p.y > r.y - 26 && p.y < r.y + 4) return 'rose';
     const c = cherryPos(s);
     if (Math.hypot(p.x - c.x, p.y - c.y) < 13) return 'cherry';
     return null;
