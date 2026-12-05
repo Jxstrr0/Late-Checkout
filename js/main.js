@@ -39,7 +39,7 @@ const hotelSave = () => save.hotels[hotelKey];
 const upgrades = () => hotelSave().upgrades || emptyUpgrades();
 const persist = () => !demo && writeSave(save);
 
-// Sound: synthesised music per hotel and effects; on by default, saved.
+// Sound: music and ambience per hotel, synthesised effects; on by default, saved.
 const audio = createAudio();
 const settings = () => (save.settings ||= { music: true, sfx: true });
 audio.setEnabled(settings());
