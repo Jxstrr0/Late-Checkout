@@ -15,6 +15,7 @@ import { createAudio } from './audio.js';
 import { nextStep, hintFor, STEPS } from './tutorial.js';
 import { campaignPlan, dailyPlan, endlessPlan, unlockedStations } from './generator.js';
 import { startPwa } from './pwa.js';
+import { makeStamp, syncStamp, openStamp, passportSupported } from './passport.js';
 
 // Open with #demo to watch the bot play (#demo-all for the all-guests hotel).
 // #all-modes opens the Daily Shift and endless mode without clearing the Starlite.
@@ -41,7 +42,14 @@ let last = performance.now();
 
 const hotelSave = () => save.hotels[hotelKey];
 const upgrades = () => hotelSave().upgrades || emptyUpgrades();
-const persist = () => !demo && writeSave(save);
+// Save, and keep the Longlight Passport stamp in step (js/passport.js).
+const persist = () => {
+  if (demo) return false;
+  const ok = writeSave(save);
+  syncStamp(save);
+  return ok;
+};
+if (!demo) syncStamp(save); // a career saved before the Passport gets its stamp now
 
 // Sound: music and ambience per hotel, synthesised effects; volumes saved.
 const audio = createAudio();
@@ -348,6 +356,7 @@ function refreshTitle() {
   $('btnHow').hidden = false;
   $('btnHow').textContent = howOpen ? 'Hide how to play' : 'How to play';
 }
+$('btnPassport').onclick = () => openStamp(save);
 let howOpen = false;
 const keysText = (n) => `${n} gold key${n === 1 ? '' : 's'}`;
 
@@ -565,6 +574,8 @@ function refreshSettings() {
   $('btnTutorialAgain').hidden = settingsFrom === 'paused';
   $('btnReset').hidden ||= settingsFrom === 'paused';
   $('versionLine').textContent = `Late Checkout ${VERSION}`;
+  // The studio block: the Passport button shows once there's progress to stamp.
+  $('btnPassport').hidden = demo || !passportSupported() || !makeStamp(save);
 }
 
 const today = () => new Date().toLocaleDateString('en-CA');

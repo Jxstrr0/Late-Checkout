@@ -1,7 +1,7 @@
 // Progress saved on the device (localStorage). Every call survives a missing
 // or full storage: the game still runs, it just forgets on reload.
 import { emptyUpgrades } from './upgrades.js';
-import { HOTEL_KEYS, SUITE } from './config.js';
+import { HOTEL_KEYS, HOTELS, SUITE, UPGRADES } from './config.js';
 
 const KEY = 'late-checkout-save-v1';
 
@@ -24,12 +24,92 @@ export function loadSave(storage = globalThis.localStorage) {
   try {
     const raw = storage?.getItem(KEY);
     if (!raw) return freshSave();
-    const data = JSON.parse(raw);
-    const base = freshSave();
-    return { ...base, ...data, hotels: { ...base.hotels, ...data.hotels } };
+    return tidySave(JSON.parse(raw));
   } catch {
     return freshSave();
   }
+}
+
+// A save can come from anyone (a hand-edited phone, a pasted copy), so every
+// save is rebuilt field by field before the game uses it: unknown fields and
+// hotels are dropped, numbers must be real and in range, ids must be ones
+// the game has, and `__proto__` never comes across. A real save passes
+// unchanged. A new field in the save needs a line here (tested in
+// test/sim.test.js).
+const own = (o, k) => o != null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
+const isObj = (o) => o != null && typeof o === 'object' && !Array.isArray(o);
+const MAX_MONEY = 1e9; // far past anything a real career reaches
+const num = (v, lo, hi, dflt) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
+const int = (v, lo, hi, dflt) => Math.round(num(v, lo, hi, dflt));
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const STEP_ID = /^[a-z0-9_-]{1,32}$/;
+const SEEN_KEY = /^story-[a-z0-9_-]{1,32}$/;
+
+// Per-shift numbers (best scores) or flags (expert keys), shifts 1 to 10.
+function tidyShifts(o, maxShifts, flag) {
+  const out = {};
+  if (!isObj(o)) return out;
+  for (let n = 1; n <= maxShifts; n++) {
+    if (!own(o, n)) continue;
+    if (flag) { if (o[n] === true) out[n] = true; }
+    else if (typeof o[n] === 'number' && Number.isFinite(o[n])) out[n] = num(o[n], -MAX_MONEY, MAX_MONEY, 0);
+  }
+  return out;
+}
+
+function tidyUpgrades(u, hotelKey) {
+  const out = emptyUpgrades();
+  if (!isObj(u)) return out;
+  const h = HOTELS[hotelKey];
+  const rooms = new Set();
+  h.roomsPerFloor.forEach((n, f) => { for (let r = 1; r <= n; r++) rooms.add(`${f + 1}${String(r).padStart(2, '0')}`); });
+  if (isObj(u.stars)) for (const id of rooms) if (own(u.stars, id)) {
+    const t = int(u.stars[id], 0, UPGRADES.star.tiers, 0);
+    if (t) out.stars[id] = t;
+  }
+  for (const k of ['lobby', 'shoes', 'cart', 'elevator', 'kitchen', 'porter']) out[k] = int(u[k], 0, UPGRADES[k].tiers, 0);
+  if (Array.isArray(u.opened)) out.opened = [...new Set(u.opened.filter((id) => h.boarded.includes(id)))];
+  return out;
+}
+
+function tidyHotel(e, hotelKey) {
+  const max = HOTELS[hotelKey].shifts;
+  const out = hotelEntry();
+  if (!isObj(e)) return out;
+  out.unlocked = int(e.unlocked, 1, max, 1);
+  out.best = tidyShifts(e.best, max, false);
+  out.expert = tidyShifts(e.expert, max, true);
+  out.upgrades = tidyUpgrades(e.upgrades, hotelKey);
+  if (e.cleared === true) out.cleared = true;
+  return out;
+}
+
+export function tidySave(data) {
+  const out = freshSave();
+  if (!isObj(data)) return out;
+  out.cash = num(data.cash, 0, MAX_MONEY, 0);
+  out.keys = int(data.keys, 0, 1000, 0);
+  if (Array.isArray(data.suite)) out.suite = [...new Set(data.suite.filter((id) => SUITE.some((it) => it.id === id)))];
+  if (isObj(data.hotels)) for (const k of HOTEL_KEYS) if (own(data.hotels, k)) out.hotels[k] = tidyHotel(data.hotels[k], k);
+  if (!out.hotels.starlite) out.hotels.starlite = hotelEntry();
+  out.hotel = typeof data.hotel === 'string' && own(out.hotels, data.hotel) ? data.hotel : 'starlite';
+  if (isObj(data.seen)) {
+    for (const k of Object.keys(data.seen)) if (SEEN_KEY.test(k) && data.seen[k] === true) out.seen[k] = true;
+    if (Array.isArray(data.seen.tutorial)) out.seen.tutorial = [...new Set(data.seen.tutorial.filter((id) => typeof id === 'string' && STEP_ID.test(id)))];
+  }
+  if (isObj(data.daily)) for (const d of Object.keys(data.daily).sort().slice(-30)) {
+    if (DAY.test(d) && typeof data.daily[d] === 'number' && Number.isFinite(data.daily[d])) out.daily[d] = num(data.daily[d], -MAX_MONEY, MAX_MONEY, 0);
+  }
+  if (isObj(data.endless) && typeof data.endless.best === 'number' && Number.isFinite(data.endless.best)) {
+    out.endless = { best: num(data.endless.best, -MAX_MONEY, MAX_MONEY, 0), time: num(data.endless.time, 0, 1e6, 0) };
+  }
+  if (isObj(data.settings)) {
+    const st = {};
+    for (const k of ['musicVol', 'ambVol', 'sfxVol']) if (typeof data.settings[k] === 'number' && Number.isFinite(data.settings[k])) st[k] = num(data.settings[k], 0, 1, 0);
+    for (const k of ['motion', 'hints', 'music', 'sfx']) if (typeof data.settings[k] === 'boolean') st[k] = data.settings[k];
+    out.settings = st; // settingsOf fills in the rest and moves old switches over
+  }
+  return out;
 }
 
 export function writeSave(save, storage = globalThis.localStorage) {
@@ -136,8 +216,7 @@ export function readBackup(code) {
     const bin = atob(s.slice(CODE.length));
     const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
     if (!data || typeof data !== 'object' || typeof data.cash !== 'number' || !data.hotels || typeof data.hotels !== 'object') return null;
-    const base = freshSave();
-    return { ...base, ...data, hotels: { ...base.hotels, ...data.hotels } };
+    return tidySave(data);
   } catch {
     return null;
   }
