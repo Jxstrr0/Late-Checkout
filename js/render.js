@@ -3032,8 +3032,44 @@ export function createRenderer(canvas) {
     }
   }
 
+  // One step of a guest's script, drawn on a small canvas of its own (the
+  // guest book and the brief card's guest sheet): the item on a cream tile,
+  // like the bubble over a door. A "maybe" step gets a small "?" tag.
+  function itemIcon(target, kind, maybe = false) {
+    const keep = ctx;
+    const w = target.width, h = target.height;
+    ctx = target.getContext('2d');
+    try {
+      Object.assign(C, LOOKS.starlite);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const k = h / 40;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      const cx = w / k / 2;
+      ctx.globalAlpha = maybe ? 0.75 : 1;
+      ctx.fillStyle = C.cream;
+      rr(cx - 18, 2, 36, 36, 12);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(78,61,49,0.18)';
+      ctx.lineWidth = 1.2;
+      if (maybe) ctx.setLineDash([3, 2.5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      item(kind, cx - 11, 9, 22, 'plum');
+      ctx.globalAlpha = 1;
+      if (maybe) {
+        ctx.fillStyle = C.mustard;
+        circle(cx + 15, 7, 6.5);
+        ctx.fill();
+        text('?', cx + 15, 10.5, 10, C.ink, 'center', '800');
+      }
+    } finally {
+      ctx = keep;
+    }
+  }
+
   return {
-    portrait,
+    portrait, itemIcon,
     resize, draw, takeEvents, toLogical, badgeSpots, chipSpots, cartSlotAt, undoAt, posOf, view, TOP_BAR, eggAt, eggPop,
     baseView: base, focus, renoSpots,
     // Styles: fn(hotelKey) -> look (js/style.js lookFor). Call again whenever

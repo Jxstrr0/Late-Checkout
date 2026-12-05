@@ -165,24 +165,34 @@ function pickType(rng, mix, weights) {
   return mix[mix.length - 1];
 }
 
-function pickRequest(rng, kinds, roomService = 1) {
-  const w = (k) => REQUESTS[k].weight * (k === 'meal' ? roomService : 1);
-  const total = kinds.reduce((t, k) => t + w(k), 0);
-  let x = rng.next() * total;
-  for (const k of kinds) if ((x -= w(k)) < 0) return k;
-  return kinds[kinds.length - 1];
+// A guest's script as plain steps: { item, alt, maybe } (config.js GUESTS).
+export const scriptSteps = (type) =>
+  (GUESTS[type]?.script || []).map((st) => (typeof st === 'string' ? { item: st } : { item: st.item, alt: st.alt || null, maybe: st.chance != null ? st.chance : null }));
+
+// What one stay of this guest type asks for, in order, given the request
+// kinds open on the shift: each step's item, or its fallback where the
+// item's station isn't open, with "maybe" steps rolled. A step with neither
+// open is left out. extraMeal (the Wedding party) adds a meal at the end.
+export function scriptFor(type, kinds, rng, extraMeal = false) {
+  const out = [];
+  for (const st of scriptSteps(type)) {
+    if (st.maybe != null && rng.next() >= st.maybe) continue;
+    const item = kinds.includes(st.item) ? st.item : st.alt && kinds.includes(st.alt) ? st.alt : null;
+    if (item) out.push(item);
+  }
+  if (extraMeal && kinds.includes('meal')) out.push('meal');
+  return out;
 }
 
 export function makeArrival(rng, type, at, opts = {}) {
   const g = GUESTS[type];
-  const n = rng.int(g.requests[0], g.requests[1]);
   const kinds = opts.kinds || ['towel', 'pillow'];
   const a = {
     at,
     type,
     colour: rng.pick(COLOUR_KEYS),
     size: rng.int(g.size[0], g.size[1]),
-    requests: Array.from({ length: n }, () => pickRequest(rng, kinds, opts.roomService)),
+    requests: scriptFor(type, kinds, rng, opts.extraMeal),
     stay: rng.range(g.stay[0], g.stay[1]) * (opts.stayMul || 1),
   };
   // With a maintenance closet, some stays have a breakdown partway through.
@@ -211,7 +221,7 @@ export function buildSchedule(rng, plan) {
   const len = plan.length ?? SHIFT.arrivalWindow;
   const curve = CURVES[plan.curve] || CURVES.steady;
   const sp = SPECIALS[plan.special] || {};
-  const opts = { mix: plan.mix, weights: plan.weights, stayMul: sp.stay || 1, kinds: requestKinds(plan.stations), roomService: sp.roomService || 1, breakdowns: !!plan.stations?.includes('maintenance') };
+  const opts = { mix: plan.mix, weights: plan.weights, stayMul: sp.stay || 1, kinds: requestKinds(plan.stations), extraMeal: !!sp.extraMeal, breakdowns: !!plan.stations?.includes('maintenance') };
   const start = SHIFT.firstArrival + (sp.fullHouse ? 12 : 0); // a full house checks out first
   const k = (sp.parties || 1) / (plan.pace || 1); // bigger hotels space arrivals out
   const { arrivals } = layArrivals(rng, opts, start, len - SHIFT.lastCall, (t) => curve.intensity(t / len) * k);

@@ -13,17 +13,25 @@ export const COLOUR_KEYS = ['plum', 'terracotta', 'sage', 'blue'];
 // waiting to lose one heart. stay = total seconds resting, split around the
 // requests; size = guests in a party; weight = how often the type is picked
 // (all three are tuning, not from the doc).
+//
+// script (December 2026): every guest type asks for the same things in the
+// same order, every time, so a player who knows a guest can have the item
+// on the cart before the bubble appears. A step is an item, or
+// { item, alt, chance }: alt is asked for instead on a shift where the
+// item's station isn't open yet, and chance makes the step a "maybe" (asked
+// for on that share of stays). The Critic's script is the Tourist's longest
+// form, so the disguise holds.
 export const GUESTS = {
-  tourist:      { patience: 12, tip: 1.0, requests: [1, 2], bags: 1, stay: [16, 24], size: [1, 2], weight: 3 },
-  backpacker:   { patience: 18, tip: 0.6, requests: [0, 1], bags: 0, stay: [16, 24], size: [1, 1], weight: 2 },
-  business:     { patience: 7,  tip: 1.5, requests: [1, 1], bags: 1, stay: [8, 12],  size: [1, 1], weight: 2 },
-  family:       { patience: 10, tip: 1.3, requests: [2, 3], bags: 2, stay: [20, 28], size: [3, 4], weight: 2 },
-  honeymooners: { patience: 14, tip: 1.6, requests: [2, 2], bags: 1, stay: [20, 28], size: [2, 2], weight: 1.5, honeymoon: true },
-  retirees:     { patience: 16, tip: 1.0, requests: [1, 2], bags: 1, stay: [18, 26], size: [2, 2], weight: 2 },
-  tourGroup:    { patience: 10, tip: 0.8, requests: [1, 1], bags: 1, stay: [14, 20], size: [1, 2], weight: 0.6, group: 4, noisy: true },
-  lightSleeper: { patience: 9,  tip: 1.4, requests: [1, 1], bags: 1, stay: [14, 20], size: [1, 1], weight: 1.5, lightSleeper: true },
-  critic:       { patience: 8,  tip: 1.0, requests: [2, 2], bags: 1, stay: [16, 24], size: [1, 1], weight: 1, critic: true, looksLike: 'tourist' },
-  vip:          { patience: 5,  tip: 3.0, requests: [3, 3], bags: 1, stay: [16, 22], size: [1, 2], weight: 0.8, vip: true },
+  tourist:      { patience: 12, tip: 1.0, script: ['towel', { item: 'pillow', chance: 0.5 }], bags: 1, stay: [16, 24], size: [1, 2], weight: 3 },
+  backpacker:   { patience: 18, tip: 0.6, script: [{ item: 'towel', chance: 0.5 }], bags: 0, stay: [16, 24], size: [1, 1], weight: 2 },
+  business:     { patience: 7,  tip: 1.5, script: [{ item: 'wakeup', alt: 'pillow' }], bags: 1, stay: [8, 12],  size: [1, 1], weight: 2 },
+  family:       { patience: 10, tip: 1.3, script: [{ item: 'meal', alt: 'towel' }, { item: 'meal', alt: 'towel' }, { item: 'pillow', chance: 0.5 }], bags: 2, stay: [20, 28], size: [3, 4], weight: 2 },
+  honeymooners: { patience: 14, tip: 1.6, script: [{ item: 'meal', alt: 'pillow' }, 'late'], bags: 1, stay: [20, 28], size: [2, 2], weight: 1.5, honeymoon: true },
+  retirees:     { patience: 16, tip: 1.0, script: ['pillow', { item: 'wakeup', chance: 0.5 }], bags: 1, stay: [18, 26], size: [2, 2], weight: 2 },
+  tourGroup:    { patience: 10, tip: 0.8, script: ['towel'], bags: 1, stay: [14, 20], size: [1, 2], weight: 0.6, group: 4, noisy: true },
+  lightSleeper: { patience: 9,  tip: 1.4, script: ['pillow'], bags: 1, stay: [14, 20], size: [1, 1], weight: 1.5, lightSleeper: true },
+  critic:       { patience: 8,  tip: 1.0, script: ['towel', 'pillow'], bags: 1, stay: [16, 24], size: [1, 1], weight: 1, critic: true, looksLike: 'tourist' },
+  vip:          { patience: 5,  tip: 3.0, script: ['meal', 'towel', 'late'], bags: 1, stay: [16, 22], size: [1, 2], weight: 0.8, vip: true },
 };
 export const GUEST_KEYS = Object.keys(GUESTS);
 
@@ -60,15 +68,16 @@ export const QUIRKS = {
 // Items the cart can hold. Bags belong to one party; linen is generic.
 export const LINEN = ['towel', 'pillow'];
 
-// What guests ask for and where it is handled. Linen is fetched from the
-// closet, desk calls are answered at the front desk with a short hold, meals
-// come from the kitchen. weight = how often it is asked for (tuning).
+// What guests ask for (in their scripts, above) and where it is handled.
+// Linen is fetched from the closet, desk calls are answered at the front
+// desk with a short hold, meals come from the kitchen. name = the words for
+// it in the guest book.
 export const REQUESTS = {
-  towel: { station: 'linen', weight: 3 },
-  pillow: { station: 'linen', weight: 3 },
-  wakeup: { station: 'desk', weight: 1.2 }, // a wake-up call
-  late: { station: 'desk', weight: 1, extraStay: 8 }, // a late checkout: they stay longer
-  meal: { station: 'kitchen', weight: 2.5 }, // room service
+  towel: { station: 'linen', name: 'a towel' },
+  pillow: { station: 'linen', name: 'a pillow' },
+  wakeup: { station: 'desk', name: 'a wake-up call' },
+  late: { station: 'desk', extraStay: 8, name: 'a late checkout' }, // they stay longer
+  meal: { station: 'kitchen', name: 'room service' },
 };
 export const DESK_CALLS = ['wakeup', 'late'];
 
@@ -165,7 +174,7 @@ function bump(x, centre, width) {
 // the kitchen station in stage 7.
 export const SPECIALS = {
   convention: { name: 'Convention', note: 'Mostly Business travellers', weights: { business: 8 } },
-  wedding: { name: 'Wedding party', note: 'Honeymooners plus a Tour group', mix: ['honeymooners', 'tourGroup'], weights: { honeymooners: 4 }, roomService: 2 },
+  wedding: { name: 'Wedding party', note: 'Honeymooners plus a Tour group, and everyone orders room service', mix: ['honeymooners', 'tourGroup'], weights: { honeymooners: 4 }, extraMeal: true },
   longWeekend: { name: 'Long weekend', note: '30% more parties', parties: 1.3 },
   blizzard: { name: 'Blizzard', note: 'Stays run long', stay: 1.8 },
   elevatorRepairs: { name: 'Elevator repairs', note: 'Rides take twice as long', lift: 2 },

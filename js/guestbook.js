@@ -1,13 +1,14 @@
 // The guest book: one page per guest type, filled in the first time a party
 // of that type checks out. Words only (no DOM), so main.js lays it out and
 // the tests can check every guest has a page.
-import { GUESTS, HOTEL_GUESTS, HOTEL_KEYS, HOTELS } from './config.js';
+import { GUESTS, HOTEL_GUESTS, HOTEL_KEYS, HOTELS, REQUESTS } from './config.js';
+import { scriptSteps } from './generator.js';
 
 export const GUEST_BOOK = [
   { type: 'tourist', name: 'Tourist', colour: 'sage', note: 'A sun hat, a paper map and a camera full of the lobby. Easy company, and the first guest every owner meets.' },
   { type: 'backpacker', name: 'Backpacker', colour: 'terracotta', note: 'Travels light: no luggage to haul and hardly a request. Small tips, but they will wait all day.' },
   { type: 'business', name: 'Business traveller', colour: 'blue', note: 'In for one night, out before breakfast. Short on patience, generous with the tip.' },
-  { type: 'family', name: 'Family', colour: 'terracotta', note: 'Two bags, two or three requests, and somebody always needs a pillow. Worth it: they tip well.' },
+  { type: 'family', name: 'Family', colour: 'terracotta', note: 'Two bags, room service for everyone, and half the time somebody needs a pillow too. Worth it: they tip well.' },
   { type: 'honeymooners', name: 'Honeymooners', colour: 'plum', note: 'Keep them at four hearts or more for the whole stay and their tip doubles.' },
   { type: 'retirees', name: 'Retirees', colour: 'blue', note: 'Unhurried and kind. They have stayed in a hundred hotels, and they like this one.' },
   { type: 'tourGroup', name: 'Tour group', colour: 'sage', note: 'Four parties off the same bus, all at once. Lovely people, very loud: the rooms beside them lose patience faster.' },
@@ -22,15 +23,37 @@ export function firstHotel(type) {
   return HOTELS[HOTEL_KEYS[Math.max(0, i)]].name;
 }
 
-// The small facts under a guest's note: tip and requests, from the rules.
+// The small facts under a guest's note: tip and bags, from the rules.
 export function guestFacts(type) {
   const g = GUESTS[type];
-  const [lo, hi] = g.requests;
-  const many = (n) => `${n} request${n === 1 ? '' : 's'}`;
-  const req = hi === 0 ? 'no requests' : lo === hi ? many(lo) : lo === 0 ? `up to ${many(hi)}` : `${lo} to ${hi} requests`;
   const bags = g.bags === 0 ? 'no bags' : g.bags === 1 ? '1 bag' : `${g.bags} bags`;
-  return `Tips ×${g.tip.toFixed(1)} · ${req} · ${bags}`;
+  const party = g.size[0] === g.size[1] ? (g.size[0] > 1 ? ` · always ${g.size[0]}` : '') : ` · ${g.size[0]} to ${g.size[1]} guests`;
+  return `Tips ×${g.tip.toFixed(1)} · ${bags}${party}`;
 }
+
+// A guest's script for the page: the same asks in the same order on every
+// stay. icons = one per step, for the row of pictures; words = the same in
+// a sentence ("A towel, then maybe a pillow."). A fallback for shifts
+// without the station is left out: the page shows the guest at their best.
+export function guestScript(type) {
+  const steps = scriptSteps(type);
+  const icons = steps.map((st) => ({ item: st.item, maybe: st.maybe != null }));
+  // Repeated asks read as a pair: "two room service orders".
+  const parts = [];
+  for (let i = 0; i < steps.length; i++) {
+    const st = steps[i];
+    const name = REQUESTS[st.item]?.name || st.item;
+    const twice = steps[i + 1] && steps[i + 1].item === st.item && st.maybe == null && steps[i + 1].maybe == null;
+    if (twice) {
+      parts.push(TWICE[st.item] || `${name}, twice`);
+      i++;
+    } else parts.push(st.maybe != null ? `maybe ${name}` : name);
+  }
+  const words = !parts.length ? 'Nothing at all.' : `${cap(parts.join(', then '))}.`;
+  return { icons, words };
+}
+const TWICE = { meal: 'room service twice', coffee: 'two coffees', towel: 'two towels', pillow: 'two pillows' };
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 // Bo Berry, the hotel dog, has the last page. It is a shadow until he has
 // had his first pat (tap him on his bed in any lobby).
