@@ -102,6 +102,8 @@ The upgrade screen is the hotel itself: between shifts, tap a room or a station 
 
 Each hotel starts run-down with its own set of upgrades, and it visibly improves as they are bought. Upgrades stay with their hotel; leftover cash carries to the next one.
 
+**Renovate shop and styles** (added December 2026, at Kelbo's request). On the renovate screen each room, the lobby, the elevator, the roof and Maggie carry a small round "+" (gold when an upgrade there is affordable). Tapping one, or the Shop button, opens a sheet over the bottom half of the screen while the hotel zooms onto what is being bought. Its Upgrades tab sells the table above; its other tabs sell styles, which are purely cosmetic: Maggie's top, hairstyle, hair colour, hat, glasses, trousers or skirt, shoes and cart, and each hotel's door style and door decor, wall colour, wallpaper, floors, lobby corner piece, wall art, lift doors, roof, sign, string lights and season. A style is tried on by tapping it and bought with cash (150 to 900); a few unlock by reaching a hotel or earning gold keys. Maggie's look is one look everywhere; each hotel keeps its own, and a style bought once can be used in every hotel. Door colours never change, because they matter for matching.
+
 **Owner's suite.** Gold keys from expert scores furnish one showpiece room, item by item: bed, rug, lamps, curtains and about a dozen more at 3 to 5 keys each. It is cosmetic, and it is the reason to replay shifts for expert.
 
 ## Shift generator
