@@ -1,11 +1,11 @@
 // Boots the game: screens, the frame loop, the shift lifecycle, renovation
 // between shifts and saved progress.
 import { startShift } from './shift.js';
-import { createShift, step } from './sim.js';
+import { createShift, step, hurrying } from './sim.js';
 import { createRenderer } from './render.js';
 import { attachInput } from './input.js';
 import { botTick } from './bot.js';
-import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS } from './config.js';
+import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES } from './config.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
 import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, buySuiteItem, settingsOf, backupCode, readBackup, recordStats, dailyStreak } from './save.js';
 import { GUEST_BOOK, firstHotel, guestFacts } from './guestbook.js';
@@ -1171,15 +1171,19 @@ function frame(now) {
   last = now;
   if (state === 'countdown') tickCount(dt / speed);
   if (shift && state === 'playing') {
-    acc += dt;
+    // Fast finish: while nobody needs her at the end of a shift, time runs
+    // faster (the same sim steps, more of them per frame).
+    const k = hurrying(shift) ? RULES.hurry : 1;
+    acc += dt * k;
     let n = 0;
-    while (acc >= STEP && n++ < 6 * speed) {
+    while (acc >= STEP && n++ < 6 * speed * k) {
       if (demo) botTick(shift);
       step(shift, STEP);
       acc -= STEP;
       renderer.takeEvents(shift, shift.events);
       audio.events(shift.events);
       shift.events.length = 0;
+      if (k > 1 && !hurrying(shift)) acc = Math.min(acc, STEP); // she's needed again: back to normal time
     }
     ui.tidy(shift);
     coachTick();

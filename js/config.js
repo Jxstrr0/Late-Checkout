@@ -92,6 +92,8 @@ export const RULES = {
   breakdownChance: 0.4, // share of stays with a breakdown, tuning
   porterSpeed: 130,
   porterPickup: 0.4,
+  hurry: 4, // fast finish: how much faster the end of a shift runs while nobody needs her
+  closeBeat: 0.8, // seconds between the last guest leaving and the results
 };
 
 export const POINTS = {

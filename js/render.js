@@ -4,7 +4,7 @@
 
 import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT } from './layout.js';
 import { COLOURS, RULES, ENDLESS, HOTELS } from './config.js';
-import { heartsShown, roomById, partyById, itemNeeded, canRoom, guestOf, isNoisy, deskCallers, undoOffer } from './sim.js';
+import { heartsShown, roomById, partyById, itemNeeded, canRoom, guestOf, isNoisy, deskCallers, undoOffer, hurrying } from './sim.js';
 import { lookFor } from './style.js';
 import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonSky, drawSeasonRoof, drawSeasonGround, drawMaggie, drawCartBody } from './style-draw.js';
 
@@ -1826,6 +1826,8 @@ export function createRenderer(canvas) {
       ctx.arc(80, 32, 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left);
       ctx.stroke();
     }
+    // Fast finish: a fast-forward mark in the clock face while time runs fast.
+    if (hurrying(s)) fastMark(80, 32);
     const shown = s.endless ? Math.floor(s.clock) : Math.ceil(s.clock); // endless counts up
     const m = Math.floor(shown / 60), sec = shown % 60;
     const pulse = late && motion() ? 1 + 0.06 * Math.max(0, Math.sin(s.clock * Math.PI * 2)) : 1;
@@ -1953,6 +1955,23 @@ export function createRenderer(canvas) {
     ctx.strokeStyle = ok ? '#b8862c' : '#cdbfa9';
     ctx.stroke();
     keyGlyph(ex, cy, ok ? C.ink : '#b8862c');
+  }
+
+  // Two mustard chevrons on a cream disc, nudging forward with Motion on.
+  function fastMark(x, y) {
+    ctx.fillStyle = C.mustard;
+    circle(x, y, 13.5);
+    ctx.fill();
+    const nudge = motion() ? ((performance.now() / 420) % 1) * 2 : 0;
+    ctx.fillStyle = C.ink;
+    for (const dx of [-6, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(x + dx + nudge, y - 6);
+      ctx.lineTo(x + dx + 7 + nudge, y);
+      ctx.lineTo(x + dx + nudge, y + 6);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
 
   function keyGlyph(x, y, colour) {
