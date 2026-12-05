@@ -1400,6 +1400,7 @@ export function createRenderer(canvas) {
       if (n < RULES.basketShelf) ring(R.x1 - 4, R.y0 + 6, 6, s.baskets.timer / RULES.basketRestock, C.mustard);
       if (act?.kind === 'basket') ring(R.x0 + 4, R.y0 + 6, 7, act.t / act.total, C.money);
     }
+    if (st.has('laundry') && S.press) drawPress(s, S.press.rect, act);
     if (st.has('kitchen')) {
       const R = S.kitchen.rect, cx = (R.x0 + R.x1) / 2;
       const k = s.kitchen;
@@ -1418,6 +1419,55 @@ export function createRenderer(canvas) {
       if (stalled) text('⚡', cx, R.y1 - 11, 16, C.mustard, 'center', '700');
       if (act?.kind === 'waitPass' || act?.kind === 'plate' || act?.kind === 'order') ring(R.x1 + 2, R.y0, 8, act.kind === 'waitPass' ? 0.5 : act.t / act.total, C.money);
     }
+  }
+
+  // The laundry press (the Grand): a steam press on a cabinet, a ring while
+  // a garment presses, and a little rail for finished garments in their
+  // party's colour.
+  function drawPress(s, R, act) {
+    const L = s.laundry || { pressing: null, rail: [] };
+    const cx = (R.x0 + R.x1) / 2, w = R.x1 - R.x0;
+    ctx.fillStyle = '#8f7a63';
+    rr(R.x0, R.y0, w, R.y1 - R.y0, 8);
+    ctx.fill();
+    // Cabinet and the press on top: a padded bed and a hinged lid.
+    ctx.fillStyle = '#e9dcc4';
+    rr(R.x0 + 4, R.y0 + 22, w - 8, R.y1 - R.y0 - 26, 5);
+    ctx.fill();
+    ctx.fillStyle = '#c9b48f';
+    ctx.fillRect(R.x0 + 4, R.y0 + 34, w - 8, 2);
+    ctx.fillStyle = '#5b4a3b';
+    rr(R.x0 + 6, R.y0 + 15, w - 12, 7, 3);
+    ctx.fill();
+    const open = L.pressing ? 0 : 0.35;
+    ctx.save();
+    ctx.translate(R.x0 + 7, R.y0 + 15);
+    ctx.rotate(-open);
+    ctx.fillStyle = '#c9a85a';
+    rr(0, -7, w - 14, 7, 3);
+    ctx.fill();
+    ctx.fillStyle = '#5b4a3b';
+    rr(w - 22, -11, 9, 4, 2);
+    ctx.fill();
+    ctx.restore();
+    if (L.pressing) {
+      if (motion()) {
+        const t = performance.now() / 600;
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        for (let i = 0; i < 3; i++) {
+          const k = (t + i / 3) % 1;
+          circle(cx - 8 + i * 8, R.y0 + 6 - k * 10, 2.5 + k * 2);
+          ctx.fill();
+        }
+      }
+      ring(R.x1 - 4, R.y0 + 4, 7, L.pressing.t / L.pressing.total, C.mustard);
+    }
+    // Finished garments wait on hangers at the front of the cabinet.
+    (L.rail || []).forEach((gm, i) => {
+      const hx = R.x0 + 13 + i * 18, hy = R.y0 + 38;
+      item('garment', hx - 8, hy, 16, gm.colour);
+    });
+    if (act?.kind === 'pressIn' || act?.kind === 'pressOut') ring(R.x0 + 4, R.y0 + 4, 7, act.t / act.total, C.money);
   }
 
   // The porter: a uniformed helper who carries bags on the back stairs.
@@ -1613,7 +1663,20 @@ export function createRenderer(canvas) {
         bag(bx - 9, by - 10, p.colour, 18);
       } else if (p.state === 'request') {
         bubble(bx, by);
-        item(p.want, bx - 12, by - 12, 24);
+        // A garment to press shows in the party's colour, so the one on the
+        // rail can be matched to its door; once pressed it sparkles.
+        item(p.want, bx - 12, by - 12, 24, p.colour);
+        if (p.garment === 'ready') star(bx + 13, by - 13, 6, GOLD);
+      } else if (p.state === 'laundry') {
+        // Out for pressing: a faded garment, and the press's progress
+        // around the bubble while it is in.
+        bubble(bx, by);
+        ctx.save();
+        ctx.globalAlpha = 0.4;
+        item('pressing', bx - 12, by - 12, 24, p.colour);
+        ctx.restore();
+        const P = s.laundry?.pressing;
+        if (P && P.garment.partyId === p.id) ring(bx, by, 12, P.t / P.total, C.mustard);
       } else if (p.state === 'checkout') {
         bubble(bx, by);
         text('$', bx, by + 8, 24, C.money, 'center', '800');
@@ -1914,7 +1977,7 @@ export function createRenderer(canvas) {
     const seed = hash(o.seed ?? Math.floor(phase * 7));
     const skin = SKINS[seed % SKINS.length];
     const dark = seed % SKINS.length === 3 || seed % SKINS.length === 4;
-    const hair = type === 'retirees' ? '#dcd6cc' : dark ? ['#1f1a17', '#2d2622', '#4a3326'][(seed >> 4) % 3] : HAIRS[(seed >> 4) % HAIRS.length];
+    const hair = type === 'retirees' || type === 'stickler' ? '#dcd6cc' : dark ? ['#1f1a17', '#2d2622', '#4a3326'][(seed >> 4) % 3] : HAIRS[(seed >> 4) % HAIRS.length];
     const walking = !!o.walking && motion();
     const step = walking ? Math.sin(phase * 11) : 0;
     ctx.save();
@@ -1927,13 +1990,13 @@ export function createRenderer(canvas) {
     ctx.translate(x, y);
     ctx.scale(scale, scale);
     // Legs and shoes, stepping when walking.
-    const trousers = type === 'business' ? '#3f4652' : type === 'retirees' ? '#8c8478' : type === 'star' ? '#efe2c4' : type === 'anglers' ? '#6f6a4e' : '#5c4535';
+    const trousers = type === 'business' ? '#3f4652' : type === 'retirees' ? '#8c8478' : type === 'star' ? '#efe2c4' : type === 'anglers' ? '#6f6a4e' : type === 'galaCouple' ? '#2d2622' : type === 'stickler' ? '#5f5a63' : type === 'novelist' ? '#7a5a3e' : '#5c4535';
     for (const [lx, k] of [[-8, 1], [2, -1]]) {
       const lift = Math.max(0, step * k) * 3;
       ctx.fillStyle = trousers;
       rr(lx, -15 - lift, 6, 15, 2);
       ctx.fill();
-      ctx.fillStyle = type === 'business' ? '#2d2622' : '#f4efe6';
+      ctx.fillStyle = type === 'business' || type === 'galaCouple' ? '#2d2622' : '#f4efe6';
       rr(lx - 1, -3.5 - lift, 8, 4, 2);
       ctx.fill();
     }
@@ -2105,6 +2168,83 @@ export function createRenderer(canvas) {
         ctx.fillStyle = '#3c5e45';
         ctx.fillRect(11, -13, 12, 1.6);
       }
+    } else if (type === 'stickler') {
+      // A buttoned cardigan edge and a clipboard with the list of
+      // everything wrong with the room.
+      ctx.fillStyle = shade(col, -0.22);
+      ctx.fillRect(-1.2, -39 + bob, 2.4, 27);
+      ctx.fillStyle = '#8a6a4a';
+      rr(10, -27 + bob, 12, 15, 1.5);
+      ctx.fill();
+      ctx.fillStyle = '#fbf6ea';
+      ctx.fillRect(11.5, -25 + bob, 9, 12);
+      ctx.fillStyle = '#b9b2a6';
+      ctx.fillRect(14, -28 + bob, 4, 3);
+      ctx.fillStyle = 'rgba(78,61,49,0.55)';
+      for (const ly of [-22, -19.5, -17]) ctx.fillRect(12.5, ly + bob, 7, 0.9);
+      ctx.fillStyle = C.heart;
+      ctx.fillRect(12.5, -14.5 + bob, 4, 0.9);
+    } else if (type === 'galaCouple') {
+      if (o.role === 1) {
+        // A floor-length gown in the party colour, with a sash and pearls.
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(-11, -36 + bob);
+        ctx.lineTo(11, -36 + bob);
+        ctx.lineTo(15, -1);
+        ctx.quadraticCurveTo(0, 2, -15, -1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = shade(col, 0.22);
+        ctx.fillRect(-12, -27 + bob, 24, 3);
+        ctx.fillStyle = '#fbf6ea';
+        for (const px of [-6, -3, 0, 3, 6]) { circle(px, -38 + Math.abs(px) * -0.15 + bob, 1.3); ctx.fill(); }
+      } else {
+        // A dinner jacket: white shirt front, black bow tie, a pocket square.
+        ctx.fillStyle = '#fbf6ea';
+        ctx.beginPath();
+        ctx.moveTo(-5, -40 + bob);
+        ctx.lineTo(0, -26 + bob);
+        ctx.lineTo(5, -40 + bob);
+        ctx.fill();
+        ctx.fillStyle = '#2d2622';
+        ctx.beginPath();
+        ctx.moveTo(-5, -39 + bob);
+        ctx.lineTo(0, -37 + bob);
+        ctx.lineTo(5, -39 + bob);
+        ctx.lineTo(5, -35 + bob);
+        ctx.lineTo(0, -37 + bob);
+        ctx.lineTo(-5, -35 + bob);
+        ctx.closePath();
+        ctx.fill();
+        for (const by of [-31, -27]) { circle(0, by + bob, 0.9); ctx.fill(); }
+        ctx.fillStyle = '#fbf6ea';
+        ctx.fillRect(-10, -33 + bob, 4, 2.5);
+      }
+    } else if (type === 'novelist') {
+      // A long striped scarf, one end down the front, and a notebook with
+      // a pencil tucked in.
+      const stripes = [C.mustard, '#b5523b'];
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = stripes[i % 2];
+        ctx.fillRect(-7, -39 + i * 4 + bob, 5.5, 4);
+      }
+      ctx.fillStyle = C.mustard;
+      rr(-11, -42 + bob, 22, 5, 2.5);
+      ctx.fill();
+      ctx.fillStyle = '#b5523b';
+      for (const fx of [-6.5, -4, -1.5]) ctx.fillRect(fx, -15 + bob, 1, 3);
+      ctx.fillStyle = '#3f4652';
+      rr(9, -25 + bob, 10, 13, 1.5);
+      ctx.fill();
+      ctx.fillStyle = '#fbf6ea';
+      ctx.fillRect(17.5, -24 + bob, 1.5, 11);
+      ctx.strokeStyle = C.mustard;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(13, -28 + bob);
+      ctx.lineTo(16, -16 + bob);
+      ctx.stroke();
     } else if (type === 'tourGroup' && o.role === 0) {
       ctx.strokeStyle = '#7a6858';
       ctx.lineWidth = 1.6;
@@ -2194,6 +2334,25 @@ export function createRenderer(canvas) {
       ctx.fill();
       ctx.fillRect(-2, hy - 0.5, 4, 1.2);
     }
+    if (type === 'stickler') {
+      // Half-moon reading glasses low on the nose, on a chain round the neck.
+      ctx.strokeStyle = '#8a6a3a';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(-4.2, hy + 2, 3, 0, Math.PI);
+      ctx.moveTo(7.2, hy + 2);
+      ctx.arc(4.2, hy + 2, 3, 0, Math.PI);
+      ctx.moveTo(-1.2, hy + 2);
+      ctx.lineTo(1.2, hy + 2);
+      ctx.stroke();
+      ctx.strokeStyle = GOLD;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-7.2, hy + 2);
+      ctx.quadraticCurveTo(-11, hy + 12, 0, hy + 15);
+      ctx.quadraticCurveTo(11, hy + 12, 7.2, hy + 2);
+      ctx.stroke();
+    }
     const kid = type === 'family' && scale < 0.9 && o.role % 2 === 1;
     if (festive && !kid) {
       // Christmas Eve: a Santa hat, its tip flopping to one side.
@@ -2255,6 +2414,29 @@ export function createRenderer(canvas) {
       ctx.fillRect(-9.5, hy - 11.5, 19, 2.6);
       ctx.fillStyle = (o.role || 0) % 2 ? C.mustard : C.heart;
       circle(5.5, hy - 10.5, 1.8);
+      ctx.fill();
+    } else if (type === 'novelist') {
+      // A soft beret, tipped to one side.
+      ctx.save();
+      ctx.translate(0, hy - 10);
+      ctx.rotate(-0.22);
+      ctx.fillStyle = '#4a3a52';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 13, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(-1, -7.5, 2, 3);
+      ctx.restore();
+    } else if (type === 'galaCouple' && o.role === 1) {
+      // A jewelled comb in swept-up hair.
+      ctx.fillStyle = hair;
+      circle(5, hy - 12, 5.5);
+      ctx.fill();
+      ctx.fillStyle = GOLD;
+      for (const [cx, cy] of [[-1, -13], [2, -15.5], [5.5, -16.5]]) { circle(cx, hy + cy, 1.5); ctx.fill(); }
+    } else if (type === 'stickler') {
+      // A neat grey bun.
+      ctx.fillStyle = '#b9b2a6';
+      circle(0, hy - 13, 4.6);
       ctx.fill();
     } else if (type === 'tourGroup') {
       ctx.fillStyle = C.carpet;
@@ -2380,6 +2562,7 @@ export function createRenderer(canvas) {
     spots.push({ x: 30, y: top + 18, target: { kind: 'lobby' } });
     spots.push({ x: SHAFT.cx, y: top + 40, target: { kind: 'elevator' } });
     if (s.stations?.has('kitchen')) spots.push({ x: L.stations.kitchen.rect.x1 - 4, y: L.stations.kitchen.rect.y0 + 4, target: { kind: 'kitchen' } });
+    if (s.stations?.has('laundry') && L.stations.press) spots.push({ x: L.stations.press.rect.x1 - 4, y: L.stations.press.rect.y0 + 4, target: { kind: 'press' } });
     spots.push({ x: s.owner.x, y: L.floorY[s.owner.f] - 92, target: { kind: 'gear' } });
     spots.push({ x: 195 + signWidth / 2 + 2, y: BUILDING.top - 24, target: { kind: 'outside' } });
     return spots;
@@ -2937,7 +3120,7 @@ export function createRenderer(canvas) {
   // Cart items: bags in their party's colour, towels and pillows.
   function item(kind, x, y, size, colourKey) {
     if (kind === 'bag') return bag(x, y, colourKey, size);
-    if (EXTRA_ITEMS[kind]) return EXTRA_ITEMS[kind](x, y, size);
+    if (EXTRA_ITEMS[kind]) return EXTRA_ITEMS[kind](x, y, size, colourKey);
     if (kind === 'towel') {
       ctx.fillStyle = C.towel;
       rr(x, y + size * 0.15, size, size * 0.32, size * 0.12);
@@ -2981,16 +3164,29 @@ export function createRenderer(canvas) {
       ctx.fill();
     },
     coffee: (x, y, z) => {
-      ctx.fillStyle = C.cream;
+      // A terracotta mug on a saucer, with steam: it reads on the cart and
+      // on the cream bubble over a door (the Novelist's coffee).
+      ctx.fillStyle = '#e9dcc4';
+      rr(x + z * 0.05, y + z * 0.86, z * 0.8, z * 0.1, z * 0.05);
+      ctx.fill();
+      ctx.fillStyle = '#c9744f';
       rr(x + z * 0.15, y + z * 0.3, z * 0.55, z * 0.6, z * 0.1);
       ctx.fill();
-      ctx.strokeStyle = C.cream;
+      ctx.strokeStyle = '#c9744f';
       ctx.lineWidth = z * 0.09;
       ctx.beginPath();
       ctx.arc(x + z * 0.75, y + z * 0.58, z * 0.13, -Math.PI / 2, Math.PI / 2);
       ctx.stroke();
-      ctx.fillStyle = '#7a5236';
-      ctx.fillRect(x + z * 0.2, y + z * 0.34, z * 0.45, z * 0.12);
+      ctx.fillStyle = '#5c3a26';
+      ctx.fillRect(x + z * 0.2, y + z * 0.34, z * 0.45, z * 0.1);
+      ctx.strokeStyle = 'rgba(122,82,54,0.55)';
+      ctx.lineWidth = Math.max(1, z * 0.06);
+      ctx.beginPath();
+      ctx.moveTo(x + z * 0.36, y + z * 0.22);
+      ctx.quadraticCurveTo(x + z * 0.3, y + z * 0.1, x + z * 0.4, y);
+      ctx.moveTo(x + z * 0.52, y + z * 0.22);
+      ctx.quadraticCurveTo(x + z * 0.46, y + z * 0.1, x + z * 0.56, y);
+      ctx.stroke();
     },
     toolbox: (x, y, z) => {
       ctx.fillStyle = '#c8553d';
@@ -3049,6 +3245,42 @@ export function createRenderer(canvas) {
       ctx.fillStyle = C.cream;
       ctx.fillRect(x + z * 0.36, y + z * 0.82, z * 0.28, z * 0.08);
     },
+  };
+  // A garment on a hanger, in its party's colour (cart items pass the
+  // colour on, like bags).
+  EXTRA_ITEMS.garment = (x, y, z, colourKey) => {
+    const col = COLOURS[colourKey] || '#2d2622';
+    ctx.strokeStyle = '#8a6a4a';
+    ctx.lineWidth = Math.max(1, z * 0.07);
+    ctx.beginPath();
+    ctx.arc(x + z / 2, y + z * 0.12, z * 0.08, Math.PI, Math.PI * 2.4);
+    ctx.moveTo(x + z / 2, y + z * 0.2);
+    ctx.lineTo(x + z * 0.08, y + z * 0.36);
+    ctx.lineTo(x + z * 0.92, y + z * 0.36);
+    ctx.closePath();
+    ctx.stroke();
+    // An evening jacket: shoulders, lapels and a long hem.
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(x + z * 0.12, y + z * 0.38);
+    ctx.lineTo(x + z * 0.88, y + z * 0.38);
+    ctx.lineTo(x + z * 0.8, y + z * 0.98);
+    ctx.lineTo(x + z * 0.2, y + z * 0.98);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,250,240,0.85)';
+    ctx.beginPath();
+    ctx.moveTo(x + z * 0.4, y + z * 0.38);
+    ctx.lineTo(x + z * 0.5, y + z * 0.6);
+    ctx.lineTo(x + z * 0.6, y + z * 0.38);
+    ctx.fill();
+    if (opts.shapes && COLOURS[colourKey]) colourShape(colourKey, x + z / 2, y + z * 0.78, z * 0.16, 'rgba(246,239,224,0.92)');
+  };
+  // In a bubble or the guest book, the laundry ask is the garment itself,
+  // and the Stickler's repair is the toolbox.
+  EXTRA_ITEMS.pressing = (x, y, z, colourKey) => EXTRA_ITEMS.garment(x, y, z, colourKey);
+  EXTRA_ITEMS.repair = (x, y, z) => EXTRA_ITEMS.toolbox(x, y, z);
+  Object.assign(EXTRA_ITEMS, {
     basket: (x, y, z) => {
       // A wicker welcome basket: fruit and a jar peeking out, a bow on the handle.
       ctx.strokeStyle = '#9a6f42';
@@ -3091,7 +3323,7 @@ export function createRenderer(canvas) {
       circle(x + z / 2, y + z * 0.74, z * 0.11);
       ctx.fill();
     },
-  };
+  });
 
   // A desk phone, for calls to the front desk.
   function phone(cx, cy, z) {
@@ -3157,7 +3389,7 @@ export function createRenderer(canvas) {
 
   // A guest drawn on a small canvas of its own, for the guest book. Locked
   // guests are a plain silhouette.
-  const PORTRAIT_SIZE = { family: 3, honeymooners: 2, retirees: 2, tourGroup: 2, anglers: 3 };
+  const PORTRAIT_SIZE = { family: 3, honeymooners: 2, retirees: 2, tourGroup: 2, anglers: 3, galaCouple: 2 };
   function portrait(target, type, colourKey, locked) {
     const keep = ctx, keepFestive = festive;
     const w = target.width, h = target.height;

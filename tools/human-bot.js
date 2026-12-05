@@ -14,7 +14,7 @@
 // Each skill level is a set of these numbers. Not shipped with the game.
 import { assignParty, queueJob, itemNeeded, targetPos, canRoom, bigParty, guestOf, isNoisy, partyById, deskCallers } from '../js/sim.js';
 import { RULES } from '../js/config.js';
-import { idleBasket } from '../js/bot.js';
+import { idleBasket, laundryAndDoorCoffee } from '../js/bot.js';
 import { makeRng } from '../js/rng.js';
 
 export const SKILLS = {
@@ -153,5 +153,6 @@ function candidates(s, k, rng) {
       else if (askers.length + soon > onCart(it)) add({ kind: 'linen', item: it }, 5);
     }
   }
+  laundryAndDoorCoffee(s, add, free);
   return out;
 }

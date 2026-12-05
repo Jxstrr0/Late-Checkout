@@ -175,9 +175,12 @@ export const scriptSteps = (type) =>
 // kinds open on the shift: each step's item, or its fallback where the
 // item's station isn't open, with "maybe" steps rolled. A step with neither
 // open is left out. extraMeal (the Wedding party) adds a meal at the end.
+// A repair (the Stickler's) is not a bubble but a breakdown, so it stays
+// out of the list; makeArrival schedules it.
 export function scriptFor(type, kinds, rng, extraMeal = false) {
   const out = [];
   for (const st of scriptSteps(type)) {
+    if (REQUESTS[st.item]?.breakdown) continue;
     if (st.maybe != null && rng.next() >= st.maybe) continue;
     const item = kinds.includes(st.item) ? st.item : st.alt && kinds.includes(st.alt) ? st.alt : null;
     if (item) out.push(item);
@@ -198,7 +201,12 @@ export function makeArrival(rng, type, at, opts = {}) {
     stay: rng.range(g.stay[0], g.stay[1]) * (opts.stayMul || 1),
   };
   // With a maintenance closet, some stays have a breakdown partway through.
-  if (opts.breakdowns && rng.next() < RULES.breakdownChance) a.breakdown = { at: rng.range(0.15, 0.7) * a.stay, kind: rng.pick(BREAKDOWNS) };
+  // A guest with a scripted repair (the Stickler) always has one, early in
+  // the stay, and is left out of the random roll.
+  const scripted = (g.script || []).some((st) => REQUESTS[st.item ?? st]?.breakdown);
+  if (scripted) {
+    if (opts.breakdowns) a.breakdown = { at: rng.range(0.05, 0.15) * a.stay, kind: rng.pick(BREAKDOWNS) };
+  } else if (opts.breakdowns && rng.next() < RULES.breakdownChance) a.breakdown = { at: rng.range(0.15, 0.7) * a.stay, kind: rng.pick(BREAKDOWNS) };
   return a;
 }
 

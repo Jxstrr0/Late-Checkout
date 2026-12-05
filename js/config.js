@@ -34,6 +34,13 @@ export const GUESTS = {
   vip:          { patience: 5,  tip: 3.0, script: ['meal', 'towel', 'late'], bags: 1, stay: [16, 22], size: [1, 2], weight: 0.8, vip: true },
   // Added December 2026 (Hotel Dash comparison): always three, so always a large room.
   anglers:      { patience: 13, tip: 1.2, script: ['wakeup', 'meal'], bags: 2, stay: [16, 24], size: [3, 3], weight: 1.5 },
+  // Something in the Stickler's room always breaks early in the stay (the
+  // scripted repair), and they are never part of the random breakdown roll.
+  stickler:     { patience: 8,  tip: 1.4, script: ['repair', 'pillow'], bags: 1, stay: [16, 24], size: [1, 1], weight: 1.2 },
+  // The laundry service's guest: an evening jacket to press for the gala.
+  galaCouple:   { patience: 9,  tip: 1.8, script: ['pressing', 'meal'], bags: 2, stay: [16, 24], size: [2, 2], weight: 1.5 },
+  // A long stay and two coffees carried up to the door.
+  novelist:     { patience: 15, tip: 1.1, script: ['coffee', 'coffee', 'late'], bags: 1, stay: [26, 34], size: [1, 1], weight: 1.2 },
 };
 export const GUEST_KEYS = Object.keys(GUESTS);
 
@@ -42,8 +49,8 @@ export const HOTEL_GUESTS = [
   ['tourist', 'backpacker', 'business'],
   ['family', 'honeymooners'],
   ['retirees', 'tourGroup', 'anglers'],
-  ['lightSleeper', 'critic'],
-  ['vip'],
+  ['lightSleeper', 'critic', 'stickler'],
+  ['vip', 'galaCouple', 'novelist'],
 ];
 
 // Star guests (added December 2026): now and then a guest turns up in a
@@ -80,6 +87,13 @@ export const REQUESTS = {
   wakeup: { station: 'desk', name: 'a wake-up call' },
   late: { station: 'desk', extraStay: 8, name: 'a late checkout' }, // they stay longer
   meal: { station: 'kitchen', name: 'room service' },
+  // Added December 2026. A coffee carried to the door (the lobby pour is
+  // unchanged). Pressing is the laundry service's two trips: collect the
+  // garment at the door, press it, bring it back. A repair is the
+  // Stickler's breakdown: it comes as a broken room, not a bubble.
+  coffee: { station: 'coffee', name: 'a coffee' },
+  pressing: { station: 'laundry', name: 'a jacket to press' },
+  repair: { station: 'maintenance', name: 'a repair', breakdown: true },
 };
 export const DESK_CALLS = ['wakeup', 'late'];
 
@@ -124,6 +138,12 @@ export const RULES = {
   basketRestock: 30, // seconds to restock one
   basketTime: 0.15, // taking one from the shelf
   basketDrop: 0.35, // leaving it by a door
+  // Laundry service (the Grand): collect a garment at the door, press it,
+  // return it.
+  pressTime: 8, // seconds in the press, one garment at a time
+  railMax: 2, // finished garments the rail holds
+  garmentTime: 0.35, // collecting it at the door
+  pressLoad: 0.3, // putting it in the press, or taking one off the rail
   hurry: 4, // fast finish: how much faster the end of a shift runs while nobody needs her
   closeBeat: 0.8, // seconds between the last guest leaving and the results
 };
@@ -134,6 +154,7 @@ export const POINTS = {
   request: 40,
   clean: 20,
   basket: 40, // a welcome basket waiting in the room, paid at rooming
+  garment: 20, // collecting a garment for pressing (the return pays as a request)
   walkout: -100,
   tipBase: 100,
   fast: 10, // request delivered within fastWindow seconds (the default;
@@ -159,7 +180,7 @@ export const SHIFT = {
   // use goalShare.
   campaignGoal: [0.45, 0.65], // a hotel's first shift, its last
   goalShare: 0.6,
-  testGoal: 0.5, // the "Try all ten guests" test hotel: every guest and station at once
+  testGoal: 0.5, // the "Try every guest and station" test hotel: every guest and station at once
   expertShare: 0.95,
   estimateRuns: 3, // bot runs with different habits; the best one sets the goals
 };
@@ -189,9 +210,10 @@ export const SPECIALS = {
   blizzard: { name: 'Blizzard', note: 'Stays run long', stay: 1.8 },
   elevatorRepairs: { name: 'Elevator repairs', note: 'Rides take twice as long', lift: 2 },
   powerFlicker: { name: 'Power flicker', note: 'The kitchen stalls for 10 seconds', kitchenStall: 10 },
-  laundryBacklog: { name: 'Laundry backlog', note: 'Cleaning takes twice as long', clean: 2 },
+  laundryBacklog: { name: 'Laundry backlog', note: 'Cleaning and pressing take twice as long', clean: 2, press: 2 },
   criticInTown: { name: 'Critic in town', note: 'A Critic is coming, and their review counts double', critic: 2 },
   fullHouse: { name: 'Full house', note: 'Every room starts occupied and due to check out', fullHouse: true },
+  galaNight: { name: 'Gala night', note: 'Gala couples and VIPs dress up for the ballroom', weights: { galaCouple: 8, vip: 3 } }, // the handoff's 5 and 2 left them under a quarter of arrivals
   christmasEve: { name: 'Christmas Eve', note: 'Families and newlyweds home for the holidays, and the snow keeps everyone in a little longer', weights: { family: 4, honeymooners: 3 }, stay: 1.2 },
 };
 
@@ -282,15 +304,16 @@ export const HOTELS = {
     shifts: 10,
     length: [240, 300],
     guests: 4,
-    stations: {},
-    specials: { 5: 'laundryBacklog', 8: 'fullHouse' },
+    stations: { laundry: 2 }, // the laundry press, from the Gala couple's first visit
+    specials: { 5: 'laundryBacklog', 8: 'galaNight' },
+    press: true, // the lobby's back wall makes room for the laundry press
     porter: true,
   },
 };
 export const HOTEL_KEYS = Object.keys(HOTELS);
 
 // Stations beyond the core seven's lobby, rack, cart, elevator, linen and bin.
-export const EXTRA_STATIONS = ['desk', 'kitchen', 'coffee', 'maintenance', 'baskets'];
+export const EXTRA_STATIONS = ['desk', 'kitchen', 'coffee', 'maintenance', 'baskets', 'laundry'];
 
 // Upgrades bought between shifts. Prices and effect sizes are tuning; the doc
 // sets the kinds and tiers. Upgrades stay with their hotel; cash carries over.
@@ -302,6 +325,7 @@ export const UPGRADES = {
   elevator: { name: 'Elevator', tiers: 2, price: [600, 1200], rideCut: 0.2 },
   room: { name: 'Boarded-up room', tiers: 1, price: [1500, 2500, 3000, 3500] }, // nth room opened
   kitchen: { name: 'Kitchen', tiers: 2, price: [700, 1400], cookCut: 1.5 }, // seconds off per tier
+  press: { name: 'Press', tiers: 2, price: [700, 1400], pressCut: 2 }, // the Grand's laundry press: seconds off per tier
   porter: { name: 'Porter', tiers: 1, price: [5000] }, // Hotels 4 and 5: carries luggage only
 };
 

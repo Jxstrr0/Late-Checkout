@@ -732,9 +732,10 @@ test('stations open hotel by hotel', () => {
 });
 
 test('guest scripts: a guest type asks for the same things in the same order on every stay', () => {
-  const all = requestKinds(['desk', 'kitchen', 'coffee', 'maintenance']);
+  const all = requestKinds(['desk', 'kitchen', 'coffee', 'maintenance', 'laundry']);
   for (const type of GUEST_KEYS) {
-    const steps = scriptSteps(type);
+    // A repair comes as a breakdown, not a bubble (tested on its own).
+    const steps = scriptSteps(type).filter((st) => st.item !== 'repair');
     const full = steps.map((st) => st.item);
     const seen = new Set();
     for (let i = 0; i < 200; i++) {
@@ -932,6 +933,194 @@ test('welcome baskets: shelf, cart, door, and $40 at the next rooming', () => {
     b.events.length = 0;
   }
   assert.ok(placed > 0 && b.stats.baskets > 0, `bot placed ${placed}, paid ${b.stats.baskets}`);
+});
+
+test('laundry: collect at the door, press, take off the rail, bring it back', () => {
+  // From Grand shift 2 on, with its own press on the lobby wall.
+  assert.ok(!createShift(campaignPlan('grand', 1)).laundry);
+  assert.ok(createShift(campaignPlan('grand', 2)).laundry);
+  assert.ok(createShift(campaignPlan('grand', 1)).layout.stations.press, 'the Grand keeps the same lobby on shift 1');
+  assert.ok(!createShift(campaignPlan('larch', 5)).layout.stations.press);
+  const s = createShift({ seed: 'ld', stations: ['laundry'], roomsPerFloor: [2, 2], hotel: 'grand', upgrades: undefined });
+  s.schedule = [];
+  s.stats.arrivals = 0;
+  const p = occupy(s, '101', { type: 'galaCouple', patience: 9, state: 'request', want: 'pressing', wantSince: 0, hearts: 4 });
+  // 1. Collect it: +$20, a cart slot in their colour, fast service judged here.
+  queueJob(s, { kind: 'room', id: '101' });
+  runUntil(s, () => p.state !== 'request');
+  assert.equal(p.state, 'laundry');
+  assert.equal(p.garment, 'out');
+  const g = s.owner.carry.find((i) => i.kind === 'garment');
+  assert.ok(g && g.partyId === p.id && g.colour === p.colour);
+  assert.equal(s.breakdown.service, POINTS.garment);
+  assert.equal(s.stats.fastServes, 1);
+  assert.deepEqual(s.chain, { kind: 'request', n: 1 }, 'the collection counts as a request for chains');
+  // The bin refuses it.
+  assert.equal(queueJob(s, { kind: 'bin', itemId: g.id }), false);
+  queueJob(s, { kind: 'bin' });
+  runUntil(s, () => s.queue.length === 0);
+  assert.ok(s.owner.carry.includes(g), 'a plain bin tap leaves the garment too');
+  // Hearts don't drain while it is out.
+  const h = p.hearts;
+  run(s, 3);
+  assert.equal(p.hearts, h);
+  // 2. Into the press: 8 s, one at a time.
+  queueJob(s, { kind: 'press' });
+  runUntil(s, () => !!s.laundry.pressing);
+  assert.equal(s.laundry.pressing.total, RULES.pressTime);
+  assert.ok(!s.owner.carry.includes(g));
+  run(s, RULES.pressTime - 1);
+  assert.equal(p.hearts, h, 'no drain while pressing');
+  run(s, 1.5);
+  // Pressed: it waits on the rail, and the guests wait for it again.
+  assert.equal(s.laundry.rail.length, 1);
+  assert.equal(p.state, 'request');
+  assert.equal(p.garment, 'ready');
+  assert.equal(s.stats.pressed, 1);
+  run(s, 1);
+  assert.ok(p.hearts < h, 'drains again once pressed');
+  // A garment at the wrong door is turned away.
+  const other = occupy(s, '102', { state: 'request', want: 'towel', wantSince: s.t });
+  // 3. Off the rail, then back to the door: +$40 as a request, no second fast bonus.
+  queueJob(s, { kind: 'press' });
+  runUntil(s, () => s.owner.carry.some((i) => i.kind === 'garment'));
+  assert.equal(s.laundry.rail.length, 0);
+  queueJob(s, { kind: 'room', id: '102' });
+  runUntil(s, () => s.queue.length === 0);
+  assert.ok(s.owner.carry.some((i) => i.kind === 'garment'), 'the wrong door turns it away');
+  assert.equal(other.state, 'request');
+  queueJob(s, { kind: 'room', id: '101' });
+  runUntil(s, () => p.state !== 'request');
+  assert.equal(p.state, 'resting');
+  assert.equal(p.garment, null);
+  assert.ok(!s.owner.carry.some((i) => i.kind === 'garment'));
+  assert.equal(s.breakdown.service, POINTS.garment + POINTS.request + POINTS.chainStep);
+  assert.equal(s.stats.fastServes, 1);
+  assert.deepEqual(s.chain, { kind: 'request', n: 2 }, 'the return extends the chain');
+});
+
+test('laundry: a walkout takes the garment from the cart, the press or the rail', () => {
+  const mk = () => {
+    const s = createShift({ seed: 'lw', stations: ['laundry', 'maintenance'], roomsPerFloor: [2, 2], hotel: 'grand' });
+    s.schedule = [];
+    s.stats.arrivals = 0;
+    return s;
+  };
+  // Mid-press: a breakdown still drains them, and they walk out.
+  const s = mk();
+  const p = occupy(s, '101', { type: 'galaCouple', state: 'request', want: 'pressing', wantSince: 0, hearts: 0.3 });
+  queueJob(s, { kind: 'room', id: '101' });
+  queueJob(s, { kind: 'press' });
+  runUntil(s, () => !!s.laundry.pressing);
+  roomById(s, '101').broken = 'tap';
+  runUntil(s, () => p.state === 'leaving' || p.state === 'gone', 20);
+  assert.equal(s.stats.walkouts, 1);
+  assert.equal(s.laundry.pressing, null, 'the press is empty again');
+  // On the rail, and on the cart.
+  const t = mk();
+  const a = occupy(t, '101', { state: 'laundry', want: 'pressing', garment: 'ready', hearts: 0.05 });
+  const b = occupy(t, '102', { state: 'laundry', want: 'pressing', garment: 'out', hearts: 0.05 });
+  t.laundry.rail.push({ id: 1, kind: 'garment', partyId: a.id, colour: 'plum' });
+  t.owner.carry.push({ id: 2, kind: 'garment', partyId: b.id, colour: 'sage' });
+  a.state = 'request';
+  roomById(t, '102').broken = 'tv';
+  run(t, 3);
+  assert.equal(t.stats.walkouts, 2);
+  assert.equal(t.laundry.rail.length, 0);
+  assert.equal(t.owner.carry.length, 0, 'never left on the cart as junk');
+});
+
+test('laundry: the press waits for a garment, the rail holds two, and the press upgrade and backlog change the time', () => {
+  const s = createShift({ seed: 'lr', stations: ['laundry'], roomsPerFloor: [2, 2], hotel: 'grand' });
+  s.schedule = [];
+  // The rail is full: a finished garment stays in the press until there is room.
+  s.laundry.rail.push({ id: 1, kind: 'garment', partyId: 1, colour: 'plum' }, { id: 2, kind: 'garment', partyId: 2, colour: 'sage' });
+  s.laundry.pressing = { t: 0, total: 1, garment: { id: 3, kind: 'garment', partyId: 3, colour: 'blue' } };
+  run(s, 1.5);
+  assert.equal(s.laundry.rail.length, RULES.railMax);
+  assert.ok(s.laundry.pressing, 'still in the press');
+  queueJob(s, { kind: 'press' });
+  runUntil(s, () => s.queue.length === 0);
+  run(s, 0.1);
+  assert.equal(s.laundry.pressing, null, 'taking one off the rail makes room');
+  assert.equal(s.laundry.rail.length, 2);
+  // A tap on the press while one presses waits for it, like the kitchen pass.
+  const w = createShift({ seed: 'lr2', stations: ['laundry'], roomsPerFloor: [2, 2], hotel: 'grand' });
+  w.schedule = [];
+  w.laundry.pressing = { t: 0, total: 2, garment: { id: 9, kind: 'garment', partyId: 9, colour: 'blue' } };
+  queueJob(w, { kind: 'press' });
+  runUntil(w, () => w.owner.carry.length > 0, 10);
+  assert.equal(w.owner.carry[0].id, 9);
+  // Press upgrade: 2 s off per tier, $700 then $1,400, Grand only.
+  assert.ok(forSale('press', 'grand') && !forSale('press', 'larch'));
+  let u = emptyUpgrades();
+  assert.equal(nextPrice(u, 'press', null, 'grand'), 700);
+  u = buy(5000, u, 'press', null, 'grand').upgrades;
+  assert.equal(nextPrice(u, 'press', null, 'grand'), 1400);
+  assert.equal(effects(u, 'grand').pressTime, RULES.pressTime - 2);
+  u = buy(5000, u, 'press', null, 'grand').upgrades;
+  assert.equal(effects(u, 'grand').pressTime, RULES.pressTime - 4);
+  assert.equal(tidySave({ ...freshSave(), hotels: { grand: { upgrades: { ...u } } } }).hotels.grand.upgrades.press, 2);
+  // Laundry backlog (Grand 5) doubles pressing as well as cleaning.
+  const back = createShift({ ...campaignPlan('grand', 5), upgrades: undefined });
+  assert.equal(back.rules.pressTime, RULES.pressTime * 2);
+  assert.equal(back.rules.cleanTime, RULES.cleanTime * 2);
+});
+
+test('the Grand: Gala couples from shift 2, the Novelist from 3, Gala night on 8', () => {
+  assert.ok(!unlockedGuests('grand', 1).includes('galaCouple'));
+  assert.ok(unlockedGuests('grand', 2).includes('galaCouple') && !unlockedGuests('grand', 2).includes('novelist'));
+  assert.ok(unlockedGuests('grand', 3).includes('novelist'));
+  assert.ok(unlockedGuests('larch', 3).includes('stickler') && !unlockedGuests('larch', 2).includes('stickler'));
+  assert.equal(HOTELS.grand.specials[8], 'galaNight');
+  const plan = campaignPlan('grand', 8);
+  assert.ok(plan.weights.galaCouple > plan.weights.vip);
+  let gala = 0, all = 0;
+  for (let i = 0; i < 20; i++) {
+    const types = createShift(campaignPlan('grand', 8, undefined, `gala-${i}`)).schedule.map((a) => a.type);
+    gala += types.filter((t) => t === 'galaCouple' || t === 'vip').length;
+    all += types.length;
+  }
+  assert.ok(gala / all > 0.3, `gala night: ${gala} of ${all}`);
+  // Every Gala couple stay asks for pressing, then room service.
+  for (const a of createShift(campaignPlan('grand', 6)).schedule.filter((a) => a.type === 'galaCouple')) assert.deepEqual(a.requests, ['pressing', 'meal']);
+});
+
+test('the Novelist: a long stay, and coffee carried to the door', () => {
+  const kinds = requestKinds(['desk', 'kitchen', 'coffee', 'maintenance', 'laundry']);
+  const a = makeArrival(makeRng('nov'), 'novelist', 0, { kinds });
+  assert.deepEqual(a.requests, ['coffee', 'coffee', 'late']);
+  assert.ok(a.stay >= 26 && a.stay <= 34);
+  const s = station();
+  const p = occupy(s, '101', { type: 'novelist', state: 'request', want: 'coffee', wantSince: 0 });
+  queueJob(s, { kind: 'coffee' });
+  queueJob(s, { kind: 'room', id: '101' });
+  runUntil(s, () => p.state !== 'request');
+  assert.equal(p.state, 'resting');
+  assert.equal(s.breakdown.service, POINTS.request);
+  // A cup on the cart is still wanted while a door is asking for one.
+  const q = occupy(s, '102', { type: 'novelist', state: 'resting', requestsLeft: ['coffee'] });
+  s.owner.carry.push({ id: 5, kind: 'coffee' });
+  queueJob(s, { kind: 'bin' });
+  s.owner.carry.push({ id: 6, kind: 'towel' });
+  runUntil(s, () => s.queue.length === 0);
+  assert.ok(s.owner.carry.some((i) => i.id === 5), 'the bin takes the unwanted towel, not the coffee');
+  assert.ok(q);
+});
+
+test('the Stickler: something always breaks early in the stay, and never at random', () => {
+  const kinds = requestKinds(['desk', 'kitchen', 'coffee', 'maintenance']);
+  for (let i = 0; i < 100; i++) {
+    const a = makeArrival(makeRng(`st-${i}`), 'stickler', 0, { kinds, breakdowns: true });
+    assert.deepEqual(a.requests, ['pillow']);
+    assert.ok(a.breakdown && a.breakdown.at <= 0.15 * a.stay + 1e-9, 'early in the stay');
+    // Without a maintenance closet there is nothing to break.
+    assert.ok(!makeArrival(makeRng(`st-${i}`), 'stickler', 0, { kinds: ['towel', 'pillow'] }).breakdown);
+  }
+  // Others still break at random, on about 40% of stays.
+  let n = 0;
+  for (let i = 0; i < 400; i++) if (makeArrival(makeRng(`bd-${i}`), 'tourist', 0, { kinds, breakdowns: true }).breakdown) n++;
+  assert.ok(n > 120 && n < 200, `${n} of 400`);
 });
 
 test('the front desk answers a call with a short hold', () => {

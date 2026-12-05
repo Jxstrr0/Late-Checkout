@@ -23,12 +23,14 @@ export function createShift(plan = {}) {
   // Large rooms (Hotels 3 to 5): a party of three or more needs one. The
   // plan can name its own (the test hotel); otherwise the hotel's.
   const large = plan.large ?? HOTELS[hotel]?.large ?? [];
-  const layout = buildLayout(roomsPerFloor, large);
+  // The Grand makes room on the lobby's back wall for the laundry press.
+  const layout = buildLayout(roomsPerFloor, large, !!HOTELS[hotel]?.press || (plan.stations || []).includes('laundry'));
   const rules = effects(upgrades, hotel);
   // Special shifts bend the rules for one shift.
   rules.liftPerFloor *= sp.lift || 1;
   rules.cleanTime = RULES.cleanTime * (sp.clean || 1);
   rules.criticSwing = QUIRKS.criticSwing * (sp.critic || 1);
+  rules.pressTime *= sp.press || 1;
   const stations = new Set(plan.stations || []);
   const rooms = layout.rooms.map((r, i) => ({
     id: r.id,
@@ -72,6 +74,8 @@ export function createShift(plan = {}) {
     stations, // extra stations open this shift: desk, kitchen, coffee, maintenance
     kitchen: { cooking: null, pass: 0, stallAt: null, stallLeft: 0 },
     baskets: stations.has('baskets') ? { stock: RULES.basketShelf, timer: 0 } : null, // the welcome basket shelf
+    // The laundry press (the Grand): one garment pressing, finished ones on the rail.
+    laundry: stations.has('laundry') ? { pressing: null, rail: [] } : null,
     porter: plan.porter && rules.porter ? { f: 0, x: rackX + 12, path: [], climb: null, facing: -1, state: 'idle', timer: 0, bag: null } : null,
     owner: {
       f: layout.ownerStart.f,
@@ -86,7 +90,7 @@ export function createShift(plan = {}) {
     queue: [], // jobs; queue[0] is the one being worked
     score: 0,
     breakdown: { service: 0, colour: 0, fast: 0, tips: 0, lost: 0, critic: 0 },
-    stats: { served: 0, walkouts: 0, arrivals: schedule.length, discarded: 0, bestChain: 0, fastServes: 0, critics: 0, perfect: 0, stars: 0, raves: 0, bestMult: 1, baskets: 0, guests: {} },
+    stats: { served: 0, walkouts: 0, arrivals: schedule.length, discarded: 0, bestChain: 0, fastServes: 0, critics: 0, perfect: 0, stars: 0, raves: 0, bestMult: 1, baskets: 0, pressed: 0, guests: {} },
     chain: { kind: null, n: 0 },
     undo: null, // the last rooming or bin drop, which can be taken back for a few seconds
     criticSwing: 0, // summed critic verdicts, applied to the score at closing
@@ -254,7 +258,12 @@ export function itemNeeded(s, item) {
     const p = partyById(s, item.partyId);
     return !!p && p.state !== 'leaving' && p.bagsLeft > 0;
   }
-  if (item.kind === 'coffee') return s.parties.some((p) => inLobby(p) && p.hearts < RULES.hearts);
+  if (item.kind === 'coffee') return s.parties.some((p) => (inLobby(p) && p.hearts < RULES.hearts) || p.want === 'coffee' || p.requestsLeft.includes('coffee'));
+  if (item.kind === 'garment') {
+    // A garment always belongs to someone still here (a walkout takes theirs).
+    const p = partyById(s, item.partyId);
+    return !!p && p.state !== 'leaving';
+  }
   if (item.kind === 'toolbox') return s.rooms.some((r) => r.broken);
   if (item.kind === 'basket') return s.rooms.some((r) => r.state !== 'boarded' && !r.basket);
   // Linen and meals count as needed if a guest wants one now or will ask later.
@@ -400,6 +409,11 @@ export function queueJob(s, target) {
       return false;
     }
   }
+  // The bin refuses a garment: it belongs to a guest who is waiting for it.
+  if (target.kind === 'bin' && target.itemId != null && s.owner.carry.find((i) => i.id === target.itemId)?.kind === 'garment') {
+    s.events.push({ kind: 'refuse', itemId: target.itemId });
+    return false;
+  }
   if (s.queue.length >= RULES.queueMax) {
     s.events.push({ kind: 'queueFull' });
     return false;
@@ -510,6 +524,7 @@ export function step(s, dt) {
   arrivals(s);
   updateKitchen(s, dt);
   updateBaskets(s, dt);
+  updateLaundry(s, dt);
   updateParties(s, dt);
   updateOwner(s, dt);
   updatePorter(s, dt);
@@ -551,6 +566,7 @@ function newParty(s, a) {
     bagsLeft: 0,
     requestsLeft: [...a.requests],
     want: null,
+    garment: null, // laundry: out (collected, being pressed) | ready (pressed, to bring back)
     wantSince: 0,
     rest: a.stay / (a.requests.length + 1), // rest before each request and before checkout
     // arriving | lobby | toRoom | awaitBags | resting | request | checkout | leaving | gone
@@ -584,10 +600,14 @@ function reflowLobby(s) {
 }
 
 const DRAINS = new Set(['lobby', 'awaitBags', 'request', 'checkout']);
-const IN_ROOM = new Set(['awaitBags', 'resting', 'request', 'checkout']);
+const IN_ROOM = new Set(['awaitBags', 'resting', 'request', 'checkout', 'laundry']);
 
-// Waiting drains hearts, and so does a room with a breakdown.
-const draining = (s, p) => DRAINS.has(p.state) || (IN_ROOM.has(p.state) && !!roomById(s, p.roomId)?.broken);
+// Waiting drains hearts, and so does a room with a breakdown. A party whose
+// garment is out for pressing (state laundry) doesn't drain until it is
+// pressed, except once the clock has run out, so a garment kept on the cart
+// can never hold the shift open.
+const draining = (s, p) =>
+  DRAINS.has(p.state) || (IN_ROOM.has(p.state) && !!roomById(s, p.roomId)?.broken) || (p.state === 'laundry' && !s.endless && s.clock <= 0 && arrivalsOver(s));
 
 function updateParties(s, dt) {
   for (const p of s.parties) {
@@ -677,6 +697,31 @@ function updateBaskets(s, dt) {
   }
 }
 
+// The laundry press presses one garment at a time. Once pressed, its party
+// starts waiting again (draining) until it is back, and it moves to the
+// rail when there is room there.
+function updateLaundry(s, dt) {
+  const L = s.laundry;
+  const P = L?.pressing;
+  if (!P) return;
+  if (P.t < P.total) {
+    P.t += dt;
+    if (P.t >= P.total) {
+      const p = partyById(s, P.garment.partyId);
+      if (p && p.state === 'laundry') {
+        p.state = 'request';
+        p.garment = 'ready';
+      }
+      s.stats.pressed++;
+      s.events.push({ kind: 'pressed' });
+    }
+  }
+  if (P.t >= P.total && L.rail.length < RULES.railMax) {
+    L.rail.push(P.garment);
+    L.pressing = null;
+  }
+}
+
 // The porter (Hotels 4 and 5) carries bags from the rack to rooms, on the
 // back stairs like the guests. Luggage only, and no chains.
 function updatePorter(s, dt) {
@@ -734,6 +779,17 @@ function walkout(s, p) {
   p.bagsLeft = 0;
   p.requestsLeft = [];
   p.want = null;
+  // A garment out for pressing goes with them, from the cart, the press or
+  // the rail, so it never sits there as junk.
+  if (p.garment) {
+    s.owner.carry = s.owner.carry.filter((i) => !(i.kind === 'garment' && i.partyId === p.id));
+    const L = s.laundry;
+    if (L) {
+      if (L.pressing?.garment.partyId === p.id) L.pressing = null;
+      L.rail = L.rail.filter((g) => g.partyId !== p.id);
+    }
+    p.garment = null;
+  }
   leave(s, p);
 }
 
@@ -749,6 +805,9 @@ function updateOwner(s, dt) {
   const o = s.owner;
   if (o.action?.kind === 'waitPass' && s.kitchen.pass > 0) {
     o.action = { kind: 'plate', t: 0, total: RULES.pickupTime };
+  }
+  if (o.action?.kind === 'waitPress' && s.laundry?.rail.length) {
+    o.action = { kind: 'pressOut', t: 0, total: RULES.pressLoad };
   }
   if (o.action) {
     o.action.t += dt;
@@ -808,6 +867,17 @@ function chooseAction(s, target) {
   if (target.kind === 'coffee') return full ? null : { kind: 'coffee', total: RULES.coffeeTime };
   if (target.kind === 'tools') return full ? null : { kind: 'tools', total: RULES.toolTime };
   if (target.kind === 'baskets') return !full && s.baskets?.stock > 0 ? { kind: 'basket', total: RULES.basketTime } : null;
+  if (target.kind === 'press') {
+    // Load a collected garment if the press is free; else take a finished
+    // one off the rail; else wait for the one pressing (like the kitchen pass).
+    const L = s.laundry;
+    if (!L) return null;
+    const g = o.carry.find((i) => i.kind === 'garment' && partyById(s, i.partyId)?.garment === 'out');
+    if (g && !L.pressing) return { kind: 'pressIn', total: RULES.pressLoad, itemId: g.id };
+    if (!full && L.rail.length) return { kind: 'pressOut', total: RULES.pressLoad };
+    if (!full && L.pressing) return { kind: 'waitPress', total: Infinity };
+    return null;
+  }
   if (target.kind === 'party') {
     const p = partyById(s, target.id);
     const cup = o.carry.some((i) => i.kind === 'coffee');
@@ -818,7 +888,11 @@ function chooseAction(s, target) {
   if (p && p.bagsLeft > 0 && o.carry.some((b) => b.kind === 'bag' && b.partyId === p.id)) {
     return { kind: 'deliver', total: RULES.deliverTime };
   }
-  if (p && p.state === 'request' && o.carry.some((i) => i.kind === p.want)) {
+  if (p && p.state === 'request' && p.want === 'pressing') {
+    // Laundry: collect the garment at the door, or bring the pressed one back.
+    if (!p.garment && !full) return { kind: 'garment', total: RULES.garmentTime };
+    if (p.garment === 'ready' && o.carry.some((i) => i.kind === 'garment' && i.partyId === p.id)) return { kind: 'returnGarment', total: RULES.deliverTime };
+  } else if (p && p.state === 'request' && o.carry.some((i) => i.kind === p.want)) {
     return { kind: 'serve', total: RULES.deliverTime };
   }
   if (r.broken && o.carry.some((i) => i.kind === 'toolbox')) return { kind: 'fix', total: RULES.fixTime };
@@ -835,7 +909,7 @@ export const deskCallers = (s) =>
 // The bin takes the item named by the job, else the first item nobody
 // needs, else the oldest item on the cart.
 function pickDiscard(s, itemId) {
-  const c = s.owner.carry;
+  const c = s.owner.carry.filter((i) => i.kind !== 'garment'); // the bin refuses garments
   if (itemId != null) return c.find((i) => i.id === itemId) || null;
   return c.find((i) => !itemNeeded(s, i)) || c[0] || null;
 }
@@ -894,6 +968,19 @@ function finishAction(s, a) {
     }
     return;
   }
+  if (a.kind === 'pressIn') {
+    const i = o.carry.findIndex((x) => x.id === a.itemId);
+    if (i < 0 || s.laundry.pressing) return;
+    const [g] = o.carry.splice(i, 1);
+    s.laundry.pressing = { t: 0, total: s.rules.pressTime, garment: g };
+    s.events.push({ kind: 'pressIn' });
+    return;
+  }
+  if (a.kind === 'pressOut') {
+    const L = s.laundry;
+    if (L.rail.length && o.carry.length < s.rules.cartSlots) o.carry.push(L.rail.shift());
+    return;
+  }
   if (a.kind === 'pour') {
     const p = partyById(s, a.partyId);
     const i = o.carry.findIndex((x) => x.kind === 'coffee');
@@ -939,6 +1026,24 @@ function finishAction(s, a) {
     if (i < 0) return;
     o.carry.splice(i, 1);
     serveRequest(s, p, r);
+  } else if (a.kind === 'garment') {
+    // Collected: it rides the cart like a bag, and the guests stop losing
+    // hearts until it is pressed. Fast service is judged here.
+    if (!p || p.state !== 'request' || p.want !== 'pressing' || p.garment || o.carry.length >= s.rules.cartSlots) return;
+    o.carry.push({ id: uid(), kind: 'garment', partyId: p.id, roomId: r.id, colour: p.colour });
+    p.garment = 'out';
+    p.state = 'laundry';
+    vipDelight(s, p, r);
+    addScore(s, POINTS.garment, 'service', at);
+    fastBonus(s, s.t - p.wantSince, at);
+    chainJob(s, 'request', at);
+    s.events.push({ kind: 'garment', roomId: r.id });
+  } else if (a.kind === 'returnGarment') {
+    const i = p && p.garment === 'ready' ? o.carry.findIndex((x) => x.kind === 'garment' && x.partyId === p.id) : -1;
+    if (i < 0) return;
+    o.carry.splice(i, 1);
+    p.garment = null;
+    serveRequest(s, p, r, false);
   } else if (a.kind === 'fix') {
     const i = o.carry.findIndex((x) => x.kind === 'toolbox');
     if (i < 0 || !r.broken) return;
@@ -999,13 +1104,15 @@ function fastBonus(s, secs, at) {
   s.stats.fastServes++;
 }
 
-// A request delivered to the door or answered at the desk.
-function serveRequest(s, p, r) {
+// A request delivered to the door or answered at the desk. (A pressed
+// garment brought back pays as a request, but its fast service was judged
+// at the collection.)
+function serveRequest(s, p, r, fast = true) {
   const at = { f: r.f, x: r.x };
   vipDelight(s, p, r);
   addScore(s, POINTS.request, 'service', at);
   const secs = s.t - p.wantSince;
-  fastBonus(s, secs, at);
+  if (fast) fastBonus(s, secs, at);
   chainJob(s, 'request', at);
   s.events.push({ kind: 'served', roomId: r.id, item: p.want, secs });
   // A late checkout means a longer rest before they ring to leave.
@@ -1026,7 +1133,7 @@ export function hurrying(s) {
   if (s.queue.length || o.action || o.path.length || s.rack.length) return false;
   if (s.porter && (s.porter.state !== 'idle' || s.porter.path.length)) return false;
   if (s.rooms.some((r) => r.state === 'dirty' || r.broken)) return false;
-  return s.parties.every((p) => !inLobby(p) && !draining(s, p));
+  return s.parties.every((p) => !inLobby(p) && !draining(s, p) && p.state !== 'laundry');
 }
 
 const arrivalsOver = (s) => s.nextArrival >= s.schedule.length && s.waitingOutside.length === 0;

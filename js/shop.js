@@ -24,6 +24,7 @@ const UPGRADE_TEXT = {
   shoes: { label: () => 'Shoes', note: 'Maggie walks faster.' },
   cart: { label: () => 'Cart', note: 'One more slot on the cart (2, 3, then 4).' },
   kitchen: { label: () => 'Kitchen', note: 'Meals cook faster.' },
+  press: { label: () => 'Laundry press', note: 'Garments press faster.' },
   porter: { label: () => 'Porter', note: 'Carries luggage from the rack to the rooms for you.' },
 };
 
@@ -36,6 +37,7 @@ const ICON = {
   shoes: '<path d="M3 16c0-3 1-7 2-9h4c0 2 1 3 3 3.5 3 .7 6 1.8 8 3.5v2H3zM3 19h18"/>',
   cart: '<path d="M4 6h3l2 9h9l2-6H8M10 19.5h.01M17 19.5h.01" stroke-linecap="round"/>',
   kitchen: '<path d="M5 10h14v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM3 10h18M9 6c0-1 1-1 1-2M13 6c0-1 1-1 1-2"/>',
+  press: '<path d="M3 17h17l-1.2-5.2A4 4 0 0 0 14.9 9H8M3 17l2.5-5H15M7 20h12M8 9V6.5"/>',
   porter: '<circle cx="12" cy="6" r="2.5"/><path d="M8 21v-6l-2-2 2-4h8l2 4-2 2v6M10 9h4"/>',
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
@@ -48,11 +50,12 @@ const TARGET_ROWS = {
   elevator: () => [{ kind: 'elevator' }],
   gear: () => [{ kind: 'shoes' }, { kind: 'cart' }],
   kitchen: () => [{ kind: 'kitchen' }],
+  press: () => [{ kind: 'press' }],
   porter: () => [{ kind: 'porter' }],
 };
 // The style tab that goes with a tapped thing.
-const TARGET_TAB = { star: 'upgrades', room: 'upgrades', lobby: 'upgrades', elevator: 'upgrades', gear: 'upgrades', kitchen: 'upgrades', porter: 'upgrades', all: 'upgrades', outside: 'outside' };
-const TITLE = { gear: "Maggie's gear", lobby: 'Lobby', elevator: 'Elevator', kitchen: 'Kitchen', porter: 'Porter', all: 'Shop', outside: 'Outside' };
+const TARGET_TAB = { star: 'upgrades', room: 'upgrades', lobby: 'upgrades', elevator: 'upgrades', gear: 'upgrades', kitchen: 'upgrades', press: 'upgrades', porter: 'upgrades', all: 'upgrades', outside: 'outside' };
+const TITLE = { gear: "Maggie's gear", lobby: 'Lobby', elevator: 'Elevator', kitchen: 'Kitchen', press: 'Laundry press', porter: 'Porter', all: 'Shop', outside: 'Outside' };
 const TAB_TITLE = { maggie: 'Maggie', rooms: 'Rooms', walls: 'Walls', lobby: 'Lobby', outside: 'Outside' };
 
 export function createShop(app) {
@@ -106,7 +109,7 @@ export function createShop(app) {
     if (tab === 'outside') return { x: 0, y: 30, w: 390, h: 200 };
     if (target.kind === 'star' || target.kind === 'room') return roomRow(target.id);
     if (target.kind === 'gear') return { x: s.owner.x - 70, y: L.floorY[0] - 120, w: 140, h: 132, align: 'bottom' };
-    if (['lobby', 'kitchen', 'porter', 'elevator'].includes(target.kind)) return lobby;
+    if (['lobby', 'kitchen', 'press', 'porter', 'elevator'].includes(target.kind)) return lobby;
     return { x: 0, y: 40, w: 390, h: BUILDING.ground - 20 };
   }
   function aim() {
@@ -236,6 +239,7 @@ export function createShop(app) {
     const head = (txt) => { const h = document.createElement('h3'); h.textContent = txt; body.appendChild(h); };
     const others = [{ kind: 'lobby' }, { kind: 'elevator' }, { kind: 'shoes' }, { kind: 'cart' }];
     if (forSale('kitchen', hotel())) others.push({ kind: 'kitchen' });
+    if (forSale('press', hotel())) others.push({ kind: 'press' });
     if (forSale('porter', hotel())) others.push({ kind: 'porter' });
     const rest = others.filter((r) => !featured.some((f) => f.kind === r.kind));
     head(featured.length ? 'More for the hotel' : 'The hotel');

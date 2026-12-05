@@ -169,7 +169,7 @@ function setState(next) {
 // ------------------------------------------------------------ shifts
 
 // Campaign shifts come from the generator: the hotel, the shift number and a
-// curve picked by the seed. The test hotel has three floors and all ten guests.
+// curve picked by the seed. The test hotel has three floors and every guest type.
 function shiftPlan(n) {
   if (mode === 'daily') return dailyPlan();
   if (mode === 'holiday') return holidayPlan();
