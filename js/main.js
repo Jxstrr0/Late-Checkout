@@ -725,7 +725,12 @@ function openSettings() {
 }
 for (const b of document.querySelectorAll('[data-settings]')) b.onclick = openSettings;
 $('btnPauseSettings').onclick = openSettings;
-$('mapBackup').onclick = () => { openSettings(); $('btnBackup').click(); };
+$('mapBackup').onclick = () => {
+  openSettings();
+  $('backupGroup').open = true;
+  $('btnBackup').click();
+  $('backupGroup').scrollIntoView({ block: 'start' });
+};
 $('settingsBack').onclick = () => setState(settingsFrom);
 
 function paintSlider(input) {
@@ -864,7 +869,12 @@ function refreshSettings() {
   // The studio block: the Passport button shows once there's progress to stamp.
   $('btnPassport').hidden = demo || !passportSupported() || !makeStamp(save);
   $('cloudRestoreBox').hidden = true;
-  $('cloudGroup').hidden = settingsFrom === 'paused' && !cloud().code;
+  // Mid-shift, Settings keeps to sound and comfort: backups and restores wait
+  // for the map (the cloud copy still runs by itself).
+  $('cloudGroup').hidden = inShift;
+  $('backupGroup').hidden = inShift;
+  $('backupGroup').open = false;
+  $('tracksGroup').open = false;
   refreshCloud();
 }
 

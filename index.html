@@ -88,6 +88,8 @@ button.close { width:44px; height:44px; min-height:44px; margin:0; padding:10px;
 button.close svg { width:100%; height:100%; display:block; }
 .tabs { display:flex; gap:5px; overflow-x:auto; padding:4px 12px 10px; scrollbar-width:none; flex:none; }
 .tabs::-webkit-scrollbar { display:none; }
+/* A soft fade at the right edge says the tabs scroll sideways; the end padding lets the last tab clear it. */
+.tabs { padding-right:34px; -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 30px), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 30px), transparent); }
 .chip { width:auto; flex:none; min-height:44px; margin:0; padding:0 11px; border-radius:99px; font-size:14px; background:#efe3cf; color:var(--ink); }
 .chip.on { background:var(--bar); color:var(--cream); }
 .sheetBody { flex:1; overflow-y:auto; overscroll-behavior:contain; padding:0 16px 16px; text-align:left; -webkit-overflow-scrolling:touch; }
@@ -271,6 +273,36 @@ html.bigtext .slider { grid-template-columns:128px 1fr 44px; }
 html.bigtext .hotels b { font-size:18px; }
 html.bigtext .hotels span.small { font-size:15px; }
 html.bigtext .suiteList button { font-size:16px; }
+/* Long cards keep their way out in reach: the last button sticks to the card's foot */
+.card > .stickyfoot { position:sticky; bottom:-22px; z-index:1; margin:14px -24px -22px; padding:16px 24px 22px;
+  background:linear-gradient(rgba(246,239,224,0), var(--cream) 18px); border-radius:0 0 28px 28px; }
+.stickyfoot > button { margin-top:0; }
+/* Folding groups in Settings: a whole-row summary with a chevron */
+details.fold > summary { list-style:none; display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:52px; cursor:pointer; }
+details.fold > summary::-webkit-details-marker { display:none; }
+details.fold > summary b { display:block; font-size:16px; }
+details.fold > summary small { display:block; font-size:12px; font-weight:500; opacity:0.65; }
+details.fold > summary:focus-visible { outline:3px solid var(--mustard); outline-offset:2px; border-radius:12px; }
+.chev { flex:none; width:32px; height:32px; border-radius:50%; background:#efe3cf; position:relative; }
+.chev::after { content:""; position:absolute; left:11.5px; top:9px; width:7px; height:7px; border-right:2.5px solid var(--ink); border-bottom:2.5px solid var(--ink); transform:rotate(45deg); transition:transform .2s; }
+details[open] > summary .chev::after { transform:translateY(4px) rotate(-135deg); }
+html.bigtext details.fold > summary b { font-size:18px; }
+html.bigtext details.fold > summary small { font-size:15px; }
+/* The studio link gets a full-height tap area without moving the line */
+.studio a { display:inline-block; padding:14px 2px; margin:-14px 0; }
+#renoBar .pick .ghost { min-width:44px; padding:0; }
+.gear + h2 { padding:0 44px; } /* the title never runs under the gear */
+/* Short phones (an iPhone SE): tighter cards, a smaller map, so the map's buttons fit without scrolling */
+@media (max-height: 700px) {
+  .card { padding:20px 20px 16px; }
+  .card > .stickyfoot { bottom:-16px; margin:12px -20px -16px; padding:14px 20px 16px; }
+  h1 { font-size:38px; }
+  h2 { font-size:28px; }
+  .coast { width:72%; margin:0 auto 4px; }
+  .hotels button { min-height:46px; padding:3px 4px; }
+  .hotels .pin { width:26px; height:26px; font-size:14px; }
+  .sub { margin-bottom:10px; }
+}
 button.passport { background:transparent; color:var(--ink); box-shadow:inset 0 0 0 2px #D97757; font-size:15px; min-height:44px; margin:0 0 10px; }
 .codebox { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:8px 0 4px; padding:6px 6px 6px 14px; border-radius:14px; background:#efe3cf; }
 .codebox span { font:700 15px/1.2 ui-monospace, Menlo, monospace; white-space:nowrap; -webkit-user-select:all; user-select:all; }
@@ -365,7 +397,7 @@ h1.logo span { display:block; font-style:italic; font-weight:700; font-size:30px
     <svg class="suite" id="suiteArt" viewBox="0 0 300 200" aria-hidden="true"></svg>
     <div class="suiteList" id="suiteList"></div>
     <p class="small">Beat a shift's expert score to earn its gold key.</p>
-    <button id="suiteBack" class="alt">Back</button>
+    <div class="stickyfoot"><button id="suiteBack" class="alt">Back</button></div>
   </div>
 </section>
 
@@ -376,7 +408,7 @@ h1.logo span { display:block; font-style:italic; font-weight:700; font-size:30px
     <div class="bookstats" id="bookStats"></div>
     <div class="bookguests" id="bookGuests"></div>
     <div class="bookpage" id="bookPage" hidden aria-live="polite"></div>
-    <button id="bookBack" class="alt">Back</button>
+    <div class="stickyfoot"><button id="bookBack" class="alt">Back</button></div>
   </div>
 </section>
 
@@ -442,18 +474,18 @@ h1.logo span { display:block; font-style:italic; font-weight:700; font-size:30px
       <label class="slider"><span>Hotel sounds</span><input type="range" min="0" max="100" step="5" data-vol="ambVol" aria-label="Hotel sounds volume"><output></output></label>
       <label class="slider"><span>Effects</span><input type="range" min="0" max="100" step="5" data-vol="sfxVol" aria-label="Sound effects volume"><output></output></label>
     </div>
-    <div class="group" id="tracksGroup">
-      <h3>Songs and sounds</h3>
-      <p class="small">Each hotel takes turns through three songs and three sets of hotel sounds. Switch off any you'd rather not hear.</p>
-      <div class="chips" id="trackHotels" role="group" aria-label="Hotel"></div>
-      <div id="trackList"></div>
-    </div>
     <div class="group">
       <h3>Comfort</h3>
       <label class="switch"><span>Motion<small>Score pops, bounces and pulsing hints</small></span><input type="checkbox" data-set="motion"><i></i></label>
       <label class="switch"><span>Larger text<small>Bigger labels in the hotel and on the cards</small></span><input type="checkbox" data-set="bigText"><i></i></label>
       <label class="switch"><span>Colour shapes<small>Each guest colour gets a shape too: ◆ ▲ ● ■</small></span><input type="checkbox" data-set="shapes"><i></i></label>
     </div>
+    <details class="group fold" id="tracksGroup">
+      <summary><span><b>Songs and sounds</b><small>Pick which songs and hotel sounds play</small></span><i class="chev" aria-hidden="true"></i></summary>
+      <p class="small">Each hotel takes turns through three songs and three sets of hotel sounds. Switch off any you'd rather not hear.</p>
+      <div class="chips" id="trackHotels" role="group" aria-label="Hotel"></div>
+      <div id="trackList"></div>
+    </details>
     <div class="group" id="cloudGroup">
       <h3>Cloud backup</h3>
       <p class="small" id="cloudInfo"></p>
@@ -469,8 +501,8 @@ h1.logo span { display:block; font-style:italic; font-weight:700; font-size:30px
         <button id="cloudLoad">Find my save</button>
       </div>
     </div>
-    <div class="group">
-      <h3>Backup code</h3>
+    <details class="group fold" id="backupGroup">
+      <summary><span><b>Backup code</b><small>A copy of your progress you keep yourself</small></span><i class="chev" aria-hidden="true"></i></summary>
       <p class="small" id="saveInfo"></p>
       <div class="row2">
         <button id="btnBackup" class="alt">Back up</button>
@@ -485,7 +517,7 @@ h1.logo span { display:block; font-style:italic; font-weight:700; font-size:30px
           <button id="backupLoad" hidden>Load this save</button>
         </div>
       </div>
-    </div>
+    </details>
     <div class="group" id="badgeGroup" hidden>
       <label class="switch"><span>Daily Shift badge<small>A badge on the app icon while today’s Daily Shift is waiting</small></span><input type="checkbox" id="dailyBadge"><i></i></label>
       <p class="small" id="dailyBadgeNote"></p>
@@ -498,12 +530,12 @@ h1.logo span { display:block; font-style:italic; font-weight:700; font-size:30px
     <div class="group" id="moreGroup">
       <button id="btnReset" class="link danger">Reset all progress</button>
     </div>
-    <button id="settingsBack">Done</button>
     <div class="studio">
       <button id="btnPassport" class="passport" hidden>Add to Longlight Passport</button>
       <p class="small version" id="versionLine"></p>
       <p>© 2026 Kelbo / <a href="https://longlight.games/" target="_blank" rel="noopener">Longlight Interactive</a></p>
     </div>
+    <div class="stickyfoot"><button id="settingsBack">Done</button></div>
   </div>
 </section>
 
