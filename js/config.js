@@ -45,7 +45,15 @@ export const POINTS = {
   clean: 20,
   walkout: -100,
   tipBase: 100,
+  fast: 10, // request delivered within fastWindow seconds
+  fastWindow: 5,
+  chainStep: 20, // second link +20, third +40, and so on
 };
+
+// Owner jobs that form chains when the same one repeats back to back.
+// Rooming is a drag, not a queued job, so it neither builds nor breaks a chain.
+// Pickups, discards and wasted trips are neutral too.
+export const CHAIN_JOBS = ['luggage', 'request', 'checkout', 'clean'];
 
 export const SHIFT = {
   arrivalWindow: 150, // seconds on the clock (2:30, inside the doc's 2 to 3 min)

@@ -171,6 +171,50 @@ test('a walkout leaves their bag on the cart as junk for the bin', () => {
   assert.equal(s.owner.carry[0].partyId, keep.id, 'the bin took the junk, not the useful bag');
 });
 
+test('chains: the same job back to back pays +20, +40, ...', () => {
+  const s = quiet();
+  for (const id of ['201', '202', '101']) { roomById(s, id).state = 'dirty'; queueJob(s, { kind: 'room', id }); }
+  runUntil(s, () => s.queue.length === 0);
+  assert.equal(s.score, 3 * POINTS.clean + 20 + 40);
+  assert.equal(s.stats.bestChain, 3);
+  assert.equal(s.breakdown.service, s.score, 'chain bonus counts as service');
+});
+
+test('chains: a different job breaks the chain, pickups do not', () => {
+  const s = quiet();
+  const a = guest(s, { colour: 'sage' }), b = guest(s, { colour: 'plum' });
+  assignParty(s, a.id, '101');
+  assignParty(s, b.id, '102');
+  roomById(s, '201').state = 'dirty';
+  // pickup, pickup, deliver, deliver: two luggage links in a row despite the pickups.
+  for (const t of [{ kind: 'rack' }, { kind: 'rack' }, { kind: 'room', id: '101' }, { kind: 'room', id: '102' }, { kind: 'room', id: '201' }]) queueJob(s, t);
+  runUntil(s, () => s.queue.length === 0);
+  assert.equal(s.score, 2 * POINTS.room + 2 * POINTS.luggage + 20 + POINTS.clean);
+  assert.deepEqual(s.chain, { kind: 'clean', n: 1 });
+});
+
+test('fast service: +10 for a request delivered within 5 seconds', () => {
+  const s = quiet();
+  const r = roomById(s, '101');
+  const p = guest(s, { state: 'resting', rest: 0.5, requestsLeft: ['towel', 'pillow'], roomId: '101', f: 1, x: r.x, multAtRooming: 1 });
+  r.state = 'occupied'; r.partyId = p.id;
+  // Towel already on the cart and the owner waiting at the door: fast.
+  s.owner.carry.push({ id: 1, kind: 'towel' });
+  s.owner.f = 1; s.owner.x = r.x;
+  runUntil(s, () => p.state === 'request');
+  queueJob(s, { kind: 'room', id: '101' });
+  runUntil(s, () => s.queue.length === 0);
+  assert.equal(s.breakdown.fast, POINTS.fast);
+  // Pillow fetched only after waiting 6 seconds: no bonus.
+  runUntil(s, () => p.state === 'request');
+  run(s, 6);
+  queueJob(s, { kind: 'linen', item: 'pillow' });
+  queueJob(s, { kind: 'room', id: '101' });
+  runUntil(s, () => s.queue.length === 0);
+  assert.equal(s.breakdown.fast, POINTS.fast);
+  assert.equal(s.stats.fastServes, 1);
+});
+
 test('bot plays whole shifts without errors across many seeds', () => {
   const scores = [];
   for (let i = 0; i < 40; i++) {

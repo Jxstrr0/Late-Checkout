@@ -15,7 +15,7 @@ const renderer = createRenderer(canvas);
 const STEP = 1 / 60;
 let shift = null;
 let shiftNo = 1;
-let state = 'title'; // title | playing | paused | results
+let state = 'title'; // title | brief | playing | paused | results
 let acc = 0;
 let last = performance.now();
 
@@ -32,7 +32,7 @@ function show(id) {
 
 function setState(next) {
   state = next;
-  show({ title: 'title', paused: 'pause', results: 'results' }[next] || null);
+  show({ title: 'title', brief: 'brief', paused: 'pause', results: 'results' }[next] || null);
 }
 
 function begin(n) {
@@ -41,27 +41,45 @@ function begin(n) {
   ui.reset();
   acc = 0;
   $('shiftLabel').textContent = `Shift ${n}`;
-  setState('playing');
+  // Each shift shows its goal and expert score before it starts.
+  $('briefTitle').textContent = `Shift ${n}`;
+  $('briefGoal').textContent = money(shift.goal);
+  $('briefExpert').textContent = money(shift.expert);
+  setState(demo ? 'playing' : 'brief');
 }
+
+// Results: the total split into the doc's five parts, set against goal and expert.
+const PARTS = [
+  ['service', 'Service', '#7fa287'],
+  ['colour', 'Colour matching', '#8d6a9f'],
+  ['fast', 'Fast service', '#4f86a0'],
+  ['tips', 'Tips', '#d6a441'],
+];
 
 function results() {
   const s = shift;
+  const b = s.breakdown;
   const met = s.score >= s.goal;
   const expert = s.score >= s.expert;
   $('resTitle').textContent = expert ? 'Expert shift!' : met ? 'Goal met' : 'Goal missed';
   $('resScore').textContent = money(s.score);
-  const rows = [
-    ['Service', s.breakdown.service],
-    ['Colour matching', s.breakdown.colour],
-    ['Tips', s.breakdown.tips],
-    ['Lost guests', s.breakdown.lost],
-  ];
-  $('resRows').innerHTML = rows
-    .map(([k, v]) => `<tr><td>${k}</td><td>${money(v)}</td></tr>`)
-    .join('') +
+  $('resKey').hidden = !expert;
+
+  // Meter: positive parts stacked, shrunk by what lost guests cost, with goal and expert lines.
+  const gross = PARTS.reduce((t, [k]) => t + Math.max(0, b[k]), 0);
+  const max = Math.max(s.expert * 1.12, gross, 1);
+  const keep = gross > 0 ? Math.max(0, s.score) / gross : 0;
+  const segs = PARTS.map(([k, , c]) => `<div class="seg" style="width:${((Math.max(0, b[k]) * keep) / max) * 100}%;background:${c}"></div>`).join('');
+  const mark = (v, label, c) => `<div class="mark" style="left:${(v / max) * 100}%;background:${c}"><span>${label}</span></div>`;
+  $('resMeter').innerHTML = segs + mark(s.goal, 'Goal', '#4e3d31') + mark(s.expert, 'Expert', '#b8862c');
+
+  const rows = PARTS.map(([k, label, c]) => [label, b[k], c]).concat([['Lost guests', b.lost, '#d9645a']]);
+  $('resRows').innerHTML =
+    rows.map(([k, v, c]) => `<tr><td><span class="dot sq" style="display:inline-block;background:${c};margin-right:8px"></span>${k}</td><td>${money(v)}</td></tr>`).join('') +
     `<tr class="line"><td>Goal</td><td>${money(s.goal)}</td></tr>` +
-    `<tr class="line"><td>Expert</td><td>${money(s.expert)}</td></tr>`;
-  $('resGuests').textContent = `${s.stats.served} of ${s.stats.arrivals} guests checked out · ${s.stats.walkouts} walked out`;
+    `<tr><td>Expert</td><td>${money(s.expert)}</td></tr>`;
+  const chain = s.stats.bestChain > 1 ? ` · best chain x${s.stats.bestChain}` : '';
+  $('resGuests').textContent = `${s.stats.served} of ${s.stats.arrivals} guests checked out · ${s.stats.walkouts} walked out${chain}`;
   $('btnNext').hidden = !met;
   setState('results');
 }
@@ -95,6 +113,8 @@ for (let i = 0; i < 60 * 9; i++) step(attract, STEP);
 attract.events.length = 0;
 
 $('btnStart').onclick = () => begin(1);
+$('btnGo').onclick = () => setState('playing');
+$('btnBriefBack').onclick = () => { shift = null; setState('title'); };
 $('btnResume').onclick = () => setState('playing');
 $('btnRestart').onclick = () => begin(shiftNo);
 $('btnQuit').onclick = () => { shift = null; setState('title'); };
