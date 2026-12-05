@@ -54,6 +54,11 @@ export function buildLayout(roomsPerFloor) {
       towel: { x: 223, rect: { x0: 196, x1: 250, y0: g - 176, y1: g - 126 } },
       pillow: { x: 223, rect: { x0: 196, x1: 250, y0: g - 122, y1: g - 72 } },
       rack: { x: 283, rect: { x0: 258, x1: 308, y0: g - 64, y1: g } },
+      // Stations from later hotels sit on the back wall, above the floor ones.
+      desk: { x: 70, rect: { x0: 46, x1: 94, y0: g - 170, y1: g - 118 } },
+      coffee: { x: 124, rect: { x0: 100, x1: 148, y0: g - 170, y1: g - 118 } },
+      tools: { x: 172, rect: { x0: 150, x1: 194, y0: g - 176, y1: g - 122 } },
+      kitchen: { x: 283, rect: { x0: 258, x1: 308, y0: g - 176, y1: g - 112 } },
     },
     ownerStart: { f: 0, x: 283 },
   };

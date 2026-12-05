@@ -6,7 +6,8 @@ import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
 import { freshSave, loadSave, writeSave, recordShift } from '../js/save.js';
 import { startShift } from '../js/shift.js';
 import { HOTELS, UPGRADES, CURVES, SPECIALS, ENDLESS } from '../js/config.js';
-import { campaignPlan, dailyPlan, endlessPlan, unlockedGuests, shiftLength, buildSchedule, endlessIntensity } from '../js/generator.js';
+import { campaignPlan, dailyPlan, endlessPlan, unlockedGuests, unlockedStations, requestKinds, shiftLength, buildSchedule, endlessIntensity } from '../js/generator.js';
+import { forSale } from '../js/upgrades.js';
 import { makeRng } from '../js/rng.js';
 import { estimateBest, botScore } from '../js/shift.js';
 import { modesUnlocked, recordDaily, recordEndless } from '../js/save.js';
@@ -567,6 +568,133 @@ test('clearing the Starlite opens the Daily Shift and endless mode', () => {
   assert.equal(r.save.cash, save.cash, 'the Daily Shift pays no cash');
   const e = recordEndless(save, 1200, 245);
   assert.deepEqual(e.save.endless, { best: 1200, time: 245 });
+});
+
+// ------------------------------------------------------------ stage 7: stations
+
+const ALL_ST = ['desk', 'kitchen', 'coffee', 'maintenance'];
+const station = (over = {}) => { const s = createShift({ seed: 'st', stations: ALL_ST, ...over }); s.schedule = []; s.stats.arrivals = 0; return s; };
+const occupy = (s, id, over = {}) => {
+  const r = roomById(s, id);
+  const p = guest(s, { state: 'resting', roomId: id, f: r.f, x: r.x, slot: null, multAtRooming: 1, rest: 99, ...over });
+  r.state = 'occupied'; r.partyId = p.id;
+  return p;
+};
+
+test('stations open hotel by hotel', () => {
+  assert.deepEqual(unlockedStations('starlite', 3), []);
+  assert.deepEqual(unlockedStations('starlite', 4), ['desk']);
+  assert.deepEqual(unlockedStations('marlow', 1), ['desk', 'kitchen']);
+  assert.deepEqual(unlockedStations('grand', 1), ALL_ST);
+  assert.deepEqual(requestKinds([]), ['towel', 'pillow']);
+  assert.deepEqual(requestKinds(['desk', 'kitchen']), ['towel', 'pillow', 'wakeup', 'late', 'meal']);
+  const kinds = new Set(createShift(campaignPlan('marlow', 3)).schedule.flatMap((a) => a.requests));
+  assert.ok(kinds.has('meal'), 'Marlow guests order room service');
+});
+
+test('the front desk answers a call with a short hold', () => {
+  const s = station();
+  const p = occupy(s, '101', { state: 'request', want: 'wakeup', wantSince: 0 });
+  queueJob(s, { kind: 'desk' });
+  runUntil(s, () => p.state !== 'request', 10);
+  assert.equal(p.state, 'resting');
+  assert.equal(s.breakdown.service, POINTS.request);
+  const late = occupy(s, '102', { state: 'request', want: 'late', wantSince: s.t });
+  queueJob(s, { kind: 'desk' });
+  runUntil(s, () => late.state !== 'request', 10);
+  assert.ok(late.timer < 0, 'a late checkout rests longer');
+});
+
+test('the kitchen cooks a meal, it waits at the pass, then goes to the room', () => {
+  const s = station();
+  const p = occupy(s, '201', { state: 'request', want: 'meal', wantSince: 0, patience: 99 });
+  queueJob(s, { kind: 'kitchen' });
+  runUntil(s, () => s.kitchen.cooking, 10);
+  const started = s.t;
+  queueJob(s, { kind: 'kitchen' }); // waits at the pass until it is ready
+  runUntil(s, () => s.owner.carry.some((i) => i.kind === 'meal'), 15);
+  assert.ok(s.t - started >= RULES.cookTime - 0.05, 'cooks for six seconds');
+  queueJob(s, { kind: 'room', id: '201' });
+  runUntil(s, () => p.state !== 'request', 15);
+  assert.equal(p.state, 'resting');
+  const fast = createShift({ seed: 'k', stations: ['kitchen'], upgrades: { ...emptyUpgrades(), kitchen: 2 } });
+  assert.equal(fast.rules.cookTime, RULES.cookTime - 2 * UPGRADES.kitchen.cookCut);
+});
+
+test('a power flicker stalls the kitchen', () => {
+  const s = createShift({ seed: 'pf', stations: ['kitchen'], special: 'powerFlicker' });
+  s.schedule = [];
+  assert.ok(s.kitchen.stallAt > 0);
+  s.kitchen.cooking = { t: 0, total: 6 };
+  run(s, s.kitchen.stallAt + 3);
+  assert.equal(s.kitchen.pass, 1, 'a meal started before the flicker finishes');
+  s.kitchen.cooking = { t: 0, total: 6 };
+  run(s, 6.5);
+  assert.equal(s.kitchen.pass, 1, 'stalled for ten seconds');
+  run(s, 10);
+  assert.equal(s.kitchen.pass, 2);
+});
+
+test('a coffee restores a heart to a waiting party', () => {
+  const s = station();
+  const p = guest(s, { hearts: 2.2, patience: 999 });
+  queueJob(s, { kind: 'coffee' });
+  queueJob(s, { kind: 'party', id: p.id });
+  runUntil(s, () => !s.queue.length, 15);
+  assert.ok(p.hearts > 3.1);
+  assert.equal(s.owner.carry.length, 0);
+});
+
+test('a breakdown drains the room until the toolbox fixes it', () => {
+  const s = station();
+  const p = occupy(s, '101', { breakdown: { at: 0.5, kind: 'tv' }, patience: 20 });
+  run(s, 1);
+  const r = roomById(s, '101');
+  assert.equal(r.broken, 'tv');
+  const h = p.hearts;
+  run(s, 2);
+  assert.ok(p.hearts < h, 'a resting guest drains while the TV is out');
+  queueJob(s, { kind: 'tools' });
+  queueJob(s, { kind: 'room', id: '101' });
+  runUntil(s, () => !r.broken, 20);
+  assert.equal(r.broken, null);
+  assert.equal(s.breakdown.service, POINTS.request);
+  const kinds = createShift(campaignPlan('larch', 2)).schedule.filter((a) => a.breakdown);
+  assert.ok(kinds.length > 0, 'Larch Ridge stays have breakdowns');
+});
+
+test('the porter carries luggage on his own', () => {
+  const s = station({ porter: true, upgrades: { ...emptyUpgrades(), porter: 1 } });
+  assert.ok(s.porter);
+  const p = guest(s);
+  assignParty(s, p.id, '201');
+  runUntil(s, () => p.bagsLeft === 0, 30);
+  assert.equal(p.bagsLeft, 0);
+  assert.equal(s.breakdown.service, POINTS.room + POINTS.luggage);
+  assert.equal(s.queue.length, 0, 'Maggie never moved');
+  assert.equal(station({ porter: true }).porter, null, 'only once bought');
+});
+
+test('kitchen and porter upgrades are sold only where they apply', () => {
+  assert.equal(forSale('kitchen', 'starlite'), false);
+  assert.equal(forSale('kitchen', 'marlow'), true);
+  assert.equal(forSale('porter', 'stillwater'), false);
+  assert.equal(forSale('porter', 'grand'), true);
+  assert.equal(nextPrice(emptyUpgrades(), 'porter', null, 'starlite'), null);
+  assert.equal(nextPrice(emptyUpgrades(), 'porter', null, 'larch'), UPGRADES.porter.price[0]);
+});
+
+test('bot plays every hotel with every station without errors', () => {
+  for (const h of ['marlow', 'stillwater', 'larch', 'grand']) {
+    let walk = 0, n = 0, score = 0;
+    for (const shift of [2, 6, 10]) {
+      const s = createShift({ ...campaignPlan(h, shift), upgrades: undefined });
+      run(s, 1200, botTick);
+      assert.equal(s.phase, 'ended', `${h} ${shift} ends`);
+      walk += s.stats.walkouts; n += s.stats.arrivals; score += s.score;
+    }
+    console.log(`   ${h}: ${(n / 3).toFixed(1)} parties, ${(walk / 3).toFixed(1)} walkouts, score ${Math.round(score / 3)}`);
+  }
 });
 
 console.log(`${passed} tests passed`);

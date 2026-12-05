@@ -3,7 +3,7 @@
 
 import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT } from './layout.js';
 import { COLOURS, RULES, ENDLESS } from './config.js';
-import { heartsShown, roomById, partyById, itemNeeded, canRoom, guestOf, isNoisy } from './sim.js';
+import { heartsShown, roomById, partyById, itemNeeded, canRoom, guestOf, isNoisy, deskCallers } from './sim.js';
 
 const C = {
   sky: '#e3e7df',
@@ -85,6 +85,7 @@ export function createRenderer(canvas) {
     drawParties(s, ui);
     const inCar = s.owner.lift && s.owner.lift.phase !== 'call';
     if (!inCar) drawCar(s, true);
+    drawPorter(s);
     drawOwner(s);
     if (inCar && s.owner.lift.phase === 'ride') drawCar(s, true);
     drawBadges(s);
@@ -143,13 +144,19 @@ export function createRenderer(canvas) {
     ctx.fillRect(x0, L.floorTop[0], SHAFT.x0 - x0, ground - L.floorTop[0]);
     ctx.fillStyle = C.wallBand;
     wave(x0, SHAFT.x0, L.floorTop[0] + 110, 18);
-    // Lobby window.
+    // Lobby window (the desk and coffee bar take that wall in later hotels).
+    if (s.stations?.has('desk') || s.stations?.has('coffee')) {
+      ctx.fillStyle = '#c7d8d6';
+      rr(196, L.floorTop[0] + 16, 54, 20, 6);
+      ctx.fill();
+    } else {
     ctx.fillStyle = '#c7d8d6';
     rr(36, L.floorTop[0] + 28, 104, 62, 10);
     ctx.fill();
     ctx.fillStyle = C.cream;
     ctx.fillRect(86, L.floorTop[0] + 28, 5, 62);
     ctx.fillRect(36, L.floorTop[0] + 57, 104, 5);
+    }
 
     // Elevator shaft: cables, a call light per floor; the car is drawn later.
     ctx.fillStyle = C.shaft;
@@ -207,6 +214,88 @@ export function createRenderer(canvas) {
       bag(R.x0 + 7 + col * 20, R.y1 - 32 - row * 26 - 20, b.colour, 16);
     });
     if (s.rack.length > 4) text(`+${s.rack.length - 4}`, R.x1 - 2, R.y0 - 4, 12, C.ink, 'right', '700');
+    drawExtraStations(s);
+  }
+
+  // Front desk, coffee bar, maintenance closet and kitchen pass, on the back wall.
+  function drawExtraStations(s) {
+    const S = s.layout.stations;
+    const st = s.stations || new Set();
+    const act = s.owner.action;
+    const box = (R, colour) => {
+      ctx.fillStyle = colour;
+      rr(R.x0, R.y0, R.x1 - R.x0, R.y1 - R.y0, 8);
+      ctx.fill();
+    };
+    if (st.has('desk')) {
+      const R = S.desk.rect, cx = (R.x0 + R.x1) / 2;
+      box(R, C.desk);
+      ctx.fillStyle = '#c99a72';
+      rr(R.x0 + 4, R.y0 + 4, R.x1 - R.x0 - 8, R.y1 - R.y0 - 8, 6);
+      ctx.fill();
+      phone(cx, (R.y0 + R.y1) / 2 + 2, 26);
+      const calls = deskCallers(s).length;
+      if (calls) {
+        const wob = Math.sin(performance.now() / 70) * 2;
+        ctx.fillStyle = C.heart;
+        circle(R.x1 - 2 + wob, R.y0 + 2, 10);
+        ctx.fill();
+        text(String(calls), R.x1 - 2 + wob, R.y0 + 7, 13, C.cream, 'center', '800');
+      }
+      if (act?.kind === 'call') ring(cx, R.y0 - 2, 10, act.t / act.total, C.money);
+    }
+    if (st.has('coffee')) {
+      const R = S.coffee.rect, cx = (R.x0 + R.x1) / 2;
+      box(R, '#7d8f8a');
+      ctx.fillStyle = '#5d6b67';
+      rr(cx - 12, R.y0 + 6, 24, 14, 4);
+      ctx.fill();
+      item('coffee', cx - 11, R.y0 + 22, 22);
+    }
+    if (st.has('maintenance')) {
+      const R = S.tools.rect, cx = (R.x0 + R.x1) / 2;
+      box(R, '#8a7d6a');
+      item('toolbox', cx - 13, (R.y0 + R.y1) / 2 - 13, 26);
+    }
+    if (st.has('kitchen')) {
+      const R = S.kitchen.rect, cx = (R.x0 + R.x1) / 2;
+      const k = s.kitchen;
+      box(R, '#b5b9b0');
+      ctx.fillStyle = '#e8e3d6';
+      rr(R.x0 + 4, R.y0 + 4, R.x1 - R.x0 - 8, 24, 5);
+      ctx.fill();
+      // The pass: finished meals wait here.
+      for (let i = 0; i < k.pass; i++) item('meal', R.x0 + 4 + i * 22, R.y0 + 4, 20);
+      // The stove below: a ring while a meal cooks, dark during a power flicker.
+      const stalled = k.stallAt != null && s.t >= k.stallAt && k.stallLeft > 0;
+      ctx.fillStyle = stalled ? '#4e3d31' : '#6f746b';
+      rr(R.x0 + 8, R.y1 - 30, R.x1 - R.x0 - 16, 24, 5);
+      ctx.fill();
+      if (k.cooking && !stalled) ring(cx, R.y1 - 18, 9, k.cooking.t / k.cooking.total, C.mustard);
+      if (stalled) text('⚡', cx, R.y1 - 11, 16, C.mustard, 'center', '700');
+      if (act?.kind === 'waitPass' || act?.kind === 'plate' || act?.kind === 'order') ring(R.x1 + 2, R.y0, 8, act.kind === 'waitPass' ? 0.5 : act.t / act.total, C.money);
+    }
+  }
+
+  // The porter: a uniformed helper who carries bags on the back stairs.
+  function drawPorter(s) {
+    const P = s.porter;
+    if (!P) return;
+    const pos = posOf(s, P);
+    if (!pos) return;
+    const { x, y } = pos;
+    ctx.fillStyle = '#3f5f6b';
+    rr(x - 8, y - 40, 16, 26, 5);
+    ctx.fill();
+    ctx.fillRect(x - 6, y - 14, 5, 14);
+    ctx.fillRect(x + 1, y - 14, 5, 14);
+    ctx.fillStyle = C.skin;
+    circle(x, y - 48, 8);
+    ctx.fill();
+    ctx.fillStyle = '#c8553d';
+    rr(x - 8, y - 58, 16, 6, 2);
+    ctx.fill();
+    if (P.bag) bag(x + P.facing * 8 - 6, y - 26, P.bag.colour, 14);
   }
 
   function drawRoom(s, lr, ui) {
@@ -292,6 +381,16 @@ export function createRenderer(canvas) {
       text(`x${r.mult}`, d.x0 + 4, d.y0 + 11, 13, C.ink, 'center', '700');
     }
 
+    // A breakdown: its icon on a red tag in the middle of the door.
+    if (r.broken) {
+      const cx = lr.x, cy = d.y0 + (d.y1 - d.y0) * 0.45;
+      ctx.fillStyle = C.heart;
+      circle(cx, cy, 14);
+      ctx.fill();
+      item(r.broken, cx - 10, cy - 10, 20);
+      if (s.owner.action?.kind === 'fix' && s.owner.action.targetId === r.id) ring(cx, cy, 17, s.owner.action.t / s.owner.action.total, C.money);
+    }
+
     // Status bubble on the door's top corner (icons only); hearts above the door.
     const bx = d.x1 - 2, by = d.y0 + 4;
     const acting = s.owner.action;
@@ -317,6 +416,7 @@ export function createRenderer(canvas) {
         ctx.restore();
       }
       hearts(lr.x, d.y0 - 27, heartsShown(p), 0.85);
+      if (p.state === 'request' && p.want && ['wakeup', 'late'].includes(p.want)) phone(d.x0 - 14, d.y1 - 14, 16);
       // Who is inside matters to the neighbours: noise, a light sleeper, a VIP.
       const g = guestOf(p);
       const mx = d.x1 + 13, my = d.y1 - 16;
@@ -559,6 +659,10 @@ export function createRenderer(canvas) {
         const R = L.stations[t.item].rect;
         x = R.x0 - 16 - n * 26;
         y = (R.y0 + R.y1) / 2;
+      } else if (t.kind === 'party') {
+        const p = partyById(s, t.id);
+        x = (p ? p.x : 100) + 14;
+        y = L.floorY[0] - 92;
       } else {
         const st = L.stations[t.kind];
         x = st.x + n * 26;
@@ -815,6 +919,7 @@ export function createRenderer(canvas) {
   // Cart items: bags in their party's colour, towels and pillows.
   function item(kind, x, y, size, colourKey) {
     if (kind === 'bag') return bag(x, y, colourKey, size);
+    if (EXTRA_ITEMS[kind]) return EXTRA_ITEMS[kind](x, y, size);
     if (kind === 'towel') {
       ctx.fillStyle = C.towel;
       rr(x, y + size * 0.15, size, size * 0.32, size * 0.12);
@@ -841,6 +946,114 @@ export function createRenderer(canvas) {
     ctx.stroke();
     ctx.fillStyle = C.barSoft;
     circle(x + size / 2, m, Math.max(1, size / 16));
+    ctx.fill();
+  }
+
+  // Icons for the later hotels' items, requests and breakdowns (grey-box).
+  const EXTRA_ITEMS = {
+    meal: (x, y, z) => {
+      // A cloche on a plate.
+      ctx.fillStyle = '#c9ccc4';
+      ctx.beginPath();
+      ctx.arc(x + z / 2, y + z * 0.72, z * 0.42, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = C.barSoft;
+      ctx.fillRect(x, y + z * 0.72, z, z * 0.1);
+      circle(x + z / 2, y + z * 0.26, z * 0.07);
+      ctx.fill();
+    },
+    coffee: (x, y, z) => {
+      ctx.fillStyle = C.cream;
+      rr(x + z * 0.15, y + z * 0.3, z * 0.55, z * 0.6, z * 0.1);
+      ctx.fill();
+      ctx.strokeStyle = C.cream;
+      ctx.lineWidth = z * 0.09;
+      ctx.beginPath();
+      ctx.arc(x + z * 0.75, y + z * 0.58, z * 0.13, -Math.PI / 2, Math.PI / 2);
+      ctx.stroke();
+      ctx.fillStyle = '#7a5236';
+      ctx.fillRect(x + z * 0.2, y + z * 0.34, z * 0.45, z * 0.12);
+    },
+    toolbox: (x, y, z) => {
+      ctx.fillStyle = '#c8553d';
+      rr(x, y + z * 0.35, z, z * 0.55, z * 0.08);
+      ctx.fill();
+      ctx.strokeStyle = '#4e3d31';
+      ctx.lineWidth = z * 0.08;
+      ctx.strokeRect(x + z * 0.33, y + z * 0.16, z * 0.34, z * 0.2);
+      ctx.fillStyle = '#4e3d31';
+      ctx.fillRect(x, y + z * 0.55, z, z * 0.06);
+    },
+    wakeup: (x, y, z) => {
+      // Alarm clock.
+      ctx.fillStyle = C.mustard;
+      circle(x + z * 0.28, y + z * 0.22, z * 0.13);
+      circle(x + z * 0.72, y + z * 0.22, z * 0.13);
+      ctx.fill();
+      ctx.fillStyle = C.cream;
+      ctx.strokeStyle = C.ink;
+      ctx.lineWidth = z * 0.07;
+      circle(x + z / 2, y + z * 0.56, z * 0.34);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + z / 2, y + z * 0.56);
+      ctx.lineTo(x + z / 2, y + z * 0.36);
+      ctx.moveTo(x + z / 2, y + z * 0.56);
+      ctx.lineTo(x + z * 0.64, y + z * 0.64);
+      ctx.stroke();
+    },
+    late: (x, y, z) => {
+      // A moon over a clock: stay a little longer.
+      ctx.fillStyle = '#9b8fc0';
+      circle(x + z / 2, y + z / 2, z * 0.4);
+      ctx.fill();
+      ctx.fillStyle = C.cream;
+      circle(x + z * 0.66, y + z * 0.4, z * 0.32);
+      ctx.fill();
+      text('+', x + z * 0.36, y + z * 0.66, z * 0.5, C.ink, 'center', '800');
+    },
+    tap: (x, y, z) => {
+      ctx.fillStyle = '#8fbcc4';
+      ctx.beginPath();
+      ctx.moveTo(x + z / 2, y + z * 0.08);
+      ctx.quadraticCurveTo(x + z * 0.9, y + z * 0.6, x + z / 2, y + z * 0.92);
+      ctx.quadraticCurveTo(x + z * 0.1, y + z * 0.6, x + z / 2, y + z * 0.08);
+      ctx.fill();
+    },
+    tv: (x, y, z) => {
+      ctx.fillStyle = C.cream;
+      rr(x + z * 0.06, y + z * 0.2, z * 0.88, z * 0.6, z * 0.1);
+      ctx.fill();
+      ctx.fillStyle = '#5b4a3b';
+      rr(x + z * 0.16, y + z * 0.3, z * 0.68, z * 0.4, z * 0.06);
+      ctx.fill();
+      ctx.fillStyle = C.cream;
+      ctx.fillRect(x + z * 0.36, y + z * 0.82, z * 0.28, z * 0.08);
+    },
+    heat: (x, y, z) => {
+      // Thermometer.
+      ctx.fillStyle = C.cream;
+      rr(x + z * 0.4, y + z * 0.08, z * 0.2, z * 0.6, z * 0.1);
+      ctx.fill();
+      circle(x + z / 2, y + z * 0.74, z * 0.18);
+      ctx.fill();
+      ctx.fillStyle = '#7890ad';
+      circle(x + z / 2, y + z * 0.74, z * 0.11);
+      ctx.fill();
+    },
+  };
+
+  // A desk phone, for calls to the front desk.
+  function phone(cx, cy, z) {
+    ctx.fillStyle = C.ink;
+    rr(cx - z * 0.45, cy - z * 0.05, z * 0.9, z * 0.4, z * 0.12);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - z * 0.12, z * 0.5, z * 0.16, 0, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = C.cream;
+    circle(cx, cy + z * 0.15, z * 0.1);
     ctx.fill();
   }
 

@@ -2,7 +2,7 @@
 // browser alike. The renderer reads the state; input calls the actions.
 
 import { makeRng } from './rng.js';
-import { COLOUR_KEYS, GUESTS, RULES, POINTS, SHIFT, CHAIN_JOBS, QUIRKS, SPECIALS, ENDLESS } from './config.js';
+import { COLOUR_KEYS, GUESTS, RULES, POINTS, SHIFT, CHAIN_JOBS, QUIRKS, SPECIALS, ENDLESS, REQUESTS, DESK_CALLS } from './config.js';
 import { buildSchedule, extendEndless } from './generator.js';
 import { buildLayout } from './layout.js';
 import { effects } from './upgrades.js';
@@ -26,6 +26,7 @@ export function createShift(plan = {}) {
   rules.liftPerFloor *= sp.lift || 1;
   rules.cleanTime = RULES.cleanTime * (sp.clean || 1);
   rules.criticSwing = QUIRKS.criticSwing * (sp.critic || 1);
+  const stations = new Set(plan.stations || []);
   const rooms = layout.rooms.map((r, i) => ({
     id: r.id,
     f: r.f,
@@ -34,8 +35,11 @@ export function createShift(plan = {}) {
     mult: 1,
     state: rules.boarded.includes(r.id) ? 'boarded' : 'free', // free | occupied | dirty | boarded
     partyId: null,
+    broken: null, // tap | tv | heat, until fixed with the toolbox
+    brokenSince: 0,
   }));
   const schedule = endless ? [] : buildSchedule(rng, { ...plan, mix, length });
+  const rackX = layout.stations.rack.x;
   const s = {
     seed,
     mode: plan.mode || 'test', // campaign | daily | endless | test
@@ -59,6 +63,9 @@ export function createShift(plan = {}) {
     waitingOutside: [], // arrived while the lobby was full
     rack: [], // bags waiting for pickup
     elevator: { pos: 0 }, // floor the car is at; fractional while moving
+    stations, // extra stations open this shift: desk, kitchen, coffee, maintenance
+    kitchen: { cooking: null, pass: 0, stallAt: null, stallLeft: 0 },
+    porter: plan.porter && rules.porter ? { f: 0, x: rackX + 12, path: [], climb: null, facing: -1, state: 'idle', timer: 0, bag: null } : null,
     owner: {
       f: layout.ownerStart.f,
       x: layout.ownerStart.x,
@@ -79,6 +86,11 @@ export function createShift(plan = {}) {
     events: [], // one-frame notices for the renderer (score pops, sounds)
   };
   if (sp.fullHouse) fillHouse(s);
+  // Power flicker: the kitchen stalls once, somewhere in the middle of the shift.
+  if (sp.kitchenStall && stations.has('kitchen')) {
+    s.kitchen.stallAt = rng.range(0.3, 0.6) * length;
+    s.kitchen.stallLeft = sp.kitchenStall;
+  }
   return s;
 }
 
@@ -187,6 +199,10 @@ export function targetPos(s, target) {
     const r = roomById(s, target.id);
     return { f: r.f, x: r.x };
   }
+  if (target.kind === 'party') {
+    const p = partyById(s, target.id);
+    return { f: 0, x: p ? p.x + 16 : s.layout.stations.coffee.x };
+  }
   const key = target.kind === 'linen' ? target.item : target.kind;
   return { f: 0, x: s.layout.stations[key].x };
 }
@@ -204,7 +220,9 @@ export function itemNeeded(s, item) {
     const p = partyById(s, item.partyId);
     return !!p && p.state !== 'leaving' && p.bagsLeft > 0;
   }
-  // Linen counts as needed if a guest wants it now or will ask for it later.
+  if (item.kind === 'coffee') return s.parties.some((p) => inLobby(p) && p.hearts < RULES.hearts);
+  if (item.kind === 'toolbox') return s.rooms.some((r) => r.broken);
+  // Linen and meals count as needed if a guest wants one now or will ask later.
   return s.parties.some((p) => p.want === item.kind || p.requestsLeft.includes(item.kind));
 }
 
@@ -359,8 +377,10 @@ export function step(s, dt) {
   s.t += dt;
   s.clock = s.endless ? s.t : Math.max(0, s.clock - dt);
   arrivals(s);
+  updateKitchen(s, dt);
   updateParties(s, dt);
   updateOwner(s, dt);
+  updatePorter(s, dt);
   checkEnd(s);
 }
 
@@ -410,6 +430,8 @@ function newParty(s, a) {
     slot: null,
     roomId: null,
     timer: 0,
+    rested: 0, // seconds rested so far, for breakdowns
+    breakdown: a.breakdown || null, // { at, kind }: when in the stay something fails
   };
 }
 
@@ -428,13 +450,17 @@ function reflowLobby(s) {
 }
 
 const DRAINS = new Set(['lobby', 'awaitBags', 'request', 'checkout']);
+const IN_ROOM = new Set(['awaitBags', 'resting', 'request', 'checkout']);
+
+// Waiting drains hearts, and so does a room with a breakdown.
+const draining = (s, p) => DRAINS.has(p.state) || (IN_ROOM.has(p.state) && !!roomById(s, p.roomId)?.broken);
 
 function updateParties(s, dt) {
   for (const p of s.parties) {
     if (p.state === 'gone') continue;
     if (p.path.length) advance(s, p, dt, RULES.guestSpeed);
 
-    if (DRAINS.has(p.state)) {
+    if (draining(s, p)) {
       p.hearts -= dt * drainRate(s, p);
       p.minHearts = Math.min(p.minHearts, p.hearts);
       if (p.hearts <= 0) {
@@ -455,6 +481,8 @@ function updateParties(s, dt) {
         break;
       case 'resting':
         p.timer += dt;
+        p.rested = (p.rested || 0) + dt;
+        if (p.breakdown && p.rested >= p.breakdown.at && s.stations.has('maintenance')) breakDown(s, p);
         if (p.timer >= p.rest) {
           p.timer = 0;
           if (p.requestsLeft.length) {
@@ -474,6 +502,73 @@ function updateParties(s, dt) {
     }
   }
   s.parties = s.parties.filter((p) => p.state !== 'gone');
+}
+
+// Something in the room fails: it drains whoever is inside until fixed.
+function breakDown(s, p) {
+  const r = roomById(s, p.roomId);
+  const kind = p.breakdown.kind;
+  p.breakdown = null;
+  if (!r || r.broken) return;
+  r.broken = kind;
+  r.brokenSince = s.t;
+  s.events.push({ kind: 'breakdown', roomId: r.id, what: kind });
+}
+
+// The kitchen cooks one meal at a time; finished meals wait at the pass.
+function updateKitchen(s, dt) {
+  const k = s.kitchen;
+  if (k.stallAt != null && s.t >= k.stallAt && k.stallLeft > 0) {
+    if (k.stallLeft === SPECIALS.powerFlicker.kitchenStall) s.events.push({ kind: 'flicker' });
+    k.stallLeft -= dt;
+    return;
+  }
+  if (!k.cooking) return;
+  k.cooking.t += dt;
+  if (k.cooking.t >= k.cooking.total) {
+    k.cooking = null;
+    k.pass++;
+    s.events.push({ kind: 'ding' });
+  }
+}
+
+// The porter (Hotels 4 and 5) carries bags from the rack to rooms, on the
+// back stairs like the guests. Luggage only, and no chains.
+function updatePorter(s, dt) {
+  const P = s.porter;
+  if (!P) return;
+  if (P.path.length) {
+    advance(s, P, dt, RULES.porterSpeed);
+    if (P.path.length) return;
+  }
+  if (P.state === 'idle') {
+    if (s.rack.length) {
+      P.state = 'pickup';
+      P.timer = 0;
+    }
+  } else if (P.state === 'pickup') {
+    P.timer += dt;
+    if (P.timer < RULES.porterPickup) return;
+    P.bag = s.rack.shift() || null;
+    if (!P.bag) return void (P.state = 'idle');
+    const r = roomById(s, P.bag.roomId);
+    P.path = planPath(s.layout, P, { f: r.f, x: r.x + 14 }, 'climb');
+    P.state = 'toRoom';
+  } else if (P.state === 'toRoom') {
+    const r = roomById(s, P.bag.roomId);
+    const p = partyById(s, P.bag.partyId);
+    if (p && p.roomId === r.id && p.bagsLeft > 0 && p.state !== 'leaving') {
+      p.bagsLeft--;
+      addScore(s, POINTS.luggage, 'service', { f: r.f, x: r.x });
+      if (p.bagsLeft === 0 && p.state === 'awaitBags') {
+        p.state = 'resting';
+        p.timer = 0;
+      }
+    }
+    P.bag = null;
+    P.state = 'back';
+    P.path = planPath(s.layout, P, { f: 0, x: s.layout.stations.rack.x + 12 }, 'climb');
+  } else if (P.state === 'back') P.state = 'idle';
 }
 
 function walkout(s, p) {
@@ -507,6 +602,9 @@ function leave(s, p) {
 
 function updateOwner(s, dt) {
   const o = s.owner;
+  if (o.action?.kind === 'waitPass' && s.kitchen.pass > 0) {
+    o.action = { kind: 'plate', t: 0, total: RULES.pickupTime };
+  }
   if (o.action) {
     o.action.t += dt;
     if (o.action.t >= o.action.total) {
@@ -554,6 +652,21 @@ function chooseAction(s, target) {
     const item = pickDiscard(s, target.itemId);
     return item ? { kind: 'discard', itemId: item.id, total: RULES.discardTime } : null;
   }
+  if (target.kind === 'desk') return deskCallers(s).length ? { kind: 'call', total: RULES.holdTime } : null;
+  if (target.kind === 'kitchen') {
+    const k = s.kitchen;
+    if (k.pass > 0 && !full) return { kind: 'plate', total: RULES.pickupTime };
+    if (!k.cooking && k.pass < RULES.passMax) return { kind: 'order', total: RULES.orderTime };
+    if (k.cooking && !full) return { kind: 'waitPass', total: Infinity };
+    return null;
+  }
+  if (target.kind === 'coffee') return full ? null : { kind: 'coffee', total: RULES.coffeeTime };
+  if (target.kind === 'tools') return full ? null : { kind: 'tools', total: RULES.toolTime };
+  if (target.kind === 'party') {
+    const p = partyById(s, target.id);
+    const cup = o.carry.some((i) => i.kind === 'coffee');
+    return p && inLobby(p) && cup && p.hearts < RULES.hearts ? { kind: 'pour', total: RULES.pourTime, partyId: p.id } : null;
+  }
   const r = roomById(s, target.id);
   const p = r.partyId && partyById(s, r.partyId);
   if (p && p.bagsLeft > 0 && o.carry.some((b) => b.kind === 'bag' && b.partyId === p.id)) {
@@ -562,10 +675,15 @@ function chooseAction(s, target) {
   if (p && p.state === 'request' && o.carry.some((i) => i.kind === p.want)) {
     return { kind: 'serve', total: RULES.deliverTime };
   }
+  if (r.broken && o.carry.some((i) => i.kind === 'toolbox')) return { kind: 'fix', total: RULES.fixTime };
   if (p && p.state === 'checkout') return { kind: 'collect', total: RULES.collectTime };
   if (r.state === 'dirty') return { kind: 'clean', total: s.rules.cleanTime };
   return null;
 }
+
+// Parties waiting on a desk call, the least patient first.
+export const deskCallers = (s) =>
+  s.parties.filter((p) => p.state === 'request' && DESK_CALLS.includes(p.want)).sort((a, b) => a.hearts - b.hearts);
 
 // The bin takes the item named by the job, else the first item nobody
 // needs, else the oldest item on the cart.
@@ -606,6 +724,36 @@ function finishAction(s, a) {
     if (o.carry.length < s.rules.cartSlots) o.carry.push({ id: uid(), kind: a.item });
     return;
   }
+  if (a.kind === 'order') {
+    s.kitchen.cooking = { t: 0, total: s.rules.cookTime };
+    return;
+  }
+  if (a.kind === 'plate') {
+    if (s.kitchen.pass > 0 && o.carry.length < s.rules.cartSlots) {
+      s.kitchen.pass--;
+      o.carry.push({ id: uid(), kind: 'meal' });
+    }
+    return;
+  }
+  if (a.kind === 'coffee' || a.kind === 'tools') {
+    if (o.carry.length < s.rules.cartSlots) o.carry.push({ id: uid(), kind: a.kind === 'coffee' ? 'coffee' : 'toolbox' });
+    return;
+  }
+  if (a.kind === 'pour') {
+    const p = partyById(s, a.partyId);
+    const i = o.carry.findIndex((x) => x.kind === 'coffee');
+    if (!p || !inLobby(p) || i < 0) return;
+    o.carry.splice(i, 1);
+    p.hearts = Math.min(RULES.hearts, p.hearts + RULES.coffeeHearts);
+    s.events.push({ kind: 'coffee', f: 0, x: p.x });
+    return;
+  }
+  if (a.kind === 'call') {
+    const p = deskCallers(s)[0];
+    if (!p) return;
+    serveRequest(s, p, roomById(s, p.roomId));
+    return;
+  }
   if (a.kind === 'discard') {
     const i = o.carry.findIndex((x) => x.id === a.itemId);
     if (i >= 0) {
@@ -618,7 +766,7 @@ function finishAction(s, a) {
   const r = roomById(s, a.targetId);
   const at = { f: r.f, x: r.x };
   const p = r.partyId && partyById(s, r.partyId);
-  if (p && ['deliver', 'serve', 'collect'].includes(a.kind)) vipDelight(s, p, r);
+  if (p && ['deliver', 'collect'].includes(a.kind)) vipDelight(s, p, r);
   if (a.kind === 'deliver') {
     const i = p ? o.carry.findIndex((b) => b.kind === 'bag' && b.partyId === p.id) : -1;
     if (i < 0) return; // the party walked out mid-delivery
@@ -634,17 +782,16 @@ function finishAction(s, a) {
     const i = p && p.state === 'request' ? o.carry.findIndex((x) => x.kind === p.want) : -1;
     if (i < 0) return;
     o.carry.splice(i, 1);
+    serveRequest(s, p, r);
+  } else if (a.kind === 'fix') {
+    const i = o.carry.findIndex((x) => x.kind === 'toolbox');
+    if (i < 0 || !r.broken) return;
+    o.carry.splice(i, 1);
     addScore(s, POINTS.request, 'service', at);
-    const secs = s.t - p.wantSince;
-    if (secs <= POINTS.fastWindow) {
-      addScore(s, POINTS.fast, 'fast', { ...at, lift: 2 }, { fast: true });
-      s.stats.fastServes++;
-    }
+    fastBonus(s, s.t - r.brokenSince, at);
     chainJob(s, 'request', at);
-    s.events.push({ kind: 'served', roomId: r.id, item: p.want, secs });
-    p.want = null;
-    p.state = 'resting';
-    p.timer = 0;
+    s.events.push({ kind: 'fixed', roomId: r.id, what: r.broken });
+    r.broken = null;
   } else if (a.kind === 'collect') {
     if (!p || p.state !== 'checkout') return;
     const hearts = heartsShown(p);
@@ -668,6 +815,28 @@ function finishAction(s, a) {
     addScore(s, POINTS.clean, 'service', at);
     chainJob(s, 'clean', at);
   }
+}
+
+function fastBonus(s, secs, at) {
+  if (secs > POINTS.fastWindow) return;
+  addScore(s, POINTS.fast, 'fast', { ...at, lift: 2 }, { fast: true });
+  s.stats.fastServes++;
+}
+
+// A request delivered to the door or answered at the desk.
+function serveRequest(s, p, r) {
+  const at = { f: r.f, x: r.x };
+  vipDelight(s, p, r);
+  addScore(s, POINTS.request, 'service', at);
+  const secs = s.t - p.wantSince;
+  fastBonus(s, secs, at);
+  chainJob(s, 'request', at);
+  s.events.push({ kind: 'served', roomId: r.id, item: p.want, secs });
+  // A late checkout means a longer rest before they ring to leave.
+  const extra = REQUESTS[p.want]?.extraStay || 0;
+  p.want = null;
+  p.state = 'resting';
+  p.timer = -extra;
 }
 
 function checkEnd(s) {

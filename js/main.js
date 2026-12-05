@@ -5,7 +5,7 @@ import { createShift, step } from './sim.js';
 import { createRenderer } from './render.js';
 import { attachInput } from './input.js';
 import { botTick } from './bot.js';
-import { GUEST_KEYS, HOTELS, UPGRADES, CURVES, SPECIALS } from './config.js';
+import { GUEST_KEYS, HOTELS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS } from './config.js';
 import { nextPrice, tierOf, buy, emptyUpgrades } from './upgrades.js';
 import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless } from './save.js';
 import { campaignPlan, dailyPlan, endlessPlan } from './generator.js';
@@ -65,7 +65,7 @@ function setState(next) {
 function shiftPlan(n) {
   if (mode === 'daily') return dailyPlan();
   if (mode === 'endless') return endlessPlan(HOTEL, upgrades());
-  if (mode === 'allGuests') return { mode: 'test', seed: `all-guests-${n}`, roomsPerFloor: [2, 2, 2], mix: GUEST_KEYS };
+  if (mode === 'allGuests') return { mode: 'test', seed: `all-guests-${n}`, roomsPerFloor: [2, 2, 2], mix: GUEST_KEYS, stations: EXTRA_STATIONS, pace: 1.5 };
   return campaignPlan(HOTEL, n, upgrades());
 }
 
@@ -84,7 +84,7 @@ function begin(n, m = mode) {
   $('shiftLabel').textContent = label;
   // Each shift shows its goal and expert score before it starts.
   const hotelName = HOTELS[HOTEL].name;
-  $('briefHotel').textContent = { allGuests: 'Test hotel · all ten guests', daily: `${hotelName} · ${dayText(plan.day || '')}` }[mode] || hotelName;
+  $('briefHotel').textContent = { allGuests: 'Test hotel · every guest and station', daily: `${hotelName} · ${dayText(plan.day || '')}` }[mode] || hotelName;
   $('briefTitle').textContent = label;
   const sp = SPECIALS[plan.special];
   $('briefSpecial').hidden = !sp;

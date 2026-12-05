@@ -5,7 +5,7 @@
 // A plan is the full recipe for one shift. createShift() turns a plan into a
 // running shift, and buildSchedule() lays its arrivals.
 import { makeRng } from './rng.js';
-import { COLOUR_KEYS, GUESTS, LINEN, SHIFT, CURVES, CURVE_KEYS, SPECIALS, HOTELS, HOTEL_GUESTS, ENDLESS, DAILY } from './config.js';
+import { COLOUR_KEYS, GUESTS, SHIFT, CURVES, CURVE_KEYS, SPECIALS, HOTELS, HOTEL_KEYS, HOTEL_GUESTS, ENDLESS, DAILY, REQUESTS, RULES, BREAKDOWNS } from './config.js';
 
 // The campaign plays fixed seeds, so a failed shift replays exactly the same.
 // Stage 7 swaps in seeds picked and play-checked from the generator.
@@ -21,6 +21,23 @@ export function unlockedGuests(hotelKey, n) {
   const fresh = HOTEL_GUESTS[h.guests].slice(0, Math.max(1, n));
   return [...earlier, ...fresh];
 }
+
+// Stations open by a hotel's shift n: every station from earlier hotels,
+// plus this hotel's from the shift it first appears.
+export function unlockedStations(hotelKey, n) {
+  const out = [];
+  for (const k of HOTEL_KEYS) {
+    const h = HOTELS[k];
+    for (const [st, from] of Object.entries(h.stations || {})) if (k !== hotelKey || n >= from) out.push(st);
+    if (k === hotelKey) break;
+  }
+  return out;
+}
+
+// What guests can ask for, given the stations: linen always, desk calls with
+// the front desk, meals with the kitchen.
+export const requestKinds = (stations = []) =>
+  Object.keys(REQUESTS).filter((k) => REQUESTS[k].station === 'linen' || stations.includes(REQUESTS[k].station));
 
 // Shift length grows across a hotel's ten shifts, in whole 10 s steps.
 export function shiftLength(hotelKey, n) {
@@ -47,6 +64,9 @@ export function campaignPlan(hotelKey, n, upgrades) {
     upgrades,
     mix: unlockedGuests(hotelKey, n),
     weights: null,
+    stations: unlockedStations(hotelKey, n),
+    porter: !!h.porter,
+    pace: h.pace || 1,
     curve: n === 1 ? 'steady' : pick.pick(CURVE_KEYS),
     length: shiftLength(hotelKey, n),
     special,
@@ -73,6 +93,7 @@ export function dailyPlan(date = new Date()) {
     upgrades: DAILY.openAll ? { stars: {}, lobby: 0, shoes: 0, cart: 0, elevator: 0, opened: [...h.boarded] } : undefined,
     mix: unlockedGuests(DAILY.hotel, h.shifts),
     weights: null,
+    stations: unlockedStations(DAILY.hotel, h.shifts),
     curve: pick.pick(CURVE_KEYS),
     length: DAILY.length,
     special: null,
@@ -97,6 +118,9 @@ export function endlessPlan(hotelKey, upgrades, seed = `endless-${Date.now()}`) 
     upgrades,
     mix: unlockedGuests(hotelKey, h.shifts),
     weights: null,
+    stations: unlockedStations(hotelKey, h.shifts),
+    porter: !!h.porter,
+    pace: h.pace || 1,
     curve: 'steady',
     length: Infinity,
     special: null,
@@ -114,29 +138,42 @@ function pickType(rng, mix, weights) {
   return mix[mix.length - 1];
 }
 
-export function makeArrival(rng, type, at, stayMul = 1) {
+function pickRequest(rng, kinds, roomService = 1) {
+  const w = (k) => REQUESTS[k].weight * (k === 'meal' ? roomService : 1);
+  const total = kinds.reduce((t, k) => t + w(k), 0);
+  let x = rng.next() * total;
+  for (const k of kinds) if ((x -= w(k)) < 0) return k;
+  return kinds[kinds.length - 1];
+}
+
+export function makeArrival(rng, type, at, opts = {}) {
   const g = GUESTS[type];
   const n = rng.int(g.requests[0], g.requests[1]);
-  return {
+  const kinds = opts.kinds || ['towel', 'pillow'];
+  const a = {
     at,
     type,
     colour: rng.pick(COLOUR_KEYS),
     size: rng.int(g.size[0], g.size[1]),
-    requests: Array.from({ length: n }, () => rng.pick(LINEN)),
-    stay: rng.range(g.stay[0], g.stay[1]) * stayMul,
+    requests: Array.from({ length: n }, () => pickRequest(rng, kinds, opts.roomService)),
+    stay: rng.range(g.stay[0], g.stay[1]) * (opts.stayMul || 1),
   };
+  // With a maintenance closet, some stays have a breakdown partway through.
+  if (opts.breakdowns && rng.next() < RULES.breakdownChance) a.breakdown = { at: rng.range(0.15, 0.7) * a.stay, kind: rng.pick(BREAKDOWNS) };
+  return a;
 }
 
 // Lays arrivals from time t0 up to t1 at the given intensity (a function of
 // time). A tour group is four parties at once, so the next gap doubles.
 // Returns the arrivals and the time the next one would come.
-export function layArrivals(rng, { mix, weights, stayMul = 1 }, t0, t1, intensity) {
+export function layArrivals(rng, opts, t0, t1, intensity) {
+  const { mix, weights } = opts;
   const out = [];
   let t = t0;
   while (t < t1) {
     const type = pickType(rng, mix, weights);
     const group = GUESTS[type].group || 1;
-    for (let i = 0; i < group; i++) out.push(makeArrival(rng, type, t, stayMul));
+    for (let i = 0; i < group; i++) out.push(makeArrival(rng, type, t, opts));
     t += (rng.range(...SHIFT.gap) / intensity(t)) * (group > 1 ? 2 : 1);
   }
   return { arrivals: out, next: t };
@@ -147,9 +184,9 @@ export function buildSchedule(rng, plan) {
   const len = plan.length ?? SHIFT.arrivalWindow;
   const curve = CURVES[plan.curve] || CURVES.steady;
   const sp = SPECIALS[plan.special] || {};
-  const opts = { mix: plan.mix, weights: plan.weights, stayMul: sp.stay || 1 };
+  const opts = { mix: plan.mix, weights: plan.weights, stayMul: sp.stay || 1, kinds: requestKinds(plan.stations), roomService: sp.roomService || 1, breakdowns: !!plan.stations?.includes('maintenance') };
   const start = SHIFT.firstArrival + (sp.fullHouse ? 12 : 0); // a full house checks out first
-  const k = sp.parties || 1;
+  const k = (sp.parties || 1) / (plan.pace || 1); // bigger hotels space arrivals out
   const { arrivals } = layArrivals(rng, opts, start, len - SHIFT.lastCall, (t) => curve.intensity(t / len) * k);
 
   // Tour bus: one coach drops several parties a moment apart.
@@ -158,14 +195,14 @@ export function buildSchedule(rng, plan) {
     const at = rng.range(b.at[0], b.at[1]) * len;
     const n = rng.int(b.parties[0], b.parties[1]);
     const solo = plan.mix.filter((t) => !GUESTS[t].group);
-    for (let i = 0; i < n; i++) arrivals.push(makeArrival(rng, pickType(rng, solo.length ? solo : plan.mix, plan.weights), at + i * b.spacing, opts.stayMul));
+    for (let i = 0; i < n; i++) arrivals.push(makeArrival(rng, pickType(rng, solo.length ? solo : plan.mix, plan.weights), at + i * b.spacing, opts));
   }
 
   // Critic in town: a Critic is guaranteed, arriving in the middle of the shift.
   if (sp.critic && !arrivals.some((a) => GUESTS[a.type].critic)) {
     const mid = arrivals.filter((a) => a.at > len * 0.25 && a.at < len * 0.75 && !GUESTS[a.type].group);
     const a = mid.length ? rng.pick(mid) : arrivals[Math.floor(arrivals.length / 2)];
-    Object.assign(a, makeArrival(rng, 'critic', a.at, opts.stayMul));
+    Object.assign(a, makeArrival(rng, 'critic', a.at, opts));
   }
   return arrivals.sort((a, b) => a.at - b.at);
 }
@@ -175,5 +212,6 @@ export const endlessIntensity = (t) => Math.min(ENDLESS.maxIntensity, 1 + ENDLES
 
 // Arrivals for endless mode, laid one wave ahead of the clock.
 export function extendEndless(rng, plan, from) {
-  return layArrivals(rng, { mix: plan.mix, weights: plan.weights }, from, from + ENDLESS.wave, endlessIntensity);
+  const pace = plan.pace || 1;
+  return layArrivals(rng, { mix: plan.mix, weights: plan.weights, kinds: requestKinds(plan.stations), breakdowns: !!plan.stations?.includes('maintenance') }, from, from + ENDLESS.wave, (t) => endlessIntensity(t) / pace);
 }
