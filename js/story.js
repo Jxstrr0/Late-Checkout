@@ -206,10 +206,12 @@ export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {
       el('rect', { x: wx + 8, y: wy, width: 2, height: 24, fill: f.wall, opacity: 0.8 }, g);
     }
   }
-  // Name board on the roof.
-  el('rect', { x: hx + 26, y: hy - 30, width: hw - 52, height: 18, rx: 7, fill: '#f6efe0' }, g);
-  const t = el('text', { x: hx + hw / 2, y: hy - 17.5, 'text-anchor': 'middle', 'font-family': 'Fraunces, Georgia, serif', 'font-style': 'italic', 'font-weight': 700, 'font-size': 11, fill: P.ink }, g);
+  // Name board on the roof, with the year it all began in small letters.
+  el('rect', { x: hx + 26, y: hy - 33, width: hw - 52, height: 25, rx: 8, fill: '#f6efe0' }, g);
+  const t = el('text', { x: hx + hw / 2, y: hy - 20.5, 'text-anchor': 'middle', 'font-family': 'Fraunces, Georgia, serif', 'font-style': 'italic', 'font-weight': 700, 'font-size': 11, fill: P.ink }, g);
   t.textContent = f.name;
+  const est = el('text', { x: hx + hw / 2, y: hy - 12, 'text-anchor': 'middle', 'font-family': 'Fraunces, Georgia, serif', 'font-weight': 700, 'font-size': 6.5, 'letter-spacing': 0.6, fill: '#b5584b' }, g);
+  est.textContent = '❤ est. 2019';
   // Neon VACANCY sign on a pole, flickering now and then.
   el('rect', { x: 104, y: 96, width: 3, height: 74, fill: '#5b4a3b' }, g);
   el('rect', { x: 72, y: 82, width: 68, height: 20, rx: 6, fill: '#4e3d31' }, g);

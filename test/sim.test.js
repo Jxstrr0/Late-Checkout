@@ -7,12 +7,12 @@ import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
 import { freshSave, loadSave, writeSave, recordShift } from '../js/save.js';
 import { startShift } from '../js/shift.js';
-import { HOTELS, UPGRADES, CURVES, SPECIALS, ENDLESS } from '../js/config.js';
-import { campaignPlan, dailyPlan, endlessPlan, unlockedGuests, unlockedStations, requestKinds, shiftLength, buildSchedule, endlessIntensity } from '../js/generator.js';
+import { HOTELS, UPGRADES, CURVES, SPECIALS, ENDLESS, HOLIDAY } from '../js/config.js';
+import { campaignPlan, dailyPlan, endlessPlan, unlockedGuests, unlockedStations, requestKinds, shiftLength, buildSchedule, endlessIntensity, holidayPlan, holidaySeason } from '../js/generator.js';
 import { forSale } from '../js/upgrades.js';
 import { makeRng } from '../js/rng.js';
 import { estimateBest, botScore } from '../js/shift.js';
-import { modesUnlocked, recordDaily, recordEndless, buySuiteItem, backupCode, readBackup, settingsOf } from '../js/save.js';
+import { modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, backupCode, readBackup, settingsOf } from '../js/save.js';
 import { CAMPAIGN_SEEDS } from '../js/seeds.js';
 import { tidySave, recordStats, dailyStreak, STAT_KEYS } from '../js/save.js';
 import { GUEST_BOOK, guestFacts, firstHotel } from '../js/guestbook.js';
@@ -1072,8 +1072,6 @@ test('the Passport stamp follows the progress and keeps to its rules', () => {
   assert.ok(JSON.stringify(f).length < 2048);
 });
 
-console.log(`${passed} tests passed`);
-
 // ---- styles: the renovate shop's cosmetic looks (js/style.js)
 
 test('every style group starts with a free default, ids are unique and prices sane', () => {
@@ -1160,3 +1158,34 @@ test('styles come back from the save check, and junk styles are dropped', () => 
   assert.deepEqual(tidySave({ ...clean, style: 'lots' }).style, undefined);
   assert.deepEqual(tidySave({ ...clean, style: [1] }).style, undefined);
 });
+
+test('the Holiday Shift: a fixed snowy Starlite shift in season, its best kept and its gift given once', () => {
+  const a = holidayPlan(), b = holidayPlan();
+  assert.deepEqual(a, b, 'the same shift every time');
+  assert.equal(a.hotel, 'starlite');
+  assert.equal(a.holiday, true);
+  assert.ok(SPECIALS[a.special], 'its special exists');
+  const s = startShift(a);
+  assert.ok(s.goal > 0 && s.expert > s.goal, 'it has a goal and an expert score');
+  assert.equal(holidaySeason(new Date(2026, 11, 25)), true);
+  assert.equal(holidaySeason(new Date(2027, 0, 6)), true);
+  assert.equal(holidaySeason(new Date(2027, 0, 7)), false);
+  assert.equal(holidaySeason(new Date(2026, 10, 30)), false);
+  let save = freshSave();
+  let r = recordHoliday(save, 500, false, HOLIDAY.gifts);
+  assert.equal(r.gift, false);
+  assert.equal(r.save.holiday.best, 500);
+  r = recordHoliday(r.save, 900, true, HOLIDAY.gifts);
+  assert.equal(r.gift, true);
+  assert.deepEqual(r.save.style.owned.filter((k) => HOLIDAY.gifts.includes(k)).sort(), [...HOLIDAY.gifts].sort());
+  assert.equal(r.save.cash, 0, 'no cash');
+  r = recordHoliday(r.save, 300, true, HOLIDAY.gifts);
+  assert.equal(r.gift, false, 'the gift comes once');
+  assert.equal(r.save.holiday.best, 900);
+  const clean = JSON.parse(JSON.stringify(r.save));
+  assert.deepEqual(tidySave(clean).holiday, { best: 900, gift: true });
+  assert.ok(HOLIDAY.gifts.every((k) => tidySave(clean).style.owned.includes(k)), 'the save check keeps the gifts');
+  assert.deepEqual(tidySave({ ...clean, holiday: { best: 'lots', gift: 'yes' } }).holiday, { best: null, gift: false });
+});
+
+console.log(`${passed} tests passed`);

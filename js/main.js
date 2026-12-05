@@ -5,9 +5,9 @@ import { createShift, step, hurrying } from './sim.js';
 import { createRenderer } from './render.js';
 import { attachInput } from './input.js';
 import { botTick } from './bot.js';
-import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES } from './config.js';
+import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY } from './config.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
-import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, buySuiteItem, settingsOf, backupCode, readBackup, recordStats, dailyStreak } from './save.js';
+import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackup, recordStats, dailyStreak } from './save.js';
 import { GUEST_BOOK, firstHotel, guestFacts } from './guestbook.js';
 import { VERSION } from './version.js';
 import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad } from './cloud.js';
@@ -15,11 +15,11 @@ import { drawCoast, drawSuite, hotelIcon } from './scenes.js';
 import { STORY, drawPanel, drawTitleArt, drawMaggieBadge } from './story.js';
 import { createAudio } from './audio.js';
 import { nextStep, hintFor, STEPS } from './tutorial.js';
-import { campaignPlan, dailyPlan, endlessPlan, unlockedStations } from './generator.js';
+import { campaignPlan, dailyPlan, endlessPlan, holidayPlan, holidaySeason, unlockedStations } from './generator.js';
 import { startPwa } from './pwa.js';
 import { makeStamp, syncStamp, openStamp, passportSupported } from './passport.js';
 import { createShop } from './shop.js';
-import { lookFor } from './style.js';
+import { lookFor, optionOf } from './style.js';
 
 // Open with #demo to watch the bot play (#demo-all for the all-guests hotel).
 // #all-modes opens the Daily Shift and endless mode without clearing the Starlite.
@@ -38,7 +38,7 @@ let hotelKey = save.hotels[save.hotel] ? save.hotel : 'starlite'; // the hotel b
 let shift = null;
 let preview = null; // the hotel drawn while renovating
 let shiftNo = 1;
-let mode = 'campaign'; // campaign | daily | endless | allGuests (a test hotel with every guest type)
+let mode = 'campaign'; // campaign | daily | endless | holiday | allGuests (a test hotel with every guest type)
 let plan = null;
 let state = 'title'; // title | map | suite | book | story | renovate | brief | countdown | playing | coach | paused | results | settings
 let acc = 0;
@@ -143,12 +143,13 @@ function setState(next) {
 // curve picked by the seed. The test hotel has three floors and all ten guests.
 function shiftPlan(n) {
   if (mode === 'daily') return dailyPlan();
+  if (mode === 'holiday') return holidayPlan();
   if (mode === 'endless') return endlessPlan('starlite', save.hotels.starlite.upgrades);
   if (mode === 'allGuests') return { mode: 'test', seed: `all-guests-${n}`, roomsPerFloor: [2, 2, 2], mix: GUEST_KEYS, stations: EXTRA_STATIONS, pace: 1.5 };
   return campaignPlan(hotelKey, n, upgrades());
 }
 
-const LABELS = { daily: 'Daily Shift', endless: 'Endless', allGuests: 'All guests' };
+const LABELS = { daily: 'Daily Shift', endless: 'Endless', holiday: 'Holiday Shift', allGuests: 'All guests' };
 const clockText = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
 
@@ -159,13 +160,14 @@ function begin(n, m = mode, quick = false) {
   shiftNo = n;
   plan = shiftPlan(n);
   shift = startShift(plan);
+  renderer.setLook(lookFn); // the Holiday Shift dresses the hotel for the season
   ui.reset();
   acc = 0;
   const label = mode === 'campaign' ? `Shift ${n}` : mode === 'allGuests' ? `All guests ${n}` : LABELS[mode];
   $('shiftLabel').textContent = label;
   // Each shift shows its goal and expert score before it starts.
   const hotelName = HOTELS[hotelKey].name;
-  $('briefHotel').textContent = { allGuests: 'Test hotel · every guest and station', daily: `${hotelName} · ${dayText(plan.day || '')}` }[mode] || hotelName;
+  $('briefHotel').textContent = { allGuests: 'Test hotel · every guest and station', daily: `${hotelName} · ${dayText(plan.day || '')}`, holiday: `${HOTELS[HOLIDAY.hotel].name} · Christmas Eve` }[mode] || hotelName;
   $('briefTitle').textContent = label;
   const sp = SPECIALS[plan.special];
   $('briefSpecial').hidden = !sp;
@@ -223,6 +225,11 @@ function bestLine() {
     const best = save.daily[plan.day];
     return best != null ? `Today's best: ${money(best)}` : 'Everyone plays the same shift today.';
   }
+  if (mode === 'holiday') {
+    const h = save.holiday;
+    if (h?.best != null) return `Your best: ${money(h.best)}${h.gift ? ' · gift given' : ''}`;
+    return 'Meet the goal for a little gift for Maggie.';
+  }
   if (mode === 'endless') {
     const e = save.endless;
     return e.best != null ? `Your best: ${money(e.best)} (lasted ${clockText(e.time)})` : '';
@@ -246,6 +253,7 @@ function results() {
   const expert = s.expert != null && s.score >= s.expert;
   // Score is cash; the goal unlocks the next shift; expert earns a gold key once.
   let newKey = false;
+  let gift = false; // the Holiday Shift's present, given once
   let note = '';
   let title = expert ? 'Expert shift!' : met ? 'Goal met' : 'Goal missed';
   if (mode === 'campaign') {
@@ -260,6 +268,12 @@ function results() {
     const r = recordDaily(save, plan.day, s.score);
     save = r.save;
     note = r.newBest ? `Today's best: ${money(r.best)}` : `Today's best is still ${money(r.best)}`;
+  } else if (mode === 'holiday') {
+    const r = recordHoliday(save, s.score, met, HOLIDAY.gifts);
+    save = r.save;
+    gift = r.gift;
+    if (met) title = 'Merry Christmas!';
+    note = r.newBest ? `Your best: ${money(r.best)}` : `Your best is still ${money(r.best)}`;
   } else if (mode === 'endless') {
     const prev = save.endless.best;
     const r = recordEndless(save, s.score, Math.round(s.t));
@@ -297,20 +311,24 @@ function results() {
   $('medExpertV').textContent = money(s.expert ?? 0);
   const chain = s.stats.bestChain > 1 ? ` · best chain x${s.stats.bestChain}` : '';
   $('resGuests').textContent = `${s.stats.served} of ${s.stats.arrivals} guests checked out · ${s.stats.walkouts} walked out${chain}`;
-  $('btnNext').hidden = !met || mode === 'daily' || endless;
+  $('btnNext').hidden = !met || mode === 'daily' || mode === 'holiday' || endless;
   $('btnRetry').textContent = endless ? 'Play again' : 'Retry';
   // A missed goal makes Retry the big button; otherwise Continue leads.
   $('btnRetry').className = $('btnNext').hidden ? '' : 'alt';
   $('btnNext').textContent = mode === 'campaign' ? 'Renovate' : 'Next shift';
   setState('results');
-  playResults(s, { met, expert, newKey });
+  // The prize card: a gold key, or the holiday gift.
+  const prize = $('resKey');
+  prize.querySelector('b').textContent = gift ? 'A gift for Maggie' : 'Gold key earned';
+  prize.querySelector('span').textContent = gift ? 'A Santa hat and a holiday jumper, in the shop' : 'Spend it in the owner’s suite';
+  playResults(s, { met, expert, newKey: newKey || gift, party: gift });
 }
 
 // The results card plays out: the score counts up and the meter fills, the
 // goal and expert medals light as the count passes them, then a new gold
 // key drops in with a little confetti.
 let resAnim = 0;
-function playResults(s, { met, expert, newKey }) {
+function playResults(s, { met, expert, newKey, party }) {
   const token = ++resAnim;
   const meter = $('resMeter');
   const medals = [[$('medGoal'), s.goal, met], [$('medExpert'), s.expert, expert]];
@@ -342,7 +360,7 @@ function playResults(s, { met, expert, newKey }) {
     if (k < 1) requestAnimationFrame(tick);
     else {
       finish();
-      if (expert) confetti();
+      if (expert || party) confetti();
     }
   };
   $('resScore').textContent = money(0);
@@ -422,7 +440,14 @@ function refreshRenoBar() {
 // onto what is being shopped for. Every purchase saves at once.
 // Every screen draws the hotel in its picked styles (a trial pick on top
 // while the sheet is open).
-const lookFn = (k) => lookFor(save, k, k === hotelKey ? shop.trial : null);
+const lookFn = (k) => (mode === 'holiday' && shift ? holidayLook(lookFor(save, k)) : lookFor(save, k, k === hotelKey ? shop.trial : null));
+// Christmas Eve dresses the Starlite for the season (only where she hasn't
+// already picked something), and Maggie wears her gift.
+function holidayLook(l) {
+  const or = (g, id) => (l[g]?.id === STYLE_DEFAULTS[g] ? optionOf(g, id) : l[g]);
+  return { ...l, season: optionOf('season', 'winter'), lights: or('lights', 'merry'), doorDecor: or('doorDecor', 'wreath'), lobbyPiece: optionOf('lobbyPiece', 'tree'), hat: or('hat', 'santa'), top: or('top', 'holiday') };
+}
+const STYLE_DEFAULTS = { lights: 'none', doorDecor: 'none', hat: 'none', top: 'mustard' };
 // Maggie's picked colours, for her pictures on the title and results.
 const maggieTint = () => { const l = lookFor(save, hotelKey); return { top: l.top?.body, tee: l.top?.tee, hair: l.hair?.colour }; };
 const shop = createShop({
@@ -476,6 +501,7 @@ function refreshTitle() {
   $('btnHow').hidden = false;
   $('btnHow').textContent = howOpen ? 'Hide how to play' : 'How to play';
   $('titleDaily').hidden = !dailyWaiting();
+  $('titleHoliday').hidden = !holidayOpen();
 }
 
 // ------------------------------------------------------------ Daily Shift reminder
@@ -485,6 +511,9 @@ function refreshTitle() {
 // phone's permission), the app icon also shows a badge while it waits; the
 // badge is set whenever the game is open or put away, so it can only be as
 // fresh as the last visit.
+// The Holiday Shift shows from 1 December to 6 January, once she has played
+// a shift (#holiday shows it any time, for testing).
+const holidayOpen = () => !demo && !isFresh() && (holidaySeason() || allModes || location.hash === '#holiday');
 const dailyWaiting = () => !demo && (allModes || modesUnlocked(save)) && save.daily[dailyPlan().day] == null;
 const badgeSupported = () => 'setAppBadge' in navigator && (!ios() || standalone());
 function updateBadge() {
@@ -495,6 +524,7 @@ function updateBadge() {
   } catch {}
 }
 $('titleDaily').onclick = () => begin(1, 'daily');
+$('titleHoliday').onclick = () => begin(1, 'holiday');
 $('btnPassport').onclick = () => openStamp(save);
 let howOpen = false;
 const keysText = (n) => `${n} gold key${n === 1 ? '' : 's'}`;
@@ -622,6 +652,10 @@ function refreshMap() {
     li.appendChild(btn);
     list.appendChild(li);
   });
+  // Christmas Eve, in season.
+  $('mapHoliday').hidden = !holidayOpen();
+  const hb = save.holiday?.best;
+  $('mapHolidayNote').textContent = hb != null ? `Best ${money(hb)}${save.holiday.gift ? ' · gift given' : ''}` : 'A snowy one-off shift, with a gift if you meet the goal';
   // The Daily Shift and endless mode open once the Starlite is cleared.
   const open = allModes || modesUnlocked(save);
   $('mapDaily').disabled = $('mapEndless').disabled = !open;
@@ -1202,6 +1236,7 @@ $('btnStart').onclick = () => (isFresh() ? playStory('intro', () => begin(1, 'ca
 $('btnReno').onclick = () => setState('map');
 $('btnAll').onclick = () => begin(1, 'allGuests');
 $('mapDaily').onclick = () => begin(1, 'daily');
+$('mapHoliday').onclick = () => begin(1, 'holiday');
 $('mapEndless').onclick = () => begin(1, 'endless');
 $('mapSuite').onclick = () => { suiteFrom = 'map'; setState('suite'); };
 $('mapBook').onclick = () => setState('book');

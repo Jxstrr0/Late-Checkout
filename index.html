@@ -173,6 +173,11 @@ button.link { background:transparent; color:var(--ink); font-size:14px; min-heig
 .hotels .hicon { flex:none; width:44px; height:48px; border-radius:14px; background:#ece3d0; padding:4px 3px 2px; }
 .hotels .here .hicon { background:#f3dfae; box-shadow:inset 0 0 0 2px var(--mustard); }
 .hotels .hinfo { flex:1; min-width:0; }
+.nudge.holiday { background:#f3dcd6; }
+.holidaybtn { display:flex; align-items:center; gap:12px; text-align:left; background:#b8463f; color:#fbf6ea; padding:10px 14px; }
+.holidaybtn .flake { flex:none; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:rgba(251,246,234,0.18); font-size:20px; }
+.holidaybtn b { display:block; font-size:17px; }
+.holidaybtn .small { display:block; margin:0; opacity:0.85; color:inherit; }
 .shiftpips { display:flex; gap:4px; margin-top:5px; }
 .shiftpips i { width:9px; height:9px; border-radius:50%; background:#e2d6c1; }
 .shiftpips i.done { background:var(--terra); }
@@ -382,6 +387,7 @@ h1.logo span { display:block; font-style:italic; font-weight:700; font-size:30px
     </ul>
     <p class="small" id="titleProgress"></p>
     <button id="titleDaily" class="nudge" hidden>Today’s Daily Shift is waiting. <u>Play it</u></button>
+    <button id="titleHoliday" class="nudge holiday" hidden>❄ Christmas Eve at the Starlite. <u>Play the Holiday Shift</u></button>
     <button id="btnStart">Start shift 1</button>
     <button id="btnReno" class="alt" hidden>World map</button>
     <button id="btnAll" class="alt">Try every guest and station</button>
@@ -398,6 +404,7 @@ h1.logo span { display:block; font-style:italic; font-weight:700; font-size:30px
       <button class="gear" data-settings aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.6 5-1.7-.5a7 7 0 0 1-.6 1.5l.9 1.6a1 1 0 0 1-.2 1.2l-1.4 1.4a1 1 0 0 1-1.2.2l-1.6-.9a7 7 0 0 1-1.5.6l-.5 1.7a1 1 0 0 1-1 .7h-2a1 1 0 0 1-1-.7l-.5-1.7a7 7 0 0 1-1.5-.6l-1.6.9a1 1 0 0 1-1.2-.2L3.6 17.5a1 1 0 0 1-.2-1.2l.9-1.6a7 7 0 0 1-.6-1.5l-1.7-.5a1 1 0 0 1-.7-1v-2a1 1 0 0 1 .7-1l1.7-.5c.1-.5.4-1 .6-1.5l-.9-1.6a1 1 0 0 1 .2-1.2L5 2.5a1 1 0 0 1 1.2-.2l1.6.9a7 7 0 0 1 1.5-.6l.5-1.7a1 1 0 0 1 1-.7h2a1 1 0 0 1 1 .7l.5 1.7c.5.1 1 .4 1.5.6l1.6-.9a1 1 0 0 1 1.2.2l1.4 1.4a1 1 0 0 1 .2 1.2l-.9 1.6c.3.5.5 1 .6 1.5l1.7.5a1 1 0 0 1 .7 1v2a1 1 0 0 1-.7 1Z"/></svg></button>
     </div>
     <ul class="hotels" id="hotelList"></ul>
+    <button id="mapHoliday" class="holidaybtn" hidden><span class="flake" aria-hidden="true">❄</span><span><b>Holiday Shift</b><span class="small" id="mapHolidayNote"></span></span></button>
     <div class="row2">
       <button id="mapDaily" class="alt">Daily Shift</button>
       <button id="mapEndless" class="alt">Endless</button>
