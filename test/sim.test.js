@@ -20,6 +20,8 @@ import { VERSION as GAME_VERSION } from '../js/version.js';
 import { stampFields, STAMP_KEY } from '../js/passport.js';
 import { nextStep, hintFor, STEPS } from '../js/tutorial.js';
 import { SUITE, HOTEL_KEYS, TRACKS } from '../js/config.js';
+import { TROPHIES, TROPHY_IDS, earnTrophies, trophiesEarned } from '../js/trophies.js';
+import { GLYPH_NAMES } from '../js/trophy-art.js';
 import { STYLES, STYLE_TABS, lookFor, shopState, buyStyle, useStyle, optionOf, lockText, expertsEarned } from '../js/style.js';
 
 const DT = 1 / 60;
@@ -1225,6 +1227,52 @@ test('the Holiday Shift: a fixed snowy Starlite shift in season, its best kept a
   assert.deepEqual(tidySave(clean).holiday, { best: 900, gift: true });
   assert.ok(HOLIDAY.gifts.every((k) => tidySave(clean).style.owned.includes(k)), 'the save check keeps the gifts');
   assert.deepEqual(tidySave({ ...clean, holiday: { best: 'lots', gift: 'yes' } }).holiday, { best: null, gift: false });
+});
+
+
+test('trophies: each one is complete, and a fresh save has none', () => {
+  assert.equal(new Set(TROPHY_IDS).size, TROPHIES.length, 'ids are unique');
+  for (const t of TROPHIES) {
+    assert.ok(t.name && t.note && typeof t.test === 'function', t.id);
+    assert.ok(GLYPH_NAMES.includes(t.icon), `${t.id} has a drawing`);
+    assert.ok(['plum', 'terracotta', 'sage', 'blue', 'gold'].includes(t.colour), t.id);
+    assert.doesNotMatch(t.note + t.name, /\bcolor|center|traveler\b/, 'Canadian spelling');
+  }
+  const r = earnTrophies(freshSave(), null, '2026-12-05');
+  assert.deepEqual(r.earned, []);
+});
+
+test('trophies: earned from a shift and from the career, once, with the day', () => {
+  let save = freshSave();
+  const shift = { score: 900, goal: 500, expert: 800, t: 150, stats: { arrivals: 9, served: 9, walkouts: 0, perfect: 9, fastServes: 3, bestChain: 5, stars: 1, raves: 0, bestMult: 4, guests: { tourist: { served: 9, five: 9 } } } };
+  save = recordShift(save, 'starlite', 1, shift).save;
+  save = recordStats(save, shift, '2026-12-05');
+  let r = earnTrophies(save, shift, '2026-12-05');
+  const ids = r.earned.map((t) => t.id);
+  for (const id of ['first-night', 'nobody-left', 'all-five', 'chain', 'perfect-match', 'gold-key', 'starstruck']) assert.ok(ids.includes(id), id);
+  assert.ok(!ids.includes('rave') && !ids.includes('starlite'));
+  assert.equal(r.save.trophies['first-night'], '2026-12-05');
+  assert.equal(trophiesEarned(r.save), ids.length);
+  // Once on the shelf, never again; the day stays the first one.
+  const again = earnTrophies(r.save, shift, '2026-12-06');
+  assert.deepEqual(again.earned, []);
+  // A single-shift trophy needs the shift itself.
+  assert.ok(!earnTrophies(save, null, '2026-12-05').earned.some((t) => t.id === 'nobody-left'));
+  // The secret rose and cherry, from the save alone.
+  r = earnTrophies({ ...r.save, eggs: { rose: true, cherry: true } }, null, '2026-12-07');
+  assert.deepEqual(r.earned.map((t) => t.id), ['secrets']);
+  // Progress for the shelf.
+  const quick = TROPHIES.find((t) => t.id === 'quick');
+  assert.deepEqual(quick.progress(save), [3, 100]);
+});
+
+test('trophies come back from the save check, and junk is dropped', () => {
+  const save = { ...freshSave(), trophies: { 'first-night': '2026-12-05', chain: '2026-12-06' } };
+  assert.deepEqual(tidySave(JSON.parse(JSON.stringify(save))), save);
+  const t = tidySave({ ...save, trophies: { 'first-night': '2026-12-05', nope: '2026-12-05', chain: 'today', __proto__: { polluted: 1 }, grand: 7 } });
+  assert.deepEqual(t.trophies, { 'first-night': '2026-12-05' });
+  assert.equal({}.polluted, undefined);
+  assert.equal(tidySave({ ...save, trophies: [1] }).trophies, undefined);
 });
 
 console.log(`${passed} tests passed`);

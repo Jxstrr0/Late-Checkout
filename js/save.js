@@ -3,6 +3,7 @@
 import { emptyUpgrades } from './upgrades.js';
 import { HOTEL_KEYS, HOTELS, SUITE, UPGRADES, GUEST_KEYS, TRACKS } from './config.js';
 import { tidyStyle } from './style.js';
+import { TROPHY_IDS } from './trophies.js';
 
 const KEY = 'late-checkout-save-v1';
 
@@ -132,6 +133,12 @@ export function tidySave(data) {
       out.journal[k] = { served: int(e.served, 0, 1e7, 0), five: int(e.five, 0, 1e7, 0) };
       if (typeof e.first === 'string' && DAY.test(e.first)) out.journal[k].first = e.first;
     }
+  }
+  // Trophies on the shelf (js/trophies.js), each with the day it was earned.
+  if (isObj(data.trophies)) {
+    const tr = {};
+    for (const id of TROPHY_IDS) if (own(data.trophies, id) && typeof data.trophies[id] === 'string' && DAY.test(data.trophies[id])) tr[id] = data.trophies[id];
+    out.trophies = tr;
   }
   // The hidden rose and cherry, once found.
   if (isObj(data.eggs)) {
