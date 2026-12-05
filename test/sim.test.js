@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { newCloudCode, showCode, cleanCode } from '../js/cloud.js';
-import { createShift, step, assignParty, queueJob, cancelJob, roomById } from '../js/sim.js';
+import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast } from '../js/sim.js';
 import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
@@ -802,6 +802,70 @@ test('cloud codes are 16 unambiguous characters, and typed codes are cleaned', (
   assert.equal(cleanCode(' k7qf-2mxp 9wcd-ht4r '), 'K7QF2MXP9WCDHT4R');
   assert.equal(cleanCode('K7QF-2MXP-9WCD-HT4'), null);
   assert.equal(cleanCode('O7QF-2MXP-9WCD-HT4R'), null, 'O is never used, so it is a typo');
+});
+
+test('undo takes a guest back out of the wrong room', () => {
+  const s = quiet('undo-room');
+  const r = s.rooms.find((x) => x.f === 2);
+  const colour = r.colour, mult = r.mult;
+  const p = guest(s, { colour: colour === 'plum' ? 'sage' : 'plum' });
+  assert.ok(assignParty(s, p.id, r.id));
+  const score = s.score;
+  run(s, 1); // on the way up
+  assert.ok(undoOffer(s));
+  assert.ok(undoLast(s));
+  assert.equal(r.state, 'free');
+  assert.equal(r.partyId, null);
+  assert.equal(r.colour, colour);
+  assert.equal(r.mult, mult);
+  assert.equal(s.score, score - POINTS.room);
+  assert.equal(s.rack.length, 0);
+  assert.equal(undoOffer(s), null, 'one undo only');
+  runUntil(s, () => p.state === 'lobby', 20);
+  assert.equal(p.state, 'lobby');
+  assert.equal(p.f, 0);
+  assert.equal(p.roomId, null);
+  assert.ok(assignParty(s, p.id, r.id), 'and can be roomed again');
+});
+
+test('undo turns a guest around halfway up the stairs', () => {
+  const s = quiet('undo-climb');
+  const r = s.rooms.find((x) => x.f === 2);
+  const p = guest(s);
+  assignParty(s, p.id, r.id);
+  runUntil(s, () => p.climb && p.climb.t > 0.5, 10);
+  assert.ok(p.climb);
+  assert.ok(undoLast(s));
+  runUntil(s, () => p.state === 'lobby', 20);
+  assert.equal(p.f, 0);
+  assert.equal(p.state, 'lobby');
+});
+
+test('undo runs out: after the window, or once a bag is picked up', () => {
+  const s = quiet('undo-late');
+  const r = s.rooms.find((x) => x.f === 2);
+  const p = guest(s);
+  assignParty(s, p.id, r.id);
+  run(s, RULES.undoWindow + 0.1);
+  assert.equal(undoOffer(s), null);
+  const s2 = quiet('undo-bag');
+  const p2 = guest(s2);
+  assignParty(s2, p2.id, s2.rooms.find((x) => x.f === 2).id);
+  s2.rack.shift(); // the bag left the rack
+  assert.equal(undoOffer(s2), null);
+  assert.equal(undoLast(s2), false);
+});
+
+test('undo puts a binned item back on the cart', () => {
+  const s = quiet('undo-bin');
+  s.owner.carry.push({ id: 991, kind: 'towel' });
+  queueJob(s, { kind: 'bin', itemId: 991 });
+  runUntil(s, () => s.owner.carry.length === 0, 10);
+  assert.equal(s.stats.discarded, 1);
+  assert.ok(undoOffer(s));
+  assert.ok(undoLast(s));
+  assert.deepEqual(s.owner.carry.map((i) => i.id), [991]);
+  assert.equal(s.stats.discarded, 0);
 });
 
 test('sw.js is up to date with the game files', () => {
