@@ -126,8 +126,8 @@ export const POINTS = {
   clean: 20,
   walkout: -100,
   tipBase: 100,
-  fast: 10, // request delivered within fastWindow seconds
-  fastWindow: 5,
+  fast: 10, // request delivered within fastWindow seconds (the default;
+  fastWindow: 5, // Hotels 2 to 5 set their own, HOTELS[h].fast)
   chainStep: 20, // second link +20, third +40, and so on
 };
 
@@ -218,6 +218,7 @@ export const HOTELS = {
   },
   marlow: {
     pace: 1.3, // arrival gaps stretch for bigger hotels with more to do per guest (tuning)
+    fast: { bonus: 20, window: 6 }, // fast service pays more in the bigger hotels (Hotel 2 on)
     name: 'Hotel Marlow',
     kind: 'downtown boutique',
     roomsPerFloor: [3, 3, 2],
@@ -230,6 +231,7 @@ export const HOTELS = {
   },
   stillwater: {
     pace: 1.65, // arrival gaps stretch for bigger hotels with more to do per guest (tuning)
+    fast: { bonus: 35, window: 6 },
     name: 'Stillwater Lodge',
     kind: 'lakeside lodge',
     roomsPerFloor: [3, 3, 3],
@@ -242,6 +244,7 @@ export const HOTELS = {
   },
   larch: {
     pace: 1.7, // arrival gaps stretch for bigger hotels with more to do per guest (tuning)
+    fast: { bonus: 40, window: 7 },
     name: 'Larch Ridge Resort',
     kind: 'mountain resort',
     roomsPerFloor: [3, 3, 2, 2],
@@ -255,6 +258,7 @@ export const HOTELS = {
   },
   grand: {
     pace: 2.15, // arrival gaps stretch for bigger hotels with more to do per guest (tuning)
+    fast: { bonus: 50, window: 7 },
     name: 'The Grand Tamarack',
     kind: 'grand hotel',
     roomsPerFloor: [3, 3, 3, 3],
