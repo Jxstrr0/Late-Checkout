@@ -229,8 +229,8 @@ export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {
   el('rect', { x: 6, y: -40, width: 13, height: 4, rx: 2, fill: '#d6a441' }, arm);
   el('rect', { x: 12, y: -37, width: 9, height: 13, rx: 2.5, fill: '#c96f5a' }, arm);
   if (motion) el('animateTransform', { attributeName: 'transform', type: 'rotate', values: '-10;16;-10', dur: '1.4s', repeatCount: 'indefinite', additive: 'sum' }, arm);
-  // Bo Berry, the hotel dog (js/bo.js), sitting at her feet.
-  drawBoSvg(el, g, 83, 184, 1.12, { dir: -1, motion });
+  // Bo Berry, the hotel dog (js/bo.js), sitting out in front of his hotel.
+  drawBoSvg(el, g, 203, 181, 1.12, { motion });
 }
 
 // Maggie's face on the results card: thrilled, pleased or worn out.

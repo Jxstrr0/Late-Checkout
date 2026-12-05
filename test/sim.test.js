@@ -1067,11 +1067,11 @@ test('Bo Berry: his page, his pats in the save, his tap target and every pose', 
   // A thumb-sized target on his bed, and nowhere near the linen closet above.
   assert.ok(bo.hit({ x: BO_SPOT.x, y: g - 12 }, g) && bo.hit({ x: BO_SPOT.x - 22, y: g - 43 }, g) && bo.hit({ x: BO_SPOT.x + 22, y: g }, g));
   assert.ok(!bo.hit({ x: BO_SPOT.x, y: g - 70 }, g) && !bo.hit({ x: BO_SPOT.x - 40, y: g - 12 }, g) && !bo.hit({ x: BO_SPOT.x + 40, y: g - 12 }, g));
-  // Asleep, stirring, watching a guest, tail thumping: half a minute in every hotel.
+  // Asleep, stirring, greeting a guest: half a minute in every hotel.
   let now = 1000;
   for (const hotel of [...HOTEL_KEYS, 'nowhere']) {
     for (let i = 0; i < 30 * 20; i++, now += 50) {
-      bo.draw(ctx, { ...base, now, hotel, festive: i % 200 > 150, watch: i % 90 < 10, watchSide: i % 2 ? 1 : -1, friend: i % 60 < 20 });
+      bo.draw(ctx, { ...base, now, hotel, festive: i % 200 > 150, watch: i % 90 < 10, watchSide: i % 2 ? 1 : -1 });
       bo.drawTag(ctx, { ...base, now });
     }
   }
@@ -1098,9 +1098,9 @@ test('Bo Berry: his page, his pats in the save, his tap target and every pose', 
   const made = [];
   const make = (tag, attrs, parent) => { const e = { tag, attrs, parent }; made.push(e); return e; };
   const root = {};
-  const group = drawBoSvg(make, root, 83, 184, 1.12, { dir: -1, motion: true });
+  const group = drawBoSvg(make, root, 203, 181, 1.12, { motion: true });
   assert.equal(group.parent, root);
-  assert.equal(group.attrs.transform, 'translate(83 184) scale(-1.12 1.12)');
+  assert.equal(group.attrs.transform, 'translate(203 181) scale(1.12 1.12)');
   const paths = made.filter((e) => e.tag === 'path');
   assert.ok(paths.length > 40, 'body, bib, legs, head, ears and tail');
   for (const e of paths) {

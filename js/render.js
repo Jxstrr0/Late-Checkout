@@ -1244,14 +1244,14 @@ export function createRenderer(canvas) {
 
   // Bo Berry, the hotel dog (js/bo.js), on his bed in the corner under the
   // linen closet. He is drawn after Maggie and the guests, so he is never
-  // hidden behind them. He lifts his head when a guest comes in and his
-  // tail thumps when Maggie is close by.
+  // hidden behind them. He is the hotel's dog, so it is the guests he
+  // minds: he lifts his head and wags for anyone coming in, or walking out
+  // through the lobby.
   const bo = createBo();
   const boFloor = (s) => s.layout.floorY[0] + BO_SPOT.dy;
   const boAt = (s) => ({ x: BO_SPOT.x, g: boFloor(s), scale: BO_SPOT.scale, now: performance.now(), motion: motion(), font: FONT });
   function drawBo(s) {
-    const o = s.owner;
-    const comer = s.parties.find((p) => p.state === 'arriving');
+    const comer = s.parties.find((p) => p.state === 'arriving' || (p.state === 'leaving' && p.f === 0 && !p.climb));
     bo.draw(ctx, {
       ...boAt(s),
       hotel: s.plan?.hotel || 'starlite',
@@ -1259,7 +1259,6 @@ export function createRenderer(canvas) {
       festive,
       watch: !!comer,
       watchSide: comer ? Math.sign(comer.x - BO_SPOT.x) : 0,
-      friend: o.f === 0 && !o.lift && Math.abs(o.x - BO_SPOT.x) < 48,
     });
   }
 
