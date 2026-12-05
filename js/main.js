@@ -8,7 +8,7 @@ import { botTick } from './bot.js';
 import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS } from './config.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
 import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackup, recordStats, dailyStreak } from './save.js';
-import { GUEST_BOOK, STAR_PAGE, firstHotel, guestFacts } from './guestbook.js';
+import { GUEST_BOOK, STAR_PAGE, BO_PAGE, firstHotel, guestFacts } from './guestbook.js';
 import { VERSION } from './version.js';
 import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad } from './cloud.js';
 import { drawCoast, drawSuite, hotelIcon } from './scenes.js';
@@ -119,6 +119,7 @@ const game = {
   porterForSale: () => forSale('porter', hotelKey),
   // The rose and the cherry: a burst, a chime, and a note the first time.
   egg: (kind, s) => {
+    if (kind === 'bo') return patBo(s);
     const eggs = (save.eggs ||= {});
     const first = !eggs[kind];
     eggs[kind] = true;
@@ -128,6 +129,18 @@ const game = {
   },
 };
 const ui = attachInput(canvas, renderer, game);
+
+// A pat for Bo Berry, the hotel dog (js/bo.js): he reacts, yips, and the
+// guest book counts it. The first pat is saved at once; later ones go out
+// with the next save (the end of a shift, or the app closing).
+function patBo(s) {
+  const b = (save.bo ||= { pats: 0, first: dailyPlan().day });
+  const first = !b.pats;
+  b.pats = Math.min(1e7, b.pats + 1);
+  if (first) persist();
+  renderer.eggPop(s, 'bo', first);
+  audio.sfx('bo', {});
+}
 
 function show(id) {
   for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
@@ -755,21 +768,25 @@ function refreshBook() {
   $('bookCount').textContent = `${met} of ${GUEST_BOOK.length} guests met`;
   const grid = $('bookGuests');
   grid.innerHTML = '';
-  // The star guest's page joins the book once one has checked out.
-  const pages = st.stars ? [...GUEST_BOOK, STAR_PAGE] : GUEST_BOOK;
-  const entry = (type) => (type === 'star' ? { served: st.stars } : j[type]);
+  // The star guest's page joins the book once one has checked out. Bo
+  // Berry, the hotel dog, always has the last page (a shadow until patted).
+  const pages = [...GUEST_BOOK, ...(st.stars ? [STAR_PAGE] : []), BO_PAGE];
+  const pats = save.bo?.pats || 0;
+  const entry = (type) => (type === 'star' ? { served: st.stars } : type === 'bo' ? (pats ? save.bo : null) : j[type]);
   for (const g of pages) {
     const e = entry(g.type);
     const b = document.createElement('button');
     b.className = 'guest' + (bookOpen === g.type ? ' open' : '');
-    b.setAttribute('aria-label', e ? g.name : 'A guest not met yet');
+    b.setAttribute('aria-label', e ? g.name : g.type === 'bo' ? 'Somebody not met yet' : 'A guest not met yet');
     const c = document.createElement('canvas');
     c.width = 120;
     c.height = 110;
     renderer.portrait(c, g.type, g.colour, !e);
     b.appendChild(c);
     const label = document.createElement('span');
-    label.innerHTML = e ? `<b>${g.name}</b><small>${n(e.served)} checked out</small>` : '<b>?</b><small>Not met yet</small>';
+    label.innerHTML = !e ? '<b>?</b><small>Not met yet</small>'
+      : g.type === 'bo' ? `<b>${g.name}</b><small>${n(pats)} ${pats === 1 ? 'pat' : 'pats'}</small>`
+      : `<b>${g.name}</b><small>${n(e.served)} checked out</small>`;
     b.appendChild(label);
     b.onclick = () => {
       bookOpen = bookOpen === g.type ? null : g.type;
@@ -781,7 +798,11 @@ function refreshBook() {
   const g = pages.find((x) => x.type === bookOpen);
   const e = g && entry(g.type);
   $('bookPage').hidden = !g;
-  if (g?.type === 'star') $('bookPage').innerHTML = `<h3>${g.name}</h3><p>${g.note}</p><p class="small">Tips ×${STARS.tip} · ${n(e.served)} checked out</p>`;
+  if (g?.type === 'bo') {
+    $('bookPage').innerHTML = e
+      ? `<h3>${g.name}</h3><p>${g.note}</p><p class="small">Hotel dog · ${n(pats)} ${pats === 1 ? 'pat' : 'pats'}${e.first ? ` · first met ${dayText(e.first)}` : ''}</p>`
+      : `<h3>Not met yet</h3><p class="small">${g.hint}</p>`;
+  } else if (g?.type === 'star') $('bookPage').innerHTML = `<h3>${g.name}</h3><p>${g.note}</p><p class="small">Tips ×${STARS.tip} · ${n(e.served)} checked out</p>`;
   else if (g) {
     $('bookPage').innerHTML = e
       ? `<h3>${g.name}</h3><p>${g.note}</p><p class="small">${guestFacts(g.type)}</p><p class="small">${n(e.served)} checked out · ${n(e.five)} at five hearts${e.first ? ` · first stayed ${dayText(e.first)}` : ''}</p>`

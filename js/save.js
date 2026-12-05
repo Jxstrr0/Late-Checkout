@@ -146,6 +146,14 @@ export function tidySave(data) {
     for (const k of ['rose', 'cherry']) if (data.eggs[k] === true) eggs[k] = true;
     if (Object.keys(eggs).length) out.eggs = eggs;
   }
+  // Bo Berry, the hotel dog: how many pats he has had, and the day of the first.
+  if (isObj(data.bo)) {
+    const pats = int(data.bo.pats, 0, 1e7, 0);
+    if (pats) {
+      out.bo = { pats };
+      if (typeof data.bo.first === 'string' && DAY.test(data.bo.first)) out.bo.first = data.bo.first;
+    }
+  }
   // When a backup code was last made, and the cloud backup's code and last copy.
   const NOW_PLUS = Date.now() + 864e5;
   if (typeof data.lastBackup === 'number' && Number.isFinite(data.lastBackup)) out.lastBackup = num(data.lastBackup, 0, NOW_PLUS, 0);

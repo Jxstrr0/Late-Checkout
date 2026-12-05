@@ -7,6 +7,7 @@ import { COLOURS, RULES, ENDLESS, HOTELS } from './config.js';
 import { heartsShown, roomById, partyById, itemNeeded, canRoom, guestOf, isNoisy, deskCallers, undoOffer, hurrying } from './sim.js';
 import { lookFor } from './style.js';
 import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonSky, drawSeasonRoof, drawSeasonGround, drawMaggie, drawCartBody } from './style-draw.js';
+import { createBo, drawBoPortrait, BO_SPOT } from './bo.js';
 
 const C = {
   sky: '#e3e7df',
@@ -236,10 +237,12 @@ export function createRenderer(canvas) {
       drawOwner(s);
       ctx.restore();
     }
+    drawBo(s);
     drawBadges(s);
     drawPops(dt);
     drawSparks(dt);
     drawFloaters(dt);
+    bo.drawTag(ctx, boAt(s)); // his name, over the hearts
     if (ui.hint) drawHand(ui.hint);
     if (ui.renovate) drawRenovateHud(s, ui.renovate);
     else if (ui.hud !== false) {
@@ -1177,8 +1180,30 @@ export function createRenderer(canvas) {
     }
   }
 
+  // Bo Berry, the hotel dog (js/bo.js), on his bed in the corner under the
+  // linen closet. He is drawn after Maggie and the guests, so he is never
+  // hidden behind them. He lifts his head when a guest comes in and his
+  // tail thumps when Maggie is close by.
+  const bo = createBo();
+  const boFloor = (s) => s.layout.floorY[0] + BO_SPOT.dy;
+  const boAt = (s) => ({ x: BO_SPOT.x, g: boFloor(s), scale: BO_SPOT.scale, now: performance.now(), motion: motion(), font: FONT });
+  function drawBo(s) {
+    const o = s.owner;
+    const comer = s.parties.find((p) => p.state === 'arriving');
+    bo.draw(ctx, {
+      ...boAt(s),
+      hotel: s.plan?.hotel || 'starlite',
+      carpet: C.carpet,
+      festive,
+      watch: !!comer,
+      watchSide: comer ? Math.sign(comer.x - BO_SPOT.x) : 0,
+      friend: o.f === 0 && !o.lift && Math.abs(o.x - BO_SPOT.x) < 48,
+    });
+  }
+
   function eggAt(s, p) {
     if (!s?.layout) return null;
+    if (bo.hit(p, boFloor(s))) return 'bo';
     const r = rosePos(s);
     if (Math.abs(p.x - r.x) < 10 && p.y > r.y - 26 && p.y < r.y + 4) return 'rose';
     const c = cherryPos(s);
@@ -1189,6 +1214,16 @@ export function createRenderer(canvas) {
   // A burst of hearts from the rose, of cherries from the sticker; the first
   // find ever also says so.
   function eggPop(s, kind, first) {
+    if (kind === 'bo') {
+      // A pat: his next reaction (js/bo.js) and a puff of hearts.
+      const act = bo.pat(performance.now());
+      const y0 = boFloor(s) - (act === 'belly' ? 22 : 36);
+      for (let i = 0; i < 6; i++) {
+        const a = -Math.PI / 2 + (i - 2.5) * 0.42;
+        floaters.push({ kind: 'rose', x: BO_SPOT.x - 4, y: y0, vx: Math.cos(a) * (34 + (i % 3) * 10), vy: Math.sin(a) * (50 + (i % 2) * 22), age: -0.12 - i * 0.05, spin: (i - 2.5) * 0.2 });
+      }
+      return;
+    }
     const at = kind === 'rose' ? rosePos(s) : cherryPos(s);
     const y0 = kind === 'rose' ? at.y - 24 : at.y;
     for (let i = 0; i < 9; i++) {
@@ -1590,7 +1625,9 @@ export function createRenderer(canvas) {
     const backWall = s.stations?.has('desk') || s.stations?.has('coffee') || s.stations?.has('maintenance');
     if (backWall) drawWallArt(ctx, look.art.id, 70, top + 21, 34, 26, tt);
     else drawWallArt(ctx, look.art.id, 168, top + 54, 30, 36, tt);
-    drawLobbyPiece(ctx, look.lobbyPiece.id, 223, g, tt);
+    // The corner piece stands a little right of centre, leaving the front
+    // of the corner to Bo Berry's bed (js/bo.js).
+    drawLobbyPiece(ctx, look.lobbyPiece.id, 229, g, tt);
     if (tier >= 3) {
       ctx.fillStyle = C.slab;
       ctx.fillRect(196 + 26, top, 2, 14);
@@ -2901,7 +2938,8 @@ export function createRenderer(canvas) {
       const k = h / 92;
       ctx.setTransform(k, 0, 0, k, 0, 0);
       const p = type === 'star' ? { type: 'tourist', star: true, colour: colourKey, size: 1 } : { type, colour: colourKey, size: PORTRAIT_SIZE[type] || 1 };
-      drawParty(w / k / 2, 84, p, 1, false, 0);
+      if (type === 'bo') drawBoPortrait(ctx, w / k / 2, 84); // the hotel dog's page
+      else drawParty(w / k / 2, 84, p, 1, false, 0);
       if (locked) {
         // Recolour everything just drawn into one soft shadow.
         ctx.globalCompositeOperation = 'source-in';
