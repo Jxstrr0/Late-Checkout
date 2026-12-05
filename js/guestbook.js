@@ -4,17 +4,19 @@
 import { GUESTS, HOTEL_GUESTS, HOTEL_KEYS, HOTELS, REQUESTS } from './config.js';
 import { scriptSteps } from './generator.js';
 
+// note = the page's paragraph; quirk = one line for the brief card's guest
+// sheet.
 export const GUEST_BOOK = [
-  { type: 'tourist', name: 'Tourist', colour: 'sage', note: 'A sun hat, a paper map and a camera full of the lobby. Easy company, and the first guest every owner meets.' },
-  { type: 'backpacker', name: 'Backpacker', colour: 'terracotta', note: 'Travels light: no luggage to haul and hardly a request. Small tips, but they will wait all day.' },
-  { type: 'business', name: 'Business traveller', colour: 'blue', note: 'In for one night, out before breakfast. Short on patience, generous with the tip.' },
-  { type: 'family', name: 'Family', colour: 'terracotta', note: 'Two bags, room service for everyone, and half the time somebody needs a pillow too. Worth it: they tip well.' },
-  { type: 'honeymooners', name: 'Honeymooners', colour: 'plum', note: 'Keep them at four hearts or more for the whole stay and their tip doubles.' },
-  { type: 'retirees', name: 'Retirees', colour: 'blue', note: 'Unhurried and kind. They have stayed in a hundred hotels, and they like this one.' },
-  { type: 'tourGroup', name: 'Tour group', colour: 'sage', note: 'Four parties off the same bus, all at once. Lovely people, very loud: the rooms beside them lose patience faster.' },
-  { type: 'lightSleeper', name: 'Light sleeper', colour: 'plum', note: 'Hears everything. Beside a noisy room they lose hearts twice as fast, so find them a quiet corner.' },
-  { type: 'critic', name: 'Critic', colour: 'sage', note: 'Passes for a tourist until checkout. Their final hearts move the whole shift’s score up or down by up to 10%.' },
-  { type: 'vip', name: 'VIP', colour: 'plum', note: 'Top floor only. Check one in and out at five hearts and everyone on that floor gains a heart.' },
+  { type: 'tourist', name: 'Tourist', colour: 'sage', quirk: 'Easy company, with no quirks at all.', note: 'A sun hat, a paper map and a camera full of the lobby. Easy company, and the first guest every owner meets.' },
+  { type: 'backpacker', name: 'Backpacker', colour: 'terracotta', quirk: 'No luggage, and all the patience in the world.', note: 'Travels light: no luggage to haul and hardly a request. Small tips, but they will wait all day.' },
+  { type: 'business', name: 'Business traveller', colour: 'blue', quirk: 'A short stay, and short on patience.', note: 'In for one night, out before breakfast. Short on patience, generous with the tip.' },
+  { type: 'family', name: 'Family', colour: 'terracotta', quirk: 'Three or four of them, with two bags.', note: 'Two bags, room service for everyone, and half the time somebody needs a pillow too. Worth it: they tip well.' },
+  { type: 'honeymooners', name: 'Honeymooners', colour: 'plum', quirk: 'Their tip doubles if they stay at four hearts or more.', note: 'Keep them at four hearts or more for the whole stay and their tip doubles.' },
+  { type: 'retirees', name: 'Retirees', colour: 'blue', quirk: 'Unhurried and patient.', note: 'Unhurried and kind. They have stayed in a hundred hotels, and they like this one.' },
+  { type: 'tourGroup', name: 'Tour group', colour: 'sage', quirk: 'Four parties off one bus, and noisy next door.', note: 'Four parties off the same bus, all at once. Lovely people, very loud: the rooms beside them lose patience faster.' },
+  { type: 'lightSleeper', name: 'Light sleeper', colour: 'plum', quirk: 'Loses hearts twice as fast beside a noisy room.', note: 'Hears everything. Beside a noisy room they lose hearts twice as fast, so find them a quiet corner.' },
+  { type: 'critic', name: 'Critic', colour: 'sage', quirk: 'Their final hearts swing the whole shift’s score.', note: 'Passes for a tourist until checkout. Their final hearts move the whole shift’s score up or down by up to 10%.' },
+  { type: 'vip', name: 'VIP', colour: 'plum', quirk: 'Top floor only. A five-heart stay lifts the whole floor.', note: 'Top floor only. Check one in and out at five hearts and everyone on that floor gains a heart.' },
 ];
 
 // The hotel where a guest type first turns up.

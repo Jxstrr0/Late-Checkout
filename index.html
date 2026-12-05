@@ -299,6 +299,22 @@ button.nudge { background:#f1e2c6; color:var(--ink); font-size:13px; font-weight
 .bookpage h3 { margin:0 0 4px; font-size:18px; }
 .bookpage p { margin:0 0 6px; font-size:15px; }
 .bookpage .small { margin:0 0 2px; }
+/* The brief card's "Checking in" row: a head per guest type, with a count */
+.checkin { margin:6px -14px 4px; }
+.checkin .lbl { margin:0 0 2px; font-size:12px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; opacity:0.6; }
+.checkin .heads { display:grid; grid-template-columns:repeat(7, 44px); gap:1px; justify-content:center; }
+.checkin button.head { position:relative; margin:0; width:44px; min-height:48px; padding:2px 0 0; border-radius:12px; background:transparent; box-shadow:none; }
+.checkin button.head.on { background:#efe3cf; box-shadow:inset 0 0 0 2px var(--mustard); }
+.checkin button.head canvas { width:40px; height:40px; display:block; margin:0 auto; }
+.checkin .count { position:absolute; right:1px; bottom:1px; min-width:17px; height:17px; padding:0 3px; border-radius:9px; background:var(--bar); color:var(--cream);
+  font-size:11px; font-weight:800; line-height:17px; font-variant-numeric:tabular-nums; }
+.checkin .new { position:absolute; left:0; top:0; padding:0 4px; border-radius:7px; background:var(--mustard); color:var(--ink); font-size:9px; font-weight:800; line-height:14px; }
+.checkin .guestsheet { text-align:left; margin:6px 14px 0; padding:10px 12px; border-radius:14px; background:#f1e2c6; }
+.checkin .guestsheet h3 { margin:0 0 4px; font-size:16px; }
+.checkin .guestsheet .small { margin:0; }
+html.bigtext .checkin .count { font-size:13px; height:19px; line-height:19px; min-width:19px; }
+html.bigtext .checkin .new { font-size:11px; line-height:16px; }
+html.bigtext .checkin .lbl { font-size:14px; }
 /* A guest's script: the same asks in the same order, as pictures and words */
 .script { display:flex; align-items:center; gap:8px; margin:2px 0 8px; }
 .script .pics { display:flex; flex-wrap:wrap; gap:3px; flex:none; max-width:60%; }
@@ -512,6 +528,11 @@ html.bigtext .shelf button.trophy { font-size:14px; }
     <h2 id="briefTitle">Shift 1</h2>
     <p class="special" id="briefSpecial" hidden></p>
     <p class="small" id="briefNote"></p>
+    <div class="checkin" id="briefGuests" hidden>
+      <p class="lbl">Checking in</p>
+      <div class="heads" id="briefHeads"></div>
+      <div class="guestsheet" id="briefGuest" hidden aria-live="polite"></div>
+    </div>
     <table class="lines" id="briefLines"><tbody>
       <tr><td>Goal</td><td id="briefGoal">$0</td></tr>
       <tr><td>Expert <span class="small">(earns a gold key)</span></td><td id="briefExpert">$0</td></tr>

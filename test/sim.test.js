@@ -14,6 +14,7 @@ import { makeRng } from '../js/rng.js';
 import { estimateBest, botScore, goalShare } from '../js/shift.js';
 import { modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, backupCode, readBackup, settingsOf } from '../js/save.js';
 import { CAMPAIGN_SEEDS } from '../js/seeds.js';
+import { guestPreview } from '../js/preview.js';
 import { tidySave, recordStats, dailyStreak, STAT_KEYS } from '../js/save.js';
 import { GUEST_BOOK, BO_PAGE, guestFacts, guestScript, firstHotel } from '../js/guestbook.js';
 import { createBo, drawBoPortrait, drawBoSvg, BO_NAME, BO_SPOT } from '../js/bo.js';
@@ -742,6 +743,31 @@ test('guest scripts: a guest type asks for the same things in the same order on 
     const full = scriptSteps(a.type).map((st) => st.item);
     assert.ok(a.requests.every((k) => full.includes(k)), `${a.type}: ${a.requests}`);
   }
+});
+
+test('the brief card previews who is checking in, from the schedule, and never shows a Critic', () => {
+  const plans = [];
+  for (const h of HOTEL_KEYS) for (let n = 1; n <= HOTELS[h].shifts; n++) plans.push(campaignPlan(h, n, undefined));
+  plans.push(dailyPlan(new Date('2026-12-20T12:00:00')), holidayPlan());
+  for (const plan of plans) {
+    const s = createShift(plan);
+    const list = guestPreview(s);
+    // Every arrival is counted once, under the type it looks like.
+    const want = {};
+    for (const a of s.schedule) { const t = GUESTS[a.type].looksLike || a.type; want[t] = (want[t] || 0) + 1; }
+    assert.deepEqual(Object.fromEntries(list.map((g) => [g.type, g.count])), want, `${plan.hotel} ${plan.shiftNo}`);
+    assert.ok(!list.some((g) => g.type === 'critic'), 'a Critic is never shown');
+    for (let i = 1; i < list.length; i++) assert.ok(list[i - 1].count >= list[i].count, 'most common first');
+  }
+  // Critic in town has a Critic for sure, and the preview still shows a Tourist.
+  const larch7 = createShift(campaignPlan('larch', 7, undefined));
+  assert.ok(larch7.schedule.some((a) => a.type === 'critic'));
+  assert.ok(guestPreview(larch7).some((g) => g.type === 'tourist'));
+  // Endless shows who can turn up, without counts.
+  const e = guestPreview(createShift(endlessPlan('grand', undefined, 'e')));
+  assert.ok(e.length > 5 && e.every((g) => g.count === null) && !e.some((g) => g.type === 'critic'));
+  // Every type that can be shown has a quirk line for the sheet.
+  for (const g of GUEST_BOOK) assert.ok(g.quirk && g.quirk.length > 10, g.type);
 });
 
 test('the front desk answers a call with a short hold', () => {
