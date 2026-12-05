@@ -12,7 +12,7 @@
 
 ## Longlight studio setup (added 5 December 2026)
 
-- **Hidden on longlight.games for now.** The page carries `<meta name="robots" content="noindex">`; take it off when Kelbo lists the game.
+- **Listed on longlight.games** (Kelbo, 5 December 2026), with a "GF's pick" label. Search engines may index the page (no `noindex`; `passport-stamp.html` keeps its own). The studio Passport opens `passport-stamp.html` as its bridge.
 - **Privacy:** the repo is public. Use the name Kelbo only, never a real name, initials or email, in files, commits or PR text. Commits are authored as `Jxstrr0 <322161611+Jxstrr0@users.noreply.github.com>`. No keys or tokens.
 - **Branches:** work on a branch, open a PR into `main`, squash-merge once the **Tests** check is green. Never push straight to `main`.
 - **Version:** `VERSION` in `js/version.js`, four numbers (Major.Minor.Patch.Build). Bump it in any PR players will notice. A changed version on `main` publishes a GitHub Release (`.github/workflows/publish-release.yml`), which the studio site reads.
