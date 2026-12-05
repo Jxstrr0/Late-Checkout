@@ -26,4 +26,7 @@ Plain HTML, canvas and ES modules, with no engine and no build step.
 
 ## Status
 
-Stage 1 of 7 (grey-box shift): one guest floor, four rooms, Tourists only, with rooming, luggage, checkout, cleaning, patience and the job queue.
+- Stage 1 (grey-box shift): rooming, luggage, checkout, cleaning, patience and the job queue.
+- Stage 2 (building): two guest floors of two rooms, the elevator, the two-slot service cart, the discard bin, and towel and pillow requests from the linen closet.
+
+Next is stage 3 (scoring): chains, fast service and the full results screen.

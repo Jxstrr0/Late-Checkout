@@ -3,7 +3,7 @@
 
 import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT } from './layout.js';
 import { COLOURS, RULES } from './config.js';
-import { heartsShown, roomById, partyById } from './sim.js';
+import { heartsShown, roomById, partyById, itemNeeded } from './sim.js';
 
 const C = {
   sky: '#e3e7df',
@@ -28,6 +28,10 @@ const C = {
   jeans: '#5f7d9b',
   guestHair: '#7a5236',
   desk: '#9a6b4b',
+  towel: '#8fbcc4',
+  pillow: '#fbf7ef',
+  bin: '#8a8f86',
+  car: '#e9e4d8',
 };
 const FONT = '"Fraunces", Georgia, "Times New Roman", serif';
 
@@ -72,8 +76,12 @@ export function createRenderer(canvas) {
     drawBuilding(s);
     for (const r of s.layout.rooms) drawRoom(s, r, ui);
     drawLobby(s);
+    drawCar(s, false);
     drawParties(s, ui);
+    const inCar = s.owner.lift && s.owner.lift.phase !== 'call';
+    if (!inCar) drawCar(s, true);
     drawOwner(s);
+    if (inCar && s.owner.lift.phase === 'ride') drawCar(s, true);
     drawBadges(s);
     drawPops(dt);
     drawTopBar(s);
@@ -120,33 +128,32 @@ export function createRenderer(canvas) {
       ctx.fillStyle = C.wall;
       ctx.fillRect(x0, L.floorTop[f], SHAFT.x0 - x0, L.floorY[f] - L.floorTop[f]);
       ctx.fillStyle = C.wallBand;
-      wave(x0, SHAFT.x0, L.floorTop[f] + 34, 16);
+      wave(x0, SHAFT.x0, L.floorTop[f] + 40, 14);
     }
     // Lobby.
     ctx.fillStyle = C.lobbyWall;
     ctx.fillRect(x0, L.floorTop[0], SHAFT.x0 - x0, ground - L.floorTop[0]);
     ctx.fillStyle = C.wallBand;
-    wave(x0, SHAFT.x0, L.floorTop[0] + 60, 18);
+    wave(x0, SHAFT.x0, L.floorTop[0] + 110, 18);
     // Lobby window.
     ctx.fillStyle = '#c7d8d6';
-    rr(36, L.floorTop[0] + 40, 104, 74, 10);
+    rr(36, L.floorTop[0] + 28, 104, 62, 10);
     ctx.fill();
     ctx.fillStyle = C.cream;
-    ctx.fillRect(86, L.floorTop[0] + 40, 5, 74);
-    ctx.fillRect(36, L.floorTop[0] + 74, 104, 5);
+    ctx.fillRect(86, L.floorTop[0] + 28, 5, 62);
+    ctx.fillRect(36, L.floorTop[0] + 57, 104, 5);
 
-    // Stair shaft (the elevator replaces it in stage 2).
+    // Elevator shaft: cables, a call light per floor; the car is drawn later.
     ctx.fillStyle = C.shaft;
     ctx.fillRect(SHAFT.x0, top, SHAFT.x1 - SHAFT.x0, ground - top);
     ctx.fillStyle = C.shaftDark;
-    for (let f = 0; f < L.floors; f++) {
-      const yb = L.floorY[f], yt = L.floorY[f + 1];
-      const steps = 8;
-      for (let i = 0; i < steps; i++) {
-        const y = yb - ((i + 1) * (yb - yt)) / steps;
-        const x = SHAFT.x0 + 6 + (i * (SHAFT.x1 - SHAFT.x0 - 18)) / steps;
-        ctx.fillRect(x, y, SHAFT.x1 - 6 - x, (yb - yt) / steps);
-      }
+    ctx.fillRect(SHAFT.cx - 9, top, 2, ground - top);
+    ctx.fillRect(SHAFT.cx + 7, top, 2, ground - top);
+    for (let f = 0; f <= L.floors; f++) {
+      const here = Math.abs(s.elevator.pos - f) < 0.05;
+      ctx.fillStyle = here ? C.mustard : C.cream;
+      circle(SHAFT.cx, L.floorTop[f] + 14, 5);
+      ctx.fill();
     }
     // Floor slabs and lobby carpet.
     ctx.fillStyle = C.slab;
@@ -157,32 +164,41 @@ export function createRenderer(canvas) {
 
   function drawLobby(s) {
     const L = s.layout;
-    const g = BUILDING.ground;
-    // Front desk with bell (its jobs arrive with requests in stage 2).
+    const S = L.stations;
+    // Discard bin.
+    const B = S.bin.rect;
+    ctx.fillStyle = C.bin;
+    rr(B.x0 + 2, B.y0 + 6, B.x1 - B.x0 - 4, B.y1 - B.y0 - 6, 5);
+    ctx.fill();
+    ctx.fillStyle = '#6f746b';
+    rr(B.x0, B.y0, B.x1 - B.x0, 8, 4);
+    ctx.fill();
+    ctx.fillRect(B.x0 + 9, B.y0 - 3, B.x1 - B.x0 - 18, 4);
+
+    // Linen closet: towels above, pillows below.
+    const T = S.towel.rect, P = S.pillow.rect;
     ctx.fillStyle = C.desk;
-    rr(L.desk.x0 - 4, g - 46, L.desk.x1 - L.desk.x0 + 8, 46, 6);
+    rr(T.x0 - 4, T.y0 - 4, T.x1 - T.x0 + 8, P.y1 - T.y0 + 8, 8);
     ctx.fill();
-    ctx.fillStyle = '#b8835e';
-    rr(L.desk.x0 - 8, g - 52, L.desk.x1 - L.desk.x0 + 16, 9, 4);
-    ctx.fill();
-    ctx.fillStyle = C.mustard;
-    ctx.beginPath();
-    ctx.arc((L.desk.x0 + L.desk.x1) / 2, g - 52, 7, Math.PI, 0);
-    ctx.fill();
+    for (const [R, kind] of [[T, 'towel'], [P, 'pillow']]) {
+      ctx.fillStyle = '#c99a72';
+      rr(R.x0, R.y0, R.x1 - R.x0, R.y1 - R.y0, 6);
+      ctx.fill();
+      item(kind, (R.x0 + R.x1) / 2 - 11, (R.y0 + R.y1) / 2 - 11, 22);
+    }
 
     // Luggage rack.
-    const R = L.rack;
+    const R = S.rack.rect;
     ctx.fillStyle = C.slab;
     ctx.fillRect(R.x0, R.y0 + 6, 4, R.y1 - R.y0 - 6);
     ctx.fillRect(R.x1 - 4, R.y0 + 6, 4, R.y1 - R.y0 - 6);
     ctx.fillRect(R.x0 - 2, R.y0 + 2, R.x1 - R.x0 + 4, 5);
     ctx.fillRect(R.x0, R.y1 - 30, R.x1 - R.x0, 4);
-    const shown = s.rack.slice(0, 6);
-    shown.forEach((b, i) => {
-      const col = i % 3, row = Math.floor(i / 3);
-      bag(R.x0 + 11 + col * 19, R.y1 - 32 - row * 26 - 20, b.colour, 16, roomById(s, b.roomId)?.id);
+    s.rack.slice(0, 4).forEach((b, i) => {
+      const col = i % 2, row = Math.floor(i / 2);
+      bag(R.x0 + 7 + col * 20, R.y1 - 32 - row * 26 - 20, b.colour, 16);
     });
-    if (s.rack.length > 6) text(`+${s.rack.length - 6}`, R.x1 + 4, R.y0 - 4, 12, C.ink, 'left', '700');
+    if (s.rack.length > 4) text(`+${s.rack.length - 4}`, R.x1 - 2, R.y0 - 4, 12, C.ink, 'right', '700');
   }
 
   function drawRoom(s, lr, ui) {
@@ -237,7 +253,7 @@ export function createRenderer(canvas) {
     }
 
     // Room number and colour multiplier.
-    text(r.id, d.x0 - 2, d.y0 - 10, 13, C.ink, 'left', '700');
+    text(r.id, d.x0 - 2, d.y0 - 7, 13, C.ink, 'left', '700');
     if (r.mult > 1) {
       ctx.fillStyle = C.cream;
       circle(d.x1 - 6, d.y0 + 4, 13);
@@ -245,17 +261,20 @@ export function createRenderer(canvas) {
       text(`x${r.mult}`, d.x1 - 6, d.y0 + 9, 13, C.ink, 'center', '700');
     }
 
-    // Status bubble (icons only).
-    const bx = lr.x, by = d.y0 - 52;
+    // Status bubble beside the door (icons only); hearts above the door.
+    const bx = d.x1 + 28, by = d.y0 + 22;
+    const acting = s.owner.action;
     if (r.state === 'dirty') {
       bubble(bx, by);
-      if (s.owner.action?.kind === 'clean' && s.owner.action.targetId === r.id) {
-        ring(bx, by, 13, s.owner.action.t / s.owner.action.total, C.money);
-      } else sparkle(bx, by, C.barSoft);
+      if (acting?.kind === 'clean' && acting.targetId === r.id) ring(bx, by, 12, acting.t / acting.total, C.money);
+      else sparkle(bx, by, C.barSoft);
     } else if (p) {
       if (p.state === 'awaitBags' || (p.state === 'toRoom' && p.bagsLeft > 0)) {
         bubble(bx, by);
-        bag(bx - 8, by - 9, p.colour, 16);
+        bag(bx - 9, by - 10, p.colour, 18);
+      } else if (p.state === 'request') {
+        bubble(bx, by);
+        item(p.want, bx - 12, by - 12, 24);
       } else if (p.state === 'checkout') {
         bubble(bx, by);
         text('$', bx, by + 8, 24, C.money, 'center', '800');
@@ -266,9 +285,7 @@ export function createRenderer(canvas) {
         text('z', bx + 6, by - 4, 11, C.ink, 'center', 'italic 700');
         ctx.restore();
       }
-      if (['awaitBags', 'checkout', 'resting'].includes(p.state) || p.state === 'toRoom') {
-        hearts(lr.x, by - 32, heartsShown(p), 0.85);
-      }
+      hearts(lr.x, d.y0 - 27, heartsShown(p), 0.85);
     }
   }
 
@@ -276,11 +293,40 @@ export function createRenderer(canvas) {
 
   function posOf(s, m) {
     const L = s.layout;
-    if (m.climb) {
-      const u = Math.min(1, m.climb.t / m.climb.total);
-      return { x: L.shaftX, y: L.floorY[m.climb.from] + (L.floorY[m.climb.to] - L.floorY[m.climb.from]) * u };
-    }
+    const lerpFloor = (pos) => {
+      const f0 = Math.floor(pos), u = pos - f0;
+      return f0 >= L.floors ? L.floorY[L.floors] : L.floorY[f0] + (L.floorY[f0 + 1] - L.floorY[f0]) * u;
+    };
+    if (m.lift && m.lift.phase !== 'call') return { x: L.shaftX, y: lerpFloor(s.elevator.pos), inCar: true };
+    if (m.climb) return null; // guests take the back stairs, out of sight
     return { x: m.x, y: L.floorY[m.f] };
+  }
+
+  function carY(s) {
+    const L = s.layout;
+    const pos = s.elevator.pos, f0 = Math.floor(pos), u = pos - f0;
+    return f0 >= L.floors ? L.floorY[L.floors] : L.floorY[f0] + (L.floorY[f0 + 1] - L.floorY[f0]) * u;
+  }
+
+  function drawCar(s, front) {
+    const y = carY(s);
+    const w = SHAFT.x1 - SHAFT.x0 - 12, h = 78;
+    const x0 = SHAFT.x0 + 6;
+    if (!front) {
+      ctx.fillStyle = C.car;
+      rr(x0, y - h, w, h, 6);
+      ctx.fill();
+      ctx.fillStyle = C.shaftDark;
+      ctx.fillRect(x0, y - h - 4, w, 5);
+      return;
+    }
+    // Closed doors. While she boards or steps out they are left off (open).
+    const dw = w / 2;
+    ctx.fillStyle = '#c3c9c2';
+    ctx.fillRect(x0, y - h, dw, h);
+    ctx.fillRect(x0 + w - dw, y - h, dw, h);
+    ctx.fillStyle = C.shaftDark;
+    ctx.fillRect(x0 + dw - 1, y - h, 2, h);
   }
 
   function drawParties(s, ui) {
@@ -288,16 +334,16 @@ export function createRenderer(canvas) {
       if (ui.drag?.active && ui.drag.partyId === p.id) continue;
       const visible = ['arriving', 'lobby', 'toRoom', 'leaving'].includes(p.state);
       if (!visible) continue;
-      const { x, y } = posOf(s, p);
-      const walkedOut = p.state === 'leaving' && !p.paid;
+      const pos = posOf(s, p);
+      if (!pos) continue;
+      const { x, y } = pos;
       if (ui.selected === p.id) {
         ctx.fillStyle = C.cream;
         rr(x - 20, y - 60, 40, 62, 14);
         ctx.fill();
       }
       drawGuest(x, y, p.colour, p.state === 'leaving' ? 0.55 : 1, false, s.t + p.id);
-      if (p.state === 'lobby' || p.state === 'arriving') hearts(x, y - 66, heartsShown(p), 0.6);
-      void walkedOut;
+      if (p.state === 'lobby' || p.state === 'arriving') hearts(x, y - 66, heartsShown(p), 0.5);
     }
   }
 
@@ -331,7 +377,7 @@ export function createRenderer(canvas) {
   function drawOwner(s) {
     const o = s.owner;
     const { x, y } = posOf(s, o);
-    const walking = o.path.length > 0;
+    const walking = o.path.length > 0 && !o.lift;
     const bob = walking ? Math.abs(Math.sin(s.t * 10)) * 1.5 : 0;
     // Legs and sneakers.
     ctx.fillStyle = C.jeans;
@@ -365,8 +411,16 @@ export function createRenderer(canvas) {
     ctx.stroke();
     circle(x + 4.5 + o.facing, hy + 1, 3.6);
     ctx.stroke();
-    // Carried bags.
-    o.carry.forEach((b, i) => bag(x + o.facing * 13 - 7 + o.facing * i * 6, y - 26 - i * 13 - bob, b.colour, 14));
+    // Service cart in front of her.
+    const cx = x + o.facing * 24;
+    ctx.fillStyle = C.slab;
+    ctx.fillRect(Math.min(x + o.facing * 10, cx), y - 30, Math.abs(cx - x - o.facing * 10), 3);
+    ctx.fillRect(cx - 13, y - 12, 26, 4);
+    circle(cx - 8, y - 3, 3);
+    ctx.fill();
+    circle(cx + 8, y - 3, 3);
+    ctx.fill();
+    o.carry.forEach((it, i) => item(it.kind, cx - 13 + i * 13, y - 25 - (i % 2) * 2, 13, it.colour));
     // Work in progress.
     if (o.action && o.action.kind !== 'clean') ring(x, hy - 26, 8, o.action.t / o.action.total, C.money);
   }
@@ -377,16 +431,22 @@ export function createRenderer(canvas) {
     const L = s.layout;
     const counts = {};
     return s.queue.map((j, i) => {
-      const key = j.target.kind === 'rack' ? 'rack' : j.target.id;
+      const t = j.target;
+      const key = t.kind === 'room' ? t.id : t.kind === 'linen' ? t.item : t.kind;
       const n = (counts[key] = (counts[key] || 0) + 1) - 1;
       let x, y;
-      if (j.target.kind === 'rack') {
-        x = L.rack.x - 12 + n * 26;
-        y = L.rack.y0 - 26;
-      } else {
-        const lr = L.rooms.find((r) => r.id === j.target.id);
+      if (t.kind === 'room') {
+        const lr = L.rooms.find((r) => r.id === t.id);
         x = lr.x - 12 + n * 26;
-        y = lr.cell.y0 + 24;
+        y = lr.cell.y0 + 18;
+      } else if (t.kind === 'linen') {
+        const R = L.stations[t.item].rect;
+        x = R.x0 - 16 - n * 26;
+        y = (R.y0 + R.y1) / 2;
+      } else {
+        const st = L.stations[t.kind];
+        x = st.x + n * 26;
+        y = st.rect.y0 - 22;
       }
       return { x, y, i };
     });
@@ -437,6 +497,15 @@ export function createRenderer(canvas) {
     text(`$${Math.max(s.score, -99999).toLocaleString('en-CA')}`, 321, 40, 21, s.score < 0 ? C.heart : C.ink, 'center', '700');
   }
 
+  function cartSlotAt(p) {
+    const y = H - BOTTOM_BAR + 18;
+    for (let i = 0; i < RULES.cartSlots; i++) {
+      const x = 16 + i * 70;
+      if (p.x >= x && p.x <= x + 62 && p.y >= y && p.y <= y + 62) return i;
+    }
+    return null;
+  }
+
   function chipSpots() {
     return Array.from({ length: RULES.queueMax }, (_, i) => ({ x: 172 + i * 36, y: H - BOTTOM_BAR / 2, i }));
   }
@@ -453,8 +522,19 @@ export function createRenderer(canvas) {
       rr(x, y, 62, 62, 16);
       ctx.fill();
       if (b) {
-        bag(x + 17, y + 14, b.colour, 28);
-        text(b.roomId, x + 31, y + 58, 11, C.ink, 'center', '700');
+        item(b.kind, x + 15, y + 12, 32, b.colour);
+        if (b.kind === 'bag') text(b.roomId, x + 31, y + 58, 11, C.ink, 'center', '700');
+        if (!itemNeeded(s, b)) {
+          // Nobody needs it: it is waiting for the bin.
+          ctx.strokeStyle = C.heart;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(x + 44, y + 8);
+          ctx.lineTo(x + 56, y + 20);
+          ctx.moveTo(x + 56, y + 8);
+          ctx.lineTo(x + 44, y + 20);
+          ctx.stroke();
+        }
       }
     }
     // Job queue chips.
@@ -471,7 +551,8 @@ export function createRenderer(canvas) {
       ctx.fillStyle = c.i === 0 ? C.mustard : C.cream;
       circle(c.x, c.y, 16);
       ctx.fill();
-      const colour = j.target.kind === 'rack' ? C.slab : COLOURS[roomById(s, j.target.id).colour];
+      const t = j.target;
+      const colour = t.kind === 'room' ? COLOURS[roomById(s, t.id).colour] : t.kind === 'linen' ? C[t.item] : t.kind === 'bin' ? C.bin : C.slab;
       ctx.fillStyle = colour;
       circle(c.x, c.y - 16, 6);
       ctx.fill();
@@ -555,6 +636,38 @@ export function createRenderer(canvas) {
     ctx.fill();
     void label;
   }
+  // Cart items: bags in their party's colour, towels and pillows.
+  function item(kind, x, y, size, colourKey) {
+    if (kind === 'bag') return bag(x, y, colourKey, size);
+    if (kind === 'towel') {
+      ctx.fillStyle = C.towel;
+      rr(x, y + size * 0.15, size, size * 0.32, size * 0.12);
+      ctx.fill();
+      rr(x, y + size * 0.52, size, size * 0.32, size * 0.12);
+      ctx.fill();
+      ctx.fillStyle = C.cream;
+      ctx.fillRect(x + size * 0.68, y + size * 0.15, size * 0.1, size * 0.69);
+      return;
+    }
+    // Pillow: a puffy cushion with pinched corners and a centre tuft.
+    const t = y + size * 0.2, b = y + size * 0.8, m = (t + b) / 2, r = x + size;
+    ctx.fillStyle = C.pillow;
+    ctx.strokeStyle = C.barSoft;
+    ctx.lineWidth = Math.max(1, size / 14);
+    ctx.beginPath();
+    ctx.moveTo(x, t);
+    ctx.quadraticCurveTo(x + size / 2, t + size * 0.12, r, t);
+    ctx.quadraticCurveTo(r - size * 0.12, m, r, b);
+    ctx.quadraticCurveTo(x + size / 2, b - size * 0.12, x, b);
+    ctx.quadraticCurveTo(x + size * 0.12, m, x, t);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = C.barSoft;
+    circle(x + size / 2, m, Math.max(1, size / 16));
+    ctx.fill();
+  }
+
   function hearts(cx, y, n, scale = 1) {
     const s = 9 * scale, gap = 11 * scale;
     for (let i = 0; i < RULES.hearts; i++) {
@@ -592,5 +705,5 @@ export function createRenderer(canvas) {
     ctx.stroke();
   }
 
-  return { resize, draw, takeEvents, toLogical, badgeSpots, chipSpots, view, TOP_BAR };
+  return { resize, draw, takeEvents, toLogical, badgeSpots, chipSpots, cartSlotAt, view, TOP_BAR };
 }

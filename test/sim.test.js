@@ -1,10 +1,34 @@
 import assert from 'node:assert/strict';
-import { createShift, step, assignParty, queueJob, cancelJob } from '../js/sim.js';
+import { createShift, step, assignParty, queueJob, cancelJob, roomById } from '../js/sim.js';
 import { RULES, POINTS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
 
 const DT = 1 / 60;
-const run = (s, secs, fn) => { for (let i = 0; i < secs / DT && s.phase === 'running'; i++) { fn && fn(s); step(s, DT); s.events.length = 0; } };
+const run = (s, secs, fn) => {
+  for (let i = 0; i < secs / DT && s.phase === 'running'; i++) {
+    fn && fn(s);
+    step(s, DT);
+    s.events.length = 0;
+  }
+};
+const runUntil = (s, cond, max = 60) => {
+  let t = 0;
+  while (!cond() && t < max) { step(s, DT); s.events.length = 0; t += DT; }
+  return t;
+};
+// An empty shift: no arrivals, so tests control every guest.
+const quiet = (seed = 'q') => { const s = createShift({ seed }); s.schedule = []; s.stats.arrivals = 0; return s; };
+let pid = 1e6;
+const guest = (s, over = {}) => {
+  const p = {
+    id: pid++, type: 'tourist', colour: 'plum', size: 1, hearts: 5, patience: 12, bags: 1, bagsLeft: 0,
+    requestsLeft: [], want: null, wantSince: 0, rest: 2, state: 'lobby', f: 0, x: 140, facing: 1,
+    path: [], climb: null, slot: 0, roomId: null, timer: 0, ...over,
+  };
+  s.parties.push(p);
+  return p;
+};
+
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log('ok -', name); };
 
@@ -12,6 +36,12 @@ test('same seed replays the same shift', () => {
   const a = createShift({ seed: 'x' }), b = createShift({ seed: 'x' });
   assert.deepEqual(a.schedule, b.schedule);
   assert.notDeepEqual(a.schedule, createShift({ seed: 'y' }).schedule);
+});
+
+test('Starlite starts with two guest floors of two rooms', () => {
+  const s = createShift();
+  assert.deepEqual(s.rooms.map((r) => r.id), ['101', '102', '201', '202']);
+  assert.equal(s.layout.floors, 2);
 });
 
 test('idle player: everyone walks out and the shift still ends', () => {
@@ -22,57 +52,123 @@ test('idle player: everyone walks out and the shift still ends', () => {
   assert.equal(s.score, POINTS.walkout * s.stats.arrivals);
 });
 
-test('full loop: room, luggage, rest, checkout, clean', () => {
-  const s = createShift({ seed: 'loop' });
-  run(s, 6);
-  const p = s.parties.find((p) => p.state === 'lobby');
-  assert.ok(p, 'a party is waiting');
-  const r = s.rooms[0];
+test('full loop upstairs: room, luggage, towel request, checkout, clean', () => {
+  const s = quiet();
+  const p = guest(s, { requestsLeft: ['towel'] });
+  const r = roomById(s, '201');
   assert.ok(assignParty(s, p.id, r.id));
   assert.equal(s.score, POINTS.room);
-  assert.equal(s.rack.length, 1);
-  assert.ok(!assignParty(s, p.id, s.rooms[1].id), 'cannot room twice');
+  assert.ok(!assignParty(s, p.id, '202'), 'cannot room twice');
   queueJob(s, { kind: 'rack' });
-  queueJob(s, { kind: 'room', id: r.id });
-  run(s, 8);
-  assert.equal(s.owner.carry.length, 0);
+  queueJob(s, { kind: 'room', id: '201' });
+  runUntil(s, () => p.state === 'request');
   assert.equal(s.score, POINTS.room + POINTS.luggage);
-  assert.equal(p.state, 'resting');
-  run(s, p.stay + 0.1);
-  assert.equal(p.state, 'checkout');
-  const before = s.score;
-  queueJob(s, { kind: 'room', id: r.id });
-  run(s, 4);
-  assert.ok(s.score - before >= 90, 'tip near full hearts');
-  assert.equal(r.state, 'dirty');
-  queueJob(s, { kind: 'room', id: r.id });
-  run(s, RULES.cleanTime + 0.5);
-  assert.equal(r.state, 'free');
+  assert.equal(p.want, 'towel');
+  queueJob(s, { kind: 'linen', item: 'towel' });
+  queueJob(s, { kind: 'room', id: '201' });
+  runUntil(s, () => p.state === 'checkout');
+  assert.equal(s.score, POINTS.room + POINTS.luggage + POINTS.request);
+  queueJob(s, { kind: 'room', id: '201' });
+  runUntil(s, () => r.state === 'dirty');
+  assert.ok(s.score >= POINTS.room + POINTS.luggage + POINTS.request + 60, 'tip paid');
+  queueJob(s, { kind: 'room', id: '201' });
+  runUntil(s, () => r.state === 'free');
+  assert.equal(s.queue.length, 0);
 });
 
 test('colour match raises the room multiplier, a different colour resets it', () => {
-  const s = createShift({ seed: 'c' });
+  const s = quiet();
   const r = s.rooms[0];
-  const fake = (colour) => { const p = { id: 1e6 + Math.random(), colour, state: 'lobby', f: 0, x: 100, path: [], bags: 1, hearts: 5, patience: 12, type: 'tourist' }; s.parties.push(p); return p; };
-  const p1 = fake(r.colour); assignParty(s, p1.id, r.id); assert.equal(r.mult, 2);
-  r.state = 'free'; r.partyId = null;
-  const p2 = fake(r.colour); assignParty(s, p2.id, r.id); assert.equal(r.mult, 3);
-  r.state = 'free'; r.partyId = null;
+  const free = () => { r.state = 'free'; r.partyId = null; };
+  assignParty(s, guest(s, { colour: r.colour }).id, r.id); assert.equal(r.mult, 2); free();
+  assignParty(s, guest(s, { colour: r.colour }).id, r.id); assert.equal(r.mult, 3); free();
   const other = ['plum', 'terracotta', 'sage', 'blue'].find((c) => c !== r.colour);
-  const p3 = fake(other); assignParty(s, p3.id, r.id); assert.equal(r.mult, 1); assert.equal(r.colour, other);
+  assignParty(s, guest(s, { colour: other }).id, r.id);
+  assert.equal(r.mult, 1);
+  assert.equal(r.colour, other);
 });
 
 test('queue holds six jobs; cancelling works, but not mid-action', () => {
-  const s = createShift({ seed: 'q' });
+  const s = quiet();
   for (let i = 0; i < 8; i++) queueJob(s, { kind: 'room', id: s.rooms[i % 4].id });
   assert.equal(s.queue.length, RULES.queueMax);
   assert.ok(cancelJob(s, 3));
   assert.equal(s.queue.length, 5);
+  s.queue = [];
+  s.owner.path = [];
+  s.owner.walkingTo = null;
   s.rooms[0].state = 'dirty';
-  s.queue = [{ id: 99, target: { kind: 'room', id: s.rooms[0].id } }];
-  run(s, 4.5);
-  assert.equal(s.owner.action?.kind, 'clean');
+  queueJob(s, { kind: 'room', id: s.rooms[0].id });
+  runUntil(s, () => s.owner.action);
+  assert.equal(s.owner.action.kind, 'clean');
   assert.ok(!cancelJob(s, 0), 'cannot cancel a clean in progress');
+});
+
+test('elevator: grouping jobs by floor beats bouncing between floors', () => {
+  const timeFor = (ids) => {
+    const s = quiet();
+    for (const id of ids) { roomById(s, id).state = 'dirty'; queueJob(s, { kind: 'room', id }); }
+    return runUntil(s, () => s.queue.length === 0);
+  };
+  const grouped = timeFor(['201', '202']);
+  const bouncing = timeFor(['201', '101']);
+  assert.ok(grouped < bouncing, `grouped ${grouped.toFixed(2)}s < bouncing ${bouncing.toFixed(2)}s`);
+});
+
+test('elevator: the car stays where it was left and must be called back', () => {
+  const s = quiet();
+  roomById(s, '201').state = 'dirty';
+  queueJob(s, { kind: 'room', id: '201' });
+  runUntil(s, () => s.queue.length === 0);
+  assert.equal(s.elevator.pos, 2);
+  assert.equal(s.owner.f, 2);
+  // Cancelling mid-ride finishes the ride rather than stranding her in the shaft.
+  queueJob(s, { kind: 'rack' });
+  runUntil(s, () => s.owner.lift?.phase === 'ride');
+  cancelJob(s, 0);
+  runUntil(s, () => !s.owner.lift);
+  assert.equal(s.owner.f, 0);
+});
+
+test('wrong item: the guest will not take it, the bin clears it', () => {
+  const s = quiet();
+  const r = roomById(s, '101');
+  const p = guest(s, { state: 'request', want: 'pillow', roomId: '101', f: 1, x: r.x, multAtRooming: 1 });
+  r.state = 'occupied'; r.partyId = p.id;
+  queueJob(s, { kind: 'linen', item: 'towel' });
+  queueJob(s, { kind: 'room', id: '101' });
+  runUntil(s, () => s.queue.length === 0);
+  assert.equal(p.state, 'request', 'towel is not a pillow');
+  assert.deepEqual(s.owner.carry.map((i) => i.kind), ['towel']);
+  queueJob(s, { kind: 'bin' });
+  runUntil(s, () => s.queue.length === 0);
+  assert.equal(s.owner.carry.length, 0);
+  assert.equal(s.stats.discarded, 1);
+});
+
+test('cart holds two items; a third pickup does nothing', () => {
+  const s = quiet();
+  for (let i = 0; i < 3; i++) queueJob(s, { kind: 'linen', item: 'pillow' });
+  runUntil(s, () => s.queue.length === 0);
+  assert.equal(s.owner.carry.length, RULES.cartSlots);
+});
+
+test('a walkout leaves their bag on the cart as junk for the bin', () => {
+  const s = quiet();
+  const keep = guest(s, { colour: 'sage' });
+  const p = guest(s, { colour: 'plum', patience: 1 });
+  assignParty(s, keep.id, '102');
+  assignParty(s, p.id, '101');
+  queueJob(s, { kind: 'rack' });
+  queueJob(s, { kind: 'rack' });
+  runUntil(s, () => s.queue.length === 0);
+  assert.equal(s.owner.carry.length, 2);
+  runUntil(s, () => p.state === 'leaving', 20);
+  assert.equal(s.owner.carry.length, 2, 'bag stays on the cart');
+  queueJob(s, { kind: 'bin' });
+  runUntil(s, () => s.queue.length === 0);
+  assert.equal(s.owner.carry.length, 1);
+  assert.equal(s.owner.carry[0].partyId, keep.id, 'the bin took the junk, not the useful bag');
 });
 
 test('bot plays whole shifts without errors across many seeds', () => {
@@ -82,12 +178,10 @@ test('bot plays whole shifts without errors across many seeds', () => {
     run(s, 900, botTick);
     assert.equal(s.phase, 'ended', 'shift ends');
     assert.ok(s.t < 400, 'shift is not endless');
-    scores.push({ score: s.score, goal: s.goal, expert: s.expert, walk: s.stats.walkouts, n: s.stats.arrivals, t: s.t });
+    scores.push({ score: s.score, walk: s.stats.walkouts, n: s.stats.arrivals, t: s.t });
   }
   const avg = (k) => (scores.reduce((a, b) => a + b[k], 0) / scores.length).toFixed(1);
-  const met = scores.filter((x) => x.score >= x.goal).length;
-  const exp = scores.filter((x) => x.score >= x.expert).length;
-  console.log(`   bot: score ${avg('score')} goal ${avg('goal')} expert ${avg('expert')} parties ${avg('n')} walkouts ${avg('walk')} length ${avg('t')}s; goal met ${met}/40, expert ${exp}/40`);
+  console.log(`   bot: score ${avg('score')} parties ${avg('n')} walkouts ${avg('walk')} length ${avg('t')}s`);
 });
 
 console.log(`${passed} tests passed`);
