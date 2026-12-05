@@ -40,6 +40,13 @@ let plan = null;
 let state = 'title'; // title | map | suite | story | renovate | brief | countdown | playing | coach | paused | results | settings
 let acc = 0;
 let last = performance.now();
+// The canvas is only painted again when something on it can have changed.
+// Behind these screens the hotel stands still under a card, so it is painted
+// once and left alone, which saves the phone's battery in menus. Any other
+// screen (a shift, the tutorial, renovating) is painted every frame.
+const STILL = ['title', 'map', 'suite', 'story', 'brief', 'paused', 'results', 'settings'];
+let stale = true; // the canvas needs painting
+const redraw = () => { stale = true; };
 
 const hotelSave = () => save.hotels[hotelKey];
 const upgrades = () => hotelSave().upgrades || emptyUpgrades();
@@ -103,6 +110,7 @@ function show(id) {
 
 function setState(next) {
   state = next;
+  redraw();
   document.documentElement.classList.toggle('inshift', ['countdown', 'playing', 'coach', 'paused'].includes(next));
   ui.renovate = next === 'renovate' ? renovateView() : null;
   show({ title: 'title', map: 'map', suite: 'suiteScreen', story: 'story', coach: 'coach', brief: 'brief', countdown: 'countdown', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
@@ -305,6 +313,7 @@ function buildPreview() {
   preview = createShift({ seed: 'preview', roomsPerFloor: HOTELS[hotelKey].roomsPerFloor, hotel: hotelKey, upgrades: upgrades(), stations, porter: HOTELS[hotelKey].porter });
   preview.schedule = [];
   preview.owner.x = 230;
+  redraw();
 }
 
 function refreshRenoBar() {
@@ -590,6 +599,7 @@ function applyComfort() {
   renderer.shapes = st.shapes;
   document.documentElement.classList.toggle('still', !st.motion);
   document.documentElement.classList.toggle('bigtext', !!st.bigText);
+  redraw(); // larger text and colour shapes change the drawn hotel too
 }
 for (const input of document.querySelectorAll('[data-set]')) {
   input.onchange = () => {
@@ -940,9 +950,27 @@ $('cloudLoad').onclick = async () => {
 
 // ------------------------------------------------------------ loop
 
+// Phones report frame times in whole milliseconds (16 or 17 for a 60 a second
+// screen). Fed straight into the fixed 1/60 s sim step, that makes some frames
+// run no step and others two, and walking looks jerky. So a frame time that is
+// within a hair of a normal screen rate counts as exactly that rate.
+const RATES = [60, 120, 30];
+function evenPace(dt) {
+  for (const hz of RATES) if (Math.abs(dt - 1 / hz) < 0.0012) return 1 / hz;
+  return dt;
+}
+
+// Paint the canvas: the renovation preview, the shift, or the title's hotel.
+function paint(dt) {
+  if (state === 'renovate' && preview) renderer.draw(preview, ui, 0);
+  else if (shift) renderer.draw(shift, ui, state === 'playing' ? dt : 0);
+  else renderer.draw(attract, ui, 0);
+  stale = false;
+}
+
 function frame(now) {
   audio.setMusic(musicFor());
-  const dt = Math.min(0.1, (now - last) / 1000) * speed;
+  const dt = evenPace(Math.min(0.1, (now - last) / 1000)) * speed;
   last = now;
   if (state === 'countdown') tickCount(dt / speed);
   if (shift && state === 'playing') {
@@ -960,9 +988,7 @@ function frame(now) {
     coachTick();
     if (shift.phase === 'ended') results();
   }
-  if (state === 'renovate' && preview) renderer.draw(preview, ui, 0);
-  else if (shift) renderer.draw(shift, ui, state === 'playing' ? dt : 0);
-  else renderer.draw(attract, ui, 0);
+  if (stale || !STILL.includes(state)) paint(dt);
   requestAnimationFrame(frame);
 }
 
@@ -1023,9 +1049,12 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// A resize wipes the canvas, so it is painted again straight away (not on the
+// next frame) and the screen never flashes empty.
 const onResize = () => {
   renderer.resize();
   placeRenoBar();
+  paint(0);
 };
 window.addEventListener('resize', onResize);
 new ResizeObserver(onResize).observe(canvas);
@@ -1034,4 +1063,9 @@ setState('title');
 if (demo) begin(1, location.hash === '#demo-all' ? 'allGuests' : 'campaign');
 requestAnimationFrame(frame);
 startPwa();
-if (document.fonts) document.fonts.load('700 20px Fraunces').catch(() => {});
+// The canvas draws its words in Fraunces. Ask for every cut it uses up front,
+// and paint again when they arrive, so no screen is left in the stand-in font.
+if (document.fonts) {
+  for (const cut of ['700', '800', 'italic 700']) document.fonts.load(`${cut} 20px Fraunces`).then(redraw).catch(() => {});
+  document.fonts.ready.then(redraw).catch(() => {});
+}
