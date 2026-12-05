@@ -29,5 +29,6 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 - Stage 1 (grey-box shift): rooming, luggage, checkout, cleaning, patience and the job queue.
 - Stage 2 (building): two guest floors of two rooms, the elevator, the two-slot service cart, the discard bin, and towel and pillow requests from the linen closet.
 - Stage 3 (scoring): chains for the same job back to back, fast service, goal and expert shown before each shift, and a results screen with the five-part breakdown against goal and expert lines.
+- Stage 4 (guests): all ten guest types with party sizes and quirks (no-luggage backpackers, short-stay business travellers, two-bag families, honeymoon tips, noisy tour groups, light sleepers, the critic's swing, top-floor VIPs). Starlite shift 1 is Tourists only, later shifts mix in Backpackers and Business travellers, and "Try all ten guests" opens a three-floor test hotel. Add `#demo-all` to watch the bot there.
 
-Next is stage 4 (guests): all ten guest types, party sizes, noise and adjacency quirks.
+Next is stage 5 (upgrades): the in-hotel upgrade screen, room stars, gear and saved progress.

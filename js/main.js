@@ -4,9 +4,10 @@ import { step } from './sim.js';
 import { createRenderer } from './render.js';
 import { attachInput } from './input.js';
 import { botTick } from './bot.js';
+import { GUEST_KEYS, HOTEL_GUESTS } from './config.js';
 
 // Open with #demo to watch the bot play (handy for checking balance).
-const demo = location.hash === '#demo';
+const demo = location.hash.startsWith('#demo'); // #demo-all for the all-guests hotel
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -15,6 +16,7 @@ const renderer = createRenderer(canvas);
 const STEP = 1 / 60;
 let shift = null;
 let shiftNo = 1;
+let mode = 'starlite'; // starlite | allGuests (a test hotel with every guest type)
 let state = 'title'; // title | brief | playing | paused | results
 let acc = 0;
 let last = performance.now();
@@ -35,14 +37,24 @@ function setState(next) {
   show({ title: 'title', brief: 'brief', paused: 'pause', results: 'results' }[next] || null);
 }
 
-function begin(n) {
+// Starlite shift 1 is Tourists only (the tutorial guest); later shifts mix in
+// the Starlite's other guests. The test hotel has three floors and all ten.
+function shiftOptions(n) {
+  if (mode === 'allGuests') return { seed: `all-guests-${n}`, roomsPerFloor: [2, 2, 2], mix: GUEST_KEYS };
+  return { seed: `starlite-${n}`, roomsPerFloor: [2, 2], mix: n === 1 ? ['tourist'] : HOTEL_GUESTS[0] };
+}
+
+function begin(n, m = mode) {
+  mode = m;
   shiftNo = n;
-  shift = startShift({ seed: `starlite-${n}` });
+  shift = startShift(shiftOptions(n));
   ui.reset();
   acc = 0;
-  $('shiftLabel').textContent = `Shift ${n}`;
+  const label = mode === 'allGuests' ? `All guests ${n}` : `Shift ${n}`;
+  $('shiftLabel').textContent = label;
   // Each shift shows its goal and expert score before it starts.
-  $('briefTitle').textContent = `Shift ${n}`;
+  $('briefHotel').textContent = mode === 'allGuests' ? 'Test hotel · all ten guests' : 'Starlite Motel';
+  $('briefTitle').textContent = label;
   $('briefGoal').textContent = money(shift.goal);
   $('briefExpert').textContent = money(shift.expert);
   setState(demo ? 'playing' : 'brief');
@@ -74,6 +86,7 @@ function results() {
   $('resMeter').innerHTML = segs + mark(s.goal, 'Goal', '#4e3d31') + mark(s.expert, 'Expert', '#b8862c');
 
   const rows = PARTS.map(([k, label, c]) => [label, b[k], c]).concat([['Lost guests', b.lost, '#d9645a']]);
+  if (b.critic) rows.push(['Critic review', b.critic, '#4e3d31']);
   $('resRows').innerHTML =
     rows.map(([k, v, c]) => `<tr><td><span class="dot sq" style="display:inline-block;background:${c};margin-right:8px"></span>${k}</td><td>${money(v)}</td></tr>`).join('') +
     `<tr class="line"><td>Goal</td><td>${money(s.goal)}</td></tr>` +
@@ -112,7 +125,8 @@ const attract = startShift({ seed: 'title' });
 for (let i = 0; i < 60 * 9; i++) step(attract, STEP);
 attract.events.length = 0;
 
-$('btnStart').onclick = () => begin(1);
+$('btnStart').onclick = () => begin(1, 'starlite');
+$('btnAll').onclick = () => begin(1, 'allGuests');
 $('btnGo').onclick = () => setState('playing');
 $('btnBriefBack').onclick = () => { shift = null; setState('title'); };
 $('btnResume').onclick = () => setState('playing');
@@ -137,6 +151,6 @@ window.addEventListener('resize', onResize);
 new ResizeObserver(onResize).observe(canvas);
 onResize();
 setState('title');
-if (demo) begin(1);
+if (demo) begin(1, location.hash === '#demo-all' ? 'allGuests' : 'starlite');
 requestAnimationFrame(frame);
 if (document.fonts) document.fonts.load('700 20px Fraunces').catch(() => {});
