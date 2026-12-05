@@ -6,7 +6,7 @@ The full design is in [docs/design-doc.md](docs/design-doc.md).
 
 ## Play
 
-Plain HTML, canvas and ES modules, with no engine and no build step. Live at https://latecheckout.longlight.games (hidden on longlight.games for now).
+Plain HTML, canvas and ES modules, with no engine and no build step. Live at https://latecheckout.longlight.games (listed on longlight.games).
 
 - Locally: `npx http-server -p 8123 .` then open http://localhost:8123. Add `#demo` to the URL to watch a bot play.
 - Tests: `node test/sim.test.js`. Balance check: `node test/balance.js`.
