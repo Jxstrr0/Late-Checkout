@@ -1,8 +1,10 @@
-// House art for Hotels 3 to 5. The Starlite and the Marlow are the plain
-// introduction to the cutaway hotel; from the Stillwater on, each hotel has
-// its own building, drawn here in the same Crisp Gouache look (soft rounded
-// shapes, no outlines, the muted storybook palette):
+// House art for Hotels 2 to 5. The Starlite is the plain introduction to the
+// cutaway hotel; from the Marlow on, each hotel has its own building, drawn
+// here in the same Crisp Gouache look (soft rounded shapes, no outlines, the
+// muted storybook palette):
 //
+//   Hotel Marlow        a brick and brass Art Deco hotel downtown: a stepped
+//                       crown, a water tower, a neon sign, a jazz lobby
 //   Stillwater Lodge    a log lodge on a lake: a peaked gable, log walls, a
 //                       fieldstone chimney that runs down as the lift shaft
 //   Larch Ridge Resort  a snowy alpine chalet: wide eaves, dormers, carved
@@ -15,7 +17,8 @@
 // logs and plaster, wallpaper covers the upper wall, roof colours repaint
 // the house roof, and so on. Almost all of it is painted once into the
 // renderer's still picture (render.js paintStill); only the few things that
-// move (the gondola, the gulls, the lift dial) are drawn each frame.
+// move (the airship, the gondola, the gulls, the lift lamps and dial) are
+// drawn each frame.
 
 import { shade, mix } from './style-draw.js';
 import { W, BUILDING, SHAFT, BOTTOM_BAR, H } from './layout.js';
@@ -27,11 +30,16 @@ const WARM = '#f2c46d'; // a lit window
 const SNOW = '#fbfaf6';
 const TIMBER = '#6b4f3a';
 const CANOE = '#b5584b';
+const LACQUER = '#4f4154'; // the Marlow's black lacquer trim
+const BRICK = '#b98271'; // and its dusty brick
+const NEON = '#f4a3b5';
+const PALE_STONE = '#efe3d6';
 
 // Which hotels have house art, and the few numbers the renderer needs from
 // each: where the chimney smokes, where the pennant flies, where the lobby's
 // water stain sits (clear of the house's own wall pieces).
 export const HOUSES = {
+  marlow: { smoke: { x: 284, y: TOP - 40 }, stain: 282 },
   stillwater: { smoke: { x: 344, y: TOP - 56 }, stain: 282 },
   larch: { smoke: { x: 37, y: TOP - 50 }, stain: 282 },
   grand: { smoke: null, flag: { x: 34, y: TOP - 52 }, stain: 70 },
@@ -182,6 +190,37 @@ function heart(ctx, x, y, s, fill) {
   ctx.fill();
 }
 
+// Brick in running bond, a few bricks a touch darker or paler.
+function bricks(ctx, x, y, w, h, base, seed = 0, rowH = 6.5, bw = 14) {
+  clipRect(ctx, x, y, w, h);
+  box(ctx, x, y, w, h, shade(base, 0.2));
+  let row = 0;
+  for (let yy = y; yy < y + h; yy += rowH, row++) {
+    let i = 0;
+    for (let xx = x - (row % 2 ? bw / 2 : 0); xx < x + w; xx += bw, i++) {
+      const r = rnd(row * 37 + i, seed);
+      box(ctx, xx + 0.5, yy + 0.5, bw - 1, rowH - 1, r > 0.8 ? shade(base, -0.09) : r < 0.18 ? shade(base, 0.08) : base);
+    }
+  }
+  ctx.restore();
+}
+
+// A half sunburst, the Marlow's Art Deco motif: a brass half disc with rays.
+function sunFan(ctx, cx, cy, r, fill, ray) {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, Math.PI, 0);
+  ctx.fill();
+  ctx.strokeStyle = ray;
+  ctx.lineWidth = Math.max(0.6, r * 0.11);
+  ctx.beginPath();
+  for (const a of [-1.15, -0.58, 0, 0.58, 1.15]) {
+    ctx.moveTo(cx + Math.sin(a) * r * 0.3, cy - Math.cos(a) * r * 0.3);
+    ctx.lineTo(cx + Math.sin(a) * r * 0.92, cy - Math.cos(a) * r * 0.92);
+  }
+  ctx.stroke();
+}
+
 // ------------------------------------------------------------ backdrop
 
 // What stands behind the building: seen over the roof and down the thin
@@ -189,7 +228,45 @@ function heart(ctx, x, y, s, fill) {
 // the renderer's still picture, before the roof and walls. houseSky and
 // houseFront add the few things that move.
 export function houseBackdrop(ctx, key) {
-  if (key === 'stillwater') {
+  if (key === 'marlow') {
+    // Downtown: pale towers over the roof and down both sides, a window
+    // lit here and there.
+    const tower = (x, top, w, tone, crown) => {
+      box(ctx, x, top, w, GROUND - top, tone);
+      if (crown === 'step') {
+        box(ctx, x + 4, top - 5, w - 8, 5, tone);
+        box(ctx, x + w / 2 - 4, top - 10, 8, 5, tone);
+        box(ctx, x + w / 2 - 0.5, top - 19, 1, 9, tone);
+      } else if (crown === 'spire') {
+        poly(ctx, [[x + 3, top], [x + w / 2, top - 14], [x + w - 3, top]], tone);
+        box(ctx, x + w / 2 - 0.5, top - 22, 1, 9, tone);
+      }
+      const visible = x < X0 || x + w > X1 ? GROUND - 24 : TOP;
+      let i = 0;
+      for (let yy = top + 6; yy < visible; yy += 9) {
+        for (let xx = x + 3.5; xx < x + w - 5; xx += 6.5, i++) box(ctx, xx, yy, 3, 4.6, rnd(i, x) > 0.74 ? 'rgba(246,226,170,0.9)' : 'rgba(118,110,138,0.26)');
+      }
+    };
+    tower(100, 84, 24, '#d9d6df');
+    tower(74, 70, 28, '#cbc7d5', 'spire');
+    tower(-12, 80, 34, '#d3cfdb', 'step');
+    tower(270, 76, 30, '#d9d6df', 'step');
+    tower(294, 88, 22, '#cbc7d5');
+    tower(360, 66, 40, '#d3cfdb', 'step');
+    // The sidewalk and the kerb either side, and a hydrant on the corner.
+    for (const x of [0, X1]) {
+      box(ctx, x, GROUND, 16, H - BOTTOM_BAR - GROUND, '#d2cbc9');
+      box(ctx, x, GROUND, 16, 1.5, '#e4dedb');
+      box(ctx, x, GROUND + 13, 16, 1.4, '#b7afae');
+      box(ctx, x, GROUND + 14.4, 16, 6, '#8f8892');
+      box(ctx, x + (x ? 10 : 5), GROUND + 1.5, 0.9, 11.5, '#bdb5b4');
+    }
+    rr(ctx, 379.4, GROUND - 11, 6.2, 11, 2, '#c2584b');
+    disc(ctx, 382.5, GROUND - 11, 3.1, '#c2584b');
+    box(ctx, 377.6, GROUND - 7.4, 9.8, 2.6, '#a8473d');
+    rr(ctx, 381, GROUND - 15.4, 3, 2.6, 1, '#a8473d');
+    box(ctx, 380.6, GROUND - 10.6, 1, 6, 'rgba(255,255,255,0.3)');
+  } else if (key === 'stillwater') {
     // Far shore hills, then pines closing in on both sides.
     oval(ctx, 70, TOP + 6, 130, 36, '#d3dccf');
     oval(ctx, 318, TOP + 8, 150, 30, '#d3dccf');
@@ -284,7 +361,16 @@ export function houseBackdrop(ctx, key) {
 // with a little red gondola riding a cable across it, and the gulls that
 // wheel over the Grand. t is seconds, 0 with motion off.
 export function houseSky(ctx, key, t = 0) {
-  if (key === 'larch') {
+  if (key === 'marlow') {
+    // An airship idling across downtown, behind the towers.
+    const u = t ? (t / 90) % 1 : 0.36;
+    const bx = -30 + (W + 60) * u, by = 67 + (t ? Math.sin(t * 0.5) * 1.2 : 0);
+    poly(ctx, [[bx - 11, by], [bx - 19, by - 5.5], [bx - 15.5, by], [bx - 19, by + 5.5]], '#7d5f8f');
+    oval(ctx, bx, by, 15.5, 5.6, '#f1e7dc');
+    oval(ctx, bx, by + 2, 13.5, 3.2, 'rgba(125,95,143,0.2)');
+    box(ctx, bx - 9, by - 0.6, 18, 1.2, '#c98a94');
+    rr(ctx, bx - 4.5, by + 4.8, 9, 3, 1.4, '#7d5f8f');
+  } else if (key === 'larch') {
     // Only the summits show over the roof, so only they are filled.
     clipRect(ctx, 0, 40, W, TOP - 36);
     peak(ctx, 216, 62, 150, 130, '#c2cfd0', 0.3);
@@ -329,6 +415,27 @@ export function houseSky(ctx, key, t = 0) {
 // Drawn each frame over the still picture: a loon bobbing on the lake
 // beside the Stillwater.
 export function houseFront(ctx, key, t = 0) {
+  if (key === 'marlow') {
+    // Two pigeons on the parapet, one pecking, and the warning light on the
+    // mast blinking over the lift's machine room.
+    const pigeon = (x, dir, peck) => {
+      const y = TOP - 23.5;
+      poly(ctx, [[x - dir * 3, y - 3.4], [x - dir * 7.4, y - 2.2], [x - dir * 3, y - 1.2]], '#7f7a8c');
+      oval(ctx, x, y - 3, 3.9, 2.8, '#8f8a9b');
+      oval(ctx, x - dir * 0.6, y - 3, 2.4, 1.5, '#a5a0b0');
+      disc(ctx, x + dir * 3.2, y - 5.6 + peck, 1.9, '#7b7688');
+      box(ctx, x + dir * 4.4 - (dir < 0 ? 1.6 : 0), y - 5.6 + peck, 1.6, 0.9, '#d6a441');
+      box(ctx, x - 0.9, y - 0.6, 0.8, 1.8, '#c98a94');
+      box(ctx, x + 0.5, y - 0.6, 0.8, 1.8, '#c98a94');
+    };
+    const k = t ? Math.max(0, Math.sin(t * 2.6)) * Math.max(0, Math.sin(t * 0.43)) : 0;
+    pigeon(96, 1, k * 3.2);
+    pigeon(108, -1, t ? Math.max(0, Math.sin(t * 0.31 + 2)) * 0.8 : 0);
+    const on = t ? t % 1.8 < 0.9 : true;
+    if (on) disc(ctx, 366, TOP - 56, 4.4, 'rgba(232,99,90,0.28)');
+    disc(ctx, 366, TOP - 56, 1.7, on ? '#e8635a' : '#8d5d5d');
+    return;
+  }
   if (key !== 'stillwater') return;
   const bob = t ? Math.sin(t * 1.3) * 0.6 : 0;
   oval(ctx, 383, GROUND + 12 + bob, 5, 2.4, '#3f4a4a');
@@ -359,6 +466,10 @@ export function openSky(key) {
 // The roof's top edge from eave to eave, for the season styles: snow,
 // blossom and leaves settle along it (style-draw.js drawSeasonRoof).
 export function roofLine(key) {
+  if (key === 'marlow') {
+    return [[X0 - 6, TOP - 22], [140, TOP - 22], [140, TOP - 34], [158, TOP - 34], [158, TOP - 42], [174, TOP - 42], [174, TOP - 49], [216, TOP - 49], [216, TOP - 42], [232, TOP - 42], [232, TOP - 34],
+      [250, TOP - 34], [250, TOP - 22], [305, TOP - 22], [305, TOP - 30], [312, TOP - 30], [312, TOP - 38], [376, TOP - 38], [376, TOP - 30], [383, TOP - 30]];
+  }
   if (key === 'stillwater') return [[X0 - 12, TOP], [X0 + 12, TOP - 22], [134, TOP - 22], [195, TOP - 54], [256, TOP - 22], [X1 - 12, TOP - 22], [X1 + 12, TOP]];
   if (key === 'larch') return [[X0 - 16, TOP - 3], [X0 + 26, TOP - 30], [X1 - 26, TOP - 30], [X1 + 16, TOP - 3]];
   if (key === 'grand') return [[X0 - 6, TOP], [X0 + 5, TOP - 30], [306, TOP - 30], [310, TOP - 43], [326, TOP - 54], [344, TOP - 57], [362, TOP - 54], [378, TOP - 43]];
@@ -380,7 +491,75 @@ function shakes(ctx, xa, xb, ya, yb, roof, rowH = 7) {
 // wears its own snow unless a blossom or autumn season has been picked.
 export function houseRoof(ctx, key, C, o = {}) {
   const roof = C.roof;
-  if (key === 'stillwater') {
+  if (key === 'marlow') {
+    const stone = PALE_STONE, iron = '#5a5560';
+    // A wooden water tower on iron legs, behind the parapet.
+    line(ctx, [[49, TOP - 20], [51, TOP - 35]], iron, 1.4, 'butt');
+    line(ctx, [[67, TOP - 20], [65, TOP - 35]], iron, 1.4, 'butt');
+    line(ctx, [[50, TOP - 23], [66, TOP - 33]], iron, 0.9, 'butt');
+    line(ctx, [[66, TOP - 23], [50, TOP - 33]], iron, 0.9, 'butt');
+    box(ctx, 45.5, TOP - 36.4, 25, 2, iron);
+    const wood = '#a97f5e';
+    rr(ctx, 47, TOP - 52, 22, 16, 1.5, wood);
+    ctx.fillStyle = shade(wood, -0.15);
+    for (let x = 50.6; x < 68; x += 3.7) ctx.fillRect(x, TOP - 52, 0.8, 16);
+    box(ctx, 47, TOP - 52, 3, 16, 'rgba(255,240,220,0.18)');
+    box(ctx, 46.4, TOP - 48, 23.2, 1.2, iron);
+    box(ctx, 46.4, TOP - 41, 23.2, 1.2, iron);
+    poly(ctx, [[45, TOP - 52], [58, TOP - 60], [71, TOP - 52]], shade(roof, -0.12));
+    poly(ctx, [[45, TOP - 52], [58, TOP - 60], [58, TOP - 52]], shade(roof, 0.04));
+    // A steel flue that steams.
+    box(ctx, 281, TOP - 35, 6, 14, '#9b95a1');
+    box(ctx, 281, TOP - 35, 1.6, 14, '#b5b0ba');
+    rr(ctx, 279.4, TOP - 38, 9.2, 3.4, 1.6, '#77717e');
+    // The lift's machine room: brick with stepped shoulders, three tall lit
+    // windows, a mast for the warning light.
+    bricks(ctx, 305, TOP - 28, 78, 29, BRICK, 12);
+    bricks(ctx, 312, TOP - 36, 64, 9, BRICK, 11);
+    for (const dx of [-10, 0, 10]) {
+      const hh = dx ? 17 : 22;
+      rr(ctx, 344 + dx - 4.2, TOP - 5 - hh - 1.4, 8.4, hh + 2.6, 2, stone);
+      rr(ctx, 344 + dx - 3, TOP - 5 - hh, 6, hh, 1.2, WARM);
+      box(ctx, 344 + dx - 3, TOP - 5 - hh * 0.55, 6, 0.9, stone);
+    }
+    disc(ctx, 343, TOP - 22, 1.3, 'rgba(255,255,255,0.4)');
+    rr(ctx, 310, TOP - 39.6, 68, 4.4, 2, roof);
+    box(ctx, 311, TOP - 39.6, 66, 1, shade(roof, 0.2));
+    for (const x of [303, 375]) {
+      rr(ctx, x, TOP - 31.6, 10, 4.2, 2, roof);
+      box(ctx, x + 1, TOP - 31.6, 8, 1, shade(roof, 0.2));
+    }
+    box(ctx, 365.3, TOP - 55, 1.4, 16, iron);
+    line(ctx, [[366, TOP - 46], [361, TOP - 40]], iron, 0.7, 'butt');
+    line(ctx, [[366, TOP - 46], [371, TOP - 40]], iron, 0.7, 'butt');
+    // The parapet: brick with stone lozenges, under a coping in the roof colour.
+    bricks(ctx, X0 - 5, TOP - 20, 310 - X0, 21, BRICK, 3);
+    for (let x = X0 + 24; x < 300; x += 46) {
+      if (x > 104 && x < 286) continue;
+      poly(ctx, [[x, TOP - 15.5], [x + 5, TOP - 10], [x, TOP - 4.5], [x - 5, TOP - 10]], stone);
+      poly(ctx, [[x, TOP - 12.6], [x + 2.4, TOP - 10], [x, TOP - 7.4], [x - 2.4, TOP - 10]], BRASS);
+    }
+    rr(ctx, X0 - 8, TOP - 23.6, 316 - X0, 4.6, 2, roof);
+    box(ctx, X0 - 7, TOP - 23.6, 314 - X0, 1, shade(roof, 0.2));
+    // The crown behind the sign: three stone steps, brass fins and a spire.
+    const steps = [[140, 110, 34, 14], [158, 74, 42, 8], [174, 42, 49, 7]];
+    steps.forEach(([x, w, up, h], i) => {
+      bricks(ctx, x, TOP - up, w, h + 0.5, BRICK, 30 + i);
+      rr(ctx, x - 2, TOP - up - 2.6, w + 4, 3.6, 1.6, roof);
+      box(ctx, x - 1, TOP - up - 2.6, w + 2, 1, shade(roof, 0.2));
+    });
+    ctx.fillStyle = stone;
+    ctx.beginPath();
+    ctx.arc(195, TOP - 33, 17, Math.PI, 0);
+    ctx.fill();
+    sunFan(ctx, 195, TOP - 33, 14.5, BRASS, shade(BRASS, -0.28));
+    box(ctx, 194.2, TOP - 60, 1.6, 9, BRASS);
+    disc(ctx, 195, TOP - 60.4, 1.9, BRASS);
+    // A stone band and a brass line where the roof meets the wall.
+    box(ctx, X0 - 7, TOP - 3, X1 - X0 + 14, 4, stone);
+    box(ctx, X0 - 7, TOP - 3, X1 - X0 + 14, 1, '#fbf6ee');
+    box(ctx, X0 - 7, TOP + 0.2, X1 - X0 + 14, 0.9, 'rgba(201,162,39,0.8)');
+  } else if (key === 'stillwater') {
     // Two low wings under cedar shakes.
     const wing = [[X0 - 12, TOP], [X0 + 12, TOP - 22], [X1 - 12, TOP - 22], [X1 + 12, TOP]];
     poly(ctx, wing, roof);
@@ -633,6 +812,57 @@ export function houseRoof(ctx, key, C, o = {}) {
 // covers the upper wall and the house keeps its own dado below.
 export function houseWall(ctx, key, C, x0, x1, y0, y1, base, f, paper) {
   const w = x1 - x0, h = y1 - y0;
+  if (key === 'marlow') {
+    box(ctx, x0, y0, w, h, base);
+    const wh = Math.min(48, Math.round(h * (f === 0 ? 0.24 : 0.3)));
+    const wy = y1 - wh;
+    box(ctx, x0, y0, w, wy - y0, paper || fanPaper(ctx, base) || base);
+    // Lobby: brass sunbursts rising off the dado rail.
+    if (f === 0) for (let x = x0 + 34; x < x1 - 20; x += 64) sunFan(ctx, x, wy - 2, 17, 'rgba(210,173,90,0.3)', 'rgba(170,132,52,0.55)');
+    // A mauve dado in long panels, each with a brass line stepped in at the
+    // corners, under a lacquer rail.
+    const dado = mix(base, '#b7a0bd', 0.6);
+    box(ctx, x0, wy, w, wh, dado);
+    const n = Math.max(1, Math.round(w / 74));
+    const pw = w / n, pt = wy + 6.5, pb = y1 - (f === 0 ? 10.5 : 15.5);
+    ctx.strokeStyle = 'rgba(190,150,62,0.75)';
+    ctx.lineWidth = 0.9;
+    for (let i = 0; i < n; i++) {
+      const a = x0 + i * pw + 5, b = x0 + (i + 1) * pw - 5, c = 3.2;
+      if (pb - pt < 8) break;
+      rr(ctx, a - 1.5, pt - 1.5, b - a + 3, pb - pt + 3, 2, shade(dado, 0.07));
+      ctx.beginPath();
+      ctx.moveTo(a + c, pt);
+      ctx.lineTo(b - c, pt);
+      ctx.lineTo(b - c, pt + c);
+      ctx.lineTo(b, pt + c);
+      ctx.lineTo(b, pb - c);
+      ctx.lineTo(b - c, pb - c);
+      ctx.lineTo(b - c, pb);
+      ctx.lineTo(a + c, pb);
+      ctx.lineTo(a + c, pb - c);
+      ctx.lineTo(a, pb - c);
+      ctx.lineTo(a, pt + c);
+      ctx.lineTo(a + c, pt + c);
+      ctx.closePath();
+      ctx.stroke();
+    }
+    box(ctx, x0, wy - 2.5, w, 4.5, LACQUER);
+    box(ctx, x0, wy - 2.5, w, 1, 'rgba(210,173,90,0.9)');
+    box(ctx, x0, y1 - (f === 0 ? 6 : 11), w, 6, shade(LACQUER, 0.12));
+    box(ctx, x0, y1 - (f === 0 ? 6 : 11), w, 0.9, 'rgba(210,173,90,0.7)');
+    // The cornice: a lacquer band, a brass line, then small stepped drops.
+    box(ctx, x0, y0, w, 4.2, LACQUER);
+    box(ctx, x0, y0 + 4.2, w, 1.1, BRASS);
+    box(ctx, x0, y0 + 5.3, w, 2.6, shade(base, -0.08));
+    ctx.fillStyle = shade(base, -0.13);
+    for (let x = x0 + 12; x < x1 - 4; x += 24) {
+      ctx.fillRect(x - 4, y0 + 7.9, 8, 1.6);
+      ctx.fillRect(x - 2, y0 + 9.5, 4, 1.5);
+    }
+    ceilingShade(ctx, x0, w, y0 + 7.9);
+    return;
+  }
   if (key === 'stillwater') {
     const course = 11.5;
     const foot = f === 0 ? 46 : 0; // the lobby stands on field stone
@@ -781,6 +1011,41 @@ function ceilingShade(ctx, x0, w, y) {
   ctx.fillRect(x0, y, w, 12);
 }
 
+// The Marlow's own wallpaper: faint Art Deco fans, overlapping like scales.
+const fanCache = new Map();
+function fanPaper(ctx, wall) {
+  if (typeof document === 'undefined') return null;
+  if (fanCache.has(wall)) return fanCache.get(wall);
+  const T = 22, S = 3;
+  const c = document.createElement('canvas');
+  c.width = T * S;
+  c.height = T * S;
+  const g = c.getContext('2d');
+  g.scale(S, S);
+  g.fillStyle = wall;
+  g.fillRect(0, 0, T, T);
+  const ink = shade(wall, -0.06);
+  // Rows from the top down, each row half a fan across from the last, so
+  // every fan covers the feet of the two above it.
+  for (let row = -1; row <= 3; row++) {
+    const y = row * (T / 2);
+    for (let x = (row % 2 ? T / 2 : 0) - T; x <= T * 2; x += T) {
+      disc(g, x, y, T / 2, wall);
+      g.strokeStyle = ink;
+      g.lineWidth = 0.8;
+      for (const r of [T / 2 - 0.4, T / 2 - 4, T / 2 - 7.6]) {
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        g.stroke();
+      }
+    }
+  }
+  const pat = ctx.createPattern(c, 'repeat');
+  if (pat?.setTransform && typeof DOMMatrix !== 'undefined') pat.setTransform(new DOMMatrix().scale(1 / S));
+  fanCache.set(wall, pat);
+  return pat;
+}
+
 // The Grand's own wallpaper: a faint damask, one tile repeated.
 const damaskCache = new Map();
 function damask(ctx, wall) {
@@ -819,7 +1084,36 @@ function damask(ctx, wall) {
 // The shaft behind the lift car, from the roof to the ground.
 export function houseShaft(ctx, key, C, L) {
   const x = SHAFT.x0, w = SHAFT.x1 - SHAFT.x0, y = TOP, h = GROUND - TOP;
-  if (key === 'stillwater') {
+  if (key === 'marlow') {
+    // The old brick core of the building, with a stepped stone head over
+    // each landing and a stone plaque behind each call light.
+    bricks(ctx, x, y, w + 3, h, BRICK, 5);
+    box(ctx, x, y, 4, h, 'rgba(60,40,48,0.14)');
+    for (let f = 0; f <= L.floors; f++) {
+      const fy = L.floorY[f];
+      box(ctx, x + 2, fy - 91, w - 4, 6.5, PALE_STONE);
+      box(ctx, x + 9, fy - 95, w - 18, 4, PALE_STONE);
+      box(ctx, x + 18, fy - 98, w - 36, 3, PALE_STONE);
+      box(ctx, x + 2, fy - 91, 7, 1, '#fbf6ee');
+      box(ctx, x + w - 9, fy - 91, 7, 1, '#fbf6ee');
+      box(ctx, x + 18, fy - 98, w - 36, 1, '#fbf6ee');
+      for (const jx of [x + 4, x + w - 8.5]) {
+        box(ctx, jx, fy - 85, 4.5, 85, PALE_STONE);
+        box(ctx, jx, fy - 85, 1, 85, '#fbf6ee');
+        box(ctx, jx + 3.5, fy - 85, 1, 85, shade(PALE_STONE, -0.1));
+      }
+      for (const dx of [-5, 0, 5]) box(ctx, SHAFT.cx + dx - 0.6, fy - 96 + Math.abs(dx) * 0.5, 1.2, 9 - Math.abs(dx) * 0.5, BRASS);
+      rr(ctx, SHAFT.cx - 9, L.floorTop[f] + 5, 35, 18, 5, PALE_STONE);
+    }
+    // The floor lamps over the lobby doors; liftDial() lights the car's floor.
+    const lamps = lampsAt(L);
+    rr(ctx, SHAFT.cx - 23, lamps[0].y - 6.5, 46, 13, 4, LACQUER);
+    ctx.strokeStyle = 'rgba(210,173,90,0.9)';
+    ctx.lineWidth = 0.9;
+    rr(ctx, SHAFT.cx - 21.2, lamps[0].y - 4.7, 42.4, 9.4, 2.6);
+    ctx.stroke();
+    for (const l of lamps) disc(ctx, l.x, l.y, 2.5, '#8d7d70');
+  } else if (key === 'stillwater') {
     // The chimney's field stone, all the way down.
     stones(ctx, x, y, w + 3, h, 5, ['#cdc5b8', '#c3baac', '#d5cec2', '#bab1a3'], '#aea494', 12.5);
     box(ctx, x, y, 4, h, 'rgba(70,60,48,0.12)');
@@ -939,6 +1233,8 @@ export function houseShaft(ctx, key, C, L) {
 
 export const CLOCK = { x: 172, dy: 22 }; // the lobby clock, from the lobby's ceiling
 const dialAt = (L) => ({ x: SHAFT.cx, y: L.floorY[0] - 112, r: 15 });
+// The Marlow's row of floor lamps, lobby first.
+const lampsAt = (L) => Array.from({ length: L.floors + 1 }, (_, f) => ({ x: SHAFT.cx - 15 + (30 * f) / Math.max(1, L.floors), y: L.floorY[0] - 112 }));
 
 // ------------------------------------------------------------ floors
 
@@ -947,7 +1243,18 @@ export function houseSlabs(ctx, key, C, L) {
   const w = X1 - X0;
   for (let f = 1; f <= L.floors; f++) {
     const y = L.floorY[f];
-    if (key === 'stillwater') {
+    if (key === 'marlow') {
+      // A zigzag woven into the runner, and a brass line on the slab's edge.
+      ctx.fillStyle = shade(C.carpet, 0.34);
+      ctx.beginPath();
+      for (let x = X0 + 8; x < SHAFT.x0 - 12; x += 6) {
+        ctx.moveTo(x, y - 2.2);
+        ctx.lineTo(x + 3, y - 4.6);
+        ctx.lineTo(x + 6, y - 2.2);
+      }
+      ctx.fill();
+      box(ctx, X0, y + 2.8, w, 1, 'rgba(210,173,90,0.85)');
+    } else if (key === 'stillwater') {
       // A plaid runner: darker checks along the weave.
       ctx.fillStyle = shade(C.carpet, -0.22);
       for (let x = X0 + 6; x < SHAFT.x0 - 8; x += 12) ctx.fillRect(x, y - 5, 6, 3);
@@ -977,7 +1284,31 @@ export function houseSlabs(ctx, key, C, L) {
 // The lobby's own floor (when no floor style has been bought).
 export function houseFloor(ctx, key, C, y0, y1) {
   const w = X1 - X0, h = y1 - y0;
-  if (key === 'stillwater') {
+  if (key === 'marlow') {
+    // Terrazzo between brass strips, with a sunburst set in at the door.
+    box(ctx, X0, y0, w, h, '#e8dcd6');
+    const chips = ['#b98a9c', '#8d7896', '#d2ad5a', '#fbf6ee', '#9aa3a8', '#c7a8a0'];
+    ctx.globalAlpha = 0.6;
+    for (let i = 0; i < 300; i++) {
+      rr(ctx, X0 + rnd(i, 31) * (w - 3), y0 + 2.5 + rnd(i, 32) * (h - 5), 1.2 + rnd(i, 33) * 1.8, 0.9 + rnd(i, 34) * 1, 0.6, chips[i % chips.length]);
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(201,162,60,0.9)';
+    for (let x = X0 + 70; x < X1; x += 48) ctx.fillRect(x, y0, 1, h);
+    clipRect(ctx, X0, y0, 66, h);
+    const cx = X0 + 30, cy = y1 + 3;
+    for (let i = 0; i < 9; i++) {
+      const a0 = Math.PI + (i / 9) * Math.PI, a1 = Math.PI + ((i + 1) / 9) * Math.PI;
+      poly(ctx, [[cx, cy], [cx + Math.cos(a0) * 40, cy + Math.sin(a0) * 40], [cx + Math.cos(a1) * 40, cy + Math.sin(a1) * 40]], i % 2 ? '#efe3d6' : C.carpet);
+    }
+    ctx.fillStyle = BRASS;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 8, Math.PI, 0);
+    ctx.fill();
+    ctx.restore();
+    box(ctx, X0, y0, w, 1.6, LACQUER);
+    box(ctx, X0, y0 + 1.6, w, 0.9, 'rgba(201,162,60,0.9)');
+  } else if (key === 'stillwater') {
     // Wide pine boards.
     const wood = '#b48a5c';
     box(ctx, X0, y0, w, h, wood);
@@ -1029,6 +1360,30 @@ export function houseFloor(ctx, key, C, y0, y1) {
 // function then returns false).
 export function houseDoorFrame(ctx, key, d, flat) {
   const w = d.x1 - d.x0, h = d.y1 - d.y0;
+  if (key === 'marlow') {
+    if (!flat) return false;
+    // Black lacquer with a brass line round the door, a stepped head, and a
+    // small brass sunburst over it.
+    rr(ctx, d.x0 - 4, d.y0 - 3, w + 12, h + 3, 3, 'rgba(60,40,28,0.12)');
+    box(ctx, d.x0 - 6.5, d.y0 - 3, w + 13, h + 3, LACQUER);
+    box(ctx, d.x0 - 2.4, d.y0 - 2.4, w + 4.8, h + 2.4, BRASS);
+    box(ctx, d.x0 - 1.2, d.y0 - 1.2, w + 2.4, h + 1.2, shade(LACQUER, -0.2));
+    box(ctx, d.x0 - 10, d.y0 - 6.4, w + 20, 3.6, LACQUER);
+    box(ctx, d.x0 - 7, d.y0 - 9.4, w + 14, 3.2, LACQUER);
+    box(ctx, d.x0 - 10, d.y0 - 6.4, w + 20, 0.9, shade(LACQUER, 0.22));
+    box(ctx, d.x0 - 7, d.y0 - 9.4, w + 14, 0.9, shade(LACQUER, 0.22));
+    for (const px of [d.x0 - 5.6, d.x1 + 2.6]) {
+      box(ctx, px, d.y0 + 3, 0.7, 13, BRASS);
+      box(ctx, px + 1.2, d.y0 + 3, 0.7, 9, BRASS);
+      box(ctx, px + 2.4, d.y0 + 3, 0.7, 5, BRASS);
+    }
+    box(ctx, d.x0 - 8, d.y1 - 8, 8, 8, shade(LACQUER, -0.2));
+    box(ctx, d.x1, d.y1 - 8, 8, 8, shade(LACQUER, -0.2));
+    box(ctx, d.x0 - 8, d.y1 - 8, 8, 0.9, BRASS);
+    box(ctx, d.x1, d.y1 - 8, 8, 0.9, BRASS);
+    sunFan(ctx, (d.x0 + d.x1) / 2 + 13, d.y0 - 9.4, 5.6, BRASS, shade(BRASS, -0.3));
+    return true;
+  }
   if (key === 'stillwater') {
     if (!flat) return false;
     const wood = '#b08a5e';
@@ -1094,6 +1449,23 @@ export function houseDoorFrame(ctx, key, d, flat) {
 // between their rooms, gap the clear wall between the two door frames.
 // Returns false to let the renderer hang its usual lamp.
 export function houseLamp(ctx, key, x, y0, y1, gap) {
+  if (key === 'marlow') {
+    if (gap >= 70) return cityWindow(ctx, x, y0 + 24, 28, Math.min(50, y1 - y0 - 66));
+    // A wall light: three steps of frosted glass opening upward on a brass
+    // bracket, the light thrown up the wall.
+    const sy = y0 + 36;
+    disc(ctx, x, sy - 14, 17, 'rgba(255,226,160,0.26)');
+    disc(ctx, x, sy - 10, 10, 'rgba(255,236,190,0.36)');
+    rr(ctx, x - 1.8, sy, 3.6, 9, 1.8, BRASS);
+    poly(ctx, [[x - 4, sy + 1], [x + 4, sy + 1], [x, sy + 6]], shade(BRASS, -0.12));
+    rr(ctx, x - 4, sy - 3.4, 8, 4.4, 1, '#fbe6b6');
+    rr(ctx, x - 7, sy - 7.2, 14, 4.4, 1, '#fdeec9');
+    rr(ctx, x - 10, sy - 11, 20, 4.4, 1, '#fff6dc');
+    box(ctx, x - 4, sy - 3.6, 8, 0.8, BRASS);
+    box(ctx, x - 7, sy - 7.4, 14, 0.8, BRASS);
+    box(ctx, x - 10, sy - 11.2, 20, 0.8, BRASS);
+    return true;
+  }
   if (key === 'larch') {
     if (gap >= 70) return chaletWindow(ctx, x, y0 + 26, 34, Math.min(46, y1 - y0 - 58));
     // A wrought iron ring of candles.
@@ -1143,6 +1515,46 @@ export function houseLamp(ctx, key, x, y0, y1, gap) {
   return false;
 }
 
+// A tall window on downtown: blinds half down, plum drapes tied back.
+function cityWindow(ctx, cx, y, w, h) {
+  const x = cx - w / 2, g = y + h;
+  rr(ctx, x - 8, y - 6, w + 19, h + 13, 3, 'rgba(60,40,28,0.1)');
+  box(ctx, x - 3, y - 3, w + 6, h + 6, LACQUER);
+  box(ctx, x - 6, y - 6.4, w + 12, 3.4, LACQUER);
+  box(ctx, x + 3, y - 9.4, w - 6, 3, LACQUER);
+  box(ctx, x - 6, y - 6.4, w + 12, 0.9, shade(LACQUER, 0.22));
+  clipRect(ctx, x, y, w, h);
+  const sky = ctx.createLinearGradient(0, y, 0, g);
+  sky.addColorStop(0, '#bfd6da');
+  sky.addColorStop(1, '#efe2d6');
+  ctx.fillStyle = sky;
+  ctx.fillRect(x, y, w, h);
+  box(ctx, x + 1, g - h * 0.5, 8, h, '#bdb8ca');
+  box(ctx, x + 3.5, g - h * 0.5 - 4, 3, 4, '#bdb8ca');
+  box(ctx, x + 10, g - h * 0.3, 9, h, '#d3cfdb');
+  box(ctx, x + 18, g - h * 0.62, 8, h, '#c7c2d1');
+  poly(ctx, [[x + 18, g - h * 0.62], [x + 22, g - h * 0.62 - 6], [x + 26, g - h * 0.62]], '#c7c2d1');
+  let i = 0;
+  for (let yy = g - h * 0.56; yy < g - 3; yy += 5) for (const dx of [3, 6, 20, 23]) if (rnd(i++, 41) > 0.45 && yy > g - h * (dx < 10 ? 0.46 : 0.58)) box(ctx, x + dx, yy, 1.6, 2.4, 'rgba(246,226,170,0.95)');
+  for (let by = y; by < y + h * 0.34; by += 3) box(ctx, x, by, w, 2.1, 'rgba(250,244,232,0.9)');
+  box(ctx, x, y + h * 0.34, w, 1.4, '#e3d8c6');
+  ctx.restore();
+  box(ctx, cx - 0.7, y, 1.4, h, LACQUER);
+  box(ctx, x - 6.5, g + 3, w + 13, 3.2, LACQUER);
+  box(ctx, x - 6.5, g + 3, w + 13, 0.9, BRASS);
+  for (const s of [-1, 1]) {
+    const ex = cx + s * (w / 2 + 3);
+    const a = Math.min(ex, ex + s * 7), mid = y + h * 0.58;
+    // A drape gathered at a brass tie two thirds of the way down.
+    poly(ctx, [[a, y - 2], [a + 7, y - 2], [a + (s < 0 ? 7 : 5.4), mid], [a + (s < 0 ? 1.6 : 0), mid]], '#7a5f8a');
+    poly(ctx, [[a + (s < 0 ? 1.6 : 0), mid], [a + (s < 0 ? 7 : 5.4), mid], [a + 7, g + 4], [a, g + 4]], '#7a5f8a');
+    box(ctx, a + 2.4, y - 2, 1, h + 6, 'rgba(60,40,70,0.2)');
+    box(ctx, a + 4.6, y - 2, 0.9, h + 6, 'rgba(255,255,255,0.14)');
+    box(ctx, a + (s < 0 ? 1 : -0.4), mid - 1, 6.4, 2, BRASS);
+  }
+  return true;
+}
+
 // A chalet window: the range outside, red shutters with a heart cut in each,
 // and a box of winter greens and berries on the sill.
 function chaletWindow(ctx, cx, y, w, h) {
@@ -1188,7 +1600,46 @@ function chaletWindow(ctx, cx, y, w, h) {
 export function houseEntrance(ctx, key, g) {
   const x = X0 + 2, w = 32, h = 86;
   rr(ctx, x + 2, g - h - 2, w + 2, h + 2, 4, 'rgba(60,40,28,0.12)');
-  if (key === 'stillwater') {
+  if (key === 'marlow') {
+    // Glass double doors in black lacquer under a brass sunburst fanlight,
+    // and the hotel's initial in a roundel above.
+    const glass = '#cfe1dd';
+    rr(ctx, x - 1, g - h - 3, w + 2, h + 3, 2.5, LACQUER);
+    box(ctx, x + 3, g - h + 1, w - 6, 15, glass);
+    ctx.strokeStyle = BRASS;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const a of [-1.2, -0.72, -0.24, 0.24, 0.72, 1.2]) {
+      ctx.moveTo(x + 16, g - h + 16);
+      ctx.lineTo(x + 16 + Math.sin(a) * 15, g - h + 16 - Math.cos(a) * 15);
+    }
+    ctx.stroke();
+    clipRect(ctx, x + 3, g - h + 1, w - 6, 15);
+    disc(ctx, x + 16, g - h + 16, 5.4, BRASS);
+    ctx.restore();
+    box(ctx, x + 2, g - h + 16, w - 4, 2.2, LACQUER);
+    for (const lx of [x + 3, x + 16.9]) {
+      rr(ctx, lx, g - h + 19.4, 12.1, h - 21.4, 1.2, glass);
+      box(ctx, lx, g - 13, 12.1, 11, shade(BRASS, -0.08));
+      box(ctx, lx, g - 13, 12.1, 1, '#ecd596');
+      box(ctx, lx + 2, g - 9.6, 8.1, 0.8, 'rgba(120,90,30,0.4)');
+      box(ctx, lx + 2, g - 6.6, 8.1, 0.8, 'rgba(120,90,30,0.4)');
+    }
+    poly(ctx, [[x + 5, g - 30], [x + 10.5, g - h + 24], [x + 12.5, g - h + 24], [x + 7, g - 30]], 'rgba(255,255,255,0.45)');
+    poly(ctx, [[x + 19.5, g - 22], [x + 25, g - h + 34], [x + 26.4, g - h + 34], [x + 21, g - 22]], 'rgba(255,255,255,0.32)');
+    box(ctx, x + 12.4, g - 58, 1.7, 24, BRASS);
+    box(ctx, x + 17.9, g - 58, 1.7, 24, BRASS);
+    box(ctx, x - 5, g - h - 6.4, w + 10, 3.6, LACQUER);
+    box(ctx, x - 1.5, g - h - 9.4, w + 3, 3.2, LACQUER);
+    box(ctx, x - 5, g - h - 6.4, w + 10, 0.9, BRASS);
+    disc(ctx, x + 16, g - h - 19, 7.4, LACQUER);
+    ctx.strokeStyle = BRASS;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.arc(x + 16, g - h - 19, 5.9, 0, Math.PI * 2);
+    ctx.stroke();
+    line(ctx, [[x + 13, g - h - 16.2], [x + 13, g - h - 21.8], [x + 16, g - h - 18], [x + 19, g - h - 21.8], [x + 19, g - h - 16.2]], BRASS, 1.2);
+  } else if (key === 'stillwater') {
     // A plank door between log posts: a four-pane window, iron straps.
     const wood = '#b08a5e', plank = '#a67450';
     rr(ctx, x - 1, g - h - 5, w + 2, h + 5, 4, wood);
@@ -1273,7 +1724,48 @@ export function houseLobby(ctx, key, C, L, o = {}) {
   const top = L.floorTop[0], g = GROUND;
   if (o.transom) transomView(ctx, key, 196, top + 16, 54, 20);
   houseClock(ctx, key, CLOCK.x, top + CLOCK.dy);
-  if (key === 'stillwater') {
+  if (key === 'marlow') {
+    // A saxophone on the wall and a bar of music in neon beside it: lit once
+    // the lobby has been done up, dark tubes before then.
+    const cx = 114, cy = top + 22;
+    oval(ctx, cx + 2, cy + 11, 14, 2.4, 'rgba(60,40,28,0.1)');
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-0.12);
+    line(ctx, [[-5.5, -9.5], [-10, -12.4]], '#c9a85a', 1.6);
+    rr(ctx, -14, -14.4, 5, 2.6, 1.2, LACQUER);
+    ctx.strokeStyle = BRASS;
+    ctx.lineWidth = 4.4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-5.5, -9.5);
+    ctx.lineTo(-1, 5);
+    ctx.quadraticCurveTo(1.4, 10.6, 6.6, 8.4);
+    ctx.lineTo(8.6, 3);
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+    poly(ctx, [[5.6, 3.6], [12.6, -2.6], [15.4, 1.4], [10.6, 6.2]], BRASS);
+    oval(ctx, 14, -0.6, 3.2, 1.5, '#8a6d2c', 0.95);
+    box(ctx, -4.6, -8.4, 1.2, 12, 'rgba(255,246,214,0.55)');
+    for (const [kx, ky] of [[-2.2, -4.6], [-0.8, -0.2], [0.6, 4.2]]) disc(ctx, kx, ky, 1.25, '#f3dfa0');
+    ctx.restore();
+    const lit = !!o.lit, tube = lit ? NEON : '#cdbfc4';
+    const nx = 142, ny = top + 23;
+    if (lit) {
+      disc(ctx, nx, ny - 2, 15, 'rgba(244,163,181,0.2)');
+      disc(ctx, nx, ny - 2, 9, 'rgba(250,196,208,0.24)');
+    }
+    for (const [hx, hy] of [[-6, 5], [4, 3]]) {
+      oval(ctx, nx + hx, ny + hy, 2.9, 2.1, tube, -0.4);
+      box(ctx, nx + hx + 1.8, ny + hy - 12, 1.3, 12, tube);
+    }
+    poly(ctx, [[nx - 4.2, ny - 7], [nx + 7.1, ny - 9], [nx + 7.1, ny - 6.4], [nx - 4.2, ny - 4.4]], tube);
+    if (lit) {
+      box(ctx, nx - 3.6, ny - 6, 0.6, 9, 'rgba(255,255,255,0.6)');
+      box(ctx, nx + 6.4, ny - 8, 0.6, 9, 'rgba(255,255,255,0.6)');
+    }
+  } else if (key === 'stillwater') {
     // A red canoe up on its pegs, and crossed paddles over the door.
     const cx = 126, cy = top + 22;
     box(ctx, cx - 20, cy + 3, 2.4, 6, '#8a6a4a');
@@ -1376,7 +1868,7 @@ function paddles(ctx, cx, cy) {
 
 // The little window over the linen closet, and what each hotel sees from it.
 function transomView(ctx, key, x, y, w, h) {
-  const frame = key === 'grand' ? '#dcbd68' : key === 'larch' ? TIMBER : '#9a7350';
+  const frame = key === 'grand' ? '#dcbd68' : key === 'larch' ? TIMBER : key === 'marlow' ? LACQUER : '#9a7350';
   rr(ctx, x - 2.5, y - 2.5, w + 5, h + 5, 7, frame);
   ctx.save();
   rr(ctx, x, y, w, h, 5);
@@ -1387,7 +1879,20 @@ function transomView(ctx, key, x, y, w, h) {
   ctx.fillStyle = sky;
   ctx.fillRect(x, y, w, h);
   const g = y + h;
-  if (key === 'stillwater') {
+  if (key === 'marlow') {
+    // Downtown: rooftops, a water tower, a few lit windows.
+    box(ctx, x, g - 7, 13, 7, '#bdb8ca');
+    box(ctx, x + 11, g - 14, 9, 14, '#d3cfdb');
+    box(ctx, x + 22, g - 10, 10, 10, '#c7c2d1');
+    poly(ctx, [[x + 22, g - 10], [x + 27, g - 15], [x + 32, g - 10]], '#c7c2d1');
+    box(ctx, x + 34, g - 17, 8, 17, '#bdb8ca');
+    box(ctx, x + 37.4, g - 21, 1.2, 4, '#bdb8ca');
+    box(ctx, x + 44, g - 8, 12, 8, '#d3cfdb');
+    box(ctx, x + 3.4, g - 11, 0.9, 4, '#8a7f8c');
+    box(ctx, x + 7.6, g - 11, 0.9, 4, '#8a7f8c');
+    rr(ctx, x + 2.4, g - 15.4, 7, 4.8, 1, '#a97f5e');
+    for (const [wx, wy] of [[13, 11], [16.4, 7], [36, 13], [39, 9], [36, 5], [24, 6], [47, 5]]) box(ctx, x + wx, g - wy, 1.6, 2.2, 'rgba(246,226,170,0.95)');
+  } else if (key === 'stillwater') {
     // The lake: the far shore's pines, a dock, a canoe out on the water.
     oval(ctx, x + 12, g - 6, 24, 7, '#a9bfae');
     oval(ctx, x + 48, g - 6, 18, 5, '#b7c9b8');
@@ -1425,7 +1930,7 @@ function transomView(ctx, key, x, y, w, h) {
 // The renderer draws the hands each frame (houseClockFace says where), and
 // clockPendulum swings under the cuckoo clock.
 export const houseClockFace = (key, cx, cy) =>
-  key === 'stillwater' ? { x: cx, y: cy, long: 6.4, short: 4.2 } : key === 'larch' ? { x: cx, y: cy + 1.5, long: 4.6, short: 3 } : { x: cx, y: cy, long: 5.8, short: 3.8 };
+  key === 'marlow' ? { x: cx, y: cy + 1.5, long: 5.2, short: 3.4 } : key === 'stillwater' ? { x: cx, y: cy, long: 6.4, short: 4.2 } : key === 'larch' ? { x: cx, y: cy + 1.5, long: 4.6, short: 3 } : { x: cx, y: cy, long: 5.8, short: 3.8 };
 
 export function clockPendulum(ctx, key, cx, cy, t = 0) {
   if (key !== 'larch') return;
@@ -1438,6 +1943,20 @@ export function clockPendulum(ctx, key, cx, cy, t = 0) {
 }
 
 export function houseClock(ctx, key, cx, cy) {
+  if (key === 'marlow') {
+    // A stepped lacquer clock, a little skyscraper with brass fins.
+    rr(ctx, cx - 12.4, cy - 10.6, 26.4, 23.6, 2, 'rgba(60,40,28,0.12)');
+    box(ctx, cx - 13.5, cy + 8.6, 27, 4.4, LACQUER);
+    box(ctx, cx - 10.5, cy - 7, 21, 16, LACQUER);
+    box(ctx, cx - 7.5, cy - 10.4, 15, 3.6, LACQUER);
+    box(ctx, cx - 4.2, cy - 13.2, 8.4, 3, LACQUER);
+    box(ctx, cx - 13.5, cy + 8.6, 27, 0.9, BRASS);
+    box(ctx, cx - 4.2, cy - 13.2, 8.4, 0.9, BRASS);
+    for (const dx of [-9.2, 8.5]) box(ctx, cx + dx, cy - 5, 0.7, 12, BRASS);
+    disc(ctx, cx, cy + 1.5, 7.6, BRASS);
+    disc(ctx, cx, cy + 1.5, 6.4, '#fbf6ea');
+    return;
+  }
   if (key === 'stillwater') {
     // A slice of log, bark and all.
     disc(ctx, cx + 0.8, cy + 1.4, 12.4, 'rgba(60,40,28,0.14)');
@@ -1483,7 +2002,47 @@ export function houseClock(ctx, key, cx, cy) {
 // The building's corners and what is fixed to them, outside the walls.
 export function houseOutside(ctx, key, C, L) {
   const h = GROUND - TOP;
-  if (key === 'stillwater') {
+  if (key === 'marlow') {
+    // Brick piers at the corners, a stone band at each floor.
+    const iron = '#5a5560';
+    bricks(ctx, X0 - 5, TOP, 5, h, BRICK, 21);
+    bricks(ctx, X1, TOP, 5, h, BRICK, 22);
+    for (let f = 1; f <= L.floors; f++) {
+      box(ctx, X0 - 6.5, L.floorY[f] - 2, 6.5, 6, PALE_STONE);
+      box(ctx, X1, L.floorY[f] - 2, 6.5, 6, PALE_STONE);
+    }
+    // The neon blade sign on the entrance side.
+    const sy = L.floorTop[Math.max(1, L.floors - 1)] + 12;
+    box(ctx, 4, sy + 9, X0 - 9, 1.8, iron);
+    box(ctx, 4, sy + 64, X0 - 9, 1.8, iron);
+    rr(ctx, -4, sy - 5, 20, 86, 8, 'rgba(244,163,181,0.2)');
+    rr(ctx, 0.6, sy, 12.2, 76, 3, LACQUER);
+    ctx.strokeStyle = 'rgba(210,173,90,0.9)';
+    ctx.lineWidth = 0.8;
+    rr(ctx, 1.9, sy + 1.3, 9.6, 73.4, 2);
+    ctx.stroke();
+    ctx.save();
+    ctx.font = '700 9.5px Georgia, "Times New Roman", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(244,163,181,0.9)';
+    ctx.shadowBlur = 4;
+    ctx.fillStyle = '#fbd0d9';
+    [...'HOTEL'].forEach((ch, i) => ctx.fillText(ch, 6.7, sy + 11.5 + i * 13.4));
+    ctx.restore();
+    // The fire escape on the far side: an iron landing at each floor and a
+    // ladder down from each.
+    for (let f = 1; f <= L.floors; f++) {
+      const y = L.floorY[f];
+      const y2 = f > 1 ? L.floorY[f - 1] - 15 : y + 52;
+      box(ctx, X1 + 7.4, y + 1, 0.9, y2 - y - 1, iron);
+      box(ctx, X1 + 12.4, y + 1, 0.9, y2 - y - 1, iron);
+      for (let ry = y + 6; ry < y2; ry += 5) box(ctx, X1 + 7.4, ry, 5.9, 0.8, iron);
+      box(ctx, X1 + 5, y - 1, 12, 2, iron);
+      box(ctx, X1 + 5, y - 15.4, 12, 1.2, iron);
+      for (let x = X1 + 5.6; x < W; x += 3.3) box(ctx, x, y - 15, 0.8, 14, iron);
+    }
+  } else if (key === 'stillwater') {
     // Where the log walls cross at the corner, their ends show.
     box(ctx, X0 - 4, TOP, 4, h, shade(C.wall, -0.22));
     for (let y = TOP + 6; y < GROUND - 2; y += 11.5) logEnd(ctx, X0 - 3, y, 4.4, '#b08a5e');
@@ -1526,6 +2085,13 @@ export function houseOutside(ctx, key, C, L) {
 
 // The needle on the Grand's lift dial follows the car from floor to floor.
 export function liftDial(ctx, key, L, pos) {
+  if (key === 'marlow') {
+    // The lamp for the floor the car is at, or nearest to, glows.
+    const l = lampsAt(L)[Math.round(Math.min(L.floors, Math.max(0, pos)))];
+    disc(ctx, l.x, l.y, 5.6, 'rgba(255,226,160,0.42)');
+    disc(ctx, l.x, l.y, 2.6, '#ffedb8');
+    return;
+  }
   if (key !== 'grand') return;
   const d = dialAt(L);
   const a = Math.PI + (Math.PI * (Math.min(L.floors, Math.max(0, pos)) + 0.5)) / (L.floors + 1);

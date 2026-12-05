@@ -5,7 +5,7 @@
 // Music and ambience in audio/ are kept as they are fetched. The Google
 // fonts are kept in a long-lived cache. Only "lc-" caches are ever deleted.
 'use strict';
-const CACHE = 'lc-shell-02543d83c5';
+const CACHE = 'lc-shell-91a88dfab8';
 const MEDIA = 'lc-media-113d5bd2';
 const FONTS = 'lc-fonts-v1';
 const PRECACHE = ["index.html","manifest.webmanifest","js/audio.js","js/bo.js","js/bot.js","js/cloud.js","js/config.js","js/generator.js","js/guestbook.js","js/hotel-art.js","js/input.js","js/layout.js","js/main.js","js/passport-stamp.js","js/passport.js","js/preview.js","js/pwa.js","js/render.js","js/rng.js","js/save.js","js/scenes.js","js/seeds.js","js/shift.js","js/shop.js","js/sim.js","js/story.js","js/style-draw.js","js/style.js","js/trophies.js","js/trophy-art.js","js/tutorial.js","js/upgrades.js","js/version.js","icons/apple-touch-icon.png","icons/favicon-32.png","icons/icon-192.png","icons/icon-512.png","icons/icon.svg"];

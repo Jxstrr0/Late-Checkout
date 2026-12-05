@@ -83,8 +83,19 @@ export function hotelIcon(g, key, x, y, s = 1, locked = false) {
     for (const wy of [-11.6, -5.6]) for (let wx = -7; wx < 7; wx += 5) el('rect', { x: wx, y: wy, width: 2.8, height: 3.2, rx: 0.6, fill: lit }, h);
     el('rect', { x: -11, y: -7.6, width: 22, height: 1.3, rx: 0.6, fill: locked ? '#a8a195' : '#6b4f3a' }, h);
   } else if (key === 'marlow') {
+    // A downtown Art Deco hotel: a stepped crown with a brass spire, and a
+    // water tower on the roof.
+    const gold = locked ? '#cfc8ba' : '#d2ad5a';
+    el('rect', { x: 3.6, y: -31.4, width: 4.4, height: 4, rx: 0.6, fill: locked ? '#c4bdb0' : '#a97f5e' }, h);
+    el('path', { d: 'M3.2 -31.4 L5.8 -33.6 L8.4 -31.4 Z', fill: roof }, h);
+    el('rect', { x: 4.1, y: -27.4, width: 0.7, height: 2.6, fill: locked ? '#b9b2a4' : '#5a5560' }, h);
+    el('rect', { x: 6.8, y: -27.4, width: 0.7, height: 2.6, fill: locked ? '#b9b2a4' : '#5a5560' }, h);
     el('rect', { x: -8, y: -22, width: 16, height: 22, rx: 1.5, fill: wall }, h);
     el('rect', { x: -9, y: -25, width: 18, height: 4, rx: 1.5, fill: roof }, h);
+    el('rect', { x: -6.4, y: -27.6, width: 8, height: 3, rx: 0.8, fill: roof }, h);
+    el('rect', { x: -4.4, y: -29.8, width: 4, height: 2.6, rx: 0.6, fill: roof }, h);
+    el('rect', { x: -2.8, y: -33.6, width: 0.8, height: 4, fill: gold }, h);
+    el('rect', { x: -9, y: -21.6, width: 18, height: 0.9, fill: gold }, h);
     for (const wy of [-19, -13, -7]) for (const wx of [-5, 2]) el('rect', { x: wx, y: wy, width: 3, height: 3.4, rx: 0.6, fill: lit }, h);
   } else {
     // Low and wide: the motel.

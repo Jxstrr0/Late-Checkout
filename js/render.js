@@ -40,11 +40,11 @@ const C = {
 };
 const FONT = '"Fraunces", Georgia, "Times New Roman", serif';
 
-// Each hotel's own colours: walls, roof, floors and carpet. The Starlite and
-// the Marlow share one plain building; from the Stillwater on, each hotel
-// also has its own architecture (js/hotel-art.js): honey logs and forest
-// green, white plaster and dark timber with alpine red, cream stone and
-// gilt with wine red.
+// Each hotel's own colours: walls, roof, floors and carpet. The Starlite is
+// the plain building; from the Marlow on, each hotel also has its own
+// architecture (js/hotel-art.js): rose walls, brick and brass with plum,
+// honey logs and forest green, white plaster and dark timber with alpine
+// red, cream stone and gilt with wine red.
 export const LOOKS = {
   starlite: { wall: '#efdfc2', wallBand: '#f4e9d6', lobbyWall: '#e9d3af', roof: '#c96f5a', slab: '#8c6b52', carpet: '#b5584b' },
   marlow: { wall: '#ecd9d0', wallBand: '#f4e7e1', lobbyWall: '#e2c7ba', roof: '#7d5f8f', slab: '#6f5a66', carpet: '#7a5f8a' },
@@ -63,8 +63,8 @@ const STYLE = {
   grand: { pattern: 'diamonds', wains: 'panels', frame: '#c9a227', art: ['sea', 'lighthouse', 'portrait', 'vase'], lamp: 'bell', prop: 'flag', inlay: true },
 };
 
-// The lift cables, against each house's own shaft (stone, glass, a dark well).
-const CABLE = { stillwater: '#8f8577', larch: '#5b6a70', grand: '#d2ad5a' };
+// The lift cables, against each house's own shaft (brick, stone, glass, a dark well).
+const CABLE = { marlow: '#6a5560', stillwater: '#8f8577', larch: '#5b6a70', grand: '#d2ad5a' };
 
 // Mix a colour toward white (k > 0) or toward black (k < 0).
 function shade(hex, k) {
@@ -122,7 +122,7 @@ export function createRenderer(canvas) {
   let flash = 0; // queue-full flash timer
   let festive = false; // the Holiday Shift: guests in Santa hats
   // The hotel being drawn, and its house art if it has any (js/hotel-art.js:
-  // the Stillwater, Larch Ridge and the Grand each have their own building).
+  // every hotel after the Starlite has its own building).
   let hotelKey = 'starlite';
   let house = null;
 
@@ -1642,7 +1642,7 @@ export function createRenderer(canvas) {
       ctx.fill();
     }
     // A wall clock that keeps the shift's own time (in a case of the
-    // house's own from Hotel 3 on).
+    // house's own from Hotel 2 on).
     if (!s.stations?.has('tools')) {
       let cx = 172, cy = top + 22, long = 6, short = 4;
       if (house) {
