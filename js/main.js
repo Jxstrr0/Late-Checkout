@@ -5,12 +5,15 @@ import { createShift, step } from './sim.js';
 import { createRenderer } from './render.js';
 import { attachInput } from './input.js';
 import { botTick } from './bot.js';
-import { GUEST_KEYS, HOTEL_GUESTS, HOTELS, UPGRADES } from './config.js';
+import { GUEST_KEYS, HOTELS, UPGRADES, CURVES, SPECIALS } from './config.js';
 import { nextPrice, tierOf, buy, emptyUpgrades } from './upgrades.js';
-import { loadSave, writeSave, recordShift, freshSave } from './save.js';
+import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless } from './save.js';
+import { campaignPlan, dailyPlan, endlessPlan } from './generator.js';
 
 // Open with #demo to watch the bot play (#demo-all for the all-guests hotel).
+// #all-modes opens the Daily Shift and endless mode without clearing the Starlite.
 const demo = location.hash.startsWith('#demo');
+const allModes = location.hash === '#all-modes';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -22,7 +25,8 @@ let save = demo ? freshSave() : loadSave();
 let shift = null;
 let preview = null; // the hotel drawn while renovating
 let shiftNo = 1;
-let mode = 'starlite'; // starlite | allGuests (a test hotel with every guest type)
+let mode = 'starlite'; // starlite | daily | endless | allGuests (a test hotel with every guest type)
+let plan = null;
 let state = 'title'; // title | renovate | brief | playing | paused | results
 let acc = 0;
 let last = performance.now();
@@ -56,35 +60,62 @@ function setState(next) {
 
 // ------------------------------------------------------------ shifts
 
-// Starlite shift 1 is Tourists only (the tutorial guest); later shifts mix in
-// the Starlite's other guests. The test hotel has three floors and all ten.
-function shiftOptions(n) {
-  if (mode === 'allGuests') return { seed: `all-guests-${n}`, roomsPerFloor: [2, 2, 2], mix: GUEST_KEYS };
-  return {
-    seed: `starlite-${n}`,
-    roomsPerFloor: HOTELS.starlite.roomsPerFloor,
-    hotel: HOTEL,
-    upgrades: upgrades(),
-    mix: n === 1 ? ['tourist'] : HOTEL_GUESTS[0],
-  };
+// Campaign shifts come from the generator: the hotel, the shift number and a
+// curve picked by the seed. The test hotel has three floors and all ten guests.
+function shiftPlan(n) {
+  if (mode === 'daily') return dailyPlan();
+  if (mode === 'endless') return endlessPlan(HOTEL, upgrades());
+  if (mode === 'allGuests') return { mode: 'test', seed: `all-guests-${n}`, roomsPerFloor: [2, 2, 2], mix: GUEST_KEYS };
+  return campaignPlan(HOTEL, n, upgrades());
 }
+
+const LABELS = { daily: 'Daily Shift', endless: 'Endless', allGuests: 'All guests' };
+const clockText = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
 
 function begin(n, m = mode) {
   mode = m;
   shiftNo = n;
-  shift = startShift(shiftOptions(n));
+  plan = shiftPlan(n);
+  shift = startShift(plan);
   ui.reset();
   acc = 0;
-  const label = mode === 'allGuests' ? `All guests ${n}` : `Shift ${n}`;
+  const label = mode === 'starlite' ? `Shift ${n}` : mode === 'allGuests' ? `All guests ${n}` : LABELS[mode];
   $('shiftLabel').textContent = label;
   // Each shift shows its goal and expert score before it starts.
-  $('briefHotel').textContent = mode === 'allGuests' ? 'Test hotel · all ten guests' : HOTELS.starlite.name;
+  const hotelName = HOTELS[HOTEL].name;
+  $('briefHotel').textContent = { allGuests: 'Test hotel · all ten guests', daily: `${hotelName} · ${dayText(plan.day || '')}` }[mode] || hotelName;
   $('briefTitle').textContent = label;
-  $('briefGoal').textContent = money(shift.goal);
-  $('briefExpert').textContent = money(shift.expert);
-  const best = mode === 'starlite' ? hotelSave().best[n] : undefined;
-  $('briefBest').textContent = best != null ? `Your best: ${money(best)}${hotelSave().expert[n] ? ' · gold key earned' : ''}` : '';
+  const sp = SPECIALS[plan.special];
+  $('briefSpecial').hidden = !sp;
+  if (sp) $('briefSpecial').innerHTML = `<b>Special shift: ${sp.name}</b>${sp.note}.`;
+  $('briefNote').textContent = mode === 'endless'
+    ? 'Guests keep coming, a little faster every minute. The shift ends at the third walkout.'
+    : `${CURVES[plan.curve || 'steady'].name} arrivals · ${clockText(shift.clock)} on the clock`;
+  $('briefLines').hidden = mode === 'endless';
+  if (mode !== 'endless') {
+    $('briefGoal').textContent = money(shift.goal);
+    $('briefExpert').textContent = money(shift.expert);
+  }
+  $('briefExpert').previousElementSibling.innerHTML = mode === 'starlite' ? 'Expert <span class="small">(earns a gold key)</span>' : 'Expert';
+  $('briefBest').textContent = bestLine();
   setState(demo ? 'playing' : 'brief');
+}
+
+function bestLine() {
+  if (mode === 'starlite') {
+    const best = hotelSave().best[shiftNo];
+    return best != null ? `Your best: ${money(best)}${hotelSave().expert[shiftNo] ? ' · gold key earned' : ''}` : '';
+  }
+  if (mode === 'daily') {
+    const best = save.daily[plan.day];
+    return best != null ? `Today's best: ${money(best)}` : 'Everyone plays the same shift today.';
+  }
+  if (mode === 'endless') {
+    const e = save.endless;
+    return e.best != null ? `Your best: ${money(e.best)} (lasted ${clockText(e.time)})` : '';
+  }
+  return '';
 }
 
 // Results: the total split into the doc's five parts, set against goal and expert.
@@ -98,38 +129,57 @@ const PARTS = [
 function results() {
   const s = shift;
   const b = s.breakdown;
-  const met = s.score >= s.goal;
-  const expert = s.score >= s.expert;
+  const met = s.goal != null && s.score >= s.goal;
+  const expert = s.expert != null && s.score >= s.expert;
   // Score is cash; the goal unlocks the next shift; expert earns a gold key once.
   let newKey = false;
+  let note = '';
+  let title = expert ? 'Expert shift!' : met ? 'Goal met' : 'Goal missed';
   if (mode === 'starlite') {
     const r = recordShift(save, HOTEL, shiftNo, s, HOTELS.starlite.shifts);
     save = r.save;
     newKey = r.newKey;
-    persist();
+    note = `Cash to spend: ${money(save.cash)}`;
+    if (r.save.hotels[HOTEL].cleared && !hotelSave().clearedSeen) {
+      hotelSave().clearedSeen = true;
+      note += ' · The Daily Shift and endless mode are open.';
+    }
+  } else if (mode === 'daily') {
+    const r = recordDaily(save, plan.day, s.score);
+    save = r.save;
+    note = r.newBest ? `Today's best: ${money(r.best)}` : `Today's best is still ${money(r.best)}`;
+  } else if (mode === 'endless') {
+    const prev = save.endless.best;
+    const r = recordEndless(save, s.score, Math.round(s.t));
+    save = r.save;
+    title = r.newBest && prev != null ? 'New best!' : 'Shift over';
+    note = r.newBest ? `Lasted ${clockText(s.t)}` : `Lasted ${clockText(s.t)} · best ${money(r.best)}`;
   }
-  $('resTitle').textContent = expert ? 'Expert shift!' : met ? 'Goal met' : 'Goal missed';
+  if (mode !== 'allGuests') persist();
+  $('resTitle').textContent = title;
   $('resScore').textContent = money(s.score);
   $('resKey').hidden = !newKey;
-  $('resCash').textContent = mode === 'starlite' ? `Cash to spend: ${money(save.cash)}` : '';
+  $('resCash').textContent = note;
 
   // Meter: positive parts stacked, shrunk by what lost guests cost, with goal and expert lines.
   const gross = PARTS.reduce((t, [k]) => t + Math.max(0, b[k]), 0);
-  const max = Math.max(s.expert * 1.12, gross, 1);
+  const endless = mode === 'endless';
+  const line = endless ? save.endless.best ?? 0 : s.expert;
+  const max = Math.max(line * 1.12, gross, 1);
   const keep = gross > 0 ? Math.max(0, s.score) / gross : 0;
   const segs = PARTS.map(([k, , c]) => `<div class="seg" style="width:${((Math.max(0, b[k]) * keep) / max) * 100}%;background:${c}"></div>`).join('');
   const mark = (v, label, c) => `<div class="mark" style="left:${(v / max) * 100}%;background:${c}"><span>${label}</span></div>`;
-  $('resMeter').innerHTML = segs + mark(s.goal, 'Goal', '#4e3d31') + mark(s.expert, 'Expert', '#b8862c');
+  $('resMeter').innerHTML = segs + (endless ? (line > 0 ? mark(line, 'Best', '#b8862c') : '') : mark(s.goal, 'Goal', '#4e3d31') + mark(s.expert, 'Expert', '#b8862c'));
 
   const rows = PARTS.map(([k, label, c]) => [label, b[k], c]).concat([['Lost guests', b.lost, '#d9645a']]);
   if (b.critic) rows.push(['Critic review', b.critic, '#4e3d31']);
   $('resRows').innerHTML =
     rows.map(([k, v, c]) => `<tr><td><span class="dot sq" style="display:inline-block;background:${c};margin-right:8px"></span>${k}</td><td>${money(v)}</td></tr>`).join('') +
-    `<tr class="line"><td>Goal</td><td>${money(s.goal)}</td></tr>` +
-    `<tr><td>Expert</td><td>${money(s.expert)}</td></tr>`;
+    (endless ? '' : `<tr class="line"><td>Goal</td><td>${money(s.goal)}</td></tr><tr><td>Expert</td><td>${money(s.expert)}</td></tr>`);
   const chain = s.stats.bestChain > 1 ? ` · best chain x${s.stats.bestChain}` : '';
   $('resGuests').textContent = `${s.stats.served} of ${s.stats.arrivals} guests checked out · ${s.stats.walkouts} walked out${chain}`;
-  $('btnNext').hidden = !met;
+  $('btnNext').hidden = !met || mode === 'daily' || endless;
+  $('btnRetry').textContent = endless ? 'Play again' : 'Retry';
   $('btnNext').textContent = mode === 'starlite' ? 'Renovate' : 'Next shift';
   setState('results');
 }
@@ -247,7 +297,19 @@ function refreshTitle() {
   $('btnReset').hidden = fresh;
   $('btnReset').textContent = 'Reset progress';
   $('btnReset').dataset.armed = '';
+  $('how').hidden = !fresh && !howOpen;
+  $('btnHow').hidden = fresh;
+  $('btnHow').textContent = howOpen ? 'Hide how to play' : 'How to play';
+  // The Daily Shift and endless mode open once the Starlite is cleared.
+  const open = allModes || modesUnlocked(save);
+  $('btnDaily').disabled = $('btnEndless').disabled = !open;
+  $('btnDaily').parentElement.hidden = fresh && !open; // keep the first screen short
+  $('modesNote').hidden = fresh && !open;
+  const today = save.daily[dailyPlan().day];
+  const bests = [today != null && `Today's best ${money(today)}`, save.endless.best != null && `Endless best ${money(save.endless.best)}`].filter(Boolean);
+  $('modesNote').textContent = open ? bests.join(' · ') : 'Clear Starlite shift 10 to open the Daily Shift and endless mode.';
 }
+let howOpen = false;
 
 // ------------------------------------------------------------ loop
 
@@ -274,13 +336,16 @@ function frame(now) {
 }
 
 // A frozen shift drawn behind the title screen.
-const attract = startShift({ seed: 'title', roomsPerFloor: HOTELS.starlite.roomsPerFloor, hotel: HOTEL });
+const attract = createShift({ seed: 'title', roomsPerFloor: HOTELS.starlite.roomsPerFloor, hotel: HOTEL });
 for (let i = 0; i < 60 * 9; i++) step(attract, STEP);
 attract.events.length = 0;
 
 $('btnStart').onclick = () => begin(hotelSave().unlocked, 'starlite');
 $('btnReno').onclick = () => enterRenovate();
 $('btnAll').onclick = () => begin(1, 'allGuests');
+$('btnDaily').onclick = () => begin(1, 'daily');
+$('btnEndless').onclick = () => begin(1, 'endless');
+$('btnHow').onclick = () => { howOpen = !howOpen; refreshTitle(); };
 $('btnReset').onclick = () => {
   const b = $('btnReset');
   if (!b.dataset.armed) {

@@ -2,7 +2,8 @@
 // browser alike. The renderer reads the state; input calls the actions.
 
 import { makeRng } from './rng.js';
-import { COLOUR_KEYS, GUESTS, LINEN, RULES, POINTS, SHIFT, CHAIN_JOBS, QUIRKS } from './config.js';
+import { COLOUR_KEYS, GUESTS, RULES, POINTS, SHIFT, CHAIN_JOBS, QUIRKS, SPECIALS, ENDLESS } from './config.js';
+import { buildSchedule, extendEndless } from './generator.js';
 import { buildLayout } from './layout.js';
 import { effects } from './upgrades.js';
 
@@ -11,10 +12,20 @@ const uid = () => nextId++;
 
 // ---------------------------------------------------------------- setup
 
-export function createShift({ seed = 'starlite-1', roomsPerFloor = [2, 2], mix = ['tourist'], upgrades, hotel = null } = {}) {
+// Takes a plan from generator.js (campaignPlan, dailyPlan, endlessPlan) or
+// any subset of its fields; the defaults make a short steady test shift.
+export function createShift(plan = {}) {
+  const { seed = 'starlite-1', roomsPerFloor = [2, 2], upgrades, hotel = null, special = null, endless = false } = plan;
+  const mix = plan.mix || ['tourist'];
+  const length = endless ? 0 : plan.length ?? SHIFT.arrivalWindow;
+  const sp = SPECIALS[special] || {};
   const rng = makeRng(seed);
   const layout = buildLayout(roomsPerFloor);
   const rules = effects(upgrades, hotel);
+  // Special shifts bend the rules for one shift.
+  rules.liftPerFloor *= sp.lift || 1;
+  rules.cleanTime = RULES.cleanTime * (sp.clean || 1);
+  rules.criticSwing = QUIRKS.criticSwing * (sp.critic || 1);
   const rooms = layout.rooms.map((r, i) => ({
     id: r.id,
     f: r.f,
@@ -24,15 +35,19 @@ export function createShift({ seed = 'starlite-1', roomsPerFloor = [2, 2], mix =
     state: rules.boarded.includes(r.id) ? 'boarded' : 'free', // free | occupied | dirty | boarded
     partyId: null,
   }));
-  const schedule = buildSchedule(rng, mix);
-  return {
+  const schedule = endless ? [] : buildSchedule(rng, { ...plan, mix, length });
+  const s = {
     seed,
+    mode: plan.mode || 'test', // campaign | daily | endless | test
+    plan: { ...plan, mix, length },
+    special,
+    endless: endless ? { nextT: SHIFT.firstArrival, lives: ENDLESS.walkouts } : null,
     layout,
     rng,
     rules, // walk speed, elevator, cart slots and drain cuts from upgrades
     upgrades: upgrades || null,
     t: 0,
-    clock: SHIFT.arrivalWindow,
+    clock: length, // counts down; counts up in endless mode
     phase: 'running', // running | ended
     rooms,
     neighbours: neighboursOf(layout),
@@ -63,7 +78,30 @@ export function createShift({ seed = 'starlite-1', roomsPerFloor = [2, 2], mix =
     ...goalsFromBest(roughBest(schedule.length)),
     events: [], // one-frame notices for the renderer (score pops, sounds)
   };
+  if (sp.fullHouse) fillHouse(s);
+  return s;
 }
+
+// Full house: every open room starts occupied, its guests due to check out
+// one after another over the first few seconds.
+function fillHouse(s) {
+  const open = s.rooms.filter((r) => r.state === 'free');
+  open.forEach((r, i) => {
+    const a = { type: pickResident(s), colour: r.colour, size: 1, requests: [], stay: 0 };
+    const p = newParty(s, a);
+    p.state = 'resting';
+    p.rest = 1.5 + i * 2.2;
+    p.roomId = r.id;
+    p.multAtRooming = 1;
+    p.f = r.f;
+    p.x = r.x;
+    r.state = 'occupied';
+    r.partyId = p.id;
+    s.parties.push(p);
+    s.stats.arrivals++;
+  });
+}
+const pickResident = (s) => s.rng.pick(s.mix.filter((k) => !GUESTS[k].vip && !GUESTS[k].group).concat('tourist'));
 
 // Rooms beside each other on the same floor are adjacent (noise travels).
 function neighboursOf(layout) {
@@ -72,41 +110,6 @@ function neighboursOf(layout) {
     const row = layout.rooms.filter((x) => x.f === r.f).sort((a, b) => a.x - b.x);
     const i = row.indexOf(r);
     out[r.id] = [row[i - 1], row[i + 1]].filter(Boolean).map((x) => x.id);
-  }
-  return out;
-}
-
-function pickType(rng, mix) {
-  const total = mix.reduce((t, k) => t + GUESTS[k].weight, 0);
-  let x = rng.next() * total;
-  for (const k of mix) if ((x -= GUESTS[k].weight) < 0) return k;
-  return mix[mix.length - 1];
-}
-
-function makeArrival(rng, type, at) {
-  const g = GUESTS[type];
-  const n = rng.int(g.requests[0], g.requests[1]);
-  return {
-    at,
-    type,
-    colour: rng.pick(COLOUR_KEYS),
-    size: rng.int(g.size[0], g.size[1]),
-    requests: Array.from({ length: n }, () => rng.pick(LINEN)),
-    stay: rng.range(g.stay[0], g.stay[1]),
-  };
-}
-
-// Arrival curve for now: steady with one rush in the middle.
-// The proper curves and generator arrive in stage 6.
-function buildSchedule(rng, mix) {
-  const out = [];
-  let t = 2;
-  while (t < SHIFT.arrivalWindow - 4) {
-    const type = pickType(rng, mix);
-    const group = GUESTS[type].group || 1; // a tour group is four parties at once
-    for (let i = 0; i < group; i++) out.push(makeArrival(rng, type, t));
-    const rush = t > SHIFT.rush[0] && t < SHIFT.rush[1];
-    t += (rush ? rng.range(...SHIFT.rushGap) : rng.range(...SHIFT.gap)) * (group > 1 ? 2 : 1);
   }
   return out;
 }
@@ -354,7 +357,7 @@ function stopOwner(o) {
 export function step(s, dt) {
   if (s.phase !== 'running') return;
   s.t += dt;
-  s.clock = Math.max(0, s.clock - dt);
+  s.clock = s.endless ? s.t : Math.max(0, s.clock - dt);
   arrivals(s);
   updateParties(s, dt);
   updateOwner(s, dt);
@@ -362,42 +365,52 @@ export function step(s, dt) {
 }
 
 function arrivals(s) {
-  const elapsed = SHIFT.arrivalWindow - s.clock;
+  const elapsed = s.t;
+  // Endless mode lays the next wave before the current one runs out.
+  if (s.endless && s.endless.nextT < elapsed + 20) {
+    const w = extendEndless(s.rng, s.plan, s.endless.nextT);
+    s.schedule.push(...w.arrivals);
+    s.stats.arrivals += w.arrivals.length;
+    s.endless.nextT = w.next;
+  }
   while (s.nextArrival < s.schedule.length && s.schedule[s.nextArrival].at <= elapsed) {
     s.waitingOutside.push(s.schedule[s.nextArrival++]);
   }
   while (s.waitingOutside.length && lobbyCount(s) < RULES.lobbySlots) {
-    const a = s.waitingOutside.shift();
-    const g = GUESTS[a.type];
-    const p = {
-      id: uid(),
-      type: a.type,
-      colour: a.colour,
-      size: a.size,
-      hearts: RULES.hearts,
-      minHearts: RULES.hearts,
-      patience: g.patience,
-      bags: g.bags,
-      bagsLeft: 0,
-      requestsLeft: [...a.requests],
-      want: null,
-      wantSince: 0,
-      rest: a.stay / (a.requests.length + 1), // rest before each request and before checkout
-      // arriving | lobby | toRoom | awaitBags | resting | request | checkout | leaving | gone
-      state: 'arriving',
-      f: 0,
-      x: s.layout.entranceX,
-      facing: 1,
-      path: [],
-      climb: null,
-      slot: null,
-      roomId: null,
-      timer: 0,
-    };
+    const p = newParty(s, s.waitingOutside.shift());
     s.parties.push(p);
     reflowLobby(s);
     s.events.push({ kind: 'arrive' });
   }
+}
+
+function newParty(s, a) {
+  const g = GUESTS[a.type];
+  return {
+    id: uid(),
+    type: a.type,
+    colour: a.colour,
+    size: a.size,
+    hearts: RULES.hearts,
+    minHearts: RULES.hearts,
+    patience: g.patience,
+    bags: g.bags,
+    bagsLeft: 0,
+    requestsLeft: [...a.requests],
+    want: null,
+    wantSince: 0,
+    rest: a.stay / (a.requests.length + 1), // rest before each request and before checkout
+    // arriving | lobby | toRoom | awaitBags | resting | request | checkout | leaving | gone
+    state: 'arriving',
+    f: 0,
+    x: s.layout.entranceX,
+    facing: 1,
+    path: [],
+    climb: null,
+    slot: null,
+    roomId: null,
+    timer: 0,
+  };
 }
 
 const inLobby = (p) => p.state === 'arriving' || p.state === 'lobby';
@@ -550,7 +563,7 @@ function chooseAction(s, target) {
     return { kind: 'serve', total: RULES.deliverTime };
   }
   if (p && p.state === 'checkout') return { kind: 'collect', total: RULES.collectTime };
-  if (r.state === 'dirty') return { kind: 'clean', total: RULES.cleanTime };
+  if (r.state === 'dirty') return { kind: 'clean', total: s.rules.cleanTime };
   return null;
 }
 
@@ -575,7 +588,7 @@ function vipDelight(s, p, r) {
 
 // The critic's final hearts set a swing of up to +/-10% on the closing score.
 function criticVerdict(s, hearts, at) {
-  const swing = QUIRKS.criticSwing * ((hearts - 2.5) / 2.5);
+  const swing = s.rules.criticSwing * ((hearts - 2.5) / 2.5);
   s.criticSwing += swing;
   s.stats.critics++;
   s.events.push({ kind: 'critic', swing, hearts, ...at });
@@ -658,6 +671,14 @@ function finishAction(s, a) {
 }
 
 function checkEnd(s) {
+  // Endless mode closes on the third walkout.
+  if (s.endless) {
+    s.endless.lives = Math.max(0, ENDLESS.walkouts - s.stats.walkouts);
+    if (s.endless.lives > 0) return;
+    s.phase = 'ended';
+    s.events.push({ kind: 'end' });
+    return;
+  }
   const done =
     s.clock <= 0 &&
     s.nextArrival >= s.schedule.length &&

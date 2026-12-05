@@ -21,7 +21,9 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 | `js/render.js` | Canvas drawing |
 | `js/input.js` | Tap to queue, drag to room, tap a badge to cancel |
 | `js/bot.js` | A greedy player for tests and goal estimates |
-| `js/shift.js` | Starts a shift; goal and expert are 60% and 85% of the bot's score on the same seed |
+| `js/generator.js` | Builds each shift's plan: seed, guest mix, arrival curve, length, special shift; Daily Shift and endless mode |
+| `js/shift.js` | Starts a shift; goal and expert are 60% and 85% of the bot's best score on the same seed |
+| `js/upgrades.js`, `js/save.js` | Upgrade prices and effects; saved progress |
 | `js/main.js` | Screens and the frame loop |
 
 ## Status
@@ -32,5 +34,6 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 - Stage 4 (guests): all ten guest types with party sizes and quirks (no-luggage backpackers, short-stay business travellers, two-bag families, honeymoon tips, noisy tour groups, light sleepers, the critic's swing, top-floor VIPs). Starlite shift 1 is Tourists only, later shifts mix in Backpackers and Business travellers, and "Try all ten guests" opens a three-floor test hotel. Add `#demo-all` to watch the bot there.
 
 - Stage 5 (upgrades): the Starlite Motel has three rooms a floor with two boarded up. Shift score becomes cash, which you spend on the renovate screen: tap a room for its stars (or to open a boarded room), the lobby for slower waiting, the elevator for a quicker ride, and Maggie for shoes and a bigger cart. Progress (cash, gold keys, best scores, unlocked shifts and upgrades) saves in the browser. Goals ignore upgrades, so upgrades make them easier.
+- Stage 6 (generator): every shift is generated from a seed, the hotel, the shift number and an arrival curve (steady, two rushes, late surge or tour bus). Starlite guests unlock one a shift, shifts grow from 2:00 to 3:00, and shift 5 (Convention) and shift 8 (Full house) are special shifts. Goals come from the best of three bot runs with different habits. Clearing shift 10 opens the Daily Shift (the same shift for everyone that day, seeded by the date) and endless mode (arrivals speed up every minute until the third walkout). Add `#all-modes` to the address to try both without clearing the Starlite.
 
-Next is stage 6 (generator): seeds, arrival curves, special shifts, the Daily Shift and endless mode.
+Next is stage 7 (campaign and polish): the other four hotels, the kitchen, coffee bar and maintenance stations, 50 play-checked seeds, art, audio, the tutorial, comic panels and the owner's suite.
