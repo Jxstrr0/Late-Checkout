@@ -31,6 +31,7 @@ html, body { margin:0; height:100%; background:var(--sky); overflow:hidden; colo
 h1 { font-size:44px; line-height:1.02; margin:0 0 6px; font-weight:800; letter-spacing:-0.01em; text-wrap:balance; }
 h2 { font-size:32px; line-height:1.05; margin:0 0 4px; font-weight:800; }
 .sub { margin:0 0 18px; font-size:15px; opacity:0.75; }
+.tagline { margin:0 0 18px; font-size:17px; text-wrap:balance; }
 .how { text-align:left; margin:0 0 20px; padding:0; list-style:none; font-size:15px; }
 .how li { display:flex; gap:10px; align-items:flex-start; padding:5px 0; font-size:14px; border-top:1px solid #e6d8c4; }
 .how li:first-child { border-top:0; }
@@ -67,6 +68,15 @@ button:disabled { opacity:0.45; cursor:default; }
 .special { margin:4px 0 8px; padding:10px 12px; border-radius:12px; background:#f1e2c6; font-size:15px; }
 .special b { display:block; font-size:17px; }
 button.link { background:transparent; color:var(--ink); font-size:14px; min-height:44px; text-decoration:underline; opacity:0.7; }
+/* Coach cards sit low so the hotel shows above them; story panels */
+.screen.coach { place-items:start center; padding-top:72px; background:rgba(78,61,49,0.18); }
+.coach .card { padding:20px 22px 14px; }
+.coach h2 { font-size:24px; }
+.coach p { margin:6px 0 4px; font-size:16px; }
+.panel { width:100%; height:auto; display:block; border-radius:16px; background:#e9dcc6; }
+.caption { font-size:17px; margin:14px 0 4px; min-height:3em; text-wrap:pretty; }
+.story .row2 { align-items:center; }
+.story #storySkip { flex:0 0 auto; width:auto; padding:0 12px; }
 /* World map and owner's suite */
 .coast { width:100%; height:auto; display:block; border-radius:18px; margin:2px 0 8px; }
 .hotels { list-style:none; margin:0; padding:0; text-align:left; }
@@ -102,6 +112,7 @@ button.link { background:transparent; color:var(--ink); font-size:14px; min-heig
     <span class="tag">Stage 7 grey-box build</span>
     <h1>Late Checkout</h1>
     <p class="sub">Starlite Motel</p>
+    <p class="tagline" id="tagline">You just bought a run-down roadside motel on a whim. Now run it single-handed.</p>
     <ul class="how" id="how">
       <li><span class="dot" style="background:#7fa287"></span><span><b>Drag</b> a guest from the lobby to a clean, empty room. Same colour as the door raises its tip multiplier.</span></li>
       <li><span class="dot" style="background:#9a6b4b"></span><span><b>Tap the rack</b> to grab their bag, then <b>tap the room</b> to deliver it.</span></li>
@@ -161,6 +172,26 @@ button.link { background:transparent; color:var(--ink); font-size:14px; min-heig
     <p class="small" id="briefBest"></p>
     <button id="btnGo">Open the doors</button>
     <button id="btnBriefBack" class="alt">Title</button>
+  </div>
+</section>
+
+<section class="screen coach" id="coach" hidden>
+  <div class="card">
+    <h2 id="coachTitle">A guest!</h2>
+    <p id="coachText"></p>
+    <button id="coachGo">Got it</button>
+    <button id="coachSkip" class="link">Skip the tutorial</button>
+  </div>
+</section>
+
+<section class="screen story" id="story" hidden>
+  <div class="card">
+    <svg class="panel" id="storyArt" viewBox="0 0 300 220" aria-hidden="true"></svg>
+    <p class="caption" id="storyText"></p>
+    <div class="row2">
+      <button id="storySkip" class="link">Skip</button>
+      <button id="storyNext">Next</button>
+    </div>
   </div>
 </section>
 

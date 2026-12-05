@@ -1,0 +1,160 @@
+// Story: a few comic panels open the game and each hotel, following Maggie
+// from the Starlite Motel to The Grand Tamarack (design doc, "Structure").
+// Each panel is a small SVG scene plus one caption.
+
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  parent.appendChild(e);
+  return e;
+};
+const P = { ink: '#4e3d31', cream: '#f6efe0', terra: '#c96f5a', sage: '#7fa287', blue: '#7890ad', plum: '#8d6a9f', mustard: '#d6a441', sky: '#c7d8d6', wall: '#efe3cf', wood: '#9a6b4b', skin: '#f0cfb0', hair: '#a8552f', jeans: '#5f7d9b' };
+
+// Maggie (sketch M1): auburn top bun, big round glasses, mustard cardigan over
+// a cream tee, rolled jeans, white sneakers, a big head on a slim body.
+function maggie(g, x, y, s = 1, mood = 'calm') {
+  const m = el('g', { transform: `translate(${x} ${y}) scale(${s})` }, g);
+  el('rect', { x: -9, y: -34, width: 7, height: 30, rx: 3, fill: P.jeans }, m);
+  el('rect', { x: 2, y: -34, width: 7, height: 30, rx: 3, fill: P.jeans }, m);
+  el('rect', { x: -10, y: -8, width: 9, height: 4, fill: '#dfe7ec' }, m);
+  el('rect', { x: 1, y: -8, width: 9, height: 4, fill: '#dfe7ec' }, m);
+  el('rect', { x: -12, y: -4, width: 11, height: 5, rx: 2, fill: '#fff' }, m);
+  el('rect', { x: 1, y: -4, width: 11, height: 5, rx: 2, fill: '#fff' }, m);
+  el('rect', { x: -13, y: -70, width: 26, height: 40, rx: 9, fill: P.mustard }, m);
+  el('rect', { x: -5, y: -70, width: 10, height: 34, rx: 3, fill: P.cream }, m);
+  el('circle', { cx: 0, cy: -92, r: 21, fill: P.skin }, m);
+  el('path', { d: 'M-21 -92 Q-22 -116 0 -116 Q22 -116 21 -92 Q14 -106 0 -106 Q-14 -106 -21 -92 Z', fill: P.hair }, m);
+  el('circle', { cx: 0, cy: -120, r: 9, fill: P.hair }, m);
+  for (const gx of [-8, 8]) el('circle', { cx: gx, cy: -92, r: 7, fill: 'none', stroke: P.ink, 'stroke-width': 2 }, m);
+  el('line', { x1: -1, y1: -92, x2: 1, y2: -92, stroke: P.ink, 'stroke-width': 2 }, m);
+  for (const gx of [-8, 8]) el('circle', { cx: gx, cy: -92, r: 1.8, fill: P.ink }, m);
+  const mouth = { calm: 'M-5 -80 Q0 -77 5 -80', happy: 'M-6 -81 Q0 -74 6 -81', tired: 'M-5 -78 Q0 -81 5 -78', wow: 'M-3 -79 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0' }[mood];
+  el('path', { d: mouth, fill: mood === 'wow' ? P.ink : 'none', stroke: P.ink, 'stroke-width': 2, 'stroke-linecap': 'round' }, m);
+  return m;
+}
+
+function sky(g, colour = P.sky) {
+  el('rect', { x: 0, y: 0, width: 300, height: 220, fill: colour }, g);
+}
+function ground(g, colour = '#cfd8b8', y = 180) {
+  el('rect', { x: 0, y, width: 300, height: 220 - y, fill: colour }, g);
+}
+function building(g, x, y, w, h, colour, floors, sign, roof = P.terra) {
+  el('rect', { x, y, width: w, height: h, fill: colour }, g);
+  el('path', { d: `M${x - 8} ${y} L${x + 18} ${y - 18} L${x + w - 18} ${y - 18} L${x + w + 8} ${y} Z`, fill: roof }, g);
+  const fh = h / floors;
+  for (let f = 0; f < floors; f++) {
+    for (let i = 0; i < Math.max(2, Math.floor(w / 34)); i++) {
+      el('rect', { x: x + 10 + i * 34, y: y + 10 + f * fh, width: 18, height: fh - 22, rx: 3, fill: f === floors - 1 && i === 0 ? P.mustard : '#e6eef0' }, g);
+    }
+  }
+  if (sign) {
+    el('rect', { x: x + w / 2 - 50, y: y - 15, width: 100, height: 13, rx: 5, fill: P.cream }, g);
+    const t = el('text', { x: x + w / 2, y: y - 5, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic', 'font-weight': 700, fill: P.ink, 'font-family': 'Fraunces, Georgia, serif' }, g);
+    t.textContent = sign;
+  }
+}
+function suitcase(g, x, y, c = P.terra) {
+  el('path', { d: `M${x + 6} ${y} q0 -7 7 -7 q7 0 7 7`, fill: 'none', stroke: P.ink, 'stroke-width': 2 }, g);
+  el('rect', { x, y, width: 26, height: 22, rx: 4, fill: c }, g);
+}
+
+const SCENES = {
+  office: (g) => {
+    sky(g, '#b9c1c4');
+    for (let i = 0; i < 14; i++) el('line', { x1: 20 + i * 21, y1: 0, x2: 10 + i * 21, y2: 40, stroke: '#9aa5a9', 'stroke-width': 2 }, g); // rain
+    el('rect', { x: 0, y: 40, width: 300, height: 180, fill: '#d6d9d2' }, g);
+    for (const x of [20, 110, 200]) el('rect', { x, y: 56, width: 70, height: 50, fill: '#c3c8c2' }, g);
+    el('rect', { x: 40, y: 150, width: 220, height: 10, fill: '#a8a29a' }, g);
+    el('rect', { x: 150, y: 116, width: 52, height: 34, rx: 3, fill: '#5b4a3b' }, g);
+    el('rect', { x: 154, y: 120, width: 44, height: 26, fill: '#9fb7c0' }, g);
+    for (let i = 0; i < 5; i++) el('rect', { x: 70 + (i % 2) * 4, y: 140 - i * 6, width: 40, height: 6, fill: i % 2 ? '#fff' : '#efe9dc' }, g);
+    maggie(g, 230, 212, 0.95, 'tired');
+  },
+  forSale: (g) => {
+    sky(g, '#e6d3b0');
+    el('circle', { cx: 240, cy: 50, r: 22, fill: '#f2c48a' }, g);
+    ground(g, '#d9c9a2', 160);
+    building(g, 40, 92, 150, 68, '#d8c6a8', 2, 'Starlite Motel', '#b07a62');
+    for (const [x, y] of [[60, 104], [130, 136]]) el('rect', { x, y, width: 26, height: 10, fill: '#8c6b52', transform: `rotate(-8 ${x} ${y})` }, g);
+    el('rect', { x: 206, y: 120, width: 6, height: 60, fill: P.wood }, g);
+    el('rect', { x: 186, y: 104, width: 64, height: 30, rx: 4, fill: P.cream }, g);
+    const t = el('text', { x: 218, y: 124, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 800, fill: P.terra, 'font-family': 'Fraunces, Georgia, serif' }, g);
+    t.textContent = 'FOR SALE';
+    maggie(g, 262, 214, 0.8, 'wow');
+  },
+  arrive: (g) => {
+    sky(g);
+    ground(g);
+    building(g, 30, 80, 200, 100, '#e9d7b8', 2, 'Starlite Motel');
+    el('rect', { x: 0, y: 186, width: 300, height: 10, fill: '#b9a58c' }, g);
+    suitcase(g, 236, 186);
+    maggie(g, 268, 212, 0.85, 'happy');
+  },
+  city: (g) => {
+    sky(g, '#d7dde0');
+    for (const [x, h] of [[0, 90], [40, 120], [200, 130], [250, 100]]) el('rect', { x, y: 180 - h, width: 46, height: h, fill: '#b9c1c4' }, g);
+    building(g, 92, 60, 104, 120, '#d9b9a6', 3, 'Hotel Marlow', '#8d6a9f');
+    ground(g, '#c9c3b6', 180);
+    suitcase(g, 214, 186, P.plum);
+    maggie(g, 254, 212, 0.85, 'calm');
+  },
+  lake: (g) => {
+    sky(g, '#d4e0dd');
+    el('path', { d: 'M0 120 L60 70 L110 110 L170 60 L240 116 L300 90 L300 140 L0 140 Z', fill: '#9fb39a' }, g);
+    el('rect', { x: 0, y: 140, width: 300, height: 40, fill: '#a9c4c9' }, g);
+    building(g, 150, 96, 120, 64, '#c8a07c', 3, 'Stillwater Lodge', '#7d5439');
+    ground(g, '#cfd8b8', 180);
+    maggie(g, 70, 212, 0.85, 'happy');
+    el('rect', { x: 92, y: 150, width: 18, height: 16, rx: 3, fill: P.cream }, g); // coffee cup
+  },
+  mountain: (g) => {
+    sky(g, '#dfe6ea');
+    el('path', { d: 'M0 150 L70 40 L120 110 L180 30 L260 130 L300 100 L300 180 L0 180 Z', fill: '#b5c2bd' }, g);
+    el('path', { d: 'M58 60 L70 40 L82 60 Z M168 50 L180 30 L192 50 Z', fill: '#fff' }, g);
+    building(g, 96, 84, 120, 96, '#b8a28a', 4, 'Larch Ridge Resort', '#5f7d6b');
+    ground(g, '#eef2f2', 180);
+    maggie(g, 252, 212, 0.85, 'calm');
+    el('rect', { x: 228, y: 150, width: 12, height: 30, fill: '#3f5f6b' }, g); // the porter
+    el('circle', { cx: 234, cy: 142, r: 7, fill: P.skin }, g);
+    el('rect', { x: 227, y: 132, width: 14, height: 5, fill: '#c8553d' }, g);
+  },
+  grand: (g) => {
+    sky(g, '#e9dfcf');
+    building(g, 50, 50, 200, 130, '#efe3cf', 4, 'The Grand Tamarack', '#4f86a0');
+    el('rect', { x: 130, y: 146, width: 40, height: 34, rx: 6, fill: P.terra }, g);
+    ground(g, '#c9a98a', 180);
+    for (const x of [40, 260]) el('circle', { cx: x, cy: 170, r: 12, fill: P.sage }, g);
+    maggie(g, 100, 214, 0.85, 'wow');
+  },
+  ending: (g) => {
+    el('rect', { x: 0, y: 0, width: 300, height: 220, fill: '#efe3cf' }, g);
+    el('rect', { x: 186, y: 34, width: 80, height: 70, rx: 4, fill: '#2f3d55' }, g);
+    for (const [x, y] of [[200, 50], [240, 60], [220, 84], [252, 44]]) el('circle', { cx: x, cy: y, r: 1.6, fill: '#fff' }, g);
+    el('rect', { x: 0, y: 180, width: 300, height: 40, fill: '#c9a98a' }, g);
+    el('ellipse', { cx: 140, cy: 196, rx: 90, ry: 12, fill: P.terra }, g);
+    el('rect', { x: 60, y: 136, width: 120, height: 44, rx: 8, fill: P.cream }, g);
+    el('rect', { x: 96, y: 132, width: 84, height: 30, rx: 8, fill: P.plum }, g);
+    maggie(g, 230, 212, 0.9, 'happy');
+  },
+};
+
+export const STORY = {
+  intro: [
+    { scene: 'office', text: 'Maggie Hale, 28. Seven years of spreadsheets, and not one of them ever said thank you.' },
+    { scene: 'forSale', text: 'One rainy Tuesday she cashes out her savings and buys a roadside motel she has seen exactly once.' },
+    { scene: 'arrive', text: 'The Starlite Motel. Two floors, a wheezing elevator and nobody else on staff. How hard can it be?' },
+  ],
+  marlow: [{ scene: 'city', text: 'Word travels down the coast. The owner of the Hotel Marlow is retiring and wants someone who actually likes guests.' }],
+  stillwater: [{ scene: 'lake', text: 'Stillwater Lodge sits on a lake so calm it feels rude to be busy. The coffee bar helps with that.' }],
+  larch: [{ scene: 'mountain', text: 'Up at Larch Ridge the taps freeze, the TVs sulk and the guests can tell. Maggie hires a porter. Just the one.' }],
+  grand: [{ scene: 'grand', text: 'The Grand Tamarack. Chandeliers, VIPs and a critic who never takes their sunglasses off. Deep breath.' }],
+  ending: [{ scene: 'ending', text: 'Five hotels later, Maggie finally has a room of her own. Checkout is whenever she says it is.' }],
+};
+
+export function drawPanel(svg, panel) {
+  svg.innerHTML = '';
+  const g = el('g', {}, svg);
+  SCENES[panel.scene](g);
+}

@@ -9,6 +9,8 @@ import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATI
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
 import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, buySuiteItem } from './save.js';
 import { drawCoast, drawSuite } from './scenes.js';
+import { STORY, drawPanel } from './story.js';
+import { nextStep, hintFor, STEPS } from './tutorial.js';
 import { campaignPlan, dailyPlan, endlessPlan, unlockedStations } from './generator.js';
 
 // Open with #demo to watch the bot play (#demo-all for the all-guests hotel).
@@ -28,7 +30,7 @@ let preview = null; // the hotel drawn while renovating
 let shiftNo = 1;
 let mode = 'campaign'; // campaign | daily | endless | allGuests (a test hotel with every guest type)
 let plan = null;
-let state = 'title'; // title | map | suite | renovate | brief | playing | paused | results
+let state = 'title'; // title | map | suite | story | renovate | brief | playing | coach | paused | results
 let acc = 0;
 let last = performance.now();
 
@@ -55,7 +57,7 @@ function show(id) {
 function setState(next) {
   state = next;
   ui.renovate = next === 'renovate' ? renovateView() : null;
-  show({ title: 'title', map: 'map', suite: 'suiteScreen', brief: 'brief', paused: 'pause', results: 'results' }[next] || null);
+  show({ title: 'title', map: 'map', suite: 'suiteScreen', story: 'story', coach: 'coach', brief: 'brief', paused: 'pause', results: 'results' }[next] || null);
   if (next === 'title') refreshTitle();
   if (next === 'map') refreshMap();
   if (next === 'suite') refreshSuite();
@@ -132,6 +134,7 @@ const PARTS = [
 ];
 
 function results() {
+  ui.hint = null;
   const s = shift;
   const b = s.breakdown;
   const met = s.goal != null && s.score >= s.goal;
@@ -147,6 +150,7 @@ function results() {
     note = `Cash to spend: ${money(save.cash)}`;
     if (r.newHotel) note += ` · ${HOTELS[r.newHotel].name} is open on the map.`;
     if (r.newHotel && hotelKey === 'starlite') note += ' So are the Daily Shift and endless mode.';
+    if (hotelKey === 'grand' && r.save.hotels.grand.cleared && !save.seen?.['story-ending']) endingDue = true;
   } else if (mode === 'daily') {
     const r = recordDaily(save, plan.day, s.score);
     save = r.save;
@@ -306,12 +310,86 @@ function refreshTitle() {
   $('btnReset').hidden = fresh;
   $('btnReset').textContent = 'Reset progress';
   $('btnReset').dataset.armed = '';
-  $('how').hidden = !fresh && !howOpen;
-  $('btnHow').hidden = fresh;
+  $('how').hidden = !howOpen;
+  $('tagline').hidden = howOpen;
+  $('btnHow').hidden = false;
   $('btnHow').textContent = howOpen ? 'Hide how to play' : 'How to play';
 }
 let howOpen = false;
 const keysText = (n) => `${n} gold key${n === 1 ? '' : 's'}`;
+
+// ------------------------------------------------------------ story
+
+// Comic panels open the game and each hotel, once each.
+let story = null;
+let endingDue = false;
+function playStory(key, then) {
+  const seen = (save.seen ||= {});
+  if (demo || seen[`story-${key}`] || !STORY[key]) return then();
+  story = { panels: STORY[key], i: 0, key, then };
+  setState('story');
+  showPanel();
+}
+function showPanel() {
+  const p = story.panels[story.i];
+  drawPanel($('storyArt'), p);
+  $('storyText').textContent = p.text;
+  $('storyNext').textContent = story.i < story.panels.length - 1 ? 'Next' : story.key === 'ending' ? 'The end' : 'Let’s go';
+}
+function endStory() {
+  save.seen[`story-${story.key}`] = true;
+  persist();
+  const then = story.then;
+  story = null;
+  then();
+}
+$('storyNext').onclick = () => {
+  if (story.i < story.panels.length - 1) {
+    story.i++;
+    showPanel();
+  } else endStory();
+};
+$('storySkip').onclick = () => endStory();
+const afterResults = (go) => () => {
+  if (!endingDue) return go();
+  endingDue = false;
+  shift = null;
+  playStory('ending', () => setState('map'));
+};
+
+// ------------------------------------------------------------ tutorial
+
+// Coach cards on the Starlite's first shift: one short card per new thing,
+// shown with the shift paused, then a pointing hand until it is done.
+let coachStep = null;
+const tutorialSeen = () => ((save.seen ||= {}).tutorial ||= []);
+const tutorialOn = () => !demo && mode === 'campaign' && hotelKey === 'starlite' && shiftNo === 1 && tutorialSeen().length < STEPS.length;
+function coachTick() {
+  if (!tutorialOn() || !shift) {
+    ui.hint = null;
+    return;
+  }
+  const st = nextStep(shift, tutorialSeen());
+  if (st) {
+    tutorialSeen().push(st.id);
+    persist();
+    coachStep = st;
+    $('coachTitle').textContent = st.title;
+    $('coachText').textContent = st.text;
+    ui.hint = hintFor(st, shift);
+    setState('coach');
+    return;
+  }
+  ui.hint = hintFor(coachStep, shift);
+}
+$('coachGo').onclick = () => setState('playing');
+$('coachSkip').onclick = () => {
+  save.seen.tutorial = STEPS.map((x) => x.id);
+  persist();
+  coachStep = null;
+  ui.hint = null;
+  setState('playing');
+};
 
 // ------------------------------------------------------------ world map
 
@@ -337,7 +415,7 @@ function refreshMap() {
       hotelKey = k;
       save.hotel = k;
       persist();
-      enterRenovate();
+      playStory(k === 'starlite' ? 'intro' : k, () => enterRenovate());
     };
     li.appendChild(btn);
     list.appendChild(li);
@@ -393,6 +471,7 @@ function frame(now) {
       shift.events.length = 0;
     }
     ui.tidy(shift);
+    coachTick();
     if (shift.phase === 'ended') results();
   }
   if (state === 'renovate' && preview) renderer.draw(preview, ui, 0);
@@ -406,7 +485,7 @@ const attract = createShift({ seed: 'title', roomsPerFloor: HOTELS[hotelKey].roo
 for (let i = 0; i < 60 * 9; i++) step(attract, STEP);
 attract.events.length = 0;
 
-$('btnStart').onclick = () => (isFresh() ? begin(1, 'campaign') : enterRenovate());
+$('btnStart').onclick = () => (isFresh() ? playStory('intro', () => begin(1, 'campaign')) : enterRenovate());
 $('btnReno').onclick = () => setState('map');
 $('btnAll').onclick = () => begin(1, 'allGuests');
 $('mapDaily').onclick = () => begin(1, 'daily');
@@ -433,8 +512,8 @@ $('btnResume').onclick = () => setState('playing');
 $('btnRestart').onclick = () => begin(shiftNo);
 $('btnQuit').onclick = () => { shift = null; setState(mode === 'allGuests' ? 'title' : 'map'); };
 $('btnRetry').onclick = () => begin(shiftNo);
-$('btnNext').onclick = () => (mode === 'campaign' ? enterRenovate(shiftNo + 1) : begin(shiftNo + 1));
-$('btnMenu').onclick = () => { shift = null; setState(mode === 'allGuests' ? 'title' : 'map'); };
+$('btnNext').onclick = afterResults(() => (mode === 'campaign' ? enterRenovate(shiftNo + 1) : begin(shiftNo + 1)));
+$('btnMenu').onclick = afterResults(() => { shift = null; setState(mode === 'allGuests' ? 'title' : 'map'); });
 $('renoPrev').onclick = () => { shiftNo = Math.max(1, shiftNo - 1); refreshRenoBar(); };
 $('renoNext').onclick = () => { shiftNo = Math.min(hotelSave().unlocked, shiftNo + 1); refreshRenoBar(); };
 $('renoGo').onclick = () => begin(shiftNo, 'campaign');
