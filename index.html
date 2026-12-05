@@ -67,6 +67,22 @@ button:disabled { opacity:0.45; cursor:default; }
 .special { margin:4px 0 8px; padding:10px 12px; border-radius:12px; background:#f1e2c6; font-size:15px; }
 .special b { display:block; font-size:17px; }
 button.link { background:transparent; color:var(--ink); font-size:14px; min-height:44px; text-decoration:underline; opacity:0.7; }
+/* World map and owner's suite */
+.coast { width:100%; height:auto; display:block; border-radius:18px; margin:2px 0 8px; }
+.hotels { list-style:none; margin:0; padding:0; text-align:left; }
+.hotels li { border-top:1px solid #e6d8c4; }
+.hotels li:first-child { border-top:0; }
+.hotels button { display:flex; align-items:center; gap:12px; background:transparent; color:var(--ink); margin:0; padding:8px 4px; text-align:left; min-height:56px; border-radius:12px; }
+.hotels button:disabled { opacity:0.5; }
+.hotels .pin { flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; background:var(--terra); color:var(--cream); font-size:15px; }
+.hotels .here .pin { background:var(--mustard); color:var(--ink); }
+.hotels b { display:block; font-size:16px; line-height:1.2; }
+.hotels span.small { display:block; margin:0; }
+.suite { width:100%; height:auto; display:block; border-radius:16px; background:#efe3cf; margin:4px 0 10px; }
+.suiteList { display:grid; grid-template-columns:1fr 1fr; gap:8px; text-align:left; }
+.suiteList button { margin:0; min-height:52px; padding:6px 10px; font-size:14px; line-height:1.2; text-align:left; display:flex; justify-content:space-between; align-items:center; gap:6px; }
+.suiteList button.owned { background:#e2ecdf; color:var(--ink); }
+.suiteList .cost { font-size:13px; white-space:nowrap; }
 #renoBar { position:fixed; display:flex; align-items:center; gap:0.5em; padding:0 0.75em; z-index:2; }
 #renoBar[hidden] { display:none; }
 #renoBar button { margin:0; width:auto; min-height:44px; font-size:1em; }
@@ -83,7 +99,7 @@ button.link { background:transparent; color:var(--ink); font-size:14px; min-heig
 
 <section class="screen" id="title" hidden>
   <div class="card">
-    <span class="tag">Stage 6 grey-box build</span>
+    <span class="tag">Stage 7 grey-box build</span>
     <h1>Late Checkout</h1>
     <p class="sub">Starlite Motel</p>
     <ul class="how" id="how">
@@ -96,17 +112,39 @@ button.link { background:transparent; color:var(--ink); font-size:14px; min-heig
     </ul>
     <p class="small" id="titleProgress"></p>
     <button id="btnStart">Start shift 1</button>
-    <button id="btnReno" class="alt" hidden>Renovate the Starlite</button>
-    <div class="row2">
-      <button id="btnDaily" class="alt">Daily Shift</button>
-      <button id="btnEndless" class="alt">Endless</button>
-    </div>
-    <p class="small" id="modesNote"></p>
+    <button id="btnReno" class="alt" hidden>World map</button>
     <button id="btnAll" class="alt">Try every guest and station</button>
     <div class="row2">
       <button id="btnHow" class="link" hidden>How to play</button>
       <button id="btnReset" class="link" hidden>Reset progress</button>
     </div>
+  </div>
+</section>
+
+<section class="screen" id="map" hidden>
+  <div class="card">
+    <h2>Tamarack Coast</h2>
+    <p class="sub" id="mapCash">Cash $0 · 0 gold keys</p>
+    <svg class="coast" id="coast" viewBox="0 0 300 150" aria-hidden="true"></svg>
+    <ul class="hotels" id="hotelList"></ul>
+    <div class="row2">
+      <button id="mapDaily" class="alt">Daily Shift</button>
+      <button id="mapEndless" class="alt">Endless</button>
+    </div>
+    <p class="small" id="mapModes"></p>
+    <button id="mapSuite" class="alt">Owner's suite</button>
+    <button id="mapTitle" class="link">Title</button>
+  </div>
+</section>
+
+<section class="screen" id="suiteScreen" hidden>
+  <div class="card">
+    <h2>Owner's suite</h2>
+    <p class="sub" id="suiteKeys">0 gold keys</p>
+    <svg class="suite" id="suiteArt" viewBox="0 0 300 200" aria-hidden="true"></svg>
+    <div class="suiteList" id="suiteList"></div>
+    <p class="small">Beat a shift's expert score to earn its gold key.</p>
+    <button id="suiteBack" class="alt">Back</button>
   </div>
 </section>
 
@@ -147,12 +185,12 @@ button.link { background:transparent; color:var(--ink); font-size:14px; min-heig
     <p class="small" id="resCash"></p>
     <button id="btnNext">Continue</button>
     <button id="btnRetry" class="alt">Retry</button>
-    <button id="btnMenu" class="alt">Title</button>
+    <button id="btnMenu" class="alt">Map</button>
   </div>
 </section>
 
 <nav id="renoBar" hidden>
-  <button id="renoTitle" class="ghost" aria-label="Title">Title</button>
+  <button id="renoTitle" class="ghost" aria-label="World map">Map</button>
   <div class="pick">
     <button id="renoPrev" class="ghost" aria-label="Previous shift">‹</button>
     <div><b id="renoShift">Shift 1</b><span id="renoBest"></span></div>

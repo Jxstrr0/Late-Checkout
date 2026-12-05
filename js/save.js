@@ -1,16 +1,22 @@
 // Progress saved on the device (localStorage). Every call survives a missing
 // or full storage: the game still runs, it just forgets on reload.
 import { emptyUpgrades } from './upgrades.js';
+import { HOTEL_KEYS, SUITE } from './config.js';
 
 const KEY = 'late-checkout-save-v1';
 
+export const hotelEntry = () => ({ unlocked: 1, best: {}, expert: {}, upgrades: emptyUpgrades() });
+
 export function freshSave() {
   return {
-    cash: 0,
-    keys: 0, // gold keys, spent on the owner's suite in stage 7
+    cash: 0, // shared by every hotel; upgrades stay with their hotel
+    keys: 0, // gold keys, spent on the owner's suite
+    hotel: 'starlite', // the hotel being played
+    suite: [], // owner's suite items bought
+    seen: {}, // story panels and tutorial steps already shown
     daily: {}, // best Daily Shift score by date
     endless: { best: null, time: 0 },
-    hotels: { starlite: { unlocked: 1, best: {}, expert: {}, upgrades: emptyUpgrades() } },
+    hotels: { starlite: hotelEntry() }, // an entry appears when a hotel opens
   };
 }
 
@@ -36,7 +42,8 @@ export function writeSave(save, storage = globalThis.localStorage) {
 }
 
 // Bank a finished shift: score becomes cash, the goal unlocks the next
-// shift, and the first expert score on a shift earns a gold key.
+// shift, the first expert score on a shift earns a gold key, and clearing
+// shift 10 opens the next hotel on the coast.
 export function recordShift(save, hotelKey, shiftNo, { score, goal, expert }, maxShifts = 10) {
   const next = structuredClone(save);
   const h = next.hotels[hotelKey];
@@ -44,14 +51,33 @@ export function recordShift(save, hotelKey, shiftNo, { score, goal, expert }, ma
   h.best[shiftNo] = Math.max(h.best[shiftNo] ?? -Infinity, score);
   const met = score >= goal;
   if (met) h.unlocked = Math.min(maxShifts, Math.max(h.unlocked, shiftNo + 1));
-  if (met && shiftNo >= maxShifts) h.cleared = true;
+  let newHotel = null;
+  if (met && shiftNo >= maxShifts && !h.cleared) {
+    h.cleared = true;
+    const after = HOTEL_KEYS[HOTEL_KEYS.indexOf(hotelKey) + 1];
+    if (after && !next.hotels[after]) {
+      next.hotels[after] = hotelEntry();
+      newHotel = after;
+    }
+  }
   let newKey = false;
   if (score >= expert && !h.expert[shiftNo]) {
     h.expert[shiftNo] = true;
     next.keys += 1;
     newKey = true;
   }
-  return { save: next, met, newKey };
+  return { save: next, met, newKey, newHotel };
+}
+
+// The owner's suite: gold keys furnish it, item by item.
+export function buySuiteItem(save, id) {
+  const it = SUITE.find((x) => x.id === id);
+  if (!it || save.suite.includes(id)) return { ok: false, reason: 'owned', save };
+  if (save.keys < it.keys) return { ok: false, reason: 'keys', save };
+  const next = structuredClone(save);
+  next.keys -= it.keys;
+  next.suite.push(id);
+  return { ok: true, save: next };
 }
 
 // Clearing the Starlite (the goal on its last shift) unlocks the Daily Shift

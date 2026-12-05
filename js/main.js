@@ -5,10 +5,11 @@ import { createShift, step } from './sim.js';
 import { createRenderer } from './render.js';
 import { attachInput } from './input.js';
 import { botTick } from './bot.js';
-import { GUEST_KEYS, HOTELS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS } from './config.js';
-import { nextPrice, tierOf, buy, emptyUpgrades } from './upgrades.js';
-import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless } from './save.js';
-import { campaignPlan, dailyPlan, endlessPlan } from './generator.js';
+import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE } from './config.js';
+import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
+import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, buySuiteItem } from './save.js';
+import { drawCoast, drawSuite } from './scenes.js';
+import { campaignPlan, dailyPlan, endlessPlan, unlockedStations } from './generator.js';
 
 // Open with #demo to watch the bot play (#demo-all for the all-guests hotel).
 // #all-modes opens the Daily Shift and endless mode without clearing the Starlite.
@@ -20,18 +21,18 @@ const canvas = $('game');
 const renderer = createRenderer(canvas);
 
 const STEP = 1 / 60;
-const HOTEL = 'starlite';
 let save = demo ? freshSave() : loadSave();
+let hotelKey = save.hotels[save.hotel] ? save.hotel : 'starlite'; // the hotel being played
 let shift = null;
 let preview = null; // the hotel drawn while renovating
 let shiftNo = 1;
-let mode = 'starlite'; // starlite | daily | endless | allGuests (a test hotel with every guest type)
+let mode = 'campaign'; // campaign | daily | endless | allGuests (a test hotel with every guest type)
 let plan = null;
-let state = 'title'; // title | renovate | brief | playing | paused | results
+let state = 'title'; // title | map | suite | renovate | brief | playing | paused | results
 let acc = 0;
 let last = performance.now();
 
-const hotelSave = () => save.hotels[HOTEL];
+const hotelSave = () => save.hotels[hotelKey];
 const upgrades = () => hotelSave().upgrades || emptyUpgrades();
 const persist = () => !demo && writeSave(save);
 
@@ -42,6 +43,7 @@ const game = {
   renovating: () => state === 'renovate',
   pause: () => setState('paused'),
   shop: (target) => openShop(target),
+  porterForSale: () => forSale('porter', hotelKey),
 };
 const ui = attachInput(canvas, renderer, game);
 
@@ -53,8 +55,10 @@ function show(id) {
 function setState(next) {
   state = next;
   ui.renovate = next === 'renovate' ? renovateView() : null;
-  show({ title: 'title', brief: 'brief', paused: 'pause', results: 'results' }[next] || null);
+  show({ title: 'title', map: 'map', suite: 'suiteScreen', brief: 'brief', paused: 'pause', results: 'results' }[next] || null);
   if (next === 'title') refreshTitle();
+  if (next === 'map') refreshMap();
+  if (next === 'suite') refreshSuite();
   if (next === 'renovate') refreshRenoBar();
 }
 
@@ -64,9 +68,9 @@ function setState(next) {
 // curve picked by the seed. The test hotel has three floors and all ten guests.
 function shiftPlan(n) {
   if (mode === 'daily') return dailyPlan();
-  if (mode === 'endless') return endlessPlan(HOTEL, upgrades());
+  if (mode === 'endless') return endlessPlan('starlite', save.hotels.starlite.upgrades);
   if (mode === 'allGuests') return { mode: 'test', seed: `all-guests-${n}`, roomsPerFloor: [2, 2, 2], mix: GUEST_KEYS, stations: EXTRA_STATIONS, pace: 1.5 };
-  return campaignPlan(HOTEL, n, upgrades());
+  return campaignPlan(hotelKey, n, upgrades());
 }
 
 const LABELS = { daily: 'Daily Shift', endless: 'Endless', allGuests: 'All guests' };
@@ -80,10 +84,10 @@ function begin(n, m = mode) {
   shift = startShift(plan);
   ui.reset();
   acc = 0;
-  const label = mode === 'starlite' ? `Shift ${n}` : mode === 'allGuests' ? `All guests ${n}` : LABELS[mode];
+  const label = mode === 'campaign' ? `Shift ${n}` : mode === 'allGuests' ? `All guests ${n}` : LABELS[mode];
   $('shiftLabel').textContent = label;
   // Each shift shows its goal and expert score before it starts.
-  const hotelName = HOTELS[HOTEL].name;
+  const hotelName = HOTELS[hotelKey].name;
   $('briefHotel').textContent = { allGuests: 'Test hotel · every guest and station', daily: `${hotelName} · ${dayText(plan.day || '')}` }[mode] || hotelName;
   $('briefTitle').textContent = label;
   const sp = SPECIALS[plan.special];
@@ -97,13 +101,14 @@ function begin(n, m = mode) {
     $('briefGoal').textContent = money(shift.goal);
     $('briefExpert').textContent = money(shift.expert);
   }
-  $('briefExpert').previousElementSibling.innerHTML = mode === 'starlite' ? 'Expert <span class="small">(earns a gold key)</span>' : 'Expert';
+  $('briefExpert').previousElementSibling.innerHTML = mode === 'campaign' ? 'Expert <span class="small">(earns a gold key)</span>' : 'Expert';
   $('briefBest').textContent = bestLine();
+  $('btnBriefBack').textContent = mode === 'campaign' ? 'Back' : mode === 'allGuests' ? 'Title' : 'Map';
   setState(demo ? 'playing' : 'brief');
 }
 
 function bestLine() {
-  if (mode === 'starlite') {
+  if (mode === 'campaign') {
     const best = hotelSave().best[shiftNo];
     return best != null ? `Your best: ${money(best)}${hotelSave().expert[shiftNo] ? ' · gold key earned' : ''}` : '';
   }
@@ -135,15 +140,13 @@ function results() {
   let newKey = false;
   let note = '';
   let title = expert ? 'Expert shift!' : met ? 'Goal met' : 'Goal missed';
-  if (mode === 'starlite') {
-    const r = recordShift(save, HOTEL, shiftNo, s, HOTELS.starlite.shifts);
+  if (mode === 'campaign') {
+    const r = recordShift(save, hotelKey, shiftNo, s, HOTELS[hotelKey].shifts);
     save = r.save;
     newKey = r.newKey;
     note = `Cash to spend: ${money(save.cash)}`;
-    if (r.save.hotels[HOTEL].cleared && !hotelSave().clearedSeen) {
-      hotelSave().clearedSeen = true;
-      note += ' · The Daily Shift and endless mode are open.';
-    }
+    if (r.newHotel) note += ` · ${HOTELS[r.newHotel].name} is open on the map.`;
+    if (r.newHotel && hotelKey === 'starlite') note += ' So are the Daily Shift and endless mode.';
   } else if (mode === 'daily') {
     const r = recordDaily(save, plan.day, s.score);
     save = r.save;
@@ -180,7 +183,7 @@ function results() {
   $('resGuests').textContent = `${s.stats.served} of ${s.stats.arrivals} guests checked out · ${s.stats.walkouts} walked out${chain}`;
   $('btnNext').hidden = !met || mode === 'daily' || endless;
   $('btnRetry').textContent = endless ? 'Play again' : 'Retry';
-  $('btnNext').textContent = mode === 'starlite' ? 'Renovate' : 'Next shift';
+  $('btnNext').textContent = mode === 'campaign' ? 'Renovate' : 'Next shift';
   setState('results');
 }
 
@@ -192,16 +195,17 @@ function renovateView() {
   return {
     cash: save.cash,
     keys: save.keys,
-    price: (t) => nextPrice(upgrades(), t.kind, t.id, HOTEL),
+    price: (t) => nextPrice(upgrades(), t.kind, t.id, hotelKey),
+    porter: forSale('porter', hotelKey),
     gearPrice: () => {
-      const p = ['shoes', 'cart'].map((k) => nextPrice(upgrades(), k, null, HOTEL)).filter((x) => x != null);
+      const p = ['shoes', 'cart'].map((k) => nextPrice(upgrades(), k, null, hotelKey)).filter((x) => x != null);
       return p.length ? Math.min(...p) : null;
     },
   };
 }
 
 function enterRenovate(n = hotelSave().unlocked) {
-  mode = 'starlite';
+  mode = 'campaign';
   shift = null;
   shiftNo = Math.min(n, hotelSave().unlocked);
   buildPreview();
@@ -209,7 +213,8 @@ function enterRenovate(n = hotelSave().unlocked) {
 }
 
 function buildPreview() {
-  preview = createShift({ seed: 'preview', roomsPerFloor: HOTELS.starlite.roomsPerFloor, hotel: HOTEL, upgrades: upgrades() });
+  const stations = unlockedStations(hotelKey, hotelSave().unlocked);
+  preview = createShift({ seed: 'preview', roomsPerFloor: HOTELS[hotelKey].roomsPerFloor, hotel: hotelKey, upgrades: upgrades(), stations, porter: HOTELS[hotelKey].porter });
   preview.schedule = [];
   preview.owner.x = 230;
 }
@@ -233,6 +238,8 @@ const SHOP_ROWS = {
     { kind: 'shoes', label: 'Shoes', note: 'Maggie walks faster.' },
     { kind: 'cart', label: 'Cart', note: 'One more cart slot per tier (2, 3, then 4).' },
   ],
+  kitchen: () => [{ kind: 'kitchen', label: 'Kitchen', note: 'Meals cook faster.' }],
+  porter: () => [{ kind: 'porter', label: 'Porter', note: 'Carries luggage from the rack to the rooms for you.' }],
 };
 let shopTarget = null;
 
@@ -251,7 +258,7 @@ function renderShop() {
     const u = upgrades();
     const def = UPGRADES[r.kind];
     const tier = tierOf(u, r.kind, r.id);
-    const price = nextPrice(u, r.kind, r.id, HOTEL);
+    const price = nextPrice(u, r.kind, r.id, hotelKey);
     const row = document.createElement('div');
     row.className = 'shoprow';
     const pips = r.kind === 'room' ? '' : `<span class="pips">${'●'.repeat(tier)}${'○'.repeat(def.tiers - tier)}</span>`;
@@ -261,7 +268,7 @@ function renderShop() {
     btn.textContent = price == null ? 'Maxed' : money(price);
     btn.disabled = price == null || save.cash < price;
     btn.onclick = () => {
-      const res = buy(save.cash, u, r.kind, r.id, HOTEL);
+      const res = buy(save.cash, u, r.kind, r.id, hotelKey);
       if (!res.ok) return;
       save.cash = res.cash;
       hotelSave().upgrades = res.upgrades;
@@ -288,28 +295,87 @@ function placeRenoBar() {
 
 // ------------------------------------------------------------ title
 
+const isFresh = () => !save.hotels.starlite.best[1] && save.cash === 0;
+
 function refreshTitle() {
   const h = hotelSave();
-  const fresh = !h.best[1] && save.cash === 0;
-  $('btnStart').textContent = fresh ? 'Start shift 1' : `Play shift ${h.unlocked}`;
+  const fresh = isFresh();
+  $('btnStart').textContent = fresh ? 'Start shift 1' : `Continue: ${HOTELS[hotelKey].name}`;
   $('btnReno').hidden = fresh;
-  $('titleProgress').textContent = fresh ? '' : `Cash ${money(save.cash)} · ${save.keys} gold key${save.keys === 1 ? '' : 's'} · shift ${h.unlocked} of ${HOTELS.starlite.shifts} unlocked`;
+  $('titleProgress').textContent = fresh ? '' : `Cash ${money(save.cash)} · ${keysText(save.keys)} · shift ${h.unlocked} of ${HOTELS[hotelKey].shifts}`;
   $('btnReset').hidden = fresh;
   $('btnReset').textContent = 'Reset progress';
   $('btnReset').dataset.armed = '';
   $('how').hidden = !fresh && !howOpen;
   $('btnHow').hidden = fresh;
   $('btnHow').textContent = howOpen ? 'Hide how to play' : 'How to play';
-  // The Daily Shift and endless mode open once the Starlite is cleared.
-  const open = allModes || modesUnlocked(save);
-  $('btnDaily').disabled = $('btnEndless').disabled = !open;
-  $('btnDaily').parentElement.hidden = fresh && !open; // keep the first screen short
-  $('modesNote').hidden = fresh && !open;
-  const today = save.daily[dailyPlan().day];
-  const bests = [today != null && `Today's best ${money(today)}`, save.endless.best != null && `Endless best ${money(save.endless.best)}`].filter(Boolean);
-  $('modesNote').textContent = open ? bests.join(' · ') : 'Clear Starlite shift 10 to open the Daily Shift and endless mode.';
 }
 let howOpen = false;
+const keysText = (n) => `${n} gold key${n === 1 ? '' : 's'}`;
+
+// ------------------------------------------------------------ world map
+
+// Five hotels along the Tamarack Coast. Clearing shift 10 opens the next.
+function refreshMap() {
+  $('mapCash').textContent = `Cash ${money(save.cash)} · ${keysText(save.keys)}`;
+  drawCoast($('coast'), HOTEL_KEYS.map((k) => ({ key: k, open: !!save.hotels[k], here: k === hotelKey, cleared: !!save.hotels[k]?.cleared })));
+  const list = $('hotelList');
+  list.innerHTML = '';
+  HOTEL_KEYS.forEach((k, i) => {
+    const h = HOTELS[k];
+    const hs = save.hotels[k];
+    const li = document.createElement('li');
+    if (k === hotelKey) li.className = 'here';
+    const btn = document.createElement('button');
+    btn.disabled = !hs;
+    const keys = hs ? Object.keys(hs.expert).length : 0;
+    const status = !hs
+      ? `Clear ${HOTELS[HOTEL_KEYS[i - 1]].name} to open`
+      : hs.cleared ? `Cleared · ${keys} of ${h.shifts} gold keys` : `Shift ${hs.unlocked} of ${h.shifts}${keys ? ` · ${keysText(keys)}` : ''}`;
+    btn.innerHTML = `<span class="pin">${i + 1}</span><span><b>${h.name}</b><span class="small">${status}</span></span>`;
+    btn.onclick = () => {
+      hotelKey = k;
+      save.hotel = k;
+      persist();
+      enterRenovate();
+    };
+    li.appendChild(btn);
+    list.appendChild(li);
+  });
+  // The Daily Shift and endless mode open once the Starlite is cleared.
+  const open = allModes || modesUnlocked(save);
+  $('mapDaily').disabled = $('mapEndless').disabled = !open;
+  const today = save.daily[dailyPlan().day];
+  const bests = [today != null && `Today's best ${money(today)}`, save.endless.best != null && `Endless best ${money(save.endless.best)}`].filter(Boolean);
+  $('mapModes').textContent = open ? bests.join(' · ') : 'Clear the Starlite Motel to open the Daily Shift and endless mode.';
+}
+
+// ------------------------------------------------------------ owner's suite
+
+function refreshSuite() {
+  $('suiteKeys').textContent = keysText(save.keys);
+  drawSuite($('suiteArt'), save.suite);
+  const list = $('suiteList');
+  list.innerHTML = '';
+  for (const it of SUITE) {
+    const owned = save.suite.includes(it.id);
+    const btn = document.createElement('button');
+    btn.className = owned ? 'owned' : 'alt';
+    btn.disabled = !owned && save.keys < it.keys;
+    btn.innerHTML = `<span>${it.name}</span><span class="cost">${owned ? '✓' : `${it.keys} 🔑`}</span>`;
+    btn.setAttribute('aria-label', owned ? `${it.name}, placed` : `${it.name}, ${it.keys} gold keys`);
+    btn.onclick = () => {
+      if (owned) return;
+      const r = buySuiteItem(save, it.id);
+      if (!r.ok) return;
+      save = r.save;
+      persist();
+      refreshSuite();
+    };
+    list.appendChild(btn);
+  }
+}
+let suiteFrom = 'map';
 
 // ------------------------------------------------------------ loop
 
@@ -336,15 +402,18 @@ function frame(now) {
 }
 
 // A frozen shift drawn behind the title screen.
-const attract = createShift({ seed: 'title', roomsPerFloor: HOTELS.starlite.roomsPerFloor, hotel: HOTEL });
+const attract = createShift({ seed: 'title', roomsPerFloor: HOTELS[hotelKey].roomsPerFloor, hotel: hotelKey, upgrades: hotelSave().upgrades, stations: [] });
 for (let i = 0; i < 60 * 9; i++) step(attract, STEP);
 attract.events.length = 0;
 
-$('btnStart').onclick = () => begin(hotelSave().unlocked, 'starlite');
-$('btnReno').onclick = () => enterRenovate();
+$('btnStart').onclick = () => (isFresh() ? begin(1, 'campaign') : enterRenovate());
+$('btnReno').onclick = () => setState('map');
 $('btnAll').onclick = () => begin(1, 'allGuests');
-$('btnDaily').onclick = () => begin(1, 'daily');
-$('btnEndless').onclick = () => begin(1, 'endless');
+$('mapDaily').onclick = () => begin(1, 'daily');
+$('mapEndless').onclick = () => begin(1, 'endless');
+$('mapSuite').onclick = () => { suiteFrom = 'map'; setState('suite'); };
+$('mapTitle').onclick = () => setState('title');
+$('suiteBack').onclick = () => setState(suiteFrom);
 $('btnHow').onclick = () => { howOpen = !howOpen; refreshTitle(); };
 $('btnReset').onclick = () => {
   const b = $('btnReset');
@@ -354,21 +423,22 @@ $('btnReset').onclick = () => {
     return;
   }
   save = freshSave();
+  hotelKey = 'starlite';
   persist();
   refreshTitle();
 };
 $('btnGo').onclick = () => setState('playing');
-$('btnBriefBack').onclick = () => (mode === 'starlite' ? enterRenovate(shiftNo) : ((shift = null), setState('title')));
+$('btnBriefBack').onclick = () => (mode === 'campaign' ? enterRenovate(shiftNo) : ((shift = null), setState(mode === 'allGuests' ? 'title' : 'map')));
 $('btnResume').onclick = () => setState('playing');
 $('btnRestart').onclick = () => begin(shiftNo);
-$('btnQuit').onclick = () => { shift = null; setState('title'); };
+$('btnQuit').onclick = () => { shift = null; setState(mode === 'allGuests' ? 'title' : 'map'); };
 $('btnRetry').onclick = () => begin(shiftNo);
-$('btnNext').onclick = () => (mode === 'starlite' ? enterRenovate(shiftNo + 1) : begin(shiftNo + 1));
-$('btnMenu').onclick = () => { shift = null; setState('title'); };
+$('btnNext').onclick = () => (mode === 'campaign' ? enterRenovate(shiftNo + 1) : begin(shiftNo + 1));
+$('btnMenu').onclick = () => { shift = null; setState(mode === 'allGuests' ? 'title' : 'map'); };
 $('renoPrev').onclick = () => { shiftNo = Math.max(1, shiftNo - 1); refreshRenoBar(); };
 $('renoNext').onclick = () => { shiftNo = Math.min(hotelSave().unlocked, shiftNo + 1); refreshRenoBar(); };
-$('renoGo').onclick = () => begin(shiftNo, 'starlite');
-$('renoTitle').onclick = () => { preview = null; setState('title'); };
+$('renoGo').onclick = () => begin(shiftNo, 'campaign');
+$('renoTitle').onclick = () => { preview = null; setState('map'); };
 $('shopClose').onclick = () => { $('shop').hidden = true; refreshRenoBar(); };
 
 document.addEventListener('visibilitychange', () => {
@@ -389,6 +459,6 @@ window.addEventListener('resize', onResize);
 new ResizeObserver(onResize).observe(canvas);
 onResize();
 setState('title');
-if (demo) begin(1, location.hash === '#demo-all' ? 'allGuests' : 'starlite');
+if (demo) begin(1, location.hash === '#demo-all' ? 'allGuests' : 'campaign');
 requestAnimationFrame(frame);
 if (document.fonts) document.fonts.load('700 20px Fraunces').catch(() => {});

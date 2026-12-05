@@ -2,7 +2,7 @@
 // palette, no illustration yet (art is stage 7). Draws from sim state only.
 
 import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT } from './layout.js';
-import { COLOURS, RULES, ENDLESS } from './config.js';
+import { COLOURS, RULES, ENDLESS, HOTELS } from './config.js';
 import { heartsShown, roomById, partyById, itemNeeded, canRoom, guestOf, isNoisy, deskCallers } from './sim.js';
 
 const C = {
@@ -128,9 +128,12 @@ export function createRenderer(canvas) {
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = C.cream;
-    rr(115, top - 31, 160, 27, 10);
+    const sign = HOTELS[s.plan?.hotel]?.name || 'Test Hotel';
+    ctx.font = `italic 700 17px ${FONT}`;
+    const sw = Math.max(160, ctx.measureText(sign).width + 30);
+    rr(195 - sw / 2, top - 31, sw, 27, 10);
     ctx.fill();
-    text('Starlite Motel', 195, top - 11, 17, C.ink, 'center', 'italic 700');
+    text(sign, 195, top - 11, 17, C.ink, 'center', 'italic 700');
 
     // Guest floors.
     for (let f = 1; f <= L.floors; f++) {
@@ -695,7 +698,9 @@ export function createRenderer(canvas) {
     rr(220, 12, 160, 40, 20);
     ctx.fill();
     text(`Gold keys ${R.keys}`, 300, 40, 18, C.ink, 'center', '700');
-    priceTag(86, L.floorY[0] - 120, R.price({ kind: 'lobby' }), 'Lobby');
+    priceTag(86, L.floorY[0] - 50, R.price({ kind: 'lobby' }), 'Lobby');
+    if (s.stations?.has('kitchen')) priceTag(L.stations.kitchen.x, L.stations.kitchen.rect.y0 + 34, R.price({ kind: 'kitchen' }), 'Kitchen');
+    if (R.porter) priceTag(L.stations.rack.x, L.floorY[0] - 34, R.price({ kind: 'porter' }), 'Porter');
     priceTag(SHAFT.cx, L.floorTop[0] + 40, R.price({ kind: 'elevator' }), 'Lift');
     const o = s.owner;
     priceTag(o.x, L.floorY[o.f] - 92, R.gearPrice(), 'Gear');

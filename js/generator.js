@@ -5,11 +5,11 @@
 // A plan is the full recipe for one shift. createShift() turns a plan into a
 // running shift, and buildSchedule() lays its arrivals.
 import { makeRng } from './rng.js';
+import { CAMPAIGN_SEEDS } from './seeds.js';
 import { COLOUR_KEYS, GUESTS, SHIFT, CURVES, CURVE_KEYS, SPECIALS, HOTELS, HOTEL_KEYS, HOTEL_GUESTS, ENDLESS, DAILY, REQUESTS, RULES, BREAKDOWNS } from './config.js';
 
 // The campaign plays fixed seeds, so a failed shift replays exactly the same.
-// Stage 7 swaps in seeds picked and play-checked from the generator.
-export const CAMPAIGN_SEEDS = {};
+// tools/pick-seeds.js picks them from the generator and play-checks them.
 export const campaignSeed = (hotelKey, n) => CAMPAIGN_SEEDS[hotelKey]?.[n] ?? `${hotelKey}-${n}`;
 
 // Guests unlocked by a hotel's shift n: every guest from earlier hotels, plus
@@ -49,9 +49,8 @@ export function shiftLength(hotelKey, n) {
 
 // A campaign shift: the hotel's layout and upgrades, its unlocked guests, a
 // curve picked by the seed (shift 1 is always steady) and any special shift.
-export function campaignPlan(hotelKey, n, upgrades) {
+export function campaignPlan(hotelKey, n, upgrades, seed = campaignSeed(hotelKey, n)) {
   const h = HOTELS[hotelKey];
-  const seed = campaignSeed(hotelKey, n);
   const special = h.specials?.[n] || null;
   const sp = SPECIALS[special] || {};
   const pick = makeRng(`curve:${seed}`);

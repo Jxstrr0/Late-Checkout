@@ -240,3 +240,23 @@ export const UPGRADES = {
   kitchen: { name: 'Kitchen', tiers: 2, price: [700, 1400], cookCut: 1.5 }, // seconds off per tier
   porter: { name: 'Porter', tiers: 1, price: [5000] }, // Hotels 4 and 5: carries luggage only
 };
+
+// The owner's suite (design doc): gold keys from expert scores furnish one
+// showpiece room, item by item. Cosmetic. Costs total 49 of the 50 keys the
+// campaign can award.
+export const SUITE = [
+  { id: 'bed', name: 'Bed', keys: 5 },
+  { id: 'rug', name: 'Rug', keys: 3 },
+  { id: 'lamps', name: 'Lamps', keys: 3 },
+  { id: 'curtains', name: 'Curtains', keys: 3 },
+  { id: 'armchair', name: 'Armchair', keys: 4 },
+  { id: 'bookshelf', name: 'Bookshelf', keys: 4 },
+  { id: 'plant', name: 'Houseplant', keys: 3 },
+  { id: 'painting', name: 'Painting', keys: 3 },
+  { id: 'records', name: 'Record player', keys: 4 },
+  { id: 'desk', name: 'Writing desk', keys: 3 },
+  { id: 'mirror', name: 'Mirror', keys: 3 },
+  { id: 'wardrobe', name: 'Wardrobe', keys: 3 },
+  { id: 'chandelier', name: 'Chandelier', keys: 5 },
+  { id: 'catbed', name: 'Cat bed', keys: 3 },
+];

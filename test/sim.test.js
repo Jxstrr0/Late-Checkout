@@ -10,7 +10,9 @@ import { campaignPlan, dailyPlan, endlessPlan, unlockedGuests, unlockedStations,
 import { forSale } from '../js/upgrades.js';
 import { makeRng } from '../js/rng.js';
 import { estimateBest, botScore } from '../js/shift.js';
-import { modesUnlocked, recordDaily, recordEndless } from '../js/save.js';
+import { modesUnlocked, recordDaily, recordEndless, buySuiteItem } from '../js/save.js';
+import { CAMPAIGN_SEEDS } from '../js/seeds.js';
+import { SUITE, HOTEL_KEYS } from '../js/config.js';
 
 const DT = 1 / 60;
 const run = (s, secs, fn) => {
@@ -695,6 +697,45 @@ test('bot plays every hotel with every station without errors', () => {
     }
     console.log(`   ${h}: ${(n / 3).toFixed(1)} parties, ${(walk / 3).toFixed(1)} walkouts, score ${Math.round(score / 3)}`);
   }
+});
+
+// ------------------------------------------------------------ stage 7: campaign
+
+test('clearing a hotel opens the next one on the coast', () => {
+  let save = freshSave();
+  assert.deepEqual(Object.keys(save.hotels), ['starlite']);
+  const r = recordShift(save, 'starlite', 10, { score: 300, goal: 200, expert: 900 });
+  assert.equal(r.newHotel, 'marlow');
+  assert.ok(r.save.hotels.marlow && r.save.hotels.marlow.unlocked === 1);
+  const again = recordShift(r.save, 'starlite', 10, { score: 300, goal: 200, expert: 900 });
+  assert.equal(again.newHotel, null, 'only once');
+  const last = recordShift({ ...freshSave(), hotels: { grand: { unlocked: 10, best: {}, expert: {}, upgrades: emptyUpgrades() } } }, 'grand', 10, { score: 300, goal: 200, expert: 900 });
+  assert.equal(last.newHotel, null, 'the Grand Tamarack is the last hotel');
+});
+
+test('gold keys furnish the owner suite', () => {
+  assert.ok(SUITE.length >= 12 && SUITE.every((i) => i.keys >= 3 && i.keys <= 5));
+  assert.ok(SUITE.reduce((t, i) => t + i.keys, 0) <= 50, 'the 50 campaign keys buy everything');
+  let save = { ...freshSave(), keys: 6 };
+  let r = buySuiteItem(save, 'bed');
+  assert.ok(r.ok);
+  assert.equal(r.save.keys, 1);
+  assert.deepEqual(r.save.suite, ['bed']);
+  assert.equal(buySuiteItem(r.save, 'bed').ok, false, 'bought once');
+  assert.equal(buySuiteItem(r.save, 'rug').reason, 'keys');
+});
+
+test('the campaign plays 50 fixed, picked seeds', () => {
+  let n = 0;
+  for (const h of HOTEL_KEYS) {
+    for (let i = 1; i <= HOTELS[h].shifts; i++) {
+      const seed = CAMPAIGN_SEEDS[h]?.[i];
+      assert.ok(seed, `${h} ${i} has a seed`);
+      assert.equal(campaignPlan(h, i).seed, seed);
+      n++;
+    }
+  }
+  assert.equal(n, 50);
 });
 
 console.log(`${passed} tests passed`);
