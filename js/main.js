@@ -10,6 +10,7 @@ import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
 import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, buySuiteItem } from './save.js';
 import { drawCoast, drawSuite } from './scenes.js';
 import { STORY, drawPanel } from './story.js';
+import { createAudio } from './audio.js';
 import { nextStep, hintFor, STEPS } from './tutorial.js';
 import { campaignPlan, dailyPlan, endlessPlan, unlockedStations } from './generator.js';
 
@@ -37,6 +38,33 @@ let last = performance.now();
 const hotelSave = () => save.hotels[hotelKey];
 const upgrades = () => hotelSave().upgrades || emptyUpgrades();
 const persist = () => !demo && writeSave(save);
+
+// Sound: synthesised music per hotel and effects; on by default, saved.
+const audio = createAudio();
+const settings = () => (save.settings ||= { music: true, sfx: true });
+audio.setEnabled(settings());
+window.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
+function refreshToggles() {
+  for (const b of document.querySelectorAll('[data-toggle]')) {
+    const k = b.dataset.toggle;
+    b.textContent = `${k === 'music' ? 'Music' : 'Sounds'} ${settings()[k] ? 'on' : 'off'}`;
+    b.setAttribute('aria-pressed', String(settings()[k]));
+  }
+}
+for (const b of document.querySelectorAll('[data-toggle]')) {
+  b.onclick = () => {
+    const k = b.dataset.toggle;
+    settings()[k] = !settings()[k];
+    audio.setEnabled(settings());
+    persist();
+    refreshToggles();
+  };
+}
+refreshToggles();
+const musicFor = () => {
+  if (shift && ['brief', 'playing', 'coach', 'paused', 'results'].includes(state)) return shift.plan?.hotel || 'grand';
+  return hotelKey;
+};
 
 const game = {
   shift: () => shift,
@@ -458,6 +486,7 @@ let suiteFrom = 'map';
 // ------------------------------------------------------------ loop
 
 function frame(now) {
+  audio.setMusic(musicFor());
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (shift && state === 'playing') {
@@ -468,6 +497,7 @@ function frame(now) {
       step(shift, STEP);
       acc -= STEP;
       renderer.takeEvents(shift, shift.events);
+      audio.events(shift.events);
       shift.events.length = 0;
     }
     ui.tidy(shift);
@@ -503,6 +533,8 @@ $('btnReset').onclick = () => {
   }
   save = freshSave();
   hotelKey = 'starlite';
+  audio.setEnabled(settings());
+  refreshToggles();
   persist();
   refreshTitle();
 };
