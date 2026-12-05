@@ -16,7 +16,7 @@ import { modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem,
 import { CAMPAIGN_SEEDS } from '../js/seeds.js';
 import { tidySave, recordStats, dailyStreak, STAT_KEYS } from '../js/save.js';
 import { GUEST_BOOK, BO_PAGE, guestFacts, firstHotel } from '../js/guestbook.js';
-import { createBo, drawBoPortrait, BO_NAME, BO_SPOT } from '../js/bo.js';
+import { createBo, drawBoPortrait, drawBoSvg, BO_NAME, BO_SPOT } from '../js/bo.js';
 import { VERSION as GAME_VERSION } from '../js/version.js';
 import { stampFields, STAMP_KEY } from '../js/passport.js';
 import { nextStep, hintFor, STEPS } from '../js/tutorial.js';
@@ -1092,6 +1092,26 @@ test('Bo Berry: his page, his pats in the save, his tap target and every pose', 
   bo.drawTag(ctx, { ...base, now: now + 500, motion: false });
   drawBoPortrait(ctx, 50, 84);
   assert.ok(calls > before + 100, 'he was drawn');
+
+  // The title picture's SVG Bo is made by the same drawing code: every
+  // shape is a well-formed path, and with motion his tail and head move.
+  const made = [];
+  const make = (tag, attrs, parent) => { const e = { tag, attrs, parent }; made.push(e); return e; };
+  const root = {};
+  const group = drawBoSvg(make, root, 83, 184, 1.12, { dir: -1, motion: true });
+  assert.equal(group.parent, root);
+  assert.equal(group.attrs.transform, 'translate(83 184) scale(-1.12 1.12)');
+  const paths = made.filter((e) => e.tag === 'path');
+  assert.ok(paths.length > 40, 'body, bib, legs, head, ears and tail');
+  for (const e of paths) {
+    assert.match(e.attrs.d, /^M[-\d. ]+[LQCA]/, 'a path starts with a move, then draws');
+    assert.ok(!/NaN|Infinity|undefined/.test(e.attrs.d + e.attrs.transform), 'no slips in the numbers');
+    assert.match(e.attrs.transform, /^matrix\((-?[\d.]+(e-?\d+)? ?){6}\)$/);
+  }
+  assert.equal(made.filter((e) => e.tag === 'animateTransform').length, 2);
+  made.length = 0;
+  drawBoSvg(make, root, 83, 184, 1.12, { motion: false });
+  assert.equal(made.filter((e) => e.tag === 'animateTransform').length, 0, 'still with Motion off');
 });
 
 test('sw.js is up to date with the game files', () => {
