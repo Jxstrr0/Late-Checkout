@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createShift, step, assignParty, queueJob, cancelJob, roomById } from '../js/sim.js';
-import { RULES, POINTS } from '../js/config.js';
+import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
 
 const DT = 1 / 60;
@@ -21,7 +21,7 @@ const quiet = (seed = 'q') => { const s = createShift({ seed }); s.schedule = []
 let pid = 1e6;
 const guest = (s, over = {}) => {
   const p = {
-    id: pid++, type: 'tourist', colour: 'plum', size: 1, hearts: 5, patience: 12, bags: 1, bagsLeft: 0,
+    id: pid++, type: 'tourist', colour: 'plum', size: 1, hearts: 5, minHearts: 5, patience: 12, bags: 1, bagsLeft: 0,
     requestsLeft: [], want: null, wantSince: 0, rest: 2, state: 'lobby', f: 0, x: 140, facing: 1,
     path: [], climb: null, slot: 0, roomId: null, timer: 0, ...over,
   };
@@ -215,6 +215,121 @@ test('fast service: +10 for a request delivered within 5 seconds', () => {
   assert.equal(s.stats.fastServes, 1);
 });
 
+// ---- stage 4: guests
+const typed = (s, type, over = {}) => {
+  const g = GUESTS[type];
+  return guest(s, { type, patience: g.patience, bags: g.bags, ...over });
+};
+const inRoom = (s, p, id, state = 'resting') => {
+  const r = roomById(s, id);
+  Object.assign(p, { state, roomId: id, f: r.f, x: r.x, multAtRooming: 1 });
+  r.state = 'occupied'; r.partyId = p.id;
+  return p;
+};
+
+test('backpackers carry no luggage and go straight to resting', () => {
+  const s = quiet();
+  const p = typed(s, 'backpacker');
+  assignParty(s, p.id, '101');
+  assert.equal(s.rack.length, 0);
+  runUntil(s, () => p.state !== 'toRoom');
+  assert.equal(p.state, 'resting');
+});
+
+test('families bring two bags; tour groups arrive as four parties at once', () => {
+  const s = quiet();
+  const f = typed(s, 'family');
+  assignParty(s, f.id, '101');
+  assert.equal(s.rack.length, 2);
+  const t = createShift({ seed: 'tour', mix: ['tourGroup'] });
+  const first = t.schedule.filter((a) => a.at === t.schedule[0].at);
+  assert.equal(first.length, 4);
+  assert.ok(t.schedule.every((a) => a.type === 'tourGroup'));
+});
+
+test('the shift mix only brings the hotel\'s guest types', () => {
+  const s = createShift({ seed: 'mix', mix: ['tourist', 'backpacker', 'business'] });
+  assert.ok(s.schedule.every((a) => ['tourist', 'backpacker', 'business'].includes(a.type)));
+  assert.ok(new Set(s.schedule.map((a) => a.type)).size > 1);
+});
+
+test('noise: a tour group next door drains waiting guests faster, light sleepers twice as fast', () => {
+  const drainNextToTour = (type) => {
+    const s = quiet();
+    inRoom(s, typed(s, 'tourGroup'), '102');
+    const p = inRoom(s, typed(s, type), '101', 'request');
+    p.want = 'towel';
+    run(s, 3);
+    return 5 - p.hearts;
+  };
+  const tourist = drainNextToTour('tourist');
+  assert.ok(Math.abs(tourist - (3 / 12) * QUIRKS.noiseDrain) < 0.02, `tourist drained ${tourist}`);
+  const sleeper = drainNextToTour('lightSleeper');
+  assert.ok(Math.abs(sleeper - (3 / 9) * QUIRKS.lightSleeperDrain) < 0.02, `sleeper drained ${sleeper}`);
+  // Upstairs is not adjacent.
+  const s = quiet();
+  inRoom(s, typed(s, 'tourGroup'), '201');
+  const p = inRoom(s, typed(s, 'tourist'), '101', 'request');
+  p.want = 'towel';
+  run(s, 3);
+  assert.ok(Math.abs(5 - p.hearts - 3 / 12) < 0.02);
+});
+
+test('honeymooners double their tip only if they never dropped below 4 hearts', () => {
+  const tipFor = (minHearts, hearts) => {
+    const s = quiet();
+    const p = inRoom(s, typed(s, 'honeymooners', { minHearts, hearts }), '101', 'checkout');
+    s.owner.f = 1; s.owner.x = roomById(s, '101').x;
+    queueJob(s, { kind: 'room', id: '101' });
+    runUntil(s, () => p.state === 'leaving');
+    return s.breakdown.tips;
+  };
+  const happy = tipFor(4.5, 5);
+  // 3.5 hearts still shows as 4; 2.9 shows as 3, which is below 4.
+  assert.equal(tipFor(3.5, 5), Math.round(100 * 1.6 * 2));
+  assert.equal(happy, Math.round(100 * 1.6 * 2));
+  assert.equal(tipFor(2.9, 5), Math.round(100 * 1.6));
+});
+
+test('critic: final hearts swing the closing score by up to 10%', () => {
+  const close = (hearts) => {
+    const s = quiet();
+    s.clock = 0.5;
+    s.score = 1000;
+    const p = inRoom(s, typed(s, 'critic', { hearts, minHearts: hearts }), '101', 'checkout');
+    s.owner.f = 1; s.owner.x = roomById(s, '101').x;
+    queueJob(s, { kind: 'room', id: '101' });
+    runUntil(s, () => s.phase === 'ended');
+    return s;
+  };
+  const rave = close(5);
+  assert.equal(rave.breakdown.critic, Math.round((1000 + rave.breakdown.tips) * 0.1));
+  const pan = close(1);
+  assert.ok(pan.breakdown.critic < 0, 'a one-heart critic costs points');
+  assert.equal(GUESTS.critic.looksLike, 'tourist');
+});
+
+test('VIP: top floor only, and a 5-heart VIP lifts the whole floor', () => {
+  const s = quiet();
+  const vip = typed(s, 'vip');
+  assert.ok(!assignParty(s, vip.id, '101'), 'not on floor 1');
+  assert.ok(assignParty(s, vip.id, '201'));
+  const neighbour = inRoom(s, typed(s, 'tourist', { hearts: 3.2 }), '202', 'request');
+  neighbour.want = 'pillow';
+  s.owner.f = 2; s.owner.x = roomById(s, '201').x;
+  s.owner.carry.push(s.rack.shift());
+  queueJob(s, { kind: 'room', id: '201' });
+  runUntil(s, () => s.queue.length === 0);
+  assert.ok(neighbour.hearts > 4, `neighbour lifted to ${neighbour.hearts.toFixed(2)}`);
+});
+
+test('three-floor test hotel: six rooms, VIP floor is 3', () => {
+  const s = createShift({ seed: 'big', roomsPerFloor: [2, 2, 2], mix: GUEST_KEYS });
+  assert.deepEqual(s.rooms.map((r) => r.id), ['101', '102', '201', '202', '301', '302']);
+  assert.equal(s.topFloor, 3);
+  assert.deepEqual(s.neighbours['301'], ['302']);
+});
+
 test('bot plays whole shifts without errors across many seeds', () => {
   const scores = [];
   for (let i = 0; i < 40; i++) {
@@ -226,6 +341,18 @@ test('bot plays whole shifts without errors across many seeds', () => {
   }
   const avg = (k) => (scores.reduce((a, b) => a + b[k], 0) / scores.length).toFixed(1);
   console.log(`   bot: score ${avg('score')} parties ${avg('n')} walkouts ${avg('walk')} length ${avg('t')}s`);
+});
+
+test('bot plays all ten guest types in the three-floor hotel without errors', () => {
+  let walk = 0, n = 0;
+  for (let i = 0; i < 20; i++) {
+    const s = createShift({ seed: 'all' + i, roomsPerFloor: [2, 2, 2], mix: GUEST_KEYS });
+    run(s, 900, botTick);
+    assert.equal(s.phase, 'ended');
+    assert.ok(Number.isFinite(s.score));
+    walk += s.stats.walkouts; n += s.stats.arrivals;
+  }
+  console.log(`   all ten: ${(n / 20).toFixed(1)} parties, ${(walk / 20).toFixed(1)} walkouts per shift`);
 });
 
 console.log(`${passed} tests passed`);

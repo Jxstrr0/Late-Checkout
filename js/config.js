@@ -9,11 +9,38 @@ export const COLOURS = {
 };
 export const COLOUR_KEYS = ['plum', 'terracotta', 'sage', 'blue'];
 
-// Guest types. Stage 1 uses Tourists only; the other nine arrive in stage 4.
-// patience = seconds of waiting it takes to lose one heart.
+// Guest types, from the design doc's guest table. patience = seconds of
+// waiting to lose one heart. stay = total seconds resting, split around the
+// requests; size = guests in a party; weight = how often the type is picked
+// (all three are tuning, not from the doc).
 export const GUESTS = {
-  // stay = total seconds resting, split around the requests (tuning).
-  tourist: { patience: 12, tip: 1.0, bags: 1, requests: [1, 2], stay: [16, 24] },
+  tourist:      { patience: 12, tip: 1.0, requests: [1, 2], bags: 1, stay: [16, 24], size: [1, 2], weight: 3 },
+  backpacker:   { patience: 18, tip: 0.6, requests: [0, 1], bags: 0, stay: [16, 24], size: [1, 1], weight: 2 },
+  business:     { patience: 7,  tip: 1.5, requests: [1, 1], bags: 1, stay: [8, 12],  size: [1, 1], weight: 2 },
+  family:       { patience: 10, tip: 1.3, requests: [2, 3], bags: 2, stay: [20, 28], size: [3, 4], weight: 2 },
+  honeymooners: { patience: 14, tip: 1.6, requests: [2, 2], bags: 1, stay: [20, 28], size: [2, 2], weight: 1.5, honeymoon: true },
+  retirees:     { patience: 16, tip: 1.0, requests: [1, 2], bags: 1, stay: [18, 26], size: [2, 2], weight: 2 },
+  tourGroup:    { patience: 10, tip: 0.8, requests: [1, 1], bags: 1, stay: [14, 20], size: [1, 2], weight: 0.6, group: 4, noisy: true },
+  lightSleeper: { patience: 9,  tip: 1.4, requests: [1, 1], bags: 1, stay: [14, 20], size: [1, 1], weight: 1.5, lightSleeper: true },
+  critic:       { patience: 8,  tip: 1.0, requests: [2, 2], bags: 1, stay: [16, 24], size: [1, 1], weight: 1, critic: true, looksLike: 'tourist' },
+  vip:          { patience: 5,  tip: 3.0, requests: [3, 3], bags: 1, stay: [16, 22], size: [1, 2], weight: 0.8, vip: true },
+};
+export const GUEST_KEYS = Object.keys(GUESTS);
+
+// Which guests each hotel brings in (cumulative in the campaign).
+export const HOTEL_GUESTS = [
+  ['tourist', 'backpacker', 'business'],
+  ['family', 'honeymooners'],
+  ['retirees', 'tourGroup'],
+  ['lightSleeper', 'critic'],
+  ['vip'],
+];
+
+export const QUIRKS = {
+  noiseDrain: 1.5, // waiting guests beside a noisy room lose hearts this much faster (tuning)
+  lightSleeperDrain: 2, // light sleepers beside a noisy room: twice as fast (doc)
+  honeymoonFloor: 4, // tip doubles if hearts never drop below this (doc)
+  criticSwing: 0.1, // final hearts move the shift score up or down by up to 10% (doc)
 };
 
 // Items the cart can hold. Bags belong to one party; linen is generic.

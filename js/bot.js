@@ -1,7 +1,7 @@
 // A greedy player used by the tests and to estimate each shift's best score.
 // Each tick it keeps two jobs queued, picking the most urgent one (fewest
 // hearts left) and preferring jobs on the floor it will already be on.
-import { assignParty, queueJob, itemNeeded, targetPos } from './sim.js';
+import { assignParty, queueJob, itemNeeded, targetPos, canRoom, guestOf, isNoisy, partyById } from './sim.js';
 import { RULES } from './config.js';
 
 const FLOOR_COST = 0.6; // hearts of urgency one floor of travel is worth
@@ -9,13 +9,26 @@ const FLOOR_COST = 0.6; // hearts of urgency one floor of travel is worth
 export function botTick(s) {
   // Room waiting parties, colour matches first.
   for (const p of s.parties.filter((p) => p.state === 'lobby' || p.state === 'arriving')) {
-    const free = s.rooms.filter((r) => r.state === 'free');
-    const r = free.find((r) => r.colour === p.colour) || free[0];
+    const r = pickRoom(s, p);
     if (r) assignParty(s, p.id, r.id);
   }
   if (s.queue.length >= 2) return;
   const job = bestJob(s);
   if (job) queueJob(s, job);
+}
+
+// Best free room: allowed, away from noise for light sleepers (and away from
+// light sleepers for tour groups), colour match preferred.
+function pickRoom(s, p) {
+  const g = guestOf(p);
+  const sleeperNext = (r) => s.neighbours[r.id].some((id) => {
+    const q = partyById(s, s.rooms.find((x) => x.id === id).partyId);
+    return q && guestOf(q).lightSleeper;
+  });
+  const noisyNext = (r) => s.neighbours[r.id].some((id) => isNoisy(s, id));
+  const score = (r) => (r.colour === p.colour ? 0 : 1) + (g.lightSleeper && noisyNext(r) ? 3 : 0) + (g.noisy && sleeperNext(r) ? 3 : 0);
+  const free = s.rooms.filter((r) => canRoom(s, p, r)).sort((a, b) => score(a) - score(b));
+  return free[0] || null;
 }
 
 function bestJob(s) {
