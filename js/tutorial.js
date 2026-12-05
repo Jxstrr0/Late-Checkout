@@ -127,6 +127,15 @@ export const COACHES = [
   },
 ];
 
+COACHES.push({
+  id: 'baskets',
+  when: (s) => !!s.baskets && s.t > 4 && !s.parties.some(inLobby) && s.queue.length === 0,
+  title: 'Welcome baskets',
+  text: 'In a quiet moment, take a basket from the shelf and leave it by a free room’s door. The next guests roomed there pay $40 more. Never keep a guest waiting for one.',
+  hint: (s) => (s.owner.carry.some((i) => i.kind === 'basket') ? null : { kind: 'tap', at: stationPos(s, 'baskets') }),
+  done: (s) => s.owner.carry.some((i) => i.kind === 'basket') || s.rooms.some((r) => r.basket),
+});
+
 export function nextCoach(s, seen = {}) {
   if (s.phase !== 'running') return null;
   return COACHES.find((c) => !seen[`coach-${c.id}`] && c.when(s)) || null;

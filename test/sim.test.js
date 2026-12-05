@@ -723,7 +723,8 @@ test('stations open hotel by hotel', () => {
   assert.deepEqual(unlockedStations('starlite', 3), []);
   assert.deepEqual(unlockedStations('starlite', 4), ['desk']);
   assert.deepEqual(unlockedStations('marlow', 1), ['desk', 'kitchen']);
-  assert.deepEqual(unlockedStations('grand', 1), ALL_ST);
+  assert.deepEqual(unlockedStations('grand', 1), ['desk', 'kitchen', 'baskets', 'coffee', 'maintenance']);
+  assert.deepEqual(unlockedStations('marlow', 3), ['desk', 'kitchen', 'baskets']);
   assert.deepEqual(requestKinds([]), ['towel', 'pillow']);
   assert.deepEqual(requestKinds(['desk', 'kitchen']), ['towel', 'pillow', 'wakeup', 'late', 'meal']);
   const kinds = new Set(createShift(campaignPlan('marlow', 3)).schedule.flatMap((a) => a.requests));
@@ -879,6 +880,58 @@ test('the Anglers: always three, first at Stillwater shift 3', () => {
   const g = guestPreview(createShift(campaignPlan('stillwater', 9, undefined)));
   assert.ok(g.filter((x) => x.big).every((x) => ['family', 'anglers'].includes(x.type)));
   assert.ok(!guestPreview(createShift(campaignPlan('marlow', 9, undefined))).some((x) => x.big));
+});
+
+test('welcome baskets: shelf, cart, door, and $40 at the next rooming', () => {
+  // From Marlow shift 3 on; never at the Starlite, Daily or Holiday Shift.
+  assert.ok(!createShift(campaignPlan('marlow', 2)).baskets);
+  assert.ok(createShift(campaignPlan('marlow', 3)).baskets);
+  assert.ok(!createShift(dailyPlan()).baskets && !createShift(holidayPlan()).baskets);
+  const s = createShift({ seed: 'bk', stations: ['baskets'], roomsPerFloor: [2, 2] });
+  s.schedule = [];
+  assert.equal(s.baskets.stock, RULES.basketShelf);
+  // A tap on a clean, free room is turned away until a basket is coming.
+  assert.equal(queueJob(s, { kind: 'room', id: '101' }), false);
+  assert.ok(queueJob(s, { kind: 'baskets' }));
+  assert.ok(queueJob(s, { kind: 'room', id: '101' }), 'with a basket on its way, the room takes the tap');
+  assert.equal(queueJob(s, { kind: 'room', id: '102' }), false, 'one basket, one room');
+  runUntil(s, () => s.queue.length === 0);
+  assert.ok(roomById(s, '101').basket);
+  assert.equal(s.baskets.stock, RULES.basketShelf - 1);
+  assert.equal(s.score, 0, 'placing pays nothing yet');
+  assert.deepEqual(s.chain, { kind: null, n: 0 }, 'and neither builds nor breaks a chain');
+  // The shelf restocks one every 30 seconds.
+  run(s, RULES.basketRestock + 0.1);
+  assert.equal(s.baskets.stock, RULES.basketShelf);
+  // One basket per room: a second tap on that room is turned away.
+  queueJob(s, { kind: 'baskets' });
+  assert.equal(queueJob(s, { kind: 'room', id: '101' }), false);
+  s.queue.length = 0;
+  // Rooming a party there pays the basket, once; undo takes it back.
+  const p = guest(s, { type: 'tourist' });
+  assert.ok(assignParty(s, p.id, '101'));
+  assert.equal(s.score, POINTS.room + POINTS.basket);
+  assert.equal(roomById(s, '101').basket, false);
+  assert.equal(s.stats.baskets, 1);
+  assert.ok(undoLast(s));
+  assert.equal(s.score, 0);
+  assert.ok(roomById(s, '101').basket, 'the basket is back by the door');
+  assert.equal(s.stats.baskets, 0);
+  // The bin takes an unwanted basket.
+  s.owner.carry.push({ id: 77, kind: 'basket' });
+  queueJob(s, { kind: 'bin', itemId: 77 });
+  runUntil(s, () => s.queue.length === 0);
+  assert.ok(!s.owner.carry.some((i) => i.kind === 'basket'));
+  // The bot sets baskets out only when there is nothing else to do.
+  const b = createShift({ ...campaignPlan('stillwater', 4, undefined), stars: false });
+  let placed = 0;
+  while (b.phase === 'running' && b.t < 600) {
+    botTick(b);
+    step(b, 1 / 30);
+    for (const e of b.events) if (e.kind === 'basketLeft') placed++;
+    b.events.length = 0;
+  }
+  assert.ok(placed > 0 && b.stats.baskets > 0, `bot placed ${placed}, paid ${b.stats.baskets}`);
 });
 
 test('the front desk answers a call with a short hold', () => {

@@ -1372,6 +1372,34 @@ export function createRenderer(canvas) {
       box(R, '#8a7d6a');
       item('toolbox', cx - 13, (R.y0 + R.y1) / 2 - 13, 26);
     }
+    if (st.has('baskets') && s.baskets) {
+      // The welcome basket shelf: a wall shelf on brackets with the baskets
+      // in stock, and a ring while the next one is made up.
+      const R = S.baskets.rect, cx = (R.x0 + R.x1) / 2;
+      ctx.fillStyle = 'rgba(78,61,49,0.12)';
+      rr(R.x0, R.y0, R.x1 - R.x0, R.y1 - R.y0, 8);
+      ctx.fill();
+      ctx.fillStyle = '#8a6a4a';
+      rr(R.x0 + 1, R.y1 - 12, R.x1 - R.x0 - 2, 6, 2);
+      ctx.fill();
+      ctx.fillStyle = '#6f553c';
+      for (const bx of [R.x0 + 7, R.x1 - 11]) { ctx.fillRect(bx, R.y1 - 6, 4, 6); }
+      const n = s.baskets.stock;
+      for (let i = 0; i < RULES.basketShelf; i++) {
+        const bx = cx - 21 + i * 22;
+        if (i < n) item('basket', bx, R.y1 - 33, 20);
+        else {
+          ctx.strokeStyle = 'rgba(78,61,49,0.25)';
+          ctx.setLineDash([2.5, 2.5]);
+          ctx.lineWidth = 1.2;
+          rr(bx + 2, R.y1 - 25, 16, 12, 4);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+      if (n < RULES.basketShelf) ring(R.x1 - 4, R.y0 + 6, 6, s.baskets.timer / RULES.basketRestock, C.mustard);
+      if (act?.kind === 'basket') ring(R.x0 + 4, R.y0 + 6, 7, act.t / act.total, C.money);
+    }
     if (st.has('kitchen')) {
       const R = S.kitchen.rect, cx = (R.x0 + R.x1) / 2;
       const k = s.kitchen;
@@ -1502,6 +1530,9 @@ export function createRenderer(canvas) {
       text('z', 0, 24, 10, C.ink, 'center', 'italic 800');
       ctx.restore();
     }
+
+    // A welcome basket waiting by the door of a free room.
+    if (r.basket) item('basket', d.x0 - 19, d.y1 - 17, 17);
 
     // Dirty room: dusty overlay.
     if (r.state === 'dirty') {
@@ -3017,6 +3048,37 @@ export function createRenderer(canvas) {
       ctx.fill();
       ctx.fillStyle = C.cream;
       ctx.fillRect(x + z * 0.36, y + z * 0.82, z * 0.28, z * 0.08);
+    },
+    basket: (x, y, z) => {
+      // A wicker welcome basket: fruit and a jar peeking out, a bow on the handle.
+      ctx.strokeStyle = '#9a6f42';
+      ctx.lineWidth = z * 0.08;
+      ctx.beginPath();
+      ctx.arc(x + z / 2, y + z * 0.5, z * 0.3, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.stroke();
+      ctx.fillStyle = C.heart;
+      circle(x + z * 0.38, y + z * 0.5, z * 0.12);
+      ctx.fill();
+      ctx.fillStyle = C.mustard;
+      circle(x + z * 0.6, y + z * 0.48, z * 0.12);
+      ctx.fill();
+      ctx.fillStyle = '#7fa287';
+      circle(x + z * 0.5, y + z * 0.44, z * 0.08);
+      ctx.fill();
+      ctx.fillStyle = '#c9944f';
+      ctx.beginPath();
+      ctx.moveTo(x + z * 0.08, y + z * 0.55);
+      ctx.lineTo(x + z * 0.92, y + z * 0.55);
+      ctx.lineTo(x + z * 0.8, y + z * 0.92);
+      ctx.lineTo(x + z * 0.2, y + z * 0.92);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#a8763f';
+      ctx.fillRect(x + z * 0.14, y + z * 0.66, z * 0.72, z * 0.06);
+      ctx.fillRect(x + z * 0.17, y + z * 0.79, z * 0.66, z * 0.06);
+      ctx.fillStyle = C.heart;
+      circle(x + z * 0.5, y + z * 0.22, z * 0.07);
+      ctx.fill();
     },
     heat: (x, y, z) => {
       // Thermometer.

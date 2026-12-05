@@ -49,6 +49,8 @@ Eleven guest types, each a small bundle of numbers plus at most one quirk. Patie
 | VIP | 5 | x3.0 | Meal, towel, late checkout | Wants the top floor; at 5 hearts, every party on that floor gains a heart |
 | Anglers | 13 | x1.2 | Wake-up call, meal | Always three, so always a large room (Hotel 3 on) |
 
+**Welcome baskets** (added December 2026, from the Hotel Dash comparison; Hotels 2 to 5 at Kelbo's request). A wall shelf above the luggage rack (the floor under the linen closet is the hotel dog's bed) holds two baskets and restocks one every 30 seconds. Tap it to put a basket on the cart, then tap a free, clean room to leave it by the door, one per room. The next party roomed there pays $40 with its own pop, and the basket is used up; undoing the rooming puts it back. Placing one neither builds nor breaks a chain and earns no fast bonus, and an unwanted basket can go in the bin. They are worth doing in a quiet moment and never worth leaving a waiting guest for: about 4% to 5% of a good player's score. A one-time coach card introduces them.
+
 **Room size** (added December 2026, from the Hotel Dash comparison). In Hotels 3 to 5, a party of three or more (a Family or the Anglers) needs a large room; a party of one or two may take any room. Large rooms have a wider tile and double doors, so size reads without colour: Stillwater 101, 201 and 301; Larch Ridge's two wide top floors (301, 401, and the boarded 302 and 402); the Grand's 101, 201, 301 and the boarded 403 (its starting top floor stays small, so a Family can't take a VIP's room). Dragging a big party lights only the large free rooms; a drop on a small room shakes the door and flashes a "3+" plaque, with no penalty, and a big party waiting in the lobby carries the same plaque. About one arrival in five is a big party in each of these hotels. A one-time coach card explains it the first time. Hotels 1 and 2, the Daily and the Holiday Shift have no size rule. The "Try every guest and station" hotel has one large room a floor.
 
 **Guest scripts** (added December 2026, from the Hotel Dash comparison). Every guest type asks for the same things in the same order, every time, so a player who recognizes a guest can load the cart before the request bubble appears. A step can name a fallback for shifts where its station isn't open yet, and a last "maybe" step is asked for on half of stays. Breakdowns stay random hotel faults. A star guest keeps their own type's script. The guest book shows each guest's script as pictures and in words.
@@ -75,6 +77,7 @@ Ten stations: seven in the first hotel, then one more in each of Hotels 2 to 4. 
 | Kitchen | Room service; a meal cooks for 6 seconds, then waits at the pass | Hotel 2 |
 | Coffee bar | Serving a waiting lobby party restores one heart | Hotel 3 |
 | Maintenance closet | Toolbox for breakdowns (tap, TV, heating) that drain a room until fixed | Hotel 4 |
+| Welcome basket shelf | Holds two baskets, restocking one every 30 seconds; leave one by a free room's door and the next party roomed there pays $40 | Hotel 2, shift 3 |
 
 ## Scoring
 
@@ -86,6 +89,7 @@ Score is cash: every point earned in a shift is a dollar to spend on the hotel a
 | Luggage delivered | 30 |
 | Request delivered | 40 |
 | Room cleaned | 20 |
+| Welcome basket | 40, paid when the next party is roomed where it waits (Hotel 2 on) |
 | Fast service | +10 for a request delivered within 5 seconds at the Starlite (and in the Daily and Holiday Shifts); more in the bigger hotels: Marlow +20 within 6 s, Stillwater +35 within 6 s, Larch Ridge +40 within 7 s, the Grand +50 within 7 s |
 | Chain | +20 per link when the same job repeats back to back: second +20, third +40, and so on |
 | Checkout tip | 100 x guest tip x (hearts / 5) x room multiplier |

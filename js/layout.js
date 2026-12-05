@@ -69,6 +69,10 @@ export function buildLayout(roomsPerFloor, large = []) {
       coffee: { x: 124, rect: { x0: 100, x1: 148, y0: g - 170, y1: g - 118 } },
       tools: { x: 172, rect: { x0: 150, x1: 194, y0: g - 176, y1: g - 122 } },
       kitchen: { x: 283, rect: { x0: 258, x1: 308, y0: g - 176, y1: g - 112 } },
+      // Welcome baskets (Hotels 2 to 5): a wall shelf above the luggage rack,
+      // under the kitchen (the floor under the linen closet is the hotel
+      // dog's bed).
+      baskets: { x: 283, rect: { x0: 260, x1: 306, y0: g - 110, y1: g - 66 } },
     },
     ownerStart: { f: 0, x: 283 },
   };
