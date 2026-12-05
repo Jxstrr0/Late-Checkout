@@ -11,7 +11,7 @@ import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily
 import { GUEST_BOOK, firstHotel, guestFacts } from './guestbook.js';
 import { VERSION } from './version.js';
 import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad } from './cloud.js';
-import { drawCoast, drawSuite } from './scenes.js';
+import { drawCoast, drawSuite, hotelIcon } from './scenes.js';
 import { STORY, drawPanel, drawTitleArt, drawMaggieBadge } from './story.js';
 import { createAudio } from './audio.js';
 import { nextStep, hintFor, STEPS } from './tutorial.js';
@@ -576,11 +576,19 @@ $('coachSkip').onclick = () => {
 // ------------------------------------------------------------ world map
 
 // Five hotels along the Tamarack Coast. Clearing shift 10 opens the next.
+function pickHotel(k) {
+  if (!save.hotels[k]) return;
+  hotelKey = k;
+  save.hotel = k;
+  persist();
+  playStory(k === 'starlite' ? 'intro' : k, () => enterRenovate());
+}
+
 function refreshMap() {
   $('mapCash').textContent = `Cash ${money(save.cash)} · ${keysText(save.keys)}`;
   $('mapBackup').hidden = !backupDue();
   keepStorage();
-  drawCoast($('coast'), HOTEL_KEYS.map((k) => ({ key: k, open: !!save.hotels[k], here: k === hotelKey, cleared: !!save.hotels[k]?.cleared })));
+  drawCoast($('coast'), HOTEL_KEYS.map((k) => ({ key: k, open: !!save.hotels[k], here: k === hotelKey, cleared: !!save.hotels[k]?.cleared })), settings().motion, pickHotel);
   const list = $('hotelList');
   list.innerHTML = '';
   HOTEL_KEYS.forEach((k, i) => {
@@ -594,13 +602,23 @@ function refreshMap() {
     const status = !hs
       ? `Clear ${HOTELS[HOTEL_KEYS[i - 1]].name} to open`
       : hs.cleared ? `Cleared · ${keys} of ${h.shifts} gold keys` : `Shift ${hs.unlocked} of ${h.shifts}${keys ? ` · ${keysText(keys)}` : ''}`;
-    btn.innerHTML = `<span class="pin">${i + 1}</span><span><b>${h.name}</b><span class="small">${status}</span></span>`;
-    btn.onclick = () => {
-      hotelKey = k;
-      save.hotel = k;
-      persist();
-      playStory(k === 'starlite' ? 'intro' : k, () => enterRenovate());
-    };
+    btn.innerHTML = `<svg class="hicon" viewBox="-16 -32 32 36" aria-hidden="true"></svg><span class="hinfo"><b>${h.name}</b><span class="small">${status}</span></span>`;
+    hotelIcon(btn.querySelector('svg'), k, 0, 0, 1, !hs);
+    if (hs) {
+      // Ten pips: cleared shifts, gold for each gold key, the next shift ringed.
+      const pips = document.createElement('span');
+      pips.className = 'shiftpips';
+      pips.setAttribute('aria-label', `${hs.cleared ? h.shifts : hs.unlocked - 1} of ${h.shifts} shifts cleared, ${keys} gold keys`);
+      for (let n = 1; n <= h.shifts; n++) {
+        const pip = document.createElement('i');
+        if (hs.expert[n]) pip.className = 'gold';
+        else if (hs.cleared || n < hs.unlocked) pip.className = 'done';
+        else if (n === hs.unlocked) pip.className = 'next';
+        pips.appendChild(pip);
+      }
+      btn.querySelector('.hinfo').appendChild(pips);
+    }
+    btn.onclick = () => pickHotel(k);
     li.appendChild(btn);
     list.appendChild(li);
   });

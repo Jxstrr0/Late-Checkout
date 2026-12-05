@@ -3,4 +3,4 @@
 // release; when it changes on main, .github/workflows/publish-release.yml
 // publishes a GitHub Release, which longlight.games reads for the version
 // and "what's new" line.
-export const VERSION = '1.11.1.0';
+export const VERSION = '1.12.0.0';
