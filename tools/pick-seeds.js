@@ -17,6 +17,9 @@ import { campaignPlan } from '../js/generator.js';
 import { CAMPAIGN_SEEDS } from '../js/seeds.js';
 
 const CANDIDATES = 10;
+// Seeds the bots here pass but tools/campaign-check.js found a step harder
+// than the shifts around them for a casual player. Never picked again.
+const REJECTED = new Set(['stillwater-2-3', 'larch-3-4']);
 const DT = 1 / 30;
 
 function play(plan, reaction) {
@@ -44,6 +47,7 @@ for (const h of HOTEL_KEYS) {
     let best = null;
     for (let k = 0; k < CANDIDATES; k++) {
       const seed = k === 0 ? `${h}-${n}` : `${h}-${n}-${k}`;
+      if (REJECTED.has(seed)) continue;
       const plan = { ...campaignPlan(h, n, undefined, seed), upgrades: undefined };
       const { goal } = goalsFromBest(estimateBest(plan), goalShare(plan));
       const slow = play(plan, 2);
@@ -64,6 +68,8 @@ for (const h of HOTEL_KEYS) {
 const body = JSON.stringify(out, null, 2).replace(/"([a-z]+)":/g, '$1:').replace(/"(\d+)":/g, '$1:').replace(/"/g, "'");
 writeFileSync(new URL('../js/seeds.js', import.meta.url), `// Campaign seeds, written by tools/pick-seeds.js: picked from the generator
 // and play-checked by bots reacting every 1 s and 2 s. Rerun the tool after
-// changing rules or tuning numbers, then play-check by hand.
+// changing rules or tuning numbers, then check the whole campaign with
+// tools/campaign-check.js; a seed it finds out of step goes on REJECTED in
+// tools/pick-seeds.js. Then play-check by hand.
 export const CAMPAIGN_SEEDS = ${body};
 `);

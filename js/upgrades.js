@@ -1,6 +1,6 @@
 // Upgrade rules: what each tier costs and what owning it does to a shift.
 // Pure functions over a plain upgrades object, so they run in tests.
-import { UPGRADES, RULES, HOTELS } from './config.js';
+import { UPGRADES, RULES, HOTELS, POINTS } from './config.js';
 import { unlockedStations } from './generator.js';
 
 export function emptyUpgrades() {
@@ -61,5 +61,9 @@ export function effects(u = emptyUpgrades(), hotelKey = 'starlite') {
     lobbyDrain: 1 - UPGRADES.lobby.drainCut * (u.lobby || 0),
     roomDrain: (roomId) => 1 - UPGRADES.star.drainCut * (u.stars?.[roomId] || 0),
     boarded: (HOTELS[hotelKey]?.boarded || []).filter((id) => !(u.opened || []).includes(id)),
+    // Fast service: the bonus and its window are set per hotel (Hotels 2 to
+    // 5 pay more, with a wider window for more floors).
+    fastBonus: HOTELS[hotelKey]?.fast?.bonus ?? POINTS.fast,
+    fastWindow: HOTELS[hotelKey]?.fast?.window ?? POINTS.fastWindow,
   };
 }

@@ -324,6 +324,32 @@ test('fast service: +10 for a request delivered within 5 seconds', () => {
   assert.equal(s.stats.fastServes, 1);
 });
 
+test('fast service pays more in Hotels 2 to 5, with a wider window', () => {
+  assert.equal(effects(undefined, 'starlite').fastBonus, POINTS.fast);
+  assert.equal(effects(undefined, 'starlite').fastWindow, POINTS.fastWindow);
+  assert.equal(effects(undefined, null).fastBonus, POINTS.fast); // the test hotel
+  for (const h of ['marlow', 'stillwater', 'larch', 'grand']) {
+    assert.equal(effects(undefined, h).fastBonus, HOTELS[h].fast.bonus);
+    assert.ok(HOTELS[h].fast.bonus > POINTS.fast && HOTELS[h].fast.window >= POINTS.fastWindow);
+  }
+  // At the Grand, a towel delivered 6.5 s after asking still counts as fast.
+  const s = createShift({ seed: 'g', hotel: 'grand', roomsPerFloor: [2, 2] });
+  s.schedule = [];
+  const r = roomById(s, '101');
+  const p = guest(s, { state: 'resting', rest: 0.5, requestsLeft: ['towel'], roomId: '101', f: 1, x: r.x, multAtRooming: 1 });
+  r.state = 'occupied'; r.partyId = p.id;
+  s.owner.carry.push({ id: 1, kind: 'towel' });
+  s.owner.f = 1; s.owner.x = r.x;
+  runUntil(s, () => p.state === 'request');
+  run(s, 6.1);
+  queueJob(s, { kind: 'room', id: '101' });
+  runUntil(s, () => s.queue.length === 0);
+  assert.equal(s.breakdown.fast, HOTELS.grand.fast.bonus);
+  // The Daily and Holiday Shifts keep the Starlite's +10.
+  assert.equal(createShift(dailyPlan()).rules.fastBonus, POINTS.fast);
+  assert.equal(createShift(holidayPlan()).rules.fastBonus, POINTS.fast);
+});
+
 // ---- stage 4: guests
 const typed = (s, type, over = {}) => {
   const g = GUESTS[type];

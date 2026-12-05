@@ -83,7 +83,7 @@ Score is cash: every point earned in a shift is a dollar to spend on the hotel a
 | Luggage delivered | 30 |
 | Request delivered | 40 |
 | Room cleaned | 20 |
-| Fast service | +10 for a request delivered within 5 seconds |
+| Fast service | +10 for a request delivered within 5 seconds at the Starlite (and in the Daily and Holiday Shifts); more in the bigger hotels: Marlow +20 within 6 s, Stillwater +35 within 6 s, Larch Ridge +40 within 7 s, the Grand +50 within 7 s |
 | Chain | +20 per link when the same job repeats back to back: second +20, third +40, and so on |
 | Checkout tip | 100 x guest tip x (hearts / 5) x room multiplier |
 | Walkout | -100, and the room multiplier resets |
