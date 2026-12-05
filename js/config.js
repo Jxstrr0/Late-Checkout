@@ -261,3 +261,14 @@ export const SUITE = [
   { id: 'chandelier', name: 'Chandelier', keys: 5 },
   { id: 'catbed', name: 'Cat bed', keys: 3 },
 ];
+
+// Music and hotel-sound versions for each hotel (the files are in audio/,
+// see CREDITS.md), named for the Settings list where any of them can be
+// switched off. Each hotel always keeps at least one of each playing.
+export const TRACKS = {
+  starlite: { music: ['Roadside guitar', 'Slide guitar and banjo', 'Diner organ'], amb: ['Crickets at dusk', 'Rain at night', 'Hot afternoon'] },
+  marlow: { music: ['Lounge trumpet', 'Bossa nova', 'Smooth soul'], amb: ['Street outside', 'Rain on the windows', 'Busy morning'] },
+  stillwater: { music: ['Fingerpicked folk', 'Cello and celesta', 'Harp and flute'], amb: ['Loons on the lake', 'Birds at dawn', 'Campfire and frogs'] },
+  larch: { music: ['Mandolin folk', 'Fiddle and whistle', 'Alpine accordion'], amb: ['Fireplace', 'Wind in the pines', 'Snowy village'] },
+  grand: { music: ['Hotel swing', 'Ballroom foxtrot', 'Lounge piano'], amb: ['Marble lobby', 'Fountain and chimes', 'Rainy foyer'] },
+};

@@ -5,7 +5,7 @@ import { createShift, step } from './sim.js';
 import { createRenderer } from './render.js';
 import { attachInput } from './input.js';
 import { botTick } from './bot.js';
-import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE } from './config.js';
+import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS } from './config.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
 import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, buySuiteItem, settingsOf, backupCode, readBackup, recordStats, dailyStreak } from './save.js';
 import { GUEST_BOOK, firstHotel, guestFacts } from './guestbook.js';
@@ -712,7 +712,60 @@ $('dailyBadge').onchange = async () => {
 };
 applyComfort();
 
+// Songs and sounds: pick a hotel, then switch its versions on or off. Each
+// hotel keeps at least one of each on. Only hotels already open are listed.
+let tracksHotel = null;
+function refreshTracks() {
+  const open = HOTEL_KEYS.filter((k) => save.hotels[k]);
+  const playing = audio.nowPlaying();
+  if (!open.includes(tracksHotel)) tracksHotel = open.includes(playing.hotel) ? playing.hotel : open.includes(hotelKey) ? hotelKey : open[0];
+  const chips = $('trackHotels');
+  chips.innerHTML = '';
+  for (const k of open) {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.textContent = HOTELS[k].name;
+    b.setAttribute('aria-pressed', String(k === tracksHotel));
+    b.onclick = () => { tracksHotel = k; refreshTracks(); };
+    chips.appendChild(b);
+  }
+  const list = $('trackList');
+  list.innerHTML = '';
+  const mute = settings().mute;
+  for (const [kind, title] of [['music', 'Music'], ['amb', 'Hotel sounds']]) {
+    const head = document.createElement('p');
+    head.className = 'tracklabel';
+    head.textContent = title;
+    list.appendChild(head);
+    const names = TRACKS[tracksHotel][kind];
+    const ids = names.map((_, i) => `${kind}-${tracksHotel}-${i + 1}`);
+    names.forEach((name, i) => {
+      const on = !mute.includes(ids[i]);
+      const lastOn = on && ids.filter((id) => !mute.includes(id)).length === 1;
+      const now = playing.hotel === tracksHotel && playing[kind] === i + 1;
+      const label = document.createElement('label');
+      label.className = 'switch';
+      label.innerHTML = `<span>${'ABC'[i]} · ${name}<small${now ? ' class="now"' : ''}>${now ? 'Playing now' : lastOn ? 'At least one stays on' : ''}</small></span><input type="checkbox"><i></i>`;
+      const input = label.querySelector('input');
+      input.checked = on;
+      input.disabled = lastOn;
+      input.onchange = () => {
+        const set = new Set(settings().mute);
+        if (input.checked) set.delete(ids[i]);
+        else set.add(ids[i]);
+        settings().mute = [...set];
+        audio.setEnabled(settings());
+        persist();
+        refreshTracks();
+        setTimeout(refreshTracks, 1500); // once the new version has started
+      };
+      list.appendChild(label);
+    });
+  }
+}
+
 function refreshSettings() {
+  refreshTracks();
   for (const input of document.querySelectorAll('[data-vol]')) {
     input.value = Math.round((settings()[input.dataset.vol] ?? 0) * 100);
     paintSlider(input);

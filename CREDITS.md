@@ -5,22 +5,21 @@ Late Checkout by Kelbo / Longlight Interactive.
 ## Audio
 
 Music and ambience in `audio/` were generated with ElevenLabs on Longlight's
-paid Creator plan (December 2026), which allows commercial use. Each file was
-loudness-matched with ffmpeg (music to -16 LUFS, ambience to -30 LUFS) and the
-Stillwater and Larch Ridge music had their fade-outs trimmed so they loop.
-No voices.
+paid Creator plan (December 2026), which allows commercial use: three music
+versions and three ambience versions per hotel (no suffix, `-2`, `-3`). Each
+file was loudness-matched with ffmpeg (music to -16 LUFS, ambience to
+-30 LUFS), and any music that faded out at the end had the fade trimmed so it
+loops. No voices.
 
-| File | Model | Prompt (short) |
+Music: Eleven Music v2.5, 75 seconds, instrumental. Ambience: Eleven Sound
+Effects v3, 30 seconds, looping.
+
+| Hotel | Music (A, B, C) | Ambience (A, B, C) |
 | --- | --- | --- |
-| `music-starlite.mp3` | Eleven Music v2.5 | Easy-going roadside Americana: tremolo guitar, upright bass, brushed shuffle, 96 BPM |
-| `music-marlow.mp3` | Eleven Music v2.5 | Jazzy lounge: Rhodes, walking bass, swung brushes, muted trumpet, 104 BPM |
-| `music-stillwater.mp3` | Eleven Music v2.5 | Calm acoustic folk: fingerpicked guitar, felt piano, glockenspiel, 80 BPM |
-| `music-larch.mp3` | Eleven Music v2.5 | Cozy folk-pop: mandolin, strummed guitar, soft strings, shaker, 90 BPM |
-| `music-grand.mp3` | Eleven Music v2.5 | Light swing for a small hotel orchestra: strings, clarinet, piano, 100 BPM |
-| `amb-starlite.mp3` | Eleven Sound Effects v3 (looping) | Roadside motel at dusk: crickets, distant highway, neon hum |
-| `amb-marlow.mp3` | Eleven Sound Effects v3 (looping) | City street heard from a lobby: muffled traffic, soft horns, murmur |
-| `amb-stillwater.mp3` | Eleven Sound Effects v3 (looping) | Lakeshore: lapping water, distant loons, breeze in the pines |
-| `amb-larch.mp3` | Eleven Sound Effects v3 (looping) | Fireplace in a mountain lodge, wind outside |
-| `amb-grand.mp3` | Eleven Sound Effects v3 (looping) | Grand marble lobby: quiet murmur, footsteps, clinking glasses |
+| Starlite Motel | Roadside Americana, tremolo guitar, 96 BPM · country-folk, lap steel and banjo, 92 BPM · 1960s diner, baritone guitar and Hammond organ, 100 BPM | Crickets, distant highway, neon hum · rain on a tin awning at night · hot afternoon, cicadas, ceiling fan |
+| Hotel Marlow | Jazzy lounge, Rhodes and muted trumpet, 104 BPM · bossa nova, nylon guitar and vibraphone, 110 BPM · neo-soul jazz, Wurlitzer and flugelhorn, 92 BPM | City street from the lobby · rain on tall lobby windows · downtown morning, footsteps and pigeons |
+| Stillwater Lodge | Acoustic folk, guitar, felt piano, glockenspiel, 80 BPM · dreamy folk, cello and celesta, 76 BPM · chamber folk, harp and flute, 84 BPM | Lapping water, loons, pines · lake at dawn, songbirds · campfire, frogs, crickets |
+| Larch Ridge Resort | Folk-pop, mandolin and strings, 90 BPM · Celtic folk, fiddle and tin whistle, 96 BPM · alpine lodge, accordion and sleigh bells, 100 BPM | Fireplace, wind outside · wind in the pines, wind chimes · snowy village, sleigh bells |
+| The Grand Tamarack | Light swing, strings and clarinet, 100 BPM · 1930s ballroom foxtrot, saxes and muted brass, 112 BPM · cocktail-hour jazz piano, 96 BPM | Marble lobby, murmur, glasses · fountain, footsteps, elevator chime · rainy foyer, luggage carts |
 
 Sound effects are synthesised in code (`js/audio.js`).
