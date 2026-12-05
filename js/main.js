@@ -8,7 +8,7 @@ import { botTick } from './bot.js';
 import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS } from './config.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
 import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackup, recordStats, dailyStreak } from './save.js';
-import { GUEST_BOOK, STAR_PAGE, BO_PAGE, firstHotel, guestFacts } from './guestbook.js';
+import { GUEST_BOOK, STAR_PAGE, BO_PAGE, firstHotel, guestFacts, guestScript } from './guestbook.js';
 import { VERSION } from './version.js';
 import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad } from './cloud.js';
 import { drawCoast, drawSuite, hotelIcon } from './scenes.js';
@@ -805,9 +805,22 @@ function refreshBook() {
   } else if (g?.type === 'star') $('bookPage').innerHTML = `<h3>${g.name}</h3><p>${g.note}</p><p class="small">Tips ×${STARS.tip} · ${n(e.served)} checked out</p>`;
   else if (g) {
     $('bookPage').innerHTML = e
-      ? `<h3>${g.name}</h3><p>${g.note}</p><p class="small">${guestFacts(g.type)}</p><p class="small">${n(e.served)} checked out · ${n(e.five)} at five hearts${e.first ? ` · first stayed ${dayText(e.first)}` : ''}</p>`
+      ? `<h3>${g.name}</h3><p>${g.note}</p>${scriptRow(g.type)}<p class="small">${guestFacts(g.type)}</p><p class="small">${n(e.served)} checked out · ${n(e.five)} at five hearts${e.first ? ` · first stayed ${dayText(e.first)}` : ''}</p>`
       : `<h3>Not met yet</h3><p class="small">This guest first turns up at ${firstHotel(g.type)}.</p>`;
+    fillIcons($('bookPage'));
   }
+}
+
+// A guest's script as a row of item pictures with the words beside them
+// (the guest book page and the brief card's guest sheet). The canvases are
+// drawn by fillIcons once the row is on the page.
+function scriptRow(type) {
+  const { icons, words } = guestScript(type);
+  const pics = icons.map((st) => `<canvas width="80" height="80" data-icon="${st.item}"${st.maybe ? ' data-maybe="1"' : ''} aria-hidden="true"></canvas>`).join('');
+  return `<div class="script"><span class="pics">${pics}</span><span class="words"><b>Asks for</b> ${words}</span></div>`;
+}
+function fillIcons(el) {
+  for (const c of el.querySelectorAll('canvas[data-icon]')) renderer.itemIcon(c, c.dataset.icon, !!c.dataset.maybe);
 }
 
 // ------------------------------------------------------------ trophies

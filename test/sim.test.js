@@ -8,14 +8,14 @@ import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
 import { freshSave, loadSave, writeSave, recordShift } from '../js/save.js';
 import { startShift } from '../js/shift.js';
 import { HOTELS, UPGRADES, CURVES, SPECIALS, ENDLESS, HOLIDAY, SHIFT } from '../js/config.js';
-import { campaignPlan, dailyPlan, endlessPlan, unlockedGuests, unlockedStations, requestKinds, shiftLength, buildSchedule, endlessIntensity, holidayPlan, holidaySeason } from '../js/generator.js';
+import { campaignPlan, dailyPlan, endlessPlan, unlockedGuests, unlockedStations, requestKinds, shiftLength, buildSchedule, endlessIntensity, holidayPlan, holidaySeason, makeArrival, scriptFor, scriptSteps } from '../js/generator.js';
 import { forSale } from '../js/upgrades.js';
 import { makeRng } from '../js/rng.js';
 import { estimateBest, botScore, goalShare } from '../js/shift.js';
 import { modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, backupCode, readBackup, settingsOf } from '../js/save.js';
 import { CAMPAIGN_SEEDS } from '../js/seeds.js';
 import { tidySave, recordStats, dailyStreak, STAT_KEYS } from '../js/save.js';
-import { GUEST_BOOK, BO_PAGE, guestFacts, firstHotel } from '../js/guestbook.js';
+import { GUEST_BOOK, BO_PAGE, guestFacts, guestScript, firstHotel } from '../js/guestbook.js';
 import { createBo, drawBoPortrait, drawBoSvg, BO_NAME, BO_SPOT } from '../js/bo.js';
 import { VERSION as GAME_VERSION } from '../js/version.js';
 import { stampFields, STAMP_KEY } from '../js/passport.js';
@@ -703,6 +703,47 @@ test('stations open hotel by hotel', () => {
   assert.ok(kinds.has('meal'), 'Marlow guests order room service');
 });
 
+test('guest scripts: a guest type asks for the same things in the same order on every stay', () => {
+  const all = requestKinds(['desk', 'kitchen', 'coffee', 'maintenance']);
+  for (const type of GUEST_KEYS) {
+    const steps = scriptSteps(type);
+    const full = steps.map((st) => st.item);
+    const seen = new Set();
+    for (let i = 0; i < 200; i++) {
+      const a = makeArrival(makeRng(`script-${type}-${i}`), type, 0, { kinds: all });
+      seen.add(a.requests.join(' '));
+      // The asks are the script in order, with only "maybe" steps left out.
+      let j = 0;
+      for (const st of steps) {
+        if (a.requests[j] === st.item) j++;
+        else assert.ok(st.maybe != null, `${type} skipped a step that is not a maybe: ${a.requests}`);
+      }
+      assert.equal(j, a.requests.length, `${type} asked for something off script: ${a.requests}`);
+    }
+    // Maybe steps come and go; everything else is always there.
+    const maybes = steps.filter((st) => st.maybe != null).length;
+    assert.equal(seen.size, 2 ** maybes, `${type}: ${[...seen].join(' / ')}`);
+    assert.ok(seen.has(full.join(' ')));
+  }
+  // The Critic asks exactly what a Tourist who asked twice would.
+  assert.deepEqual(scriptSteps('critic').map((st) => st.item), scriptSteps('tourist').map((st) => st.item));
+  // Fallbacks: a pillow before the front desk opens, towels where there is no kitchen.
+  const rng = makeRng('fallback');
+  assert.deepEqual(scriptFor('business', requestKinds([]), rng), ['pillow']);
+  assert.deepEqual(scriptFor('business', requestKinds(['desk']), rng), ['wakeup']);
+  assert.deepEqual(scriptFor('family', requestKinds(['desk']), { next: () => 0.9 }), ['towel', 'towel']);
+  assert.deepEqual(scriptFor('honeymooners', requestKinds(['desk']), rng), ['pillow', 'late']);
+  // The Wedding party adds a meal to the end of every party's script.
+  assert.deepEqual(scriptFor('honeymooners', all, rng, true), ['meal', 'late', 'meal']);
+  assert.deepEqual(scriptFor('tourGroup', all, rng, true), ['towel', 'meal']);
+  // In a real shift, every arrival of a type follows its script.
+  const s = createShift(campaignPlan('grand', 10));
+  for (const a of s.schedule) {
+    const full = scriptSteps(a.type).map((st) => st.item);
+    assert.ok(a.requests.every((k) => full.includes(k)), `${a.type}: ${a.requests}`);
+  }
+});
+
 test('the front desk answers a call with a short hold', () => {
   const s = station();
   const p = occupy(s, '101', { state: 'request', want: 'wakeup', wantSince: 0 });
@@ -1035,7 +1076,15 @@ test('the guest book has a page for every guest type', () => {
   }
   assert.equal(firstHotel('vip'), 'The Grand Tamarack');
   assert.equal(firstHotel('tourist'), 'Starlite Motel');
-  assert.equal(guestFacts('backpacker'), 'Tips ×0.6 · up to 1 request · no bags');
+  assert.equal(guestFacts('backpacker'), 'Tips ×0.6 · no bags');
+  // Every page shows the guest's script, as pictures and in words.
+  for (const g of GUEST_BOOK) {
+    const sc = guestScript(g.type);
+    assert.equal(sc.icons.length, GUESTS[g.type].script.length, g.type);
+    assert.match(sc.words, /^[A-Z].*\.$/);
+  }
+  assert.equal(guestScript('tourist').words, 'A towel, then maybe a pillow.');
+  assert.equal(guestScript('family').words, 'Room service twice, then maybe a pillow.');
 });
 
 test('Bo Berry: his page, his pats in the save, his tap target and every pose', () => {

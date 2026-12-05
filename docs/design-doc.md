@@ -35,22 +35,24 @@ Three rules create the pressure:
 
 Ten guest types, each a small bundle of numbers plus at most one quirk. Patience is the seconds of waiting it takes to lose one heart, and a party at zero hearts walks out.
 
-| Guest | Patience (sec per heart) | Tip | Requests | Quirk |
+| Guest | Patience (sec per heart) | Tip | Script (asks for, in order) | Quirk |
 | --- | --- | --- | --- | --- |
-| Tourist | 12 | x1.0 | 1 to 2 | None; the tutorial guest |
-| Backpacker | 18 | x0.6 | 0 to 1 | No luggage |
-| Business traveller | 7 | x1.5 | 1 | Short stay |
-| Family | 10 | x1.3 | 2 to 3 | Two bags |
-| Honeymooners | 14 | x1.6 | 2 | Tip doubles if they never drop below 4 hearts |
-| Retirees | 16 | x1.0 | 1 to 2 | None |
-| Tour group | 10 | x0.8 each | 1 each | Four parties arrive at once; noisy, so adjacent rooms drain faster |
-| Light sleeper | 9 | x1.4 | 1 | Loses hearts twice as fast beside a noisy room |
-| Critic | 8 | x1.0 | 2 | Looks like a Tourist until checkout; final hearts move the shift score up or down by up to 10% |
-| VIP | 5 | x3.0 | 3 | Wants the top floor; at 5 hearts, every party on that floor gains a heart |
+| Tourist | 12 | x1.0 | Towel, then maybe a pillow (50%) | None; the tutorial guest |
+| Backpacker | 18 | x0.6 | Maybe a towel (50%) | No luggage |
+| Business traveller | 7 | x1.5 | Wake-up call (a pillow before the front desk opens) | Short stay |
+| Family | 10 | x1.3 | Meal, meal, then maybe a pillow (50%); towel, towel where there is no kitchen | Two bags |
+| Honeymooners | 14 | x1.6 | Meal (a pillow where there is no kitchen), then a late checkout | Tip doubles if they never drop below 4 hearts |
+| Retirees | 16 | x1.0 | Pillow, then maybe a wake-up call (50%) | None |
+| Tour group | 10 | x0.8 each | Towel, each party | Four parties arrive at once; noisy, so adjacent rooms drain faster |
+| Light sleeper | 9 | x1.4 | Pillow | Loses hearts twice as fast beside a noisy room |
+| Critic | 8 | x1.0 | Towel, pillow (a Tourist's longest script) | Looks like a Tourist until checkout; final hearts move the shift score up or down by up to 10% |
+| VIP | 5 | x3.0 | Meal, towel, late checkout | Wants the top floor; at 5 hearts, every party on that floor gains a heart |
+
+**Guest scripts** (added December 2026, from the Hotel Dash comparison). Every guest type asks for the same things in the same order, every time, so a player who recognizes a guest can load the cart before the request bubble appears. A step can name a fallback for shifts where its station isn't open yet, and a last "maybe" step is asked for on half of stays. Breakdowns stay random hotel faults. A star guest keeps their own type's script. The guest book shows each guest's script as pictures and in words.
 
 Quirks interact through adjacency. A Tour group drains the Light sleeper next door, and a delighted VIP lifts the whole floor. Room assignment becomes a puzzle as well as a race.
 
-**Star guests** (added December 2026, at Kelbo's request). Now and then a guest turns up in a wide sun hat with a gold band, dark glasses, a fur collar and a very small dog, with gold twinkles around them and a gold star by their door. They keep their own type's patience and requests but tip three times over. About one shift in three has one star, placed by the shift's own seed so a replay has the same star; never in the first two Starlite shifts. Endless mode has a chance of one per wave. Stars are left out of the goal estimate, so a star is always a bonus. The first one to check out adds a Star guest page to the guest book.
+**Star guests** (added December 2026, at Kelbo's request). Now and then a guest turns up in a wide sun hat with a gold band, dark glasses, a fur collar and a very small dog, with gold twinkles around them and a gold star by their door. They keep their own type's patience and script but tip three times over. About one shift in three has one star, placed by the shift's own seed so a replay has the same star; never in the first two Starlite shifts. Endless mode has a chance of one per wave. Stars are left out of the goal estimate, so a star is always a bonus. The first one to check out adds a Star guest page to the guest book.
 
 **Bo Berry** (added December 2026, at Kelbo's request). Every hotel has the same hotel dog: Bo Berry, a small long-haired chocolate and white Chihuahua, asleep on a dog bed in the corner under the linen closet. Each hotel gives him its own bed in its carpet colour (a plain cushion at the Starlite, buttoned velvet at the Marlow, a wicker basket at Stillwater, a checked lodge bed at Larch Ridge, a fringed pouf at the Grand). He is scenery, not a rule: he never changes the score, the guests or the shift's seed. Left alone he breathes and dreams, stirs and yawns now and then, and greets every guest: when one comes in or leaves through the lobby he lifts his head, looks their way and wags. He is the hotel's dog, not Maggie's, so he pays her no special attention. A tap is a pat: he sits up and wags, rolls over for a belly rub, or hops, in turn, with a puff of hearts and his name on a bone-shaped tag. He is drawn in front of Maggie and the guests so he is never hidden, and with Motion off he keeps still. The guest book's last page is his (a shadow until the first pat) and counts his pats. In the Holiday Shift he wears a Santa hat. He also sits out in front of the hotel in the title picture, tail wagging.
 
@@ -127,7 +129,7 @@ Every shift is built from a seed and three inputs: the hotel, the shift number a
 | Special shift | Effect |
 | --- | --- |
 | Convention | Mostly Business travellers |
-| Wedding party | Honeymooners plus a Tour group; room service doubles |
+| Wedding party | Honeymooners plus a Tour group; every party adds a meal to the end of its script |
 | Long weekend | 30% more parties |
 | Blizzard | Stays run long, so rooms turn over slowly |
 | Elevator repairs | Rides take twice as long |
