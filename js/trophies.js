@@ -52,7 +52,7 @@ export const TROPHIES = [
     test: (c) => dailyStreak(c.save, c.day) >= 7, progress: (save, day) => [Math.min(7, dailyStreak(save, day)), 7] },
   { id: 'night-owl', name: 'Night owl', note: 'Last five minutes in endless mode.', icon: 'owl', colour: 'blue', ...count((s) => Math.floor(endlessTime(s) / 60), 5) },
   { id: 'night-rounds', name: 'Night rounds', note: 'Play endless in all five hotels.', icon: 'doors', colour: 'plum', ...count((s) => HOTEL_KEYS.filter((k) => s.endless?.[k] && Object.keys(s.endless[k]).length).length, 5) },
-  { id: 'still-standing', name: 'Still standing', note: 'Last five minutes in endless on Peak week.', icon: 'hourglass', colour: 'gold', ...count((s) => Math.floor(Math.max(0, ...HOTEL_KEYS.map((k) => s.endless?.[k]?.peak?.time || 0)) / 60), 5) },
+  { id: 'still-standing', name: 'Still standing', note: 'Last three minutes in endless on Peak week.', icon: 'hourglass', colour: 'gold', ...count((s) => Math.floor(Math.max(0, ...HOTEL_KEYS.map((k) => s.endless?.[k]?.peak?.time || 0)) / 60), 3) },
   { id: 'nest-egg', name: 'Nest egg', note: 'Earn $100,000 over all your shifts.', icon: 'coin', colour: 'gold', ...count((s) => stat(s, 'earned'), 100000) },
   { id: 'moving-in', name: 'Moving in', note: 'Place the first piece in the owner’s suite.', icon: 'lamp', colour: 'sage', ...count((s) => s.suite?.length || 0, 1) },
   { id: 'home', name: 'Home sweet home', note: 'Furnish the whole owner’s suite.', icon: 'house', colour: 'gold', ...count((s) => s.suite?.length || 0, SUITE.length) },

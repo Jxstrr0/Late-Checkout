@@ -142,6 +142,7 @@ export const RULES = {
   liftDoors: 0.2, // seconds to board or step out, tuning
   guestSpeed: 110, // tuning
   lobbySlots: 4,
+  outsideDrain: 2, // endless only: guests left outside a full lobby lose hearts this many times faster than base
   undoWindow: 4, // seconds to take back a rooming or a bin drop
   maxMult: 4,
   holdTime: 1.2, // front desk: the short hold to answer a call (tuning)
@@ -244,17 +245,18 @@ export const SPECIALS = {
 };
 
 // Endless mode: every hotel has a board, opened by clearing its shift 10, in
-// three difficulties. Arrivals keep coming, a little faster each 60 s wave,
-// up to a top intensity where the pace holds, until a set number of
-// walkouts ends the run. High season is the original endless mode.
+// three difficulties. Arrivals keep coming, faster each 60 s wave, up to a
+// top intensity where the pace holds, until a set number of walkouts ends
+// the run. Tuned (Kelbo, 5 Dec 2026) so a decent player in a renovated
+// hotel lasts about 6, 3 and 2 minutes; test/balance.js reports it.
 // Daily Shift: one shift a day from the date, the same for every player, so
 // it runs on the hotel as it starts (no upgrades).
 export const ENDLESS = {
   wave: 60,
   levels: {
-    off: { name: 'Off-season', note: 'Five walkouts, an easy pace', start: 0.8, paceUp: 0.08, maxIntensity: 2.2, walkouts: 5 },
-    high: { name: 'High season', note: 'Three walkouts, the classic pace', start: 1, paceUp: 0.12, maxIntensity: 2.6, walkouts: 3 },
-    peak: { name: 'Peak week', note: 'Two walkouts, busy from the start', start: 1.25, paceUp: 0.16, maxIntensity: 3.2, walkouts: 2 },
+    off: { name: 'Off-season', note: 'Five walkouts, an easy pace', start: 1.6, paceUp: 0.3, maxIntensity: 4, walkouts: 5 },
+    high: { name: 'High season', note: 'Three walkouts, a busy pace', start: 2.5, paceUp: 0.5, maxIntensity: 5.5, walkouts: 3 },
+    peak: { name: 'Peak week', note: 'Two walkouts, a rush from the start', start: 4, paceUp: 0.8, maxIntensity: 8, walkouts: 2 },
   },
 };
 export const ENDLESS_LEVELS = Object.keys(ENDLESS.levels);
