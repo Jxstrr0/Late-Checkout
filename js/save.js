@@ -106,7 +106,7 @@ export function tidySave(data) {
   if (isObj(data.settings)) {
     const st = {};
     for (const k of ['musicVol', 'ambVol', 'sfxVol']) if (typeof data.settings[k] === 'number' && Number.isFinite(data.settings[k])) st[k] = num(data.settings[k], 0, 1, 0);
-    for (const k of ['motion', 'hints', 'music', 'sfx']) if (typeof data.settings[k] === 'boolean') st[k] = data.settings[k];
+    for (const k of ['motion', 'bigText', 'shapes', 'hints', 'music', 'sfx']) if (typeof data.settings[k] === 'boolean') st[k] = data.settings[k];
     out.settings = st; // settingsOf fills in the rest and moves old switches over
   }
   // When a backup code was last made, and the cloud backup's code and last copy.
@@ -196,7 +196,7 @@ export function recordEndless(save, score, time) {
 }
 
 // Settings live in the save. Volumes run 0 to 1; 0 is off.
-export const DEFAULT_SETTINGS = { musicVol: 0.8, ambVol: 0.7, sfxVol: 0.9, motion: true, hints: true };
+export const DEFAULT_SETTINGS = { musicVol: 0.8, ambVol: 0.7, sfxVol: 0.9, motion: true, bigText: false, shapes: false, hints: true };
 
 export function settingsOf(save) {
   const s = (save.settings ||= {});
