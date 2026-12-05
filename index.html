@@ -69,11 +69,73 @@ tr.line td { border-top:1px solid #e6d8c4; }
 .dot.sq { border-radius:5px; width:12px; height:12px; margin-top:5px; }
 .modal { position:fixed; inset:0; display:grid; place-items:center; padding:24px 16px; background:rgba(78,61,49,0.38); z-index:5; }
 .modal[hidden] { display:none; }
-.shoprow { display:flex; gap:12px; align-items:center; justify-content:space-between; text-align:left; padding:10px 0; border-top:1px solid #e6d8c4; }
-.shoprow:first-child { border-top:0; }
-.shoprow .small { margin:2px 0 0; }
-.pips { color:#b8862c; letter-spacing:2px; font-size:13px; }
-button.buy { width:auto; min-width:92px; margin:0; padding:0 14px; flex:none; }
+/* The renovate shop sheet (js/shop.js) */
+.sheet { position:fixed; bottom:0; z-index:6; display:flex; flex-direction:column; background:var(--cream); border-radius:26px 26px 0 0;
+  box-shadow:0 -14px 36px rgba(60,40,28,0.28); transform:translateY(105%); transition:transform .28s cubic-bezier(.2,.8,.25,1); padding-bottom:env(safe-area-inset-bottom, 0px); }
+.sheet.open { transform:translateY(0); }
+@media (prefers-reduced-motion: reduce) { .sheet { transition:none; } }
+.sheetHead { display:flex; align-items:center; gap:10px; padding:14px 14px 6px 20px; position:relative; }
+.sheetHead::before { content:""; position:absolute; top:6px; left:50%; width:40px; height:4px; margin-left:-20px; border-radius:2px; background:#e0d1bb; }
+.sheetName { flex:1; text-align:left; white-space:nowrap; overflow:hidden; }
+.sheetName h2 { overflow:hidden; text-overflow:ellipsis; }
+.sheetName .kicker { margin:4px 0 0; font-size:11px; }
+.sheetName h2 { font-size:24px; margin:0; }
+.wallet { display:flex; gap:6px; font-weight:800; font-variant-numeric:tabular-nums; font-size:15px; }
+.wallet span { background:#efe3cf; border-radius:99px; padding:5px 11px; }
+.wallet .keys::before { content:""; display:inline-block; width:14px; height:9px; margin-right:5px; vertical-align:0;
+  background:radial-gradient(circle at 3.5px 4.5px, transparent 1.6px, #b8862c 1.7px, #b8862c 3.4px, transparent 3.5px), linear-gradient(#b8862c,#b8862c) 6px 3.6px/8px 1.8px no-repeat, linear-gradient(#b8862c,#b8862c) 11px 4px/1.8px 4px no-repeat; }
+button.close { width:44px; height:44px; min-height:44px; margin:0; padding:10px; border-radius:50%; background:#efe3cf; color:var(--ink); flex:none; }
+button.close svg { width:100%; height:100%; display:block; }
+.tabs { display:flex; gap:5px; overflow-x:auto; padding:4px 12px 10px; scrollbar-width:none; flex:none; }
+.tabs::-webkit-scrollbar { display:none; }
+.chip { width:auto; flex:none; min-height:44px; margin:0; padding:0 11px; border-radius:99px; font-size:14px; background:#efe3cf; color:var(--ink); }
+.chip.on { background:var(--bar); color:var(--cream); }
+.sheetBody { flex:1; overflow-y:auto; overscroll-behavior:contain; padding:0 16px 16px; text-align:left; -webkit-overflow-scrolling:touch; }
+.sheetBody h3 { font-size:14px; margin:14px 0 6px; letter-spacing:0.04em; text-transform:uppercase; opacity:0.65; }
+.sheetHint { margin:2px 0 4px; }
+.uprow { display:flex; gap:12px; align-items:center; padding:9px 0; border-top:1px solid #e6d8c4; }
+.uprow:first-child { border-top:0; }
+.uprow.featured { background:#f3e6cd; border:0; border-radius:18px; padding:12px; margin:4px 0 6px; }
+.uicon { flex:none; width:40px; height:40px; border-radius:12px; background:#efe3cf; display:grid; place-items:center; color:var(--ink); }
+.featured .uicon { background:var(--mustard); }
+.uicon svg { width:22px; height:22px; }
+.utext { flex:1; line-height:1.25; }
+.utext b { font-size:16px; margin-right:6px; }
+.utext .small { display:block; margin:3px 0 0; }
+.pips { display:inline-flex; gap:3px; vertical-align:1px; }
+.pips i { width:9px; height:9px; border-radius:50%; background:#e2d3bc; }
+.pips i.on { background:var(--mustard); }
+button.buy { width:auto; min-width:88px; margin:0; padding:0 14px; flex:none; font-variant-numeric:tabular-nums; }
+.roomgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(76px, 1fr)); gap:8px; }
+.roomcard { margin:0; min-height:64px; padding:6px 4px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; background:#efe3cf; color:var(--ink); border-radius:14px; font-size:13px; line-height:1.2; }
+.roomcard b { font-size:15px; }
+.roomcard .stars { color:#b8862c; letter-spacing:1px; font-size:12px; }
+.roomcard.boarded .stars { color:var(--ink); opacity:0.6; letter-spacing:0; }
+.roomcard .price { font-weight:800; font-variant-numeric:tabular-nums; }
+.roomcard.on { box-shadow:inset 0 0 0 3px var(--mustard); background:#f6e7c6; }
+.tiles { display:flex; gap:8px; overflow-x:auto; padding:2px 2px 8px; margin:0 -16px; padding-left:16px; padding-right:16px; scroll-snap-type:x proximity; scrollbar-width:none; }
+.tiles::-webkit-scrollbar { display:none; }
+.tile { flex:none; width:84px; margin:0; padding:6px 6px 7px; min-height:0; display:flex; flex-direction:column; align-items:center; gap:4px; background:#fbf5e9;
+  color:var(--ink); border-radius:16px; box-shadow:inset 0 0 0 2px #eadcc5; scroll-snap-align:start; font-size:12px; line-height:1.15; font-weight:700; position:relative; }
+.tile .thumb { width:64px; height:64px; border-radius:12px; display:block; }
+.tile .tname { min-height:2.3em; display:flex; align-items:center; text-align:center; text-wrap:balance; }
+.tile .ttag { font-size:12px; font-weight:800; font-variant-numeric:tabular-nums; opacity:0.75; }
+.tile .ttag.onTag { opacity:1; color:#5f8f68; }
+.tile.on { box-shadow:inset 0 0 0 3px #7fa287; background:#f1f4ea; }
+.tile.on::after { content:""; position:absolute; top:3px; right:3px; width:20px; height:20px; border-radius:50%;
+  background:#7fa287 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-7' fill='none' stroke='%23fbf7ef' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat; }
+.tile.trying { box-shadow:inset 0 0 0 3px var(--mustard); background:#fbf0d6; }
+.tile.locked .thumb { filter:grayscale(0.7) opacity(0.55); }
+.tile.locked .ttag::before { content:""; display:inline-block; width:10px; height:12px; margin-right:4px; vertical-align:-1px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M2.5 5.5V4a2.5 2.5 0 0 1 5 0v1.5' fill='none' stroke='%234e3d31' stroke-width='1.5'/%3E%3Crect x='1' y='5.2' width='8' height='6.3' rx='1.6' fill='%234e3d31'/%3E%3C/svg%3E") center/contain no-repeat; }
+.pop { animation:pop .5s ease-out; }
+@keyframes pop { 0% { transform:scale(1); } 35% { transform:scale(1.08); } 100% { transform:scale(1); } }
+@media (prefers-reduced-motion: reduce) { .pop { animation:none; } }
+.sheetFoot { flex:none; display:flex; align-items:center; gap:12px; padding:10px 16px 12px; border-top:1px solid #e6d8c4; background:#f9f1e2; }
+.footText { flex:1; text-align:left; line-height:1.25; }
+.footText b { display:block; font-size:16px; }
+.footText .small { margin:2px 0 0; display:block; }
+.sheetFoot button { width:auto; margin:0; padding:0 18px; flex:none; background:var(--mustard); color:var(--ink); font-variant-numeric:tabular-nums; }
 button:disabled { opacity:0.45; cursor:default; }
 .row2 { display:flex; gap:10px; }
 .row2 > button { flex:1; }
@@ -438,13 +500,22 @@ button.passport { background:transparent; color:var(--ink); box-shadow:inset 0 0
   <button id="renoGo">Start</button>
 </nav>
 
-<section class="modal" id="shop" hidden>
-  <div class="card">
-    <h2 id="shopTitle">Upgrade</h2>
-    <p class="sub" id="shopCash">Cash $0</p>
-    <div id="shopRows"></div>
-    <button id="shopClose" class="alt">Done</button>
-  </div>
+<!-- The renovate shop sheet (js/shop.js): upgrades and styles. -->
+<section class="sheet" id="sheet" hidden aria-label="Shop">
+  <header class="sheetHead">
+    <div class="sheetName">
+      <p class="kicker" id="sheetKicker">Starlite Motel</p>
+      <h2 id="sheetTitle">Shop</h2>
+    </div>
+    <div class="wallet" aria-label="Cash and gold keys"><span id="sheetCash">$0</span><span class="keys" id="sheetKeys">0</span></div>
+    <button id="sheetClose" class="close" aria-label="Close the shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  </header>
+  <nav class="tabs" id="sheetTabs" role="tablist" aria-label="Shop sections"></nav>
+  <div class="sheetBody" id="sheetBody"></div>
+  <footer class="sheetFoot" id="sheetFoot" hidden>
+    <div class="footText"><b id="footName"></b><span class="small" id="footNote"></span></div>
+    <button id="footBuy">Buy</button>
+  </footer>
 </section>
 
 <!-- The Longlight Passport kit (a classic script, before the modules; js/passport.js uses it). -->

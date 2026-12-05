@@ -2,6 +2,7 @@
 // or full storage: the game still runs, it just forgets on reload.
 import { emptyUpgrades } from './upgrades.js';
 import { HOTEL_KEYS, HOTELS, SUITE, UPGRADES, GUEST_KEYS, TRACKS } from './config.js';
+import { tidyStyle } from './style.js';
 
 const KEY = 'late-checkout-save-v1';
 
@@ -17,6 +18,7 @@ export function freshSave() {
     daily: {}, // best Daily Shift score by date
     endless: { best: null, time: 0 },
     hotels: { starlite: hotelEntry() }, // an entry appears when a hotel opens
+    // style: { owned, maggie, hotels } appears with the first style bought (js/style.js)
   };
 }
 
@@ -103,6 +105,8 @@ export function tidySave(data) {
   if (isObj(data.endless) && typeof data.endless.best === 'number' && Number.isFinite(data.endless.best)) {
     out.endless = { best: num(data.endless.best, -MAX_MONEY, MAX_MONEY, 0), time: num(data.endless.time, 0, 1e6, 0) };
   }
+  // Styles (js/style.js): only known, owned looks, for hotels this save has.
+  if (isObj(data.style)) out.style = tidyStyle(data.style, out);
   if (isObj(data.settings)) {
     const st = {};
     for (const k of ['musicVol', 'ambVol', 'sfxVol']) if (typeof data.settings[k] === 'number' && Number.isFinite(data.settings[k])) st[k] = num(data.settings[k], 0, 1, 0);

@@ -18,6 +18,8 @@ import { nextStep, hintFor, STEPS } from './tutorial.js';
 import { campaignPlan, dailyPlan, endlessPlan, unlockedStations } from './generator.js';
 import { startPwa } from './pwa.js';
 import { makeStamp, syncStamp, openStamp, passportSupported } from './passport.js';
+import { createShop } from './shop.js';
+import { lookFor } from './style.js';
 
 // Open with #demo to watch the bot play (#demo-all for the all-guests hotel).
 // #all-modes opens the Daily Shift and endless mode without clearing the Starlite.
@@ -99,17 +101,19 @@ const game = {
   playing: () => state === 'playing',
   renovating: () => state === 'renovate',
   pause: () => setState('paused'),
-  shop: (target) => openShop(target),
+  shop: (target) => shop.show(target),
+  sheetOpen: () => shop.open,
   porterForSale: () => forSale('porter', hotelKey),
 };
 const ui = attachInput(canvas, renderer, game);
 
 function show(id) {
   for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
-  $('renoBar').hidden = state !== 'renovate';
+  $('renoBar').hidden = state !== 'renovate' || shop.open;
 }
 
 function setState(next) {
+  if (next !== 'renovate') shop.close();
   state = next;
   redraw();
   document.documentElement.classList.toggle('inshift', ['countdown', 'playing', 'coach', 'paused'].includes(next));
@@ -297,11 +301,15 @@ function renovateView() {
   return {
     cash: save.cash,
     keys: save.keys,
-    price: (t) => nextPrice(upgrades(), t.kind, t.id, hotelKey),
-    porter: forSale('porter', hotelKey),
-    gearPrice: () => {
-      const p = ['shoes', 'cart'].map((k) => nextPrice(upgrades(), k, null, hotelKey)).filter((x) => x != null);
-      return p.length ? Math.min(...p) : null;
+    get sheet() { return shop.target(); }, // what the open shop sheet is for
+    // The "+" badge on a tapped thing: 'afford' (an upgrade there is
+    // affordable), 'more' (more to buy, or styles only) or 'done'.
+    badge: (t) => {
+      if (t.kind === 'outside') return 'more';
+      const kinds = t.kind === 'gear' ? ['shoes', 'cart'] : [t.kind];
+      const prices = kinds.map((k) => nextPrice(upgrades(), k, t.id, hotelKey)).filter((x) => x != null);
+      if (!prices.length) return 'done';
+      return prices.some((p) => p <= save.cash) ? 'afford' : 'more';
     },
   };
 }
@@ -318,7 +326,7 @@ function buildPreview() {
   const stations = unlockedStations(hotelKey, hotelSave().unlocked);
   preview = createShift({ seed: 'preview', roomsPerFloor: HOTELS[hotelKey].roomsPerFloor, hotel: hotelKey, upgrades: upgrades(), stations, porter: HOTELS[hotelKey].porter });
   preview.schedule = [];
-  preview.owner.x = 230;
+  preview.owner.x = 104; // in the open part of the lobby, where her outfit shows
   redraw();
 }
 
@@ -331,63 +339,38 @@ function refreshRenoBar() {
   $('renoBest').textContent = best != null ? `Best ${money(best)}${h.expert[shiftNo] ? ' · key' : ''}` : 'Not played yet';
 }
 
-// The shop card for whatever was tapped.
-const SHOP_ROWS = {
-  star: (id) => [{ kind: 'star', id, label: `Room ${id} stars`, note: 'Each star slows patience drain in this room.' }],
-  room: (id) => [{ kind: 'room', id, label: `Open room ${id}`, note: 'More rooms, more guests at once.' }],
-  lobby: () => [{ kind: 'lobby', label: 'Lobby', note: 'Slows patience drain in the arrival queue.' }],
-  elevator: () => [{ kind: 'elevator', label: 'Elevator', note: 'Faster rides between floors.' }],
-  gear: () => [
-    { kind: 'shoes', label: 'Shoes', note: 'Maggie walks faster.' },
-    { kind: 'cart', label: 'Cart', note: 'One more cart slot per tier (2, 3, then 4).' },
-  ],
-  kitchen: () => [{ kind: 'kitchen', label: 'Kitchen', note: 'Meals cook faster.' }],
-  porter: () => [{ kind: 'porter', label: 'Porter', note: 'Carries luggage from the rack to the rooms for you.' }],
-};
-let shopTarget = null;
-
-function openShop(target) {
-  shopTarget = target;
-  renderShop();
-  $('shop').hidden = false;
-}
-
-function renderShop() {
-  const rows = SHOP_ROWS[shopTarget.kind](shopTarget.id);
-  $('shopTitle').textContent = rows.length > 1 ? "Maggie's gear" : rows[0].label;
-  $('shopCash').textContent = `Cash ${money(save.cash)}`;
-  $('shopRows').innerHTML = '';
-  for (const r of rows) {
-    const u = upgrades();
-    const def = UPGRADES[r.kind];
-    const tier = tierOf(u, r.kind, r.id);
-    const price = nextPrice(u, r.kind, r.id, hotelKey);
-    const row = document.createElement('div');
-    row.className = 'shoprow';
-    const pips = r.kind === 'room' ? '' : `<span class="pips">${'●'.repeat(tier)}${'○'.repeat(def.tiers - tier)}</span>`;
-    row.innerHTML = `<div><b>${rows.length > 1 ? r.label : def.name}</b> ${pips}<div class="small">${r.note}</div></div>`;
-    const btn = document.createElement('button');
-    btn.className = 'buy';
-    btn.textContent = price == null ? 'Maxed' : money(price);
-    btn.disabled = price == null || save.cash < price;
-    btn.onclick = () => {
-      const res = buy(save.cash, u, r.kind, r.id, hotelKey);
-      if (!res.ok) return;
-      save.cash = res.cash;
-      hotelSave().upgrades = res.upgrades;
-      persist();
-      buildPreview();
-      ui.renovate = renovateView();
-      renderShop();
-    };
-    row.appendChild(btn);
-    $('shopRows').appendChild(row);
-  }
-}
+// The shop sheet (js/shop.js): upgrades and styles, with the hotel zoomed
+// onto what is being shopped for. Every purchase saves at once.
+// Every screen draws the hotel in its picked styles (a trial pick on top
+// while the sheet is open).
+const lookFn = (k) => lookFor(save, k, k === hotelKey ? shop.trial : null);
+const shop = createShop({
+  renderer,
+  lookFn,
+  audio,
+  save: () => save,
+  hotelKey: () => hotelKey,
+  preview: () => preview,
+  upgrades,
+  setCash: (v) => { save.cash = v; },
+  setUpgrades: (u) => { hotelSave().upgrades = u; },
+  replaceSave: (next) => { save = next; },
+  changed: () => {
+    persist();
+    buildPreview();
+    ui.renovate = renovateView();
+    renderer.setLook(lookFn);
+  },
+  onOpen: (open) => {
+    $('renoBar').hidden = open || state !== 'renovate';
+    if (!open) refreshRenoBar();
+  },
+});
+renderer.setLook(lookFn);
 
 // Keep the renovation bar lined up with the drawn screen's bottom bar.
 function placeRenoBar() {
-  const v = renderer.view;
+  const v = renderer.baseView;
   const bar = $('renoBar');
   bar.style.left = `${v.ox}px`;
   bar.style.width = `${390 * v.scale}px`;
@@ -1134,7 +1117,6 @@ $('renoPrev').onclick = () => { shiftNo = Math.max(1, shiftNo - 1); refreshRenoB
 $('renoNext').onclick = () => { shiftNo = Math.min(hotelSave().unlocked, shiftNo + 1); refreshRenoBar(); };
 $('renoGo').onclick = () => begin(shiftNo, 'campaign');
 $('renoTitle').onclick = () => { preview = null; setState('map'); };
-$('shopClose').onclick = () => { $('shop').hidden = true; refreshRenoBar(); };
 
 // Auto-pause: the shift stops whenever she might not be looking. That's
 // switching apps or locking the phone (hidden), pulling down Control Centre
@@ -1163,6 +1145,7 @@ window.addEventListener('keydown', (e) => {
 const onResize = () => {
   renderer.resize();
   placeRenoBar();
+  shop.place();
   paint(0);
 };
 window.addEventListener('resize', onResize);

@@ -24,6 +24,9 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 | `js/generator.js` | Builds each shift's plan: seed, guest mix, arrival curve, length, special shift; Daily Shift and endless mode |
 | `js/shift.js` | Starts a shift; goal and expert are 60% and 85% of the bot's best score on the same seed |
 | `js/upgrades.js`, `js/save.js` | Upgrade prices and effects; saved progress, checked field by field on load (`tidySave`) |
+| `js/style.js` | Styles (cosmetic looks): the catalogue, prices, unlocks, buying and wearing, and their save check |
+| `js/style-draw.js` | The styles' art: Maggie's outfits, wallpaper, doors and decor, lobby pieces, wall art, signs, lights and seasons |
+| `js/shop.js` | The renovate shop sheet: upgrades and styles, tile thumbnails, and the camera zoom onto what is being bought |
 | `js/passport.js`, `js/passport-stamp.js`, `passport-stamp.html` | The Longlight Passport stamp, the studio kit and its bridge page |
 | `js/seeds.js`, `tools/pick-seeds.js` | The 50 campaign seeds and the tool that picks them |
 | `js/scenes.js` | SVG for the world map and the owner's suite |
@@ -51,6 +54,7 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 All seven stages are built. The 50 campaign seeds are bot-checked; they still want a play-check by hand.
 
 - Studio setup (1.2.0.0): a four-number version, a page policy, cookieless visit counts, a save check on load and on restore, the Longlight Passport stamp and button in Settings, pinned workflows with Dependabot, and the release workflow the studio site reads.
+- Renovate shop (1.9): small "+" badges replace the price tags on the renovate screen, and a shop sheet slides up with an Upgrades tab and five style tabs (Maggie, Rooms, Walls, Lobby, Outside), 124 looks in all. Tap a look to try it on the hotel before buying it. Maggie's outfit follows her everywhere; each hotel keeps its own look, and a look bought once works in every hotel.
 - Quality of life (1.4 to 1.7): auto-pause on app switches, Control Centre and phone calls, with a 3-2-1 count-in on Resume; quick Retry and Restart; tap a comic to turn the page, read any seen comic again, and replay the tutorial from Settings. Comfort settings: Motion (off follows the phone's reduced-motion setting), Larger text and Colour shapes (◆ ▲ ● ■ on doors, guests and bags). Undo for a guest dropped in the wrong room or an item binned by mistake (4 seconds). A Guest book on the map with lifetime stats and a page per guest type, a Daily Shift nudge with a streak, and an optional app icon badge while today's Daily Shift waits.
 
 ## Cloud backup

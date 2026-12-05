@@ -20,10 +20,14 @@ export function attachInput(canvas, renderer, game) {
     return s.layout.rooms.find((r) => inRect(p, r.cell.x0, r.cell.y0, r.cell.x1, r.cell.y1));
   }
 
-  // Renovation: tap a room, the lobby, the elevator or Maggie to shop.
+  // Renovation: tap the Shop button, a "+" badge, a room, the lobby, the
+  // elevator, the roof or Maggie to open the shop sheet there.
   function renovateTap(p) {
     const s = game.preview();
     if (!s) return;
+    const sheet = game.sheetOpen?.();
+    if (!sheet && inRect(p, 10, 8, 380, 56)) return game.shop({ kind: 'all' });
+    if (!sheet) for (const sp of renderer.renoSpots(s)) if (near(p, sp, 22)) return game.shop(sp.target);
     const room = roomAt(s, p);
     if (room) {
       const r = s.rooms.find((x) => x.id === room.id);
@@ -37,6 +41,7 @@ export function attachInput(canvas, renderer, game) {
     if (st?.kind === 'kitchen') return game.shop({ kind: 'kitchen' });
     if (st?.kind === 'rack' && game.porterForSale?.()) return game.shop({ kind: 'porter' });
     if (p.y >= L.floorTop[0] && p.y <= L.floorY[0]) return game.shop({ kind: 'lobby' });
+    if (p.y >= L.floorTop[L.floors] - 40 && p.y < L.floorTop[L.floors]) return game.shop({ kind: 'outside' });
   }
 
   // Station hit boxes, padded out to at least 44 px.
