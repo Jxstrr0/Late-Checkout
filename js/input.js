@@ -28,6 +28,8 @@ export function attachInput(canvas, renderer, game) {
     const sheet = game.sheetOpen?.();
     if (!sheet && inRect(p, 10, 8, 380, 56)) return game.shop({ kind: 'all' });
     if (!sheet) for (const sp of renderer.renoSpots(s)) if (near(p, sp, 22)) return game.shop(sp.target);
+    const egg = !sheet && renderer.eggAt(s, p);
+    if (egg) return game.egg(egg, s);
     const room = roomAt(s, p);
     if (room) {
       const r = s.rooms.find((x) => x.id === room.id);
@@ -86,6 +88,8 @@ export function attachInput(canvas, renderer, game) {
       ui.selected = null;
       return void undoLast(s);
     }
+    const egg = renderer.eggAt(s, p);
+    if (egg) return game.egg(egg, s);
 
     // Tap an item on the cart to send it to the discard bin.
     const slot = renderer.cartSlotAt(p);

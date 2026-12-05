@@ -128,6 +128,12 @@ export function tidySave(data) {
       if (typeof e.first === 'string' && DAY.test(e.first)) out.journal[k].first = e.first;
     }
   }
+  // The hidden rose and cherry, once found.
+  if (isObj(data.eggs)) {
+    const eggs = {};
+    for (const k of ['rose', 'cherry']) if (data.eggs[k] === true) eggs[k] = true;
+    if (Object.keys(eggs).length) out.eggs = eggs;
+  }
   // When a backup code was last made, and the cloud backup's code and last copy.
   const NOW_PLUS = Date.now() + 864e5;
   if (typeof data.lastBackup === 'number' && Number.isFinite(data.lastBackup)) out.lastBackup = num(data.lastBackup, 0, NOW_PLUS, 0);
