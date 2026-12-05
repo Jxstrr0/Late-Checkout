@@ -13,7 +13,8 @@ const P = { ink: '#4e3d31', cream: '#f6efe0', terra: '#c96f5a', sage: '#7fa287',
 
 // Maggie (sketch M1): auburn top bun, big round glasses, mustard cardigan over
 // a cream tee, rolled jeans, white sneakers, a big head on a slim body.
-function maggie(g, x, y, s = 1, mood = 'calm') {
+// tint = { top, tee, hair }: her picked outfit from the shop, if any.
+function maggie(g, x, y, s = 1, mood = 'calm', tint = {}) {
   const m = el('g', { transform: `translate(${x} ${y}) scale(${s})` }, g);
   el('rect', { x: -9, y: -34, width: 7, height: 30, rx: 3, fill: P.jeans }, m);
   el('rect', { x: 2, y: -34, width: 7, height: 30, rx: 3, fill: P.jeans }, m);
@@ -21,11 +22,11 @@ function maggie(g, x, y, s = 1, mood = 'calm') {
   el('rect', { x: 1, y: -8, width: 9, height: 4, fill: '#dfe7ec' }, m);
   el('rect', { x: -12, y: -4, width: 11, height: 5, rx: 2, fill: '#fff' }, m);
   el('rect', { x: 1, y: -4, width: 11, height: 5, rx: 2, fill: '#fff' }, m);
-  el('rect', { x: -13, y: -70, width: 26, height: 40, rx: 9, fill: P.mustard }, m);
-  el('rect', { x: -5, y: -70, width: 10, height: 34, rx: 3, fill: P.cream }, m);
+  el('rect', { x: -13, y: -70, width: 26, height: 40, rx: 9, fill: tint.top || P.mustard }, m);
+  el('rect', { x: -5, y: -70, width: 10, height: 34, rx: 3, fill: tint.tee || P.cream }, m);
   el('circle', { cx: 0, cy: -92, r: 21, fill: P.skin }, m);
-  el('path', { d: 'M-21 -92 Q-22 -116 0 -116 Q22 -116 21 -92 Q14 -106 0 -106 Q-14 -106 -21 -92 Z', fill: P.hair }, m);
-  el('circle', { cx: 0, cy: -120, r: 9, fill: P.hair }, m);
+  el('path', { d: 'M-21 -92 Q-22 -116 0 -116 Q22 -116 21 -92 Q14 -106 0 -106 Q-14 -106 -21 -92 Z', fill: tint.hair || P.hair }, m);
+  el('circle', { cx: 0, cy: -120, r: 9, fill: tint.hair || P.hair }, m);
   for (const gx of [-8, 8]) el('circle', { cx: gx, cy: -92, r: 7, fill: 'none', stroke: P.ink, 'stroke-width': 2 }, m);
   el('line', { x1: -1, y1: -92, x2: 1, y2: -92, stroke: P.ink, 'stroke-width': 2 }, m);
   for (const gx of [-8, 8]) el('circle', { cx: gx, cy: -92, r: 1.8, fill: P.ink }, m);
@@ -157,4 +158,82 @@ export function drawPanel(svg, panel) {
   svg.innerHTML = '';
   const g = el('g', {}, svg);
   SCENES[panel.scene](g);
+}
+
+// The title card's picture: the hotel being played at dusk, its windows lit
+// and a neon VACANCY sign humming, with Maggie out front waving a room key.
+const FACADES = {
+  starlite: { wall: '#efdfc2', roof: '#c96f5a', name: 'Starlite Motel' },
+  marlow: { wall: '#ecd9d0', roof: '#7d5f8f', name: 'Hotel Marlow' },
+  stillwater: { wall: '#ead7b8', roof: '#7d5439', name: 'Stillwater Lodge' },
+  larch: { wall: '#e4ddcc', roof: '#5f7d6b', name: 'Larch Ridge' },
+  grand: { wall: '#f1e6d2', roof: '#4f86a0', name: 'The Grand Tamarack' },
+};
+
+export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {}) {
+  svg.innerHTML = '';
+  const f = FACADES[hotelKey] || FACADES.starlite;
+  const defs = el('defs', {}, svg);
+  const grad = el('linearGradient', { id: 'dusk', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  el('stop', { offset: '0', 'stop-color': '#6f6d96' }, grad);
+  el('stop', { offset: '0.62', 'stop-color': '#d9a98f' }, grad);
+  el('stop', { offset: '1', 'stop-color': '#efc9a4' }, grad);
+  const glow = el('radialGradient', { id: 'glow' }, defs);
+  el('stop', { offset: '0', 'stop-color': '#fbe9b7', 'stop-opacity': '0.9' }, glow);
+  el('stop', { offset: '1', 'stop-color': '#fbe9b7', 'stop-opacity': '0' }, glow);
+  const g = el('g', {}, svg);
+  el('rect', { x: 0, y: 0, width: 300, height: 190, fill: 'url(#dusk)' }, g);
+  // Stars and a crescent moon.
+  for (const [x, y, r] of [[22, 18, 1.4], [58, 34, 1], [96, 14, 1.2], [238, 22, 1.3], [270, 48, 1], [204, 10, 1], [140, 28, 0.9]]) {
+    const st = el('circle', { cx: x, cy: y, r, fill: '#fbf6ea' }, g);
+    if (motion) el('animate', { attributeName: 'opacity', values: '1;0.3;1', dur: `${2.5 + (x % 7) / 3}s`, repeatCount: 'indefinite' }, st);
+  }
+  el('path', { d: 'M30 14 a16 16 0 1 0 14 26 a13 13 0 1 1 -14 -26 Z', fill: '#f6e7c4' }, g);
+  // Hills.
+  el('path', { d: 'M0 150 Q60 118 130 140 T300 128 V190 H0 Z', fill: '#b58f7d' }, g);
+  el('path', { d: 'M0 166 Q90 146 170 160 T300 154 V190 H0 Z', fill: '#9c7f72' }, g);
+  // The hotel.
+  const hx = 128, hy = 72, hw = 150, hh = 98;
+  el('path', { d: `M${hx - 8} ${hy} L${hx + 20} ${hy - 22} L${hx + hw - 20} ${hy - 22} L${hx + hw + 8} ${hy} Z`, fill: f.roof }, g);
+  el('rect', { x: hx, y: hy, width: hw, height: hh, fill: f.wall }, g);
+  el('rect', { x: hx, y: hy + hh / 2 - 2, width: hw, height: 4, fill: '#8c6b52', opacity: 0.6 }, g);
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; i < 4; i++) {
+      const wx = hx + 14 + i * 34, wy = hy + 12 + row * 49;
+      const lit = (i + row) % 3 !== 1;
+      if (lit) el('circle', { cx: wx + 9, cy: wy + 12, r: 18, fill: 'url(#glow)' }, g);
+      el('rect', { x: wx, y: wy, width: 18, height: 24, rx: 4, fill: lit ? '#f7dc9a' : '#a9b4b8' }, g);
+      el('rect', { x: wx + 8, y: wy, width: 2, height: 24, fill: f.wall, opacity: 0.8 }, g);
+    }
+  }
+  // Name board on the roof.
+  el('rect', { x: hx + 26, y: hy - 30, width: hw - 52, height: 18, rx: 7, fill: '#f6efe0' }, g);
+  const t = el('text', { x: hx + hw / 2, y: hy - 17.5, 'text-anchor': 'middle', 'font-family': 'Fraunces, Georgia, serif', 'font-style': 'italic', 'font-weight': 700, 'font-size': 11, fill: P.ink }, g);
+  t.textContent = f.name;
+  // Neon VACANCY sign on a pole, flickering now and then.
+  el('rect', { x: 104, y: 96, width: 3, height: 74, fill: '#5b4a3b' }, g);
+  el('rect', { x: 72, y: 82, width: 68, height: 20, rx: 6, fill: '#4e3d31' }, g);
+  const neon = el('text', { x: 106, y: 96.5, 'text-anchor': 'middle', 'font-family': 'Fraunces, Georgia, serif', 'font-weight': 800, 'font-size': 11, 'letter-spacing': 1.2, fill: '#ff9b8a' }, g);
+  neon.textContent = 'VACANCY';
+  if (motion) el('animate', { attributeName: 'opacity', values: '1;1;0.35;1;1;0.5;1', keyTimes: '0;0.7;0.72;0.75;0.9;0.92;1', dur: '4s', repeatCount: 'indefinite' }, neon);
+  // Maggie, waving a room key.
+  const m = maggie(g, 50, 182, 0.74, 'happy', tint);
+  const arm = el('g', { transform: 'translate(13 -66) rotate(28)' }, m);
+  el('rect', { x: -3, y: -26, width: 7, height: 28, rx: 3.5, fill: '#c99a3c' }, arm);
+  el('circle', { cx: 0.5, cy: -28, r: 5, fill: P.skin }, arm);
+  el('circle', { cx: 4, cy: -38, r: 4.5, fill: 'none', stroke: '#d6a441', 'stroke-width': 2 }, arm);
+  el('rect', { x: 6, y: -40, width: 13, height: 4, rx: 2, fill: '#d6a441' }, arm);
+  el('rect', { x: 12, y: -37, width: 9, height: 13, rx: 2.5, fill: '#c96f5a' }, arm);
+  if (motion) el('animateTransform', { attributeName: 'transform', type: 'rotate', values: '-10;16;-10', dur: '1.4s', repeatCount: 'indefinite', additive: 'sum' }, arm);
+}
+
+// Maggie's face on the results card: thrilled, pleased or worn out.
+export function drawMaggieBadge(svg, mood = 'happy', tint = {}) {
+  svg.innerHTML = '';
+  const g = el('g', {}, svg);
+  maggie(g, 60, 178, 1.15, mood, tint);
+  if (mood === 'wow') {
+    for (const [x, y, r] of [[22, 30, 3], [98, 26, 2.5], [104, 52, 2]]) el('path', { d: `M${x} ${y - r * 2} L${x + r * 0.6} ${y - r * 0.6} L${x + r * 2} ${y} L${x + r * 0.6} ${y + r * 0.6} L${x} ${y + r * 2} L${x - r * 0.6} ${y + r * 0.6} L${x - r * 2} ${y} L${x - r * 0.6} ${y - r * 0.6} Z`, fill: '#d6a441' }, g);
+  }
+  if (mood === 'tired') el('path', { d: 'M92 40 q4 6 0 10 q-4 -4 0 -10 Z', fill: '#8fbcc4' }, g);
 }

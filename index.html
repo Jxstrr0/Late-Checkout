@@ -308,6 +308,39 @@ button.passport { background:transparent; color:var(--ink); box-shadow:inset 0 0
 .codebox span { font:700 15px/1.2 ui-monospace, Menlo, monospace; white-space:nowrap; -webkit-user-select:all; user-select:all; }
 .codebox button { width:auto; margin:0; min-height:44px; padding:0 14px; font-size:15px; }
 .codeinput { width:100%; margin-top:10px; min-height:48px; font:700 18px ui-monospace, Menlo, monospace; text-align:center; letter-spacing:0.06em; border:2px solid #e0d1bb; border-radius:12px; background:#fffaf1; color:var(--ink); text-transform:uppercase; -webkit-user-select:text; user-select:text; }
+/* Title card */
+#title .card { padding-top:18px; }
+.hero { display:block; width:100%; height:auto; border-radius:20px; margin:0 0 14px; }
+h1.logo { font-size:48px; line-height:0.95; margin:0 0 12px; letter-spacing:-0.02em; }
+h1.logo span { display:block; font-style:italic; font-weight:700; font-size:30px; color:var(--terra); transform:rotate(-5deg) translateX(-62px); margin-bottom:-6px; }
+#title .gear { top:26px; right:26px; background:rgba(246,239,224,0.9); }
+/* Results */
+.results { overflow:hidden; }
+.reshead { display:flex; align-items:center; gap:12px; text-align:left; margin:-6px 0 2px; }
+.resmaggie { flex:none; width:84px; height:84px; border-radius:50%; background:#efe3cf; }
+.reshead h2 { margin:0; }
+.results .score { font-variant-numeric:tabular-nums; margin:8px 0 12px; }
+.results .meter { margin-bottom:20px; }
+.results .meter .mark span { display:none; }
+.results .kicker { font-size:12px; }
+.medals { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 12px; }
+.medal { display:grid; grid-template-columns:28px 1fr; grid-template-rows:auto auto; column-gap:8px; align-items:center; text-align:left; padding:8px 10px; border-radius:14px; background:#efe3cf; color:#b9a990; transition:background .3s, color .3s, transform .3s; }
+.medal svg { grid-row:span 2; width:26px; height:26px; }
+.medal span { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; }
+.medal b { font-size:15px; color:var(--ink); opacity:0.6; font-variant-numeric:tabular-nums; }
+.medal.on { background:var(--sage); color:var(--cream); transform:scale(1.04); }
+.medal.on b { color:var(--cream); opacity:1; }
+.medal.gold.on { background:var(--mustard); color:var(--ink); }
+.medal.gold.on b { color:var(--ink); }
+.keyprize { display:flex; align-items:center; gap:12px; text-align:left; margin:0 0 12px; padding:10px 14px; border-radius:16px; background:linear-gradient(135deg, #f2cf86, #d6a441); box-shadow:0 6px 18px rgba(184,134,44,0.35); }
+.keyprize svg { width:42px; height:42px; flex:none; }
+.keyprize b { display:block; font-size:18px; }
+.keyprize span { font-size:13px; opacity:0.8; }
+.keyprize.pop { animation:keypop .7s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes keypop { from { transform:scale(0.3) rotate(-8deg); opacity:0; } to { transform:none; opacity:1; } }
+.confetti { position:absolute; top:-12px; width:8px; height:12px; border-radius:2px; pointer-events:none; animation:fall 1.8s ease-in forwards; }
+@keyframes fall { to { transform:translateY(560px) rotate(540deg); opacity:0; } }
+@media (prefers-reduced-motion: reduce) { .keyprize.pop, .confetti { animation:none; } .confetti { display:none; } }
 </style>
 </head>
 <body>
@@ -316,9 +349,8 @@ button.passport { background:transparent; color:var(--ink); box-shadow:inset 0 0
 <section class="screen" id="title" hidden>
   <div class="card">
     <button class="gear" data-settings aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.6 5-1.7-.5a7 7 0 0 1-.6 1.5l.9 1.6a1 1 0 0 1-.2 1.2l-1.4 1.4a1 1 0 0 1-1.2.2l-1.6-.9a7 7 0 0 1-1.5.6l-.5 1.7a1 1 0 0 1-1 .7h-2a1 1 0 0 1-1-.7l-.5-1.7a7 7 0 0 1-1.5-.6l-1.6.9a1 1 0 0 1-1.2-.2L3.6 17.5a1 1 0 0 1-.2-1.2l.9-1.6a7 7 0 0 1-.6-1.5l-1.7-.5a1 1 0 0 1-.7-1v-2a1 1 0 0 1 .7-1l1.7-.5c.1-.5.4-1 .6-1.5l-.9-1.6a1 1 0 0 1 .2-1.2L5 2.5a1 1 0 0 1 1.2-.2l1.6.9a7 7 0 0 1 1.5-.6l.5-1.7a1 1 0 0 1 1-.7h2a1 1 0 0 1 1 .7l.5 1.7c.5.1 1 .4 1.5.6l1.6-.9a1 1 0 0 1 1.2.2l1.4 1.4a1 1 0 0 1 .2 1.2l-.9 1.6c.3.5.5 1 .6 1.5l1.7.5a1 1 0 0 1 .7 1v2a1 1 0 0 1-.7 1Z"/></svg></button>
-    <span class="tag">Stage 7 build</span>
-    <h1>Late Checkout</h1>
-    <p class="sub">Starlite Motel</p>
+    <svg class="hero" id="titleArt" viewBox="0 0 300 190" role="img" aria-label="Maggie waving a room key outside her hotel at dusk"></svg>
+    <h1 class="logo"><span>Late</span> Checkout</h1>
     <p class="tagline" id="tagline">You just bought a run-down roadside motel on a whim. Now run it single-handed.</p>
     <ul class="how" id="how">
       <li><span class="dot" style="background:#7fa287"></span><span><b>Drag</b> a guest from the lobby to a clean, empty room. Same colour as the door raises its tip multiplier.</span></li>
@@ -508,11 +540,24 @@ button.passport { background:transparent; color:var(--ink); box-shadow:inset 0 0
 </section>
 
 <section class="screen" id="results" hidden>
-  <div class="card">
-    <span class="tag key" id="resKey" hidden>Gold key earned</span>
-    <h2 id="resTitle">Goal met</h2>
+  <div class="card results" id="resCard">
+    <div class="reshead">
+      <svg class="resmaggie" id="resMaggie" viewBox="0 0 120 120" aria-hidden="true"></svg>
+      <div>
+        <p class="kicker" id="resKicker">Shift 1</p>
+        <h2 id="resTitle">Goal met</h2>
+      </div>
+    </div>
     <div class="score" id="resScore">$0</div>
     <div class="meter" id="resMeter" aria-hidden="true"></div>
+    <div class="medals" id="resMedals">
+      <div class="medal" id="medGoal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M8 4h10l-3 4 3 4H8z" fill="currentColor"/></svg><span>Goal</span><b id="medGoalV">$0</b></div>
+      <div class="medal gold" id="medExpert"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12.5 11h9v2.4h-2v3h-2.4v-3h-1.6v2h-2.4v-2h-0.6z" fill="currentColor"/></svg><span>Expert</span><b id="medExpertV">$0</b></div>
+    </div>
+    <div class="keyprize" id="resKey" hidden>
+      <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="15" cy="24" r="9" fill="none" stroke="#4e3d31" stroke-width="4.5"/><path d="M23 21.5h20v5h-4v6h-5v-6h-3v4h-5v-4h-3z" fill="#4e3d31"/></svg>
+      <div><b>Gold key earned</b><span>Spend it in the owner’s suite</span></div>
+    </div>
     <table><tbody id="resRows"></tbody></table>
     <p class="small" id="resGuests"></p>
     <p class="small" id="resCash"></p>

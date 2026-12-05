@@ -12,7 +12,7 @@ import { GUEST_BOOK, firstHotel, guestFacts } from './guestbook.js';
 import { VERSION } from './version.js';
 import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad } from './cloud.js';
 import { drawCoast, drawSuite } from './scenes.js';
-import { STORY, drawPanel } from './story.js';
+import { STORY, drawPanel, drawTitleArt, drawMaggieBadge } from './story.js';
 import { createAudio } from './audio.js';
 import { nextStep, hintFor, STEPS } from './tutorial.js';
 import { campaignPlan, dailyPlan, endlessPlan, unlockedStations } from './generator.js';
@@ -273,8 +273,9 @@ function results() {
     updateBadge();
   }
   $('resTitle').textContent = title;
-  $('resScore').textContent = money(s.score);
-  $('resKey').hidden = !newKey;
+  $('resKicker').textContent = mode === 'campaign' ? `${HOTELS[hotelKey].name} · Shift ${shiftNo}` : mode === 'allGuests' ? 'Test hotel' : LABELS[mode];
+  drawMaggieBadge($('resMaggie'), expert ? 'wow' : met || (mode === 'endless' && title === 'New best!') ? 'happy' : mode === 'daily' || mode === 'endless' ? 'calm' : 'tired', maggieTint());
+  $('resKey').hidden = true;
   $('resCash').textContent = note;
 
   // Meter: positive parts stacked, shrunk by what lost guests cost, with goal and expert lines.
@@ -287,11 +288,13 @@ function results() {
   const mark = (v, label, c) => `<div class="mark" style="left:${(v / max) * 100}%;background:${c}"><span>${label}</span></div>`;
   $('resMeter').innerHTML = segs + (endless ? (line > 0 ? mark(line, 'Best', '#b8862c') : '') : mark(s.goal, 'Goal', '#4e3d31') + mark(s.expert, 'Expert', '#b8862c'));
 
+  // Only the parts that moved the score; the goal and expert lines are the medals.
   const rows = PARTS.map(([k, label, c]) => [label, b[k], c]).concat([['Lost guests', b.lost, '#d9645a']]);
   if (b.critic) rows.push(['Critic review', b.critic, '#4e3d31']);
-  $('resRows').innerHTML =
-    rows.map(([k, v, c]) => `<tr><td><span class="dot sq" style="display:inline-block;background:${c};margin-right:8px"></span>${k}</td><td>${money(v)}</td></tr>`).join('') +
-    (endless ? '' : `<tr class="line"><td>Goal</td><td>${money(s.goal)}</td></tr><tr><td>Expert</td><td>${money(s.expert)}</td></tr>`);
+  $('resRows').innerHTML = rows.filter(([, v]) => v).map(([k, v, c]) => `<tr><td><span class="dot sq" style="display:inline-block;background:${c};margin-right:8px"></span>${k}</td><td>${money(v)}</td></tr>`).join('');
+  $('resMedals').hidden = endless || s.goal == null;
+  $('medGoalV').textContent = money(s.goal ?? 0);
+  $('medExpertV').textContent = money(s.expert ?? 0);
   const chain = s.stats.bestChain > 1 ? ` · best chain x${s.stats.bestChain}` : '';
   $('resGuests').textContent = `${s.stats.served} of ${s.stats.arrivals} guests checked out · ${s.stats.walkouts} walked out${chain}`;
   $('btnNext').hidden = !met || mode === 'daily' || endless;
@@ -300,6 +303,73 @@ function results() {
   $('btnRetry').className = $('btnNext').hidden ? '' : 'alt';
   $('btnNext').textContent = mode === 'campaign' ? 'Renovate' : 'Next shift';
   setState('results');
+  playResults(s, { met, expert, newKey });
+}
+
+// The results card plays out: the score counts up and the meter fills, the
+// goal and expert medals light as the count passes them, then a new gold
+// key drops in with a little confetti.
+let resAnim = 0;
+function playResults(s, { met, expert, newKey }) {
+  const token = ++resAnim;
+  const meter = $('resMeter');
+  const medals = [[$('medGoal'), s.goal, met], [$('medExpert'), s.expert, expert]];
+  for (const [m] of medals) m.classList.remove('on');
+  const finish = () => {
+    $('resScore').textContent = money(s.score);
+    meter.style.clipPath = '';
+    for (const [m, , on] of medals) m.classList.toggle('on', on);
+    if (newKey) showKey();
+  };
+  if (!settings().motion) return finish();
+  const dur = Math.min(1600, 500 + Math.abs(s.score) / 3);
+  const t0 = performance.now();
+  const lit = new Set();
+  const tick = (now) => {
+    if (token !== resAnim || state !== 'results') return;
+    const k = Math.min(1, (now - t0) / dur);
+    const e = 1 - (1 - k) ** 3;
+    const v = Math.round(s.score * e);
+    $('resScore').textContent = money(v);
+    meter.style.clipPath = `inset(-12px ${(1 - e) * 100}% -40px 0)`;
+    medals.forEach(([m, line, on], i) => {
+      if (on && !lit.has(i) && v >= line) {
+        lit.add(i);
+        m.classList.add('on');
+        audio.sfx(i ? 'match' : 'room', {});
+      }
+    });
+    if (k < 1) requestAnimationFrame(tick);
+    else {
+      finish();
+      if (expert) confetti();
+    }
+  };
+  $('resScore').textContent = money(0);
+  meter.style.clipPath = 'inset(-12px 100% -40px 0)';
+  requestAnimationFrame(tick);
+}
+function showKey() {
+  const k = $('resKey');
+  k.hidden = false;
+  k.classList.remove('pop');
+  void k.offsetWidth;
+  if (settings().motion) k.classList.add('pop');
+  audio.sfx('tip', {});
+}
+function confetti() {
+  const card = $('resCard');
+  const colours = ['#d6a441', '#c96f5a', '#7fa287', '#7890ad', '#8d6a9f', '#f6efe0'];
+  for (let i = 0; i < 28; i++) {
+    const c = document.createElement('i');
+    c.className = 'confetti';
+    c.style.left = `${4 + Math.random() * 92}%`;
+    c.style.background = colours[i % colours.length];
+    c.style.animationDelay = `${Math.random() * 0.4}s`;
+    c.style.animationDuration = `${1.4 + Math.random() * 0.9}s`;
+    card.appendChild(c);
+    setTimeout(() => c.remove(), 2600);
+  }
 }
 
 const money = (v) => (v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString('en-CA');
@@ -353,6 +423,8 @@ function refreshRenoBar() {
 // Every screen draws the hotel in its picked styles (a trial pick on top
 // while the sheet is open).
 const lookFn = (k) => lookFor(save, k, k === hotelKey ? shop.trial : null);
+// Maggie's picked colours, for her pictures on the title and results.
+const maggieTint = () => { const l = lookFor(save, hotelKey); return { top: l.top?.body, tee: l.top?.tee, hair: l.hair?.colour }; };
 const shop = createShop({
   renderer,
   lookFn,
@@ -394,6 +466,7 @@ const isFresh = () => !save.hotels.starlite.best[1] && save.cash === 0;
 
 function refreshTitle() {
   const h = hotelSave();
+  drawTitleArt($('titleArt'), hotelKey, settings().motion, maggieTint());
   const fresh = isFresh();
   $('btnStart').textContent = fresh ? 'Start shift 1' : `Continue: ${HOTELS[hotelKey].name}`;
   $('btnReno').hidden = fresh;
@@ -1070,7 +1143,7 @@ function evenPace(dt) {
 function paint(dt) {
   if (state === 'renovate' && preview) renderer.draw(preview, ui, 0);
   else if (shift) renderer.draw(shift, ui, state === 'playing' ? dt : 0);
-  else renderer.draw(attract, ui, 0);
+  else renderer.draw(attract, { hud: false }, 0);
   stale = false;
 }
 
