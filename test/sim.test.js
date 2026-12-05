@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { createShift, step, assignParty, queueJob, cancelJob, roomById } from '../js/sim.js';
 import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
+import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
+import { freshSave, loadSave, writeSave, recordShift } from '../js/save.js';
+import { startShift } from '../js/shift.js';
+import { HOTELS, UPGRADES } from '../js/config.js';
 
 const DT = 1 / 60;
 const run = (s, secs, fn) => {
@@ -328,6 +332,104 @@ test('three-floor test hotel: six rooms, VIP floor is 3', () => {
   assert.deepEqual(s.rooms.map((r) => r.id), ['101', '102', '201', '202', '301', '302']);
   assert.equal(s.topFloor, 3);
   assert.deepEqual(s.neighbours['301'], ['302']);
+});
+
+// ---- stage 5: upgrades and saved progress
+const starlite = (u) => createShift({ seed: 'up', roomsPerFloor: HOTELS.starlite.roomsPerFloor, hotel: 'starlite', upgrades: u });
+
+test('the Starlite starts with two boarded rooms that open as an upgrade', () => {
+  const s = starlite(emptyUpgrades());
+  assert.deepEqual(s.rooms.filter((r) => r.state === 'boarded').map((r) => r.id), ['103', '203']);
+  const p = guest(s);
+  assert.ok(!assignParty(s, p.id, '103'), 'cannot room a boarded room');
+  let r = buy(5000, emptyUpgrades(), 'room', '103');
+  assert.ok(r.ok);
+  assert.equal(r.cash, 5000 - UPGRADES.room.price[0]);
+  assert.equal(nextPrice(r.upgrades, 'room', '203'), UPGRADES.room.price[1], 'second room costs more');
+  assert.equal(nextPrice(r.upgrades, 'room', '103'), null);
+  assert.equal(nextPrice(r.upgrades, 'room', '101'), null, 'open rooms are not for sale');
+  const s2 = starlite(r.upgrades);
+  assert.equal(roomById(s2, '103').state, 'free');
+});
+
+test('buying: tiers, prices, cash and maxing out', () => {
+  let u = emptyUpgrades(), cash = 10000;
+  for (const price of UPGRADES.cart.price) {
+    const r = buy(cash, u, 'cart');
+    assert.ok(r.ok);
+    assert.equal(r.cash, cash - price);
+    ({ cash, upgrades: u } = r);
+  }
+  assert.equal(buy(cash, u, 'cart').reason, 'maxed');
+  assert.equal(buy(100, emptyUpgrades(), 'shoes').reason, 'cash');
+  assert.equal(nextPrice(emptyUpgrades(), 'star', '103'), null, 'no stars on a boarded room');
+  const orig = emptyUpgrades();
+  buy(5000, orig, 'lobby');
+  assert.equal(orig.lobby, 0, 'buy does not mutate its input');
+});
+
+test('upgrade effects: shoes, elevator, cart slots, lobby and room stars', () => {
+  const u = { ...emptyUpgrades(), shoes: 3, elevator: 2, cart: 2, lobby: 3, stars: { '101': 3 } };
+  const e = effects(u, 'starlite');
+  assert.ok(Math.abs(e.walkSpeed - RULES.walkSpeed * 1.36) < 1e-9);
+  assert.ok(e.liftPerFloor < RULES.liftPerFloor);
+  assert.equal(e.cartSlots, 4);
+  const s = starlite(u);
+  for (let i = 0; i < 5; i++) queueJob(s, { kind: 'linen', item: 'towel' });
+  runUntil(s, () => s.queue.length === 0);
+  assert.equal(s.owner.carry.length, 4, 'a fully upgraded cart holds four');
+  // Stars slow drain in that room; the lobby upgrade slows the queue.
+  const lobbyGuest = guest(s);
+  const roomGuest = inRoom(s, typed(s, 'tourist'), '101', 'request');
+  roomGuest.want = 'pillow';
+  run(s, 3);
+  assert.ok(Math.abs(5 - lobbyGuest.hearts - (3 / 12) * (1 - 0.36)) < 0.02);
+  assert.ok(Math.abs(5 - roomGuest.hearts - (3 / 12) * (1 - 0.3)) < 0.02);
+});
+
+test('faster shoes and elevator finish the same jobs sooner', () => {
+  const timeFor = (u) => {
+    const s = starlite(u);
+    for (const id of ['201', '102']) { roomById(s, id).state = 'dirty'; queueJob(s, { kind: 'room', id }); }
+    return runUntil(s, () => s.queue.length === 0);
+  };
+  const base = timeFor(emptyUpgrades());
+  const fast = timeFor({ ...emptyUpgrades(), shoes: 3, elevator: 2 });
+  assert.ok(fast < base - 1, `upgraded ${fast.toFixed(2)}s vs ${base.toFixed(2)}s`);
+});
+
+test('saved progress: cash, unlocks, best scores and gold keys', () => {
+  let save = freshSave();
+  let r = recordShift(save, 'starlite', 1, { score: 1500, goal: 1200, expert: 1700 });
+  assert.ok(r.met && !r.newKey);
+  assert.equal(r.save.cash, 1500);
+  assert.equal(r.save.hotels.starlite.unlocked, 2);
+  r = recordShift(r.save, 'starlite', 1, { score: 1800, goal: 1200, expert: 1700 });
+  assert.ok(r.newKey);
+  assert.equal(r.save.keys, 1);
+  r = recordShift(r.save, 'starlite', 1, { score: 1900, goal: 1200, expert: 1700 });
+  assert.ok(!r.newKey, 'one key per shift');
+  assert.equal(r.save.hotels.starlite.best[1], 1900);
+  r = recordShift(r.save, 'starlite', 2, { score: -200, goal: 1200, expert: 1700 });
+  assert.equal(r.save.cash, 1500 + 1800 + 1900, 'a negative shift costs no cash');
+  assert.equal(r.save.hotels.starlite.unlocked, 2, 'missing the goal unlocks nothing');
+  // Round trip through storage, and survive broken storage.
+  const mem = new Map();
+  const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  assert.ok(writeSave(r.save, store));
+  assert.deepEqual(loadSave(store), r.save);
+  const broken = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('full'); } };
+  assert.deepEqual(loadSave(broken), freshSave());
+  assert.equal(writeSave(r.save, broken), false);
+  mem.set('late-checkout-save-v1', '{not json');
+  assert.deepEqual(loadSave(store), freshSave());
+});
+
+test('goals ignore upgrades, so upgrades make a shift easier to pass', () => {
+  const opts = { seed: 'g', roomsPerFloor: HOTELS.starlite.roomsPerFloor, hotel: 'starlite', mix: ['tourist'] };
+  const plain = startShift({ ...opts, upgrades: emptyUpgrades() });
+  const rich = startShift({ ...opts, upgrades: { ...emptyUpgrades(), shoes: 3, cart: 2, opened: ['103', '203'] } });
+  assert.equal(plain.goal, rich.goal);
 });
 
 test('bot plays whole shifts without errors across many seeds', () => {

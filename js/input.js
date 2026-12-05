@@ -20,6 +20,22 @@ export function attachInput(canvas, renderer, game) {
     return s.layout.rooms.find((r) => inRect(p, r.cell.x0, r.cell.y0, r.cell.x1, r.cell.y1));
   }
 
+  // Renovation: tap a room, the lobby, the elevator or Maggie to shop.
+  function renovateTap(p) {
+    const s = game.preview();
+    if (!s) return;
+    const room = roomAt(s, p);
+    if (room) {
+      const r = s.rooms.find((x) => x.id === room.id);
+      return game.shop(r.state === 'boarded' ? { kind: 'room', id: r.id } : { kind: 'star', id: r.id });
+    }
+    const L = s.layout;
+    const o = s.owner;
+    if (Math.abs(p.x - o.x) < 30 && p.y > L.floorY[o.f] - 110 && p.y < L.floorY[o.f] + 6) return game.shop({ kind: 'gear' });
+    if (p.x >= 314 && p.y >= L.floorTop[L.floors] && p.y <= L.floorY[0]) return game.shop({ kind: 'elevator' });
+    if (p.y >= L.floorTop[0] && p.y <= L.floorY[0]) return game.shop({ kind: 'lobby' });
+  }
+
   // Station hit boxes, padded out to at least 44 px.
   function stationAt(s, p) {
     const S = s.layout.stations;
@@ -44,6 +60,7 @@ export function attachInput(canvas, renderer, game) {
   }
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (game.renovating()) return renovateTap(point(e));
     const s = game.shift();
     if (!s || !game.playing()) return;
     e.preventDefault();

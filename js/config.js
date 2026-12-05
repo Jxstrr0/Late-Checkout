@@ -90,3 +90,20 @@ export const SHIFT = {
   goalShare: 0.6,
   expertShare: 0.85,
 };
+
+// Hotels. Rooms per guest floor are the renovated layout; boarded rooms
+// start closed and open as an upgrade. Only the Starlite exists until stage 7.
+export const HOTELS = {
+  starlite: { name: 'Starlite Motel', roomsPerFloor: [3, 3], boarded: ['103', '203'], shifts: 10 },
+};
+
+// Upgrades bought between shifts. Prices and effect sizes are tuning; the doc
+// sets the kinds and tiers. Upgrades stay with their hotel; cash carries over.
+export const UPGRADES = {
+  star: { name: 'Room stars', tiers: 3, price: [300, 600, 900], drainCut: 0.1 }, // per room
+  lobby: { name: 'Lobby', tiers: 3, price: [400, 800, 1200], drainCut: 0.12 },
+  shoes: { name: 'Shoes', tiers: 3, price: [350, 700, 1050], speedUp: 0.12 },
+  cart: { name: 'Cart', tiers: 2, price: [800, 1600] }, // slots 2 -> 3 -> 4
+  elevator: { name: 'Elevator', tiers: 2, price: [600, 1200], rideCut: 0.2 },
+  room: { name: 'Boarded-up room', tiers: 1, price: [1500, 2500] }, // nth room opened
+};
