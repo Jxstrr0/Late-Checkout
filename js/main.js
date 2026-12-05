@@ -9,12 +9,14 @@ import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATI
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
 import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, buySuiteItem, settingsOf, backupCode, readBackup } from './save.js';
 import { VERSION } from './version.js';
+import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad } from './cloud.js';
 import { drawCoast, drawSuite } from './scenes.js';
 import { STORY, drawPanel } from './story.js';
 import { createAudio } from './audio.js';
 import { nextStep, hintFor, STEPS } from './tutorial.js';
 import { campaignPlan, dailyPlan, endlessPlan, unlockedStations } from './generator.js';
 import { startPwa } from './pwa.js';
+import { makeStamp, syncStamp, openStamp, passportSupported } from './passport.js';
 
 // Open with #demo to watch the bot play (#demo-all for the all-guests hotel).
 // #all-modes opens the Daily Shift and endless mode without clearing the Starlite.
@@ -35,7 +37,7 @@ let preview = null; // the hotel drawn while renovating
 let shiftNo = 1;
 let mode = 'campaign'; // campaign | daily | endless | allGuests (a test hotel with every guest type)
 let plan = null;
-let state = 'title'; // title | map | suite | story | renovate | brief | playing | coach | paused | results | settings
+let state = 'title'; // title | map | suite | story | renovate | brief | countdown | playing | coach | paused | results | settings
 let acc = 0;
 let last = performance.now();
 // The canvas is only painted again when something on it can have changed.
@@ -48,7 +50,17 @@ const redraw = () => { stale = true; };
 
 const hotelSave = () => save.hotels[hotelKey];
 const upgrades = () => hotelSave().upgrades || emptyUpgrades();
-const persist = () => !demo && writeSave(save);
+// Save, keep the Longlight Passport stamp in step (js/passport.js), and
+// send a copy to the cloud a few seconds later (cloud backup, below).
+let cloudReady = false; // set once the cloud backup section below has loaded
+const persist = () => {
+  if (demo) return false;
+  const ok = writeSave(save);
+  syncStamp(save);
+  cloudSoon();
+  return ok;
+};
+if (!demo) syncStamp(save); // a career saved before the Passport gets its stamp now
 
 // Sound: music and ambience per hotel, synthesised effects; volumes saved.
 const audio = createAudio();
@@ -69,12 +81,12 @@ function keepStorage() {
   navigator.storage.persisted().then((yes) => (yes ? true : navigator.storage.persist())).then((yes) => { storageKept = !!yes; }).catch(() => {});
 }
 keepStorage();
-window.addEventListener('pagehide', () => persist());
-document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
+window.addEventListener('pagehide', () => { writeSave(save); cloudFlush(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !demo) { writeSave(save); cloudFlush(true); } });
 const BACKUP_NUDGE_DAYS = 14;
 const backupDue = () => !isFresh() && (!save.lastBackup || Date.now() - save.lastBackup > BACKUP_NUDGE_DAYS * 864e5);
 const musicFor = () => {
-  if (shift && ['brief', 'playing', 'coach', 'paused', 'results'].includes(state)) return shift.plan?.hotel || 'grand';
+  if (shift && ['brief', 'countdown', 'playing', 'coach', 'paused', 'results'].includes(state)) return shift.plan?.hotel || 'grand';
   return hotelKey;
 };
 
@@ -97,9 +109,9 @@ function show(id) {
 function setState(next) {
   state = next;
   redraw();
-  document.documentElement.classList.toggle('inshift', ['playing', 'coach', 'paused'].includes(next));
+  document.documentElement.classList.toggle('inshift', ['countdown', 'playing', 'coach', 'paused'].includes(next));
   ui.renovate = next === 'renovate' ? renovateView() : null;
-  show({ title: 'title', map: 'map', suite: 'suiteScreen', story: 'story', coach: 'coach', brief: 'brief', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
+  show({ title: 'title', map: 'map', suite: 'suiteScreen', story: 'story', coach: 'coach', brief: 'brief', countdown: 'countdown', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
   if (next === 'paused') refreshPause();
   if (next === 'settings') refreshSettings();
   if (next === 'title') refreshTitle();
@@ -123,7 +135,9 @@ const LABELS = { daily: 'Daily Shift', endless: 'Endless', allGuests: 'All guest
 const clockText = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
 
-function begin(n, m = mode) {
+// quick: straight into the shift with a short count-in, no brief card
+// (Retry and Restart, when the goal is already known).
+function begin(n, m = mode, quick = false) {
   mode = m;
   shiftNo = n;
   plan = shiftPlan(n);
@@ -150,8 +164,38 @@ function begin(n, m = mode) {
   $('briefExpert').previousElementSibling.innerHTML = mode === 'campaign' ? 'Expert <span class="small">(earns a gold key)</span>' : 'Expert';
   $('briefBest').textContent = bestLine();
   $('btnBriefBack').textContent = mode === 'campaign' ? 'Back' : mode === 'allGuests' ? 'Title' : 'Map';
-  setState(demo ? 'playing' : 'brief');
+  if (demo) setState('playing');
+  else if (quick) countIn();
+  else setState('brief');
 }
+
+// A three-beat count-in before the shift runs again: after Resume (so an
+// auto-pause never drops her straight back into a rush) and on a quick retry.
+const COUNT_BEATS = 3;
+const COUNT_BEAT = 0.6; // seconds per number
+let countLeft = 0;
+function countIn() {
+  countLeft = COUNT_BEATS * COUNT_BEAT;
+  setState('countdown');
+  showCount();
+}
+function showCount() {
+  const n = Math.max(1, Math.ceil(countLeft / COUNT_BEAT));
+  const el = $('countNum');
+  if (el.textContent !== String(n)) {
+    el.textContent = n;
+    // Restart the little pop on each number (skipped with Motion off).
+    el.classList.remove('beat');
+    void el.offsetWidth;
+    if (settings().motion) el.classList.add('beat');
+  }
+}
+function tickCount(dt) {
+  countLeft -= dt;
+  if (countLeft <= 0) setState('playing');
+  else showCount();
+}
+$('countdown').onclick = () => setState('playing'); // a tap skips the count
 
 function bestLine() {
   if (mode === 'campaign') {
@@ -231,6 +275,8 @@ function results() {
   $('resGuests').textContent = `${s.stats.served} of ${s.stats.arrivals} guests checked out · ${s.stats.walkouts} walked out${chain}`;
   $('btnNext').hidden = !met || mode === 'daily' || endless;
   $('btnRetry').textContent = endless ? 'Play again' : 'Retry';
+  // A missed goal makes Retry the big button; otherwise Continue leads.
+  $('btnRetry').className = $('btnNext').hidden ? '' : 'alt';
   $('btnNext').textContent = mode === 'campaign' ? 'Renovate' : 'Next shift';
   setState('results');
 }
@@ -357,6 +403,7 @@ function refreshTitle() {
   $('btnHow').hidden = false;
   $('btnHow').textContent = howOpen ? 'Hide how to play' : 'How to play';
 }
+$('btnPassport').onclick = () => openStamp(save);
 let howOpen = false;
 const keysText = (n) => `${n} gold key${n === 1 ? '' : 's'}`;
 
@@ -365,9 +412,9 @@ const keysText = (n) => `${n} gold key${n === 1 ? '' : 's'}`;
 // Comic panels open the game and each hotel, once each.
 let story = null;
 let endingDue = false;
-function playStory(key, then) {
+function playStory(key, then, again = false) {
   const seen = (save.seen ||= {});
-  if (demo || seen[`story-${key}`] || !STORY[key]) return then();
+  if (demo || (!again && seen[`story-${key}`]) || !STORY[key]) return then();
   story = { panels: STORY[key], i: 0, key, then };
   setState('story');
   showPanel();
@@ -392,6 +439,7 @@ $('storyNext').onclick = () => {
   } else endStory();
 };
 $('storySkip').onclick = () => endStory();
+$('storyArt').onclick = () => $('storyNext').click(); // tap the picture to turn the page
 const afterResults = (go) => () => {
   if (!endingDue) return go();
   endingDue = false;
@@ -511,6 +559,8 @@ function refreshPause() {
     : stat(money(shift.score), 'Score') + stat(money(shift.goal), 'Goal') + stat(clockText(Math.max(0, shift.clock)), 'Left');
   $('btnQuit').dataset.armed = '';
   $('btnQuit').textContent = 'Leave shift';
+  $('btnRestart').dataset.armed = '';
+  $('btnRestart').textContent = 'Restart';
 }
 
 // Settings open from the title, the map and the pause menu, and return there.
@@ -564,16 +614,24 @@ function refreshSettings() {
   const last = save.lastBackup ? `Last backup ${new Date(save.lastBackup).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}.` : 'No backup yet.';
   $('saveInfo').textContent = isFresh()
     ? `Nothing saved yet. Progress saves on this device as you play. ${where}`
-    : `${money(save.cash)} cash, ${keysText(keys)} earned, ${opened} of ${HOTEL_KEYS.length} hotels open. ${where} ${last}`;
+    : `${money(save.cash)} cash, ${keysText(keys)} earned, ${opened} of ${HOTEL_KEYS.length} hotels open. ${where} ${last} A backup code is a copy you keep yourself, as text or a file.`;
   $('backupBox').hidden = true;
   $('btnReset').dataset.armed = '';
   $('btnReset').textContent = 'Reset all progress';
   $('btnReset').hidden = isFresh();
-  // Leaving a shift for the opening comic or a reset would lose it.
-  $('btnStoryAgain').hidden = settingsFrom === 'paused';
-  $('btnTutorialAgain').hidden = settingsFrom === 'paused';
-  $('btnReset').hidden ||= settingsFrom === 'paused';
+  // Leaving a shift for a comic, the tutorial or a reset would lose it.
+  const inShift = settingsFrom === 'paused';
+  refreshComics(inShift);
+  $('btnTutorialAgain').hidden = inShift;
+  $('btnTutorialAgain').textContent = 'Play the tutorial again';
+  $('btnReset').hidden ||= inShift;
+  $('moreGroup').hidden = inShift;
   $('versionLine').textContent = `Late Checkout ${VERSION}`;
+  // The studio block: the Passport button shows once there's progress to stamp.
+  $('btnPassport').hidden = demo || !passportSupported() || !makeStamp(save);
+  $('cloudRestoreBox').hidden = true;
+  $('cloudGroup').hidden = settingsFrom === 'paused' && !cloud().code;
+  refreshCloud();
 }
 
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -662,15 +720,165 @@ $('btnReset').onclick = () => {
   settingsFrom = 'title';
   setState('title');
 };
-$('btnStoryAgain').onclick = () => {
-  const back = settingsFrom;
-  delete (save.seen ||= {})['story-intro'];
-  playStory('intro', () => setState(back));
-};
+// Comics: every one seen so far can be read again (the opening one always).
+const COMICS = [
+  ['intro', 'Opening'],
+  ['marlow', 'Hotel Marlow'],
+  ['stillwater', 'Stillwater'],
+  ['larch', 'Larch Ridge'],
+  ['grand', 'Grand Tamarack'],
+  ['ending', 'Ending'],
+];
+function refreshComics(inShift) {
+  const box = $('comicList');
+  box.innerHTML = '';
+  $('comicGroup').hidden = inShift;
+  if (inShift) return;
+  const seen = save.seen || {};
+  for (const [key, label] of COMICS) {
+    if (key !== 'intro' && !seen[`story-${key}`]) continue;
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.textContent = label;
+    b.onclick = () => playStory(key, () => setState('settings'), true); // back to Settings after
+    box.appendChild(b);
+  }
+}
+// The tutorial runs on the Starlite's first shift, so replaying it starts that shift.
 $('btnTutorialAgain').onclick = () => {
   (save.seen ||= {}).tutorial = [];
+  coachStep = null;
+  hotelKey = 'starlite';
+  save.hotel = 'starlite';
   persist();
-  $('btnTutorialAgain').textContent = 'Tutorial reset: it runs on Starlite shift 1';
+  begin(1, 'campaign');
+};
+
+// ------------------------------------------------------------ cloud backup
+
+// Once there is progress worth keeping, the game makes a private cloud code
+// and keeps a copy of the save online under it, a few seconds after each
+// change. Typing the code into Restore on any device brings the copy back.
+const cloud = () => (save.cloud ||= { code: null, on: true, last: 0 });
+let cloudTimer = null;
+let cloudDirty = false;
+let cloudBusy = false;
+let cloudError = '';
+function cloudSoon() {
+  if (!cloudReady || demo || isFresh() || !cloud().on) return;
+  if (!cloud().code) cloud().code = newCloudCode();
+  cloudDirty = true;
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(() => cloudFlush(false), 4000);
+}
+async function cloudFlush(leaving) {
+  clearTimeout(cloudTimer);
+  if (!cloudDirty || !cloud().code || !cloud().on || demo) return;
+  if (cloudBusy && !leaving) return void (cloudTimer = setTimeout(() => cloudFlush(false), 3000));
+  cloudDirty = false;
+  cloudBusy = true;
+  try {
+    cloud().last = await cloudSave(cloud().code, save, { keepalive: leaving });
+    cloudError = '';
+    writeSave(save);
+  } catch {
+    cloudDirty = true;
+    cloudError = navigator.onLine === false ? 'offline' : 'failed';
+    if (!leaving) cloudTimer = setTimeout(() => cloudFlush(false), 30000);
+  } finally {
+    cloudBusy = false;
+    if (state === 'settings') refreshCloud();
+  }
+}
+window.addEventListener('online', () => cloudFlush(false));
+cloudReady = true;
+
+const ago = (t) => {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} hour${h === 1 ? '' : 's'} ago`;
+  return new Date(t).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+};
+function refreshCloud() {
+  const c = cloud();
+  const code = c.code;
+  $('cloudCodeBox').hidden = !code;
+  if (code) $('cloudCode').textContent = showCode(code);
+  $('cloudOn').checked = c.on;
+  $('cloudNow').hidden = isFresh() || !c.on;
+  const status = !c.on ? 'Automatic backup is off.'
+    : cloudError === 'offline' ? 'Offline: it will back up when you’re connected again.'
+    : cloudError ? 'The last backup didn’t go through. It will try again.'
+    : c.last ? `Last backed up ${ago(c.last)}.` : isFresh() ? 'It starts once you’ve played a shift.' : 'Backing up…';
+  $('cloudInfo').textContent = code
+    ? `Your cloud code is below. Keep it somewhere safe, like a note or a screenshot: it’s the only way to bring this save back on a new phone. ${status}`
+    : `Keeps a copy of your progress online, so it survives a lost phone or a deleted icon. ${status}`;
+}
+$('cloudOn').onchange = () => {
+  cloud().on = $('cloudOn').checked;
+  persist();
+  if (cloud().on) cloudFlush(false);
+  refreshCloud();
+};
+$('cloudNow').onclick = () => {
+  cloudSoon();
+  cloudFlush(false);
+  $('cloudNow').textContent = 'Backing up…';
+  setTimeout(() => ($('cloudNow').textContent = 'Back up now'), 1500);
+};
+$('cloudCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(showCode(cloud().code)); } catch {}
+  $('cloudCopy').textContent = 'Copied';
+  setTimeout(() => ($('cloudCopy').textContent = 'Copy'), 1600);
+};
+$('cloudRestore').onclick = () => {
+  $('cloudRestoreBox').hidden = false;
+  $('cloudInput').value = '';
+  $('cloudHelp').textContent = 'Type the 16-character cloud code from the other device.';
+  $('cloudLoad').textContent = 'Find my save';
+  $('cloudLoad').dataset.armed = '';
+  cloudFound = null;
+  $('cloudInput').focus();
+};
+let cloudFound = null;
+$('cloudLoad').onclick = async () => {
+  const b = $('cloudLoad');
+  if (cloudFound && b.dataset.armed) {
+    save = cloudFound.save;
+    save.cloud = { code: cloudFound.code, on: true, last: cloudFound.savedAt };
+    hotelKey = save.hotel && save.hotels[save.hotel] ? save.hotel : 'starlite';
+    audio.setEnabled(settings());
+    writeSave(save);
+    cloudFound = null;
+    $('cloudRestoreBox').hidden = true;
+    refreshSettings();
+    $('cloudInfo').textContent = 'Save restored from the cloud. ' + $('cloudInfo').textContent;
+    return;
+  }
+  const code = cleanCode($('cloudInput').value);
+  if (!code) {
+    $('cloudHelp').textContent = 'A cloud code has 16 letters and numbers, like K7QF-2MXP-9WCD-HT4R.';
+    return;
+  }
+  b.textContent = 'Looking…';
+  try {
+    const found = await cloudLoad(code);
+    const data = found && readBackup(backupCode(found.save));
+    if (!data) {
+      $('cloudHelp').textContent = 'No save was found for that code. Check each character.';
+      b.textContent = 'Find my save';
+      return;
+    }
+    cloudFound = { code, save: data, savedAt: found.savedAt };
+    b.dataset.armed = '1';
+    b.textContent = 'Tap to load this save';
+    $('cloudHelp').textContent = `Found a save from ${ago(found.savedAt)}: ${money(data.cash)} cash, ${Object.keys(data.hotels).length} hotels open. Loading it replaces the progress on this device.`;
+  } catch {
+    $('cloudHelp').textContent = 'Couldn’t reach the cloud. Check the connection and try again.';
+    b.textContent = 'Find my save';
+  }
 };
 
 // ------------------------------------------------------------ loop
@@ -697,6 +905,7 @@ function frame(now) {
   audio.setMusic(musicFor());
   const dt = evenPace(Math.min(0.1, (now - last) / 1000)) * speed;
   last = now;
+  if (state === 'countdown') tickCount(dt / speed);
   if (shift && state === 'playing') {
     acc += dt;
     let n = 0;
@@ -732,15 +941,20 @@ $('suiteBack').onclick = () => setState(suiteFrom);
 $('btnHow').onclick = () => { howOpen = !howOpen; refreshTitle(); };
 $('btnGo').onclick = () => setState('playing');
 $('btnBriefBack').onclick = () => (mode === 'campaign' ? enterRenovate(shiftNo) : ((shift = null), setState(mode === 'allGuests' ? 'title' : 'map')));
-$('btnResume').onclick = () => setState('playing');
-$('btnRestart').onclick = () => begin(shiftNo);
+$('btnResume').onclick = () => countIn();
+// Restart sits beside Settings, so a shift already under way asks twice.
+$('btnRestart').onclick = () => {
+  const b = $('btnRestart');
+  if (shift && shift.t > 10 && !b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again'; return; }
+  begin(shiftNo, mode, true);
+};
 $('btnQuit').onclick = () => {
   const b = $('btnQuit');
   if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to leave (this shift won’t count)'; return; }
   shift = null;
   setState(mode === 'allGuests' ? 'title' : 'map');
 };
-$('btnRetry').onclick = () => begin(shiftNo);
+$('btnRetry').onclick = () => begin(shiftNo, mode, true);
 $('btnNext').onclick = afterResults(() => (mode === 'campaign' ? enterRenovate(shiftNo + 1) : begin(shiftNo + 1)));
 $('btnMenu').onclick = afterResults(() => { shift = null; setState(mode === 'allGuests' ? 'title' : 'map'); });
 $('renoPrev').onclick = () => { shiftNo = Math.max(1, shiftNo - 1); refreshRenoBar(); };
@@ -749,13 +963,22 @@ $('renoGo').onclick = () => begin(shiftNo, 'campaign');
 $('renoTitle').onclick = () => { preview = null; setState('map'); };
 $('shopClose').onclick = () => { $('shop').hidden = true; refreshRenoBar(); };
 
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && state === 'playing') setState('paused');
-});
+// Auto-pause: the shift stops whenever she might not be looking. That's
+// switching apps or locking the phone (hidden), pulling down Control Centre
+// or a notification (blur), the page being put away (pagehide), and a phone
+// call, Siri or an alarm taking the sound (audio interrupted). Coming back
+// shows the pause card; Resume counts in 3, 2, 1.
+const autoPause = () => {
+  if (state === 'playing' || state === 'countdown') setState('paused');
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+window.addEventListener('blur', autoPause);
+window.addEventListener('pagehide', autoPause);
+audio.onInterrupt = autoPause;
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' || e.key === 'p') {
-    if (state === 'playing') setState('paused');
-    else if (state === 'paused') setState('playing');
+    if (state === 'playing' || state === 'countdown') setState('paused');
+    else if (state === 'paused') countIn();
   }
 });
 

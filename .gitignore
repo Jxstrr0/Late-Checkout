@@ -1,2 +1,8 @@
 node_modules/
 .DS_Store
+
+# Key and env files never go in the repo
+.env
+.env.*
+!.env.example
+.dev.vars

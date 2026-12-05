@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { newCloudCode, showCode, cleanCode } from '../js/cloud.js';
 import { createShift, step, assignParty, queueJob, cancelJob, roomById } from '../js/sim.js';
 import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
@@ -13,6 +14,9 @@ import { makeRng } from '../js/rng.js';
 import { estimateBest, botScore } from '../js/shift.js';
 import { modesUnlocked, recordDaily, recordEndless, buySuiteItem, backupCode, readBackup, settingsOf } from '../js/save.js';
 import { CAMPAIGN_SEEDS } from '../js/seeds.js';
+import { tidySave } from '../js/save.js';
+import { VERSION as GAME_VERSION } from '../js/version.js';
+import { stampFields, STAMP_KEY } from '../js/passport.js';
 import { nextStep, hintFor, STEPS } from '../js/tutorial.js';
 import { SUITE, HOTEL_KEYS } from '../js/config.js';
 
@@ -763,11 +767,12 @@ test('a backup code round-trips the whole save, and junk is refused', () => {
   s.keys = 3;
   s.suite = ['rug'];
   s.hotels.marlow = { unlocked: 2, best: { 1: 900 }, expert: {}, upgrades: emptyUpgrades() };
-  s.note = 'Café ♥';
+  s.note = 'Café ♥'; // not a save field: the save check leaves it behind
   const code = backupCode(s);
   assert.ok(code.startsWith('LC1:'));
-  assert.deepEqual(readBackup(code), s);
-  assert.deepEqual(readBackup(`  ${code.slice(0, 20)}\n${code.slice(20)}  `), s, 'spaces and line breaks from a pasted code are ignored');
+  const { note, ...kept } = s;
+  assert.deepEqual(readBackup(code), kept);
+  assert.deepEqual(readBackup(`  ${code.slice(0, 20)}\n${code.slice(20)}  `), kept, 'spaces and line breaks from a pasted code are ignored');
   assert.equal(readBackup('hello'), null);
   assert.equal(readBackup('LC1:bm90IGpzb24='), null);
   assert.equal(readBackup('LC1:' + btoa('{"cash":"lots"}')), null);
@@ -783,9 +788,105 @@ test('old music and sound switches become volumes', () => {
   assert.equal(fresh.motion, true);
 });
 
+test('cloud codes are 16 unambiguous characters, and typed codes are cleaned', () => {
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    const c = newCloudCode((n) => Uint8Array.from({ length: n }, () => Math.floor(Math.random() * 256)));
+    assert.match(c, /^[2-9A-HJKMNP-Z]{16}$/);
+    seen.add(c);
+  }
+  assert.equal(seen.size, 200);
+  assert.equal(showCode('K7QF2MXP9WCDHT4R'), 'K7QF-2MXP-9WCD-HT4R');
+  assert.equal(cleanCode(' k7qf-2mxp 9wcd-ht4r '), 'K7QF2MXP9WCDHT4R');
+  assert.equal(cleanCode('K7QF-2MXP-9WCD-HT4'), null);
+  assert.equal(cleanCode('O7QF-2MXP-9WCD-HT4R'), null, 'O is never used, so it is a typo');
+});
+
 test('sw.js is up to date with the game files', () => {
   // Run node tools/make-sw.cjs after changing any game file.
   execFileSync(process.execPath, [new URL('../tools/make-sw.cjs', import.meta.url).pathname, '--check'], { stdio: 'pipe' });
+});
+
+test('a real save comes back from the save check unchanged', () => {
+  let save = freshSave();
+  save.settings = { musicVol: 0.5, ambVol: 0, sfxVol: 0.9, motion: false, hints: true };
+  save = recordShift(save, 'starlite', 1, { score: 900, goal: 500, expert: 800 }).save;
+  save = recordDaily(save, '2026-12-05', 420).save;
+  save = recordEndless(save, 1300, 95).save;
+  save.hotels.starlite.upgrades = buy(5000, save.hotels.starlite.upgrades, 'room', '103').upgrades;
+  save.hotels.starlite.upgrades.stars['101'] = 2;
+  save.seen = { 'story-intro': true, tutorial: ['room', 'bags'] };
+  for (let n = 1; n <= 10; n++) save = recordShift(save, 'starlite', n, { score: 900, goal: 500, expert: 800 }).save;
+  save.suite = ['bed'];
+  save.lastBackup = Date.now() - 3 * 864e5;
+  save.cloud = { code: 'K7QF2MXP9WCDHT4R', on: true, last: Date.now() - 60000 };
+  assert.deepEqual(tidySave(JSON.parse(JSON.stringify(save))), JSON.parse(JSON.stringify(save)));
+});
+
+test('the save check drops what the game does not have', () => {
+  const evil = JSON.parse(`{"cash":"<img src=x onerror=alert(1)>","keys":1e99,"hotel":"__proto__",
+    "suite":["bed","<b>","bed"],"extra":"rides along","__proto__":{"polluted":1},
+    "hotels":{"starlite":{"unlocked":"9","best":{"1":"<i>","2":250,"99":5},"expert":{"1":"yes","2":true},
+      "upgrades":{"stars":{"101":7,"999":2},"lobby":-3,"cart":2.6,"opened":["103","x"]}},"nowhere":{"unlocked":3}},
+    "seen":{"story-intro":true,"<x>":true,"tutorial":["room",{"a":1}]},
+    "daily":{"2026-12-05":"lots","2026-12-04":300,"<b>":5},"endless":{"best":"9","time":1}}`);
+  const t = tidySave(evil);
+  assert.equal(t.cash, 0);
+  assert.equal(t.keys, 1000);
+  assert.equal(t.hotel, 'starlite');
+  assert.deepEqual(t.suite, ['bed']);
+  assert.equal(t.extra, undefined);
+  assert.equal({}.polluted, undefined);
+  assert.deepEqual(Object.keys(t.hotels), ['starlite']);
+  const h = t.hotels.starlite;
+  assert.equal(h.unlocked, 1);
+  assert.deepEqual(h.best, { 2: 250 });
+  assert.deepEqual(h.expert, { 2: true });
+  assert.deepEqual(h.upgrades.stars, { 101: 3 });
+  assert.equal(h.upgrades.lobby, 0);
+  assert.equal(h.upgrades.cart, 2);
+  assert.deepEqual(h.upgrades.opened, ['103']);
+  assert.deepEqual(t.seen, { 'story-intro': true, tutorial: ['room'] });
+  assert.deepEqual(t.daily, { '2026-12-04': 300 });
+  assert.deepEqual(t.endless, { best: null, time: 0 });
+  const odd = tidySave({ cash: 1, hotels: {}, lastBackup: 'soon', cloud: { code: '<script>', on: 'yes', last: 1e99 } });
+  assert.equal(odd.lastBackup, undefined);
+  assert.equal(odd.cloud.code, null);
+  assert.equal(odd.cloud.on, true);
+  assert.ok(odd.cloud.last <= Date.now() + 864e5);
+  assert.deepEqual(tidySave(null), freshSave());
+  assert.deepEqual(tidySave([1, 2]), freshSave());
+});
+
+test('the version has four numbers and a restored code goes through the save check', () => {
+  assert.match(GAME_VERSION, /^\d+\.\d+\.\d+\.\d+$/);
+  const evil = backupCode({ cash: 5, hotels: { starlite: { unlocked: 2, best: { 1: '<img>' } } }, extra: 'x', settings: { musicVol: 7 } });
+  const back = readBackup(evil);
+  assert.equal(back.extra, undefined);
+  assert.deepEqual(back.hotels.starlite.best, {});
+  assert.equal(back.settings.musicVol, 1);
+});
+
+test('the Passport stamp follows the progress and keeps to its rules', () => {
+  assert.equal(stampFields(freshSave()), null, 'no stamp before a shift is banked');
+  assert.ok(STAMP_KEY.startsWith('late-checkout-'), 'stamp key uses the game prefix');
+  let save = freshSave();
+  save = recordShift(save, 'starlite', 1, { score: 900, goal: 500, expert: 800 }).save;
+  let f = stampFields(save);
+  assert.equal(f.game, 'latecheckout');
+  assert.match(f.ver, /^\d+\.\d+\.\d+\.\d+$/);
+  assert.deepEqual(f.stats.find((x) => x.id === 'shifts_cleared').value, 1);
+  assert.deepEqual(f.stats.find((x) => x.id === 'gold_keys').value, 1);
+  assert.deepEqual(f.flags, []);
+  for (const k of HOTEL_KEYS) {
+    save.hotels[k] ||= freshSave().hotels.starlite;
+    for (let n = 1; n <= 10; n++) save = recordShift(save, k, n, { score: 1000, goal: 500, expert: 800 }).save;
+  }
+  f = stampFields(save);
+  assert.deepEqual(f.flags, ['career_complete']);
+  assert.ok(f.stats.length <= 6 && f.headline.length <= 60);
+  for (const s of f.stats) assert.ok(/^[a-z0-9_]{1,32}$/.test(s.id) && s.label.length <= 32 && Number.isFinite(s.value));
+  assert.ok(JSON.stringify(f).length < 2048);
 });
 
 console.log(`${passed} tests passed`);

@@ -6,7 +6,7 @@ The full design is in [docs/design-doc.md](docs/design-doc.md).
 
 ## Play
 
-Plain HTML, canvas and ES modules, with no engine and no build step. Live at https://latecheckout.longlight.games once its DNS record exists.
+Plain HTML, canvas and ES modules, with no engine and no build step. Live at https://latecheckout.longlight.games (listed on longlight.games).
 
 - Locally: `npx http-server -p 8123 .` then open http://localhost:8123. Add `#demo` to the URL to watch a bot play.
 - Tests: `node test/sim.test.js`. Balance check: `node test/balance.js`.
@@ -23,7 +23,8 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 | `js/bot.js` | A greedy player for tests and goal estimates |
 | `js/generator.js` | Builds each shift's plan: seed, guest mix, arrival curve, length, special shift; Daily Shift and endless mode |
 | `js/shift.js` | Starts a shift; goal and expert are 60% and 85% of the bot's best score on the same seed |
-| `js/upgrades.js`, `js/save.js` | Upgrade prices and effects; saved progress |
+| `js/upgrades.js`, `js/save.js` | Upgrade prices and effects; saved progress, checked field by field on load (`tidySave`) |
+| `js/passport.js`, `js/passport-stamp.js`, `passport-stamp.html` | The Longlight Passport stamp, the studio kit and its bridge page |
 | `js/seeds.js`, `tools/pick-seeds.js` | The 50 campaign seeds and the tool that picks them |
 | `js/scenes.js` | SVG for the world map and the owner's suite |
 | `js/story.js`, `js/tutorial.js` | Comic panels; first-shift coaching |
@@ -48,3 +49,11 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 - Stage 7, part 5 (audio): a looping music track for each hotel and sound effects for the shift's events, all synthesised with the Web Audio API (no sound files, no voices). Music and sounds can each be switched off on the title and pause screens.
 
 All seven stages are built. The 50 campaign seeds are bot-checked; they still want a play-check by hand.
+
+- Studio setup (1.2.0.0): a four-number version, a page policy, cookieless visit counts, a save check on load and on restore, the Longlight Passport stamp and button in Settings, pinned workflows with Dependabot, and the release workflow the studio site reads.
+
+## Cloud backup
+
+Once a shift is banked, the game makes a private 16-character cloud code and keeps a copy of the save online a few seconds after each change. Settings shows the code, and Restore on any device brings the copy back.
+
+The server is `cloud/worker.js`, a Cloudflare Worker named `late-checkout-saves` with one KV namespace (`late-checkout-saves`, bound as `SAVES`), served at `https://late-checkout-saves.jxstrr0.workers.dev`. Keys are a SHA-256 hash of the code. Each save also keeps one snapshot per day for 30 days. To change it, edit `cloud/worker.js` and upload it again with the Cloudflare API (`PUT /accounts/{id}/workers/scripts/late-checkout-saves`, keeping the KV binding).

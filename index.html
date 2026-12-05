@@ -12,6 +12,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Late Checkout">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<!-- Page policy: only the game's own files, the Google Fonts stylesheet and
+     font files, and Cloudflare's cookieless visit counter. A new outside
+     address must be added here in the same PR, or the browser blocks it.
+     Inline style attributes are used by the markup, so styles allow them;
+     scripts never run inline. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://late-checkout-saves.jxstrr0.workers.dev; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
 <title>Late Checkout</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -155,6 +161,24 @@ button.link.danger { color:#a8473d; }
 .gear svg { width:22px; height:22px; }
 .card { position:relative; }
 button.nudge { background:#f1e2c6; color:var(--ink); font-size:13px; font-weight:500; min-height:44px; padding:8px 12px; line-height:1.3; }
+/* Studio block (a Longlight studio piece): credit line and the Passport button */
+.studio { margin:16px 0 0; padding-top:12px; border-top:1px solid #e6d8c4; }
+.studio p { margin:0; font-size:12px; opacity:0.75; text-align:center; }
+.studio a { color:inherit; }
+/* Count-in after Resume and Retry: one big number over the frozen hotel */
+.screen.countdown { background:rgba(78,61,49,0.18); cursor:pointer; }
+.countnum { width:120px; height:120px; border-radius:50%; display:grid; place-items:center; background:var(--cream); color:var(--ink);
+  font-size:64px; font-weight:800; box-shadow:0 18px 40px rgba(60,40,28,0.28); font-variant-numeric:tabular-nums; }
+.countnum.beat { animation:beat .6s ease-out; }
+@keyframes beat { from { transform:scale(1.35); opacity:0.4; } 30% { transform:scale(1); opacity:1; } }
+/* Small buttons in a wrapping row (Settings: comics to read again) */
+.chips { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 4px; }
+.chips button.chip { width:auto; margin:0; min-height:44px; padding:0 14px; font-size:14px; border-radius:22px; background:#efe3cf; color:var(--ink); }
+button.passport { background:transparent; color:var(--ink); box-shadow:inset 0 0 0 2px #D97757; font-size:15px; min-height:44px; margin:0 0 10px; }
+.codebox { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:8px 0 4px; padding:6px 6px 6px 14px; border-radius:14px; background:#efe3cf; }
+.codebox span { font:700 15px/1.2 ui-monospace, Menlo, monospace; white-space:nowrap; -webkit-user-select:all; user-select:all; }
+.codebox button { width:auto; margin:0; min-height:44px; padding:0 14px; font-size:15px; }
+.codeinput { width:100%; margin-top:10px; min-height:48px; font:700 18px ui-monospace, Menlo, monospace; text-align:center; letter-spacing:0.06em; border:2px solid #e0d1bb; border-radius:12px; background:#fffaf1; color:var(--ink); text-transform:uppercase; -webkit-user-select:text; user-select:text; }
 </style>
 </head>
 <body>
@@ -248,6 +272,10 @@ button.nudge { background:#f1e2c6; color:var(--ink); font-size:13px; font-weight
   </div>
 </section>
 
+<section class="screen countdown" id="countdown" hidden aria-live="assertive">
+  <div class="countnum" id="countNum">3</div>
+</section>
+
 <section class="screen" id="pause" hidden>
   <div class="card">
     <p class="kicker" id="pauseHotel">Starlite Motel</p>
@@ -273,8 +301,23 @@ button.nudge { background:#f1e2c6; color:var(--ink); font-size:13px; font-weight
     <div class="group">
       <label class="switch"><span>Motion<small>Score pops, bounces and screen sway</small></span><input type="checkbox" data-set="motion"><i></i></label>
     </div>
+    <div class="group" id="cloudGroup">
+      <h3>Cloud backup</h3>
+      <p class="small" id="cloudInfo"></p>
+      <div class="codebox" id="cloudCodeBox" hidden><span id="cloudCode"></span><button id="cloudCopy" class="alt">Copy</button></div>
+      <label class="switch"><span>Back up automatically<small>A copy online after every shift and purchase</small></span><input type="checkbox" id="cloudOn"><i></i></label>
+      <div class="row2">
+        <button id="cloudNow" class="alt">Back up now</button>
+        <button id="cloudRestore" class="alt">Restore</button>
+      </div>
+      <div id="cloudRestoreBox" hidden>
+        <input id="cloudInput" class="codeinput" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Cloud code">
+        <p class="small" id="cloudHelp"></p>
+        <button id="cloudLoad">Find my save</button>
+      </div>
+    </div>
     <div class="group">
-      <h3>Your progress</h3>
+      <h3>Backup code</h3>
       <p class="small" id="saveInfo"></p>
       <div class="row2">
         <button id="btnBackup" class="alt">Back up</button>
@@ -289,14 +332,21 @@ button.nudge { background:#f1e2c6; color:var(--ink); font-size:13px; font-weight
           <button id="backupLoad" hidden>Load this save</button>
         </div>
       </div>
-      <div class="row2">
-        <button id="btnStoryAgain" class="link">Replay the opening comic</button>
-        <button id="btnTutorialAgain" class="link">Replay the tutorial</button>
-      </div>
+    </div>
+    <div class="group" id="comicGroup">
+      <h3>Read again</h3>
+      <div class="chips" id="comicList"></div>
+      <button id="btnTutorialAgain" class="alt">Play the tutorial again</button>
+    </div>
+    <div class="group" id="moreGroup">
       <button id="btnReset" class="link danger">Reset all progress</button>
     </div>
     <button id="settingsBack">Done</button>
-    <p class="small version" id="versionLine"></p>
+    <div class="studio">
+      <button id="btnPassport" class="passport" hidden>Add to Longlight Passport</button>
+      <p class="small version" id="versionLine"></p>
+      <p>© 2026 Kelbo / <a href="https://longlight.games/" target="_blank" rel="noopener">Longlight Interactive</a></p>
+    </div>
   </div>
 </section>
 
@@ -334,6 +384,10 @@ button.nudge { background:#f1e2c6; color:var(--ink); font-size:13px; font-weight
   </div>
 </section>
 
+<!-- The Longlight Passport kit (a classic script, before the modules; js/passport.js uses it). -->
+<script src="js/passport-stamp.js"></script>
 <script type="module" src="js/main.js"></script>
+<!-- Cloudflare Web Analytics: cookieless visit counts, like every Longlight game. -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "1ca537ec2a4f491c8da70d54d2f5319f"}'></script>
 </body>
 </html>
