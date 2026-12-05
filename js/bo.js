@@ -1,6 +1,7 @@
 // Bo Berry, the hotel dog: a long-haired chocolate and white Chihuahua who
-// naps on a dog bed in every lobby. He breathes and dreams, his tail thumps
-// when Maggie walks by, he lifts his head to watch guests come in, and a pat
+// naps on a dog bed in every lobby. He belongs to the hotel, not to Maggie:
+// he breathes and dreams, lifts his head and wags to greet each guest who
+// comes in or leaves, and a pat
 // (a tap) gets a sit-up and a wag, a roll over for a belly rub, or a happy
 // hop, with his name on a bone-shaped tag.
 //
@@ -581,8 +582,8 @@ export function createBo() {
   }
 
   // o: { x, g, now, motion, hotel, carpet, festive, font, dir,
-  //      watch (someone is arriving), watchSide (-1 left, 1 right),
-  //      friend (Maggie is close by), scale }
+  //      watch (a guest is coming in or going out), watchSide (-1 left,
+  //      1 right: where that guest is), scale }
   function draw(ctx, o) {
     const { x, g, now, motion = true, festive = false, dir = -1 } = o;
     const t = motion ? now / 1000 : 0;
@@ -609,6 +610,7 @@ export function createBo() {
     const stirring = motion && phase > 15.5 && phase < 19.2 && turn % 3 !== 2;
     const yawning = stirring && turn % 3 === 1 && phase > 16.4 && phase < 17.5;
     const wantUp = now < watchUntil || stirring ? 1 : 0;
+    const greeting = !!o.watch && motion; // a guest is coming in or going out
     const wantLook = now < watchUntil && o.watch ? (o.watchSide || 0) : stirring && !yawning ? Math.sin(phase * 1.7) : 0;
     if (motion) {
       up += (wantUp - up) * (1 - Math.exp(-dt * (wantUp ? 12 : 5)));
@@ -668,10 +670,8 @@ export function createBo() {
         head: { earUp: 0.25, eyes: 'happy', mouth: 'open', hat: festive },
       });
     } else {
-      // Tail: still while he sleeps, a slow thump when Maggie is near, a
-      // proper wag when he is up and watching.
-      const thump = o.friend && motion ? Math.max(0, Math.sin(t * 7)) * 0.3 : 0;
-      const tailAngle = up * (0.55 + 0.22 * wagFast) + (1 - up) * thump;
+      // Tail: still while he sleeps, wagging when he is up and watching.
+      const tailAngle = up * (0.55 + 0.22 * wagFast);
       drawLying(ctx, {
         up: ease(up),
         breathe,
@@ -679,7 +679,7 @@ export function createBo() {
         head: {
           earUp: ease(up),
           eyes: awake && !blink && !yawning ? 'open' : 'closed',
-          mouth: yawning ? 'yawn' : 'smile',
+          mouth: yawning ? 'yawn' : greeting && awake ? 'open' : 'smile',
           look: awake ? look : 0,
           twitch: flick * dir,
           hat: festive,

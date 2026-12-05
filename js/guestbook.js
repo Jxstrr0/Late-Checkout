@@ -38,7 +38,7 @@ export const BO_PAGE = {
   type: 'bo',
   name: 'Bo Berry',
   colour: 'terracotta',
-  note: 'The hotel dog: a small chocolate and white Chihuahua with a very big heart. He naps through every rush, keeps one ear on the door, and never says no to a belly rub.',
+  note: 'The hotel dog. He comes with the place: every hotel on the coast keeps a bed for him in the lobby. A small chocolate and white Chihuahua with a very big heart, he greets each guest from his bed, naps through the rush, and never says no to a belly rub.',
   hint: 'Somebody small is asleep in the lobby. Go and say hello.',
 };
 
