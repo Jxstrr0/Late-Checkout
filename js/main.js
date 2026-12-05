@@ -9,6 +9,7 @@ import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATI
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
 import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackup, recordStats, dailyStreak } from './save.js';
 import { GUEST_BOOK, STAR_PAGE, BO_PAGE, firstHotel, guestFacts, guestScript } from './guestbook.js';
+import { guestPreview } from './preview.js';
 import { VERSION } from './version.js';
 import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad } from './cloud.js';
 import { drawCoast, drawSuite, hotelIcon } from './scenes.js';
@@ -203,6 +204,7 @@ function begin(n, m = mode, quick = false) {
   $('briefNote').textContent = mode === 'endless'
     ? 'Guests keep coming, a little faster every minute. The shift ends at the third walkout.'
     : `${CURVES[plan.curve || 'steady'].name} arrivals · ${clockText(shift.clock)} on the clock`;
+  showCheckingIn();
   $('briefLines').hidden = mode === 'endless';
   if (mode !== 'endless') {
     $('briefGoal').textContent = money(shift.goal);
@@ -214,6 +216,54 @@ function begin(n, m = mode, quick = false) {
   if (demo) setState('playing');
   else if (quick) countIn();
   else setState('brief');
+}
+
+// The brief card's "Checking in" row: one head per guest type in the shift,
+// most common first, with a count (js/preview.js). A guest she hasn't
+// checked out yet wears a "New" tag. A tap opens a small sheet with the
+// guest's name, script and quirk.
+let briefPick = null;
+function showCheckingIn() {
+  const list = guestPreview(shift);
+  const row = $('briefHeads');
+  row.innerHTML = '';
+  briefPick = null;
+  $('briefGuest').hidden = true;
+  $('briefGuests').hidden = !list.length;
+  const j = save.journal || {};
+  for (const g of list) {
+    const page = GUEST_BOOK.find((x) => x.type === g.type);
+    if (!page) continue;
+    const fresh = !j[g.type]?.served;
+    const b = document.createElement('button');
+    b.className = 'head';
+    b.dataset.type = g.type;
+    b.setAttribute('aria-label', `${page.name}${g.count != null ? `, ${g.count}` : ''}${fresh ? ', new' : ''}`);
+    b.setAttribute('aria-expanded', 'false');
+    const c = document.createElement('canvas');
+    c.width = 88;
+    c.height = 88;
+    renderer.portrait(c, g.type, page.colour, false);
+    b.appendChild(c);
+    if (g.count != null) b.insertAdjacentHTML('beforeend', `<span class="count" aria-hidden="true">${g.count}</span>`);
+    if (fresh) b.insertAdjacentHTML('beforeend', '<span class="new" aria-hidden="true">New</span>');
+    b.onclick = () => pickBriefGuest(g.type);
+    row.appendChild(b);
+  }
+}
+function pickBriefGuest(type) {
+  briefPick = briefPick === type ? null : type;
+  for (const b of $('briefHeads').children) {
+    const on = b.dataset.type === briefPick;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-expanded', String(on));
+  }
+  const el = $('briefGuest');
+  el.hidden = !briefPick;
+  if (!briefPick) return;
+  const page = GUEST_BOOK.find((x) => x.type === briefPick);
+  el.innerHTML = `<h3>${page.name}</h3>${scriptRow(briefPick)}<p class="small">${page.quirk}</p>`;
+  fillIcons(el);
 }
 
 // A three-beat count-in before the shift runs again: after Resume (so an

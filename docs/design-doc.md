@@ -75,7 +75,7 @@ Ten stations: seven in the first hotel, then one more in each of Hotels 2 to 4. 
 
 ## Scoring
 
-Score is cash: every point earned in a shift is a dollar to spend on the hotel afterwards. Each shift shows a goal and an expert score before it starts, and the goal must be met to advance.
+Score is cash: every point earned in a shift is a dollar to spend on the hotel afterwards. Each shift shows a goal and an expert score before it starts, and the goal must be met to advance. The same brief card has a "Checking in" row (added December 2026): one head per guest type coming that shift, most common first, with a count from the shift's fixed schedule (endless mode shows who can turn up, without counts). The Critic is counted as a Tourist and star guests are not shown. A guest type not yet checked out carries a "New" tag, and tapping a head opens a small sheet with the guest's name, script and quirk.
 
 | Source | Points |
 | --- | --- |
