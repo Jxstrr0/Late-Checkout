@@ -16,8 +16,17 @@ export function botScore(plan, habits = HABITS[0], dt = 1 / 30) {
   return s.score;
 }
 
+// The bot runs take a moment (three whole shifts are played), and the same
+// plan always gives the same answer, so the last few answers are kept: Retry
+// and Restart then start at once.
+const bestSeen = new Map();
 export function estimateBest(plan, runs = SHIFT.estimateRuns) {
-  return Math.max(...HABITS.slice(0, runs).map((h) => botScore(plan, h)));
+  const key = `${runs}|${JSON.stringify(plan)}`;
+  if (!bestSeen.has(key)) {
+    if (bestSeen.size >= 8) bestSeen.delete(bestSeen.keys().next().value); // drop the oldest
+    bestSeen.set(key, Math.max(...HABITS.slice(0, runs).map((h) => botScore(plan, h))));
+  }
+  return bestSeen.get(key);
 }
 
 // Goals are set against the hotel as it starts (no upgrades), so buying

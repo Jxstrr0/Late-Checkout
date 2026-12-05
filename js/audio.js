@@ -63,7 +63,9 @@ export function createAudio() {
       setEnabled(on);
       if (trackKey) startHotel(trackKey);
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    // Not just "suspended": after a phone call, an alarm or Siri, an iPhone
+    // leaves the sound "interrupted", and the next tap should bring it back.
+    if (ctx.state !== 'running') ctx.resume()?.catch?.(() => {});
   }
 
   // Hush everything while the game is in a background tab, as the old
