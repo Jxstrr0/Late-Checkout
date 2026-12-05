@@ -1,0 +1,174 @@
+# Late Checkout: Design Doc
+
+Dec 4, 2026 · Kelbo
+
+## Pitch
+
+Late Checkout is a tap-to-queue hotel time-management game in the Hotel Dash mould, built phone-first for the browser under Longlight Interactive. You play Maggie Hale, a burnt-out office worker in her late 20s who cashes out, buys the run-down Starlite Motel on impulse and runs it single-handed, rooming the guests, hauling their luggage, answering their requests and turning the rooms over before patience runs out.
+
+It keeps the genre's mechanics, not its assets. The cutaway hotel, the elevator, the cart with limited slots, colour matching and renovation all carry over. The lead character, art, names and world are original.
+
+The twist is systems over content. Hotel Dash shipped dozens of hand-built levels. Here, every shift is generated from rules: ten guest types, ten stations and an arrival curve. The same generator builds the 50 campaign shifts (picked and play-checked), a seeded Daily Shift and an endless mode.
+
+## One shift
+
+A shift is one day at the hotel: parties arrive, stay and leave, and the score at closing must reach the goal.
+
+1. **Arrive.** A party of one to four guests enters the lobby with a colour and five hearts of patience.
+2. **Room them.** Drag the party to a free, clean room. Matching the party's colour to the room's colour tag pays a bonus.
+3. **Luggage.** Load their bags on the cart at the lobby rack and deliver them to the door.
+4. **Stay.** The party rests, then makes one to three requests: room service, towels, a pillow, a repair. Fetch each item and deliver it.
+5. **Check out.** The party rings for checkout and you collect payment at the door. The tip scales with the hearts they have left.
+6. **Turn the room.** The room stays dirty until you clean it, and only then can it take a new party.
+
+Arrivals stop when the clock runs out, and the shift ends when the last party leaves. Shifts run 2 to 3 minutes in the first hotel and build to 4 to 5 minutes by the fifth.
+
+Three rules create the pressure:
+
+- **Queue.** Every tap adds a job to a queue of up to six. The owner walks them in order, so route planning is the skill.
+- **Cart.** The cart carries two items at first. A wrong pickup costs a trip to the discard bin.
+- **Floors.** The elevator takes time, so grouping jobs by floor beats bouncing between them.
+
+## Guests
+
+Ten guest types, each a small bundle of numbers plus at most one quirk. Patience is the seconds of waiting it takes to lose one heart, and a party at zero hearts walks out.
+
+| Guest | Patience (sec per heart) | Tip | Requests | Quirk |
+| --- | --- | --- | --- | --- |
+| Tourist | 12 | x1.0 | 1 to 2 | None; the tutorial guest |
+| Backpacker | 18 | x0.6 | 0 to 1 | No luggage |
+| Business traveller | 7 | x1.5 | 1 | Short stay |
+| Family | 10 | x1.3 | 2 to 3 | Two bags |
+| Honeymooners | 14 | x1.6 | 2 | Tip doubles if they never drop below 4 hearts |
+| Retirees | 16 | x1.0 | 1 to 2 | None |
+| Tour group | 10 | x0.8 each | 1 each | Four parties arrive at once; noisy, so adjacent rooms drain faster |
+| Light sleeper | 9 | x1.4 | 1 | Loses hearts twice as fast beside a noisy room |
+| Critic | 8 | x1.0 | 2 | Looks like a Tourist until checkout; final hearts move the shift score up or down by up to 10% |
+| VIP | 5 | x3.0 | 3 | Wants the top floor; at 5 hearts, every party on that floor gains a heart |
+
+Quirks interact through adjacency. A Tour group drains the Light sleeper next door, and a delighted VIP lifts the whole floor. Room assignment becomes a puzzle as well as a race.
+
+## Stations and services
+
+Ten stations: seven in the first hotel, then one more in each of Hotels 2 to 4. Cleaning needs no station: tap a dirty room and the owner spends 3 seconds turning it.
+
+| Station | Job | First appears |
+| --- | --- | --- |
+| Lobby queue | Arriving parties wait here to be roomed | Hotel 1 |
+| Luggage rack | Bags wait here for the cart | Hotel 1 |
+| Service cart | Carries items; 2 slots, upgradable to 4 | Hotel 1 |
+| Elevator | Moves the owner between floors; speed is upgradable | Hotel 1 |
+| Linen closet | Towels and pillows, instant pickup | Hotel 1 |
+| Front desk | Wake-up calls and late checkouts, handled with a short hold | Hotel 1 |
+| Discard bin | Drops a wrong item to free a cart slot | Hotel 1 |
+| Kitchen | Room service; a meal cooks for 6 seconds, then waits at the pass | Hotel 2 |
+| Coffee bar | Serving a waiting lobby party restores one heart | Hotel 3 |
+| Maintenance closet | Toolbox for breakdowns (tap, TV, heating) that drain a room until fixed | Hotel 4 |
+
+## Scoring
+
+Score is cash: every point earned in a shift is a dollar to spend on the hotel afterwards. Each shift shows a goal and an expert score before it starts, and the goal must be met to advance.
+
+| Source | Points |
+| --- | --- |
+| Room a party | 20 |
+| Luggage delivered | 30 |
+| Request delivered | 40 |
+| Room cleaned | 20 |
+| Fast service | +10 for a request delivered within 5 seconds |
+| Chain | +20 per link when the same job repeats back to back: second +20, third +40, and so on |
+| Checkout tip | 100 x guest tip x (hearts / 5) x room multiplier |
+| Walkout | -100, and the room multiplier resets |
+
+**Room multiplier.** Each room carries a colour tag and a multiplier that starts at x1. Rooming a party of the same colour raises it by one, up to x4. A different colour re-tags the room and resets it to x1.
+
+**Results screen.** The total breaks down into service, colour matching, fast service, tips and lost guests, set against the goal and expert lines, with Retry, Continue and Map.
+
+**Expert.** Beating the expert score earns a gold key for that shift. Keys are a second currency, spent on furnishing the owner's suite.
+
+## Upgrades and renovation
+
+The upgrade screen is the hotel itself: between shifts, tap a room or a station to spend cash on it. The owner does every job, as in the original, with one exception: Hotels 4 and 5 each sell a single optional porter, the priciest upgrade, who carries luggage only.
+
+| Upgrade | Tiers | Effect |
+| --- | --- | --- |
+| Room stars | 3 per room | Each star slows patience drain in that room and repairs its art |
+| Lobby | 3 | Slows patience drain in the arrival queue |
+| Shoes | 3 | Faster walking |
+| Cart | 2 | Slots rise from 2 to 3, then 4 |
+| Elevator | 2 | Faster rides |
+| Kitchen | 2 | Shorter cook time (Hotel 2 onward) |
+| Boarded-up rooms | Varies by hotel | Opens extra rooms for more capacity |
+
+Each hotel starts run-down with its own set of upgrades, and it visibly improves as they are bought. Upgrades stay with their hotel; leftover cash carries to the next one.
+
+**Owner's suite.** Gold keys from expert scores furnish one showpiece room, item by item: bed, rug, lamps, curtains and about a dozen more at 3 to 5 keys each. It is cosmetic, and it is the reason to replay shifts for expert.
+
+## Shift generator
+
+Every shift is built from a seed and three inputs: the hotel, the shift number and an arrival curve.
+
+1. Pick the guest mix from the types unlocked so far.
+2. Lay the arrivals along a curve: steady, two rushes, late surge or tour bus.
+3. Estimate the best possible score, then set the goal at 60% of it and expert at 85%.
+
+**Special shifts.** Each hotel has one or two hand-placed set pieces that bend the rules for a single campaign shift.
+
+| Special shift | Effect |
+| --- | --- |
+| Convention | Mostly Business travellers |
+| Wedding party | Honeymooners plus a Tour group; room service doubles |
+| Long weekend | 30% more parties |
+| Blizzard | Stays run long, so rooms turn over slowly |
+| Elevator repairs | Rides take twice as long |
+| Power flicker | The kitchen stalls for 10 seconds at random |
+| Laundry backlog | Cleaning takes twice as long |
+| Critic in town | A Critic is guaranteed and their swing doubles |
+| Full house | Every room starts occupied and due to check out |
+
+The campaign uses 50 fixed seeds, picked from the generator and play-checked, so a failed shift replays exactly the same. Endless mode and the Daily Shift generate live, without special shifts. The Daily Shift takes the date as its seed, so every player gets the same shift that day.
+
+## Structure
+
+Five hotels of ten shifts each, set on the fictional Tamarack Coast and picked from a world map. Meeting the goal unlocks the next shift, and clearing shift 10 unlocks the next hotel.
+
+| # | Hotel | Guest floors | Rooms (start to renovated) | New station | New guests | Shift length |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Starlite Motel (roadside motor inn) | 2 | 4 to 6 | Core seven | Tourist, Backpacker, Business traveller | 2 to 3 min |
+| 2 | Hotel Marlow (downtown boutique) | 3 | 6 to 8 | Kitchen | Family, Honeymooners | 3 min |
+| 3 | Stillwater Lodge (lakeside lodge) | 3 | 6 to 9 | Coffee bar | Retirees, Tour group | 3 to 4 min |
+| 4 | Larch Ridge Resort (mountain resort) | 4 | 8 to 10 | Maintenance closet | Light sleeper, Critic | 4 min |
+| 5 | The Grand Tamarack (grand hotel) | 4 | 8 to 12 | None | VIP | 4 to 5 min |
+
+Each hotel includes one or two special shifts, placed after shift 3. Endless mode and the Daily Shift unlock once the Starlite Motel is cleared.
+
+Story is light: a few comic panels open the game and each hotel, following Maggie from the Starlite Motel to The Grand Tamarack. Maggie's look is sketch M1 on the art style canvas: auburn hair in a top bun, big round glasses, a mustard cardigan over a cream tee, rolled jeans and white sneakers, with a big head on a slim body.
+
+## Controls and screen
+
+The game plays in portrait with one thumb. The hotel is a cutaway building: lobby across the bottom, guest floors stacked above it, the elevator shaft down one side, and two or three rooms per floor.
+
+- **Tap** any room or station to add a job to the queue. Each queued job shows a numbered badge; tapping a badge cancels it.
+- **Drag** a party from the lobby to a room. Free rooms highlight and colour matches glow.
+- **Top bar:** clock, score and the goal and expert markers.
+- **Bottom bar:** cart slots and the job queue.
+- **Icons only** during a shift: request bubbles over doors, hearts over parties, no text to read.
+- **Tap targets** are at least 44 px, so rooms are drawn as wide tiles.
+
+The art style is Crisp Gouache (board B1 on the art style canvas): a muted storybook palette, soft rounded shapes with no outlines, crisp edges, a faint paper grain and an original cast, drawn as vector art in code (SVG). Room colour tags are plum, terracotta, sage and dusty blue, with mustard kept for Maggie alone so she never blends into a door. Audio is one looping music track per hotel plus sound effects, with no voices. The game is built in plain HTML, canvas and SVG with no game engine. Progress saves on the device.
+
+## Build stages
+
+Seven stages, each ending in something playable. Art waits until stage 7, so the rules are proven with plain rectangles first.
+
+1. **Grey-box shift.** One floor, four rooms, Tourists only: room, luggage, checkout, clean, with the job queue and patience. The test is whether it is fun with no art.
+2. **Building.** Second floor, elevator, cart slots, discard bin, linen requests.
+3. **Scoring.** Room multipliers, chains, fast service, goal and expert, results screen.
+4. **Guests.** All ten types, party sizes, noise and adjacency quirks.
+5. **Upgrades.** In-hotel upgrade screen, room stars, gear, saved progress.
+6. **Generator.** Seeds, arrival curves, goal estimation, special shifts, Daily Shift, endless mode.
+7. **Campaign and polish.** Five hotels, the remaining three stations, 50 play-checked seeds, art, audio, tutorial, comic panels, owner's suite.
+
+## Open decisions
+
+None. Every design decision in this doc is settled, and stage 1 of the build can start.
