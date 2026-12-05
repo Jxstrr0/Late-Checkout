@@ -104,6 +104,15 @@ const game = {
   shop: (target) => shop.show(target),
   sheetOpen: () => shop.open,
   porterForSale: () => forSale('porter', hotelKey),
+  // The rose and the cherry: a burst, a chime, and a note the first time.
+  egg: (kind, s) => {
+    const eggs = (save.eggs ||= {});
+    const first = !eggs[kind];
+    eggs[kind] = true;
+    if (first) persist();
+    renderer.eggPop(s, kind, first);
+    audio.sfx(first ? 'tip' : 'pop', {});
+  },
 };
 const ui = attachInput(canvas, renderer, game);
 

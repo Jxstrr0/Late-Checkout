@@ -47,6 +47,23 @@ export const LOOKS = {
   grand: { wall: '#f1e6d2', wallBand: '#f8f0e2', lobbyWall: '#e8d6b6', roof: '#4f86a0', slab: '#7a6045', carpet: '#8a3f45' },
 };
 
+// Each hotel's interior: wallpaper, wainscot, picture frames and the
+// little paintings that hang above the doors.
+const STYLE = {
+  starlite: { pattern: 'stars', wains: 'boards', frame: '#9a6b4b', art: ['sun', 'cactus', 'road', 'sea'] },
+  marlow: { pattern: 'stripes', wains: 'panels', frame: '#b8862c', art: ['city', 'vase', 'portrait', 'moon'] },
+  stillwater: { pattern: 'planks', wains: 'boards', frame: '#7a5a3e', art: ['lake', 'pine', 'canoe', 'sun'] },
+  larch: { pattern: 'planks', wains: 'panels', frame: '#6b5a48', art: ['peak', 'pine', 'lake', 'moon'] },
+  grand: { pattern: 'diamonds', wains: 'panels', frame: '#c9a227', art: ['sea', 'lighthouse', 'portrait', 'vase'] },
+};
+
+// Mix a colour toward white (k > 0) or toward black (k < 0).
+function shade(hex, k) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => Math.round(k >= 0 ? c + (255 - c) * k : c * (1 + k)));
+  return '#' + ch.map((c) => c.toString(16).padStart(2, '0')).join('');
+}
+
 // A faint paper grain over the whole scene. It never changes, so it is a
 // still picture laid on top of the canvas (a <div> with a tiled background)
 // rather than something painted again every frame: filling the whole screen
@@ -219,6 +236,7 @@ export function createRenderer(canvas) {
     drawBadges(s);
     drawPops(dt);
     drawSparks(dt);
+    drawFloaters(dt);
     if (ui.hint) drawHand(ui.hint);
     if (ui.renovate) drawRenovateHud(s, ui.renovate);
     else {
@@ -248,10 +266,80 @@ export function createRenderer(canvas) {
     drawSeasonSky(ctx, look.season.id, W, H, tt);
   }
 
+  // The walls, lobby window, doorways and the paintings over the doors only
+  // change with the hotel, its look, its rooms or the screen, but they are
+  // hundreds of little shapes. They are painted once into a still picture
+  // and copied in each frame. While the shop's camera glides they are drawn
+  // directly, so a moving view never rebuilds the picture.
+  let still = null, stillKey = '';
+  function drawStill(s) {
+    const k = view.dpr * view.scale;
+    const moving = view.scale !== base.scale || view.ox !== base.ox || view.oy !== base.oy;
+    if (moving) return paintStill(s);
+    const L = s.layout;
+    const key = [s.plan?.hotel, lookVersion, look.paper.id, look.door.id, C.wall, C.lobbyWall, C.carpet, canvas.width, canvas.height, k, view.ox, view.oy,
+      L.floors, L.floorTop.join(), L.floorY.join(), !!(s.stations?.has('desk') || s.stations?.has('coffee')),
+      L.rooms.map((lr) => { const r = roomById(s, lr.id); return (r.state === 'boarded' ? 'b' : '') + (s.upgrades?.stars?.[r.id] || 0); }).join(),
+      !!s.upgrades].join('|');
+    if (key !== stillKey) {
+      stillKey = key;
+      if (!still) still = document.createElement('canvas');
+      still.width = canvas.width;
+      still.height = canvas.height;
+      const c = still.getContext('2d');
+      c.setTransform(k, 0, 0, k, view.dpr * view.ox, view.dpr * view.oy);
+      const main = ctx;
+      ctx = c;
+      try { paintStill(s); } finally { ctx = main; }
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(still, 0, 0);
+    ctx.restore();
+  }
+
+  function paintStill(s) {
+    const L = s.layout;
+    const { x0, ground } = BUILDING;
+    const st = STYLE[s.plan?.hotel] || STYLE.starlite;
+    // Guest floors, then the lobby: paint, wallpaper, the wavy band, a
+    // wainscot and mouldings.
+    const paper = paperPattern(ctx, look.paper.id, C.wall);
+    for (let f = 1; f <= L.floors; f++) drawWall(x0, SHAFT.x0, L.floorTop[f], L.floorY[f], C.wall, st, f, paper, 40, 14);
+    const lobbyPaper = paperPattern(ctx, look.paper.id, C.lobbyWall);
+    drawWall(x0, SHAFT.x0, L.floorTop[0], ground, C.lobbyWall, st, 0, lobbyPaper, 110, 18);
+    // Lobby window (the desk and coffee bar take that wall in later hotels).
+    if (s.stations?.has('desk') || s.stations?.has('coffee')) {
+      ctx.fillStyle = '#c7d8d6';
+      rr(196, L.floorTop[0] + 16, 54, 20, 6);
+      ctx.fill();
+    } else {
+      const wy = L.floorTop[0] + 28;
+      ctx.fillStyle = shade(C.lobbyWall, -0.2);
+      rr(31, wy - 5, 114, 72, 13);
+      ctx.fill();
+      const sky = ctx.createLinearGradient(0, wy, 0, wy + 62);
+      sky.addColorStop(0, '#bcd3d6');
+      sky.addColorStop(1, '#e6dcc4');
+      ctx.fillStyle = sky;
+      rr(36, wy, 104, 62, 10);
+      ctx.fill();
+      drawView(s.plan?.hotel, 36, wy, 104, 62);
+      ctx.fillStyle = C.cream;
+      ctx.fillRect(86, wy, 5, 62);
+      ctx.fillRect(36, wy + 29, 104, 5);
+      ctx.fillStyle = shade(C.lobbyWall, -0.28);
+      rr(28, wy + 62, 120, 6, 3);
+      ctx.fill();
+    }
+    for (const lr of L.rooms) drawDoorway(s, lr, roomById(s, lr.id));
+  }
+
   function drawBuilding(s) {
     const L = s.layout;
     const { x0, x1, top, ground } = BUILDING;
-    // Roof and sign.
+    // Roof: soft rows of shingles under the season's touches, a chimney
+    // with a lazy curl of smoke, and the sign.
     ctx.fillStyle = C.roof;
     ctx.beginPath();
     ctx.moveTo(x0 - 10, top);
@@ -260,46 +348,41 @@ export function createRenderer(canvas) {
     ctx.lineTo(x1 + 10, top);
     ctx.closePath();
     ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = shade(C.roof, -0.12);
+    for (let row = 0; row < 4; row++) {
+      const y = top - 30 + row * 9;
+      for (let x = x0 - 10 + (row % 2) * 8; x < x1 + 12; x += 16) {
+        ctx.beginPath();
+        ctx.arc(x, y, 8, 0, Math.PI);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    ctx.fillStyle = shade(C.roof, -0.25);
+    ctx.fillRect(x0 - 10, top - 3, x1 - x0 + 20, 4);
+    ctx.fillStyle = shade(C.roof, -0.2);
+    ctx.fillRect(x1 - 62, top - 46, 16, 22);
+    ctx.fillStyle = shade(C.roof, -0.32);
+    ctx.fillRect(x1 - 65, top - 49, 22, 5);
+    if (motion()) {
+      const t = performance.now() / 1000;
+      for (let i = 0; i < 3; i++) {
+        const u = (t * 0.35 + i / 3) % 1;
+        ctx.globalAlpha = 0.5 * (1 - u);
+        ctx.fillStyle = '#f4f2ec';
+        circle(x1 - 54 + Math.sin(u * 5 + i) * 4 + u * 10, top - 52 - u * 26, 4 + u * 5);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
     drawSeasonRoof(ctx, look.season.id, x0, x1, top, top - 34);
     const sign = HOTELS[s.plan?.hotel]?.name || 'Test Hotel';
     signWidth = drawSign(ctx, look.sign.id, sign, 195, top - 4, FONT, tt);
 
-    // Guest floors.
-    const paper = paperPattern(ctx, look.paper.id, C.wall);
-    for (let f = 1; f <= L.floors; f++) {
-      ctx.fillStyle = C.wall;
-      ctx.fillRect(x0, L.floorTop[f], SHAFT.x0 - x0, L.floorY[f] - L.floorTop[f]);
-      if (paper) {
-        ctx.fillStyle = paper;
-        ctx.fillRect(x0, L.floorTop[f], SHAFT.x0 - x0, L.floorY[f] - L.floorTop[f]);
-      }
-      ctx.fillStyle = C.wallBand;
-      wave(x0, SHAFT.x0, L.floorTop[f] + 40, 14);
-    }
-    // Lobby.
-    ctx.fillStyle = C.lobbyWall;
-    ctx.fillRect(x0, L.floorTop[0], SHAFT.x0 - x0, ground - L.floorTop[0]);
-    const lobbyPaper = paperPattern(ctx, look.paper.id, C.lobbyWall);
-    if (lobbyPaper) {
-      ctx.fillStyle = lobbyPaper;
-      ctx.fillRect(x0, L.floorTop[0], SHAFT.x0 - x0, ground - L.floorTop[0]);
-    }
-    ctx.fillStyle = C.wallBand;
-    wave(x0, SHAFT.x0, L.floorTop[0] + 110, 18);
+    drawStill(s);
     drawLobbyDecor(s);
-    // Lobby window (the desk and coffee bar take that wall in later hotels).
-    if (s.stations?.has('desk') || s.stations?.has('coffee')) {
-      ctx.fillStyle = '#c7d8d6';
-      rr(196, L.floorTop[0] + 16, 54, 20, 6);
-      ctx.fill();
-    } else {
-    ctx.fillStyle = '#c7d8d6';
-    rr(36, L.floorTop[0] + 28, 104, 62, 10);
-    ctx.fill();
-    ctx.fillStyle = C.cream;
-    ctx.fillRect(86, L.floorTop[0] + 28, 5, 62);
-    ctx.fillRect(36, L.floorTop[0] + 57, 104, 5);
-    }
 
     // Elevator shaft: cables, a call light per floor; the car is drawn later.
     ctx.fillStyle = C.shaft;
@@ -320,13 +403,282 @@ export function createRenderer(canvas) {
       circle(SHAFT.cx, L.floorTop[f] + 14, 5);
       ctx.fill();
     }
-    // Floor slabs and lobby carpet.
+    // Floor slabs with a lit edge, a runner along each corridor, and the
+    // lobby floor.
     ctx.fillStyle = C.slab;
     for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0, L.floorY[f] - 2, x1 - x0, 9);
+    ctx.fillStyle = shade(C.slab, 0.18);
+    for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0, L.floorY[f] - 2, x1 - x0, 2);
+    ctx.fillStyle = shade(C.carpet, 0.05);
+    for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0 + 6, L.floorY[f] - 5, SHAFT.x0 - x0 - 12, 3);
     drawFloorStrip(ctx, look.carpet, x0, x1, ground, H - BOTTOM_BAR, C.carpet);
     drawSeasonGround(ctx, look.season.id, x0, x1, ground, W);
     // String lights along the eaves, over the top floor.
     drawStringLights(ctx, look.lights, x0 - 6, x1 + 6, top + 1, tt + 1.3);
+  }
+
+  // A wall: paint and the chosen wallpaper above a wainscot with a rail, the
+  // hotel's wavy band, a moulding under the ceiling.
+  function drawWall(x0, x1, y0, y1, base, st, f, paper, bandAt, bandH) {
+    const h = y1 - y0;
+    ctx.fillStyle = base;
+    ctx.fillRect(x0, y0, x1 - x0, h);
+    const wh = Math.min(48, Math.round(h * (f === 0 ? 0.24 : 0.3)));
+    const wy = y1 - wh;
+    if (paper) {
+      ctx.fillStyle = paper;
+      ctx.fillRect(x0, y0, x1 - x0, wy - y0);
+    }
+    ctx.fillStyle = C.wallBand;
+    wave(x0, x1, y0 + bandAt, bandH);
+    // Wainscot.
+    ctx.fillStyle = shade(base, -0.09);
+    ctx.fillRect(x0, wy, x1 - x0, wh);
+    if (st.wains === 'panels') {
+      ctx.fillStyle = shade(base, -0.13);
+      const n = Math.max(1, Math.round((x1 - x0) / 48));
+      const pw = (x1 - x0) / n;
+      for (let i = 0; i < n; i++) {
+        rr(x0 + i * pw + 6, wy + 8, pw - 12, wh - 18, 4);
+        ctx.fill();
+      }
+    } else {
+      ctx.fillStyle = shade(base, -0.14);
+      for (let x = x0 + 9; x < x1; x += 11) ctx.fillRect(x, wy + 4, 1.2, wh - 8);
+    }
+    ctx.fillStyle = shade(base, -0.24);
+    ctx.fillRect(x0, wy - 2, x1 - x0, 4);
+    ctx.fillStyle = shade(base, 0.25);
+    ctx.fillRect(x0, wy - 2, x1 - x0, 1);
+    // Ceiling moulding.
+    ctx.fillStyle = shade(base, -0.14);
+    ctx.fillRect(x0, y0, x1 - x0, 4);
+    ctx.fillStyle = shade(base, 0.2);
+    ctx.fillRect(x0, y0 + 4, x1 - x0, 1.5);
+  }
+
+  // What the lobby window looks out on, for each hotel.
+  function drawView(key, x, y, w, h) {
+    ctx.save();
+    rr(x, y, w, h, 10);
+    ctx.clip();
+    const g = y + h;
+    if (key === 'stillwater' || key === 'larch') {
+      ctx.fillStyle = '#9fb4b0';
+      ctx.beginPath();
+      ctx.moveTo(x, g - 18);
+      ctx.lineTo(x + 26, g - 44);
+      ctx.lineTo(x + 50, g - 20);
+      ctx.lineTo(x + 74, g - 48);
+      ctx.lineTo(x + w, g - 22);
+      ctx.lineTo(x + w, g);
+      ctx.lineTo(x, g);
+      ctx.fill();
+      if (key === 'larch') {
+        ctx.fillStyle = '#f4f2ec';
+        ctx.beginPath();
+        ctx.moveTo(x + 66, g - 41);
+        ctx.lineTo(x + 74, g - 48);
+        ctx.lineTo(x + 82, g - 40);
+        ctx.fill();
+      }
+      ctx.fillStyle = key === 'stillwater' ? '#8fb3bd' : '#9db38f';
+      ctx.fillRect(x, g - 16, w, 16);
+      ctx.fillStyle = '#6f8f76';
+      for (const px of [8, 20, 92]) {
+        ctx.beginPath();
+        ctx.moveTo(x + px, g - 34);
+        ctx.lineTo(x + px - 7, g - 12);
+        ctx.lineTo(x + px + 7, g - 12);
+        ctx.fill();
+      }
+    } else if (key === 'marlow') {
+      ctx.fillStyle = '#a9a3b5';
+      for (const [bx, bh, bw] of [[0, 30, 16], [18, 42, 14], [34, 24, 18], [56, 38, 12], [70, 28, 16], [88, 44, 16]]) ctx.fillRect(x + bx, g - bh, bw, bh);
+      ctx.fillStyle = '#f2e4b8';
+      for (const [bx, by] of [[22, 34], [58, 30], [92, 36], [4, 22], [74, 20]]) ctx.fillRect(x + bx, g - by, 3, 4);
+    } else if (key === 'grand') {
+      ctx.fillStyle = '#8fb3bd';
+      ctx.fillRect(x, g - 24, w, 24);
+      ctx.fillStyle = '#f4f2ec';
+      for (let i = 0; i < 4; i++) rr(x + 6 + i * 26, g - 18 + (i % 2) * 6, 12, 2, 1), ctx.fill();
+      ctx.fillStyle = '#f4f2ec';
+      ctx.fillRect(x + 80, g - 46, 7, 22);
+      ctx.fillStyle = '#c96f5a';
+      ctx.fillRect(x + 80, g - 38, 7, 4);
+      ctx.fillRect(x + 79, g - 50, 9, 5);
+    } else {
+      // Starlite: a road, a telephone pole and low hills.
+      ctx.fillStyle = '#d9c39a';
+      ctx.beginPath();
+      ctx.ellipse(x + 30, g - 6, 50, 20, 0, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#cdb18a';
+      ctx.beginPath();
+      ctx.ellipse(x + 86, g - 4, 40, 16, 0, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#8d877d';
+      ctx.fillRect(x, g - 8, w, 8);
+      ctx.fillStyle = '#efe3c8';
+      for (let i = 0; i < 6; i++) ctx.fillRect(x + 4 + i * 20, g - 5, 9, 2);
+      ctx.fillStyle = '#7a6858';
+      ctx.fillRect(x + 66, g - 48, 2.5, 40);
+      ctx.fillRect(x + 60, g - 44, 14, 2);
+      ctx.fillStyle = '#7fa287';
+      rr(x + 16, g - 30, 6, 22, 3);
+      ctx.fill();
+      rr(x + 10, g - 24, 5, 10, 2.5);
+      ctx.fill();
+      rr(x + 23, g - 26, 5, 9, 2.5);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // A small painting in a frame. Crooked until the room is starred.
+  function painting(kind, cx, cy, w, h, frameCol, tilt) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (tilt) ctx.rotate(tilt);
+    ctx.fillStyle = 'rgba(60,40,28,0.12)';
+    rr(-w / 2 + 2, -h / 2 + 3, w, h, 3);
+    ctx.fill();
+    ctx.fillStyle = frameCol;
+    rr(-w / 2, -h / 2, w, h, 3);
+    ctx.fill();
+    const x = -w / 2 + 3.5, y = -h / 2 + 3.5, iw = w - 7, ih = h - 7;
+    ctx.fillStyle = '#f3ead6';
+    ctx.fillRect(x, y, iw, ih);
+    ctx.beginPath();
+    ctx.rect(x, y, iw, ih);
+    ctx.clip();
+    const gy = y + ih;
+    if (kind === 'sun' || kind === 'road' || kind === 'cactus') {
+      ctx.fillStyle = '#f1d3a6';
+      ctx.fillRect(x, y, iw, ih);
+      ctx.fillStyle = '#e39d6f';
+      circle(x + iw * 0.62, gy - ih * 0.35, ih * 0.28);
+      ctx.fill();
+      ctx.fillStyle = '#c98a63';
+      ctx.beginPath();
+      ctx.ellipse(x + iw * 0.3, gy, iw * 0.55, ih * 0.38, 0, Math.PI, 0);
+      ctx.fill();
+      if (kind === 'cactus') {
+        ctx.fillStyle = '#6f8f76';
+        rr(x + iw * 0.7, gy - ih * 0.62, 3.5, ih * 0.62, 1.7);
+        ctx.fill();
+        rr(x + iw * 0.7 - 4, gy - ih * 0.45, 3, ih * 0.22, 1.5);
+        ctx.fill();
+      }
+      if (kind === 'road') {
+        ctx.fillStyle = '#7a6858';
+        ctx.beginPath();
+        ctx.moveTo(x + iw * 0.45, gy - ih * 0.3);
+        ctx.lineTo(x + iw * 0.55, gy - ih * 0.3);
+        ctx.lineTo(x + iw * 0.8, gy);
+        ctx.lineTo(x + iw * 0.2, gy);
+        ctx.fill();
+      }
+    } else if (kind === 'sea' || kind === 'lighthouse' || kind === 'canoe' || kind === 'lake') {
+      ctx.fillStyle = '#d7e3df';
+      ctx.fillRect(x, y, iw, ih);
+      ctx.fillStyle = kind === 'lake' ? '#8fb3bd' : '#7fa3b0';
+      ctx.fillRect(x, gy - ih * 0.4, iw, ih * 0.4);
+      if (kind === 'lake') {
+        ctx.fillStyle = '#6f8f76';
+        for (const k of [0.2, 0.35, 0.8]) {
+          ctx.beginPath();
+          ctx.moveTo(x + iw * k, gy - ih * 0.85);
+          ctx.lineTo(x + iw * k - 4, gy - ih * 0.38);
+          ctx.lineTo(x + iw * k + 4, gy - ih * 0.38);
+          ctx.fill();
+        }
+      } else if (kind === 'lighthouse') {
+        ctx.fillStyle = '#f6efe0';
+        ctx.fillRect(x + iw * 0.62, gy - ih * 0.85, 4, ih * 0.5);
+        ctx.fillStyle = '#c96f5a';
+        ctx.fillRect(x + iw * 0.62, gy - ih * 0.68, 4, 2.5);
+      } else if (kind === 'canoe') {
+        ctx.fillStyle = '#b5584b';
+        ctx.beginPath();
+        ctx.ellipse(x + iw * 0.5, gy - ih * 0.38, iw * 0.22, 2.4, 0, 0, Math.PI);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#f6efe0';
+        ctx.beginPath();
+        ctx.moveTo(x + iw * 0.45, gy - ih * 0.42);
+        ctx.lineTo(x + iw * 0.45, gy - ih * 0.85);
+        ctx.lineTo(x + iw * 0.65, gy - ih * 0.42);
+        ctx.fill();
+      }
+    } else if (kind === 'peak' || kind === 'pine') {
+      ctx.fillStyle = '#dfe6e0';
+      ctx.fillRect(x, y, iw, ih);
+      ctx.fillStyle = '#93a8a4';
+      ctx.beginPath();
+      ctx.moveTo(x, gy);
+      ctx.lineTo(x + iw * 0.4, gy - ih * 0.75);
+      ctx.lineTo(x + iw * 0.75, gy - ih * 0.3);
+      ctx.lineTo(x + iw, gy - ih * 0.5);
+      ctx.lineTo(x + iw, gy);
+      ctx.fill();
+      ctx.fillStyle = '#f6efe0';
+      ctx.beginPath();
+      ctx.moveTo(x + iw * 0.32, gy - ih * 0.6);
+      ctx.lineTo(x + iw * 0.4, gy - ih * 0.75);
+      ctx.lineTo(x + iw * 0.48, gy - ih * 0.62);
+      ctx.fill();
+      if (kind === 'pine') {
+        ctx.fillStyle = '#5f7d6b';
+        ctx.beginPath();
+        ctx.moveTo(x + iw * 0.7, gy - ih * 0.8);
+        ctx.lineTo(x + iw * 0.55, gy);
+        ctx.lineTo(x + iw * 0.85, gy);
+        ctx.fill();
+      }
+    } else if (kind === 'city' || kind === 'moon') {
+      ctx.fillStyle = '#6f6a86';
+      ctx.fillRect(x, y, iw, ih);
+      ctx.fillStyle = '#f2e4b8';
+      circle(x + iw * 0.72, y + ih * 0.3, ih * 0.16);
+      ctx.fill();
+      if (kind === 'moon') {
+        ctx.fillStyle = '#6f6a86';
+        circle(x + iw * 0.76, y + ih * 0.26, ih * 0.14);
+        ctx.fill();
+        ctx.fillStyle = '#f2e4b8';
+        for (const [a, b] of [[0.2, 0.3], [0.35, 0.6], [0.55, 0.2]]) ctx.fillRect(x + iw * a, y + ih * b, 1.5, 1.5);
+      } else {
+        ctx.fillStyle = '#4f4a63';
+        for (const [a, bh, bw] of [[0, 0.5, 0.18], [0.2, 0.7, 0.14], [0.38, 0.45, 0.2], [0.62, 0.6, 0.16], [0.8, 0.4, 0.2]]) ctx.fillRect(x + iw * a, gy - ih * bh, iw * bw, ih * bh);
+      }
+    } else if (kind === 'vase') {
+      ctx.fillStyle = '#efe1c6';
+      ctx.fillRect(x, y, iw, ih);
+      ctx.fillStyle = '#7f9fb5';
+      rr(x + iw * 0.4, gy - ih * 0.45, iw * 0.2, ih * 0.42, 3);
+      ctx.fill();
+      for (const [a, b, c] of [[0.35, 0.35, '#d9645a'], [0.5, 0.25, '#e8b4a0'], [0.64, 0.36, '#d9645a']]) {
+        ctx.fillStyle = c;
+        circle(x + iw * a, y + ih * b, ih * 0.11);
+        ctx.fill();
+      }
+    } else {
+      // Portrait: someone's distinguished grandmother.
+      ctx.fillStyle = '#c9b48f';
+      ctx.fillRect(x, y, iw, ih);
+      ctx.fillStyle = '#7a5f8a';
+      ctx.beginPath();
+      ctx.ellipse(x + iw / 2, gy, iw * 0.3, ih * 0.32, 0, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#f0cfb0';
+      circle(x + iw / 2, gy - ih * 0.5, ih * 0.17);
+      ctx.fill();
+      ctx.fillStyle = '#e6e1d8';
+      circle(x + iw / 2, gy - ih * 0.66, ih * 0.13);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawLobby(s) {
@@ -353,6 +705,7 @@ export function createRenderer(canvas) {
       ctx.fill();
       item(kind, (R.x0 + R.x1) / 2 - 11, (R.y0 + R.y1) / 2 - 11, 22);
     }
+    drawRose(s);
 
     // Luggage rack.
     const R = S.rack.rect;
@@ -367,6 +720,140 @@ export function createRenderer(canvas) {
     });
     if (s.rack.length > 4) text(`+${s.rack.length - 4}`, R.x1 - 2, R.y0 - 4, 12, C.ink, 'right', '700');
     drawExtraStations(s);
+  }
+
+  // ------------------------------------------------------------ easter eggs
+
+  // A single rose in a bud vase on top of the linen closet, in every hotel,
+  // and a cherry sticker on the elevator doors. Tapping either one answers
+  // with a little burst.
+  const rosePos = (s) => {
+    const T = s.layout.stations.towel.rect;
+    return { x: T.x1 - 10, y: T.y0 - 4 };
+  };
+  const cherryPos = (s) => {
+    const w = SHAFT.x1 - SHAFT.x0 - 12;
+    return { x: SHAFT.x0 + 6 + w - 12, y: carY(s) - 17 };
+  };
+
+  function drawRose(s) {
+    const at = rosePos(s);
+    ctx.save();
+    ctx.translate(at.x, at.y);
+    ctx.scale(0.8, 0.8);
+    const x = 0, y = 0;
+    const sway = motion() ? Math.sin(performance.now() / 900) * 0.05 : 0;
+    // Vase.
+    ctx.fillStyle = 'rgba(190,214,218,0.85)';
+    ctx.beginPath();
+    ctx.moveTo(x - 3, y - 14);
+    ctx.lineTo(x + 3, y - 14);
+    ctx.quadraticCurveTo(x + 2, y - 9, x + 5, y - 4);
+    ctx.quadraticCurveTo(x + 6, y, x + 3, y);
+    ctx.lineTo(x - 3, y);
+    ctx.quadraticCurveTo(x - 6, y, x - 5, y - 4);
+    ctx.quadraticCurveTo(x - 2, y - 9, x - 3, y - 14);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.fillRect(x - 3, y - 7, 1.4, 5);
+    ctx.save();
+    ctx.translate(x, y - 12);
+    ctx.rotate(sway);
+    // Stem and leaves.
+    ctx.strokeStyle = '#5f7d6b';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(1.5, -5, 0, -12);
+    ctx.stroke();
+    ctx.fillStyle = '#6f8f76';
+    ctx.beginPath();
+    ctx.ellipse(-3.2, -6, 3.4, 1.6, -0.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(3.4, -9.5, 3.2, 1.5, 0.6, 0, Math.PI * 2);
+    ctx.fill();
+    // Bloom: petals wrapped round a dark heart.
+    ctx.fillStyle = '#c23f45';
+    circle(0, -15, 4.6);
+    ctx.fill();
+    ctx.fillStyle = '#d9575b';
+    ctx.beginPath();
+    ctx.ellipse(-2.2, -14.2, 2.6, 3.6, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(2.2, -14.2, 2.6, 3.6, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#9e2b33';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, -16, 1.8, 0.3, Math.PI * 1.6);
+    ctx.stroke();
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawCherry(x, y) {
+    ctx.strokeStyle = '#5f7d6b';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(x - 3.5, y + 1);
+    ctx.quadraticCurveTo(x - 2, y - 6, x + 1, y - 8);
+    ctx.moveTo(x + 3.5, y + 2);
+    ctx.quadraticCurveTo(x + 3, y - 4, x + 1, y - 8);
+    ctx.stroke();
+    ctx.fillStyle = '#6f8f76';
+    ctx.beginPath();
+    ctx.ellipse(x + 4, y - 8, 3.2, 1.5, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    for (const [cx, cy] of [[x - 3.5, y + 3], [x + 3.5, y + 4]]) {
+      ctx.fillStyle = '#b8323c';
+      circle(cx, cy, 3.4);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      circle(cx - 1.1, cy - 1.2, 1);
+      ctx.fill();
+    }
+  }
+
+  function eggAt(s, p) {
+    if (!s?.layout) return null;
+    const r = rosePos(s);
+    if (Math.abs(p.x - r.x) < 14 && p.y > r.y - 34 && p.y < r.y + 2) return 'rose';
+    const c = cherryPos(s);
+    if (Math.hypot(p.x - c.x, p.y - c.y) < 13) return 'cherry';
+    return null;
+  }
+
+  // A burst of hearts from the rose, of cherries from the sticker; the first
+  // find ever also says so.
+  function eggPop(s, kind, first) {
+    const at = kind === 'rose' ? rosePos(s) : cherryPos(s);
+    const y0 = kind === 'rose' ? at.y - 24 : at.y;
+    for (let i = 0; i < 9; i++) {
+      const a = -Math.PI / 2 + (i - 4) * 0.32;
+      floaters.push({ kind, x: at.x, y: y0, vx: Math.cos(a) * (40 + (i % 3) * 18), vy: Math.sin(a) * (70 + (i % 2) * 30), age: -i * 0.03, spin: (i - 4) * 0.3 });
+    }
+    if (first) pops.push({ x: Math.min(300, Math.max(90, at.x)), y: y0 - 26, pts: 0, age: -0.1, big: true, label: kind === 'rose' ? 'You found the rose ♥' : 'You found the cherry!', colour: '#b8323c' });
+  }
+  const floaters = [];
+  function drawFloaters(dt) {
+    for (let i = floaters.length - 1; i >= 0; i--) {
+      const f = floaters[i];
+      f.age += dt;
+      if (f.age < 0) continue;
+      if (f.age > 1.3) { floaters.splice(i, 1); continue; }
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.vy += 60 * dt;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, 2.4 * (1.3 - f.age));
+      ctx.translate(f.x, f.y);
+      ctx.rotate(f.spin * f.age);
+      if (f.kind === 'rose') heart(-5, -5, 10, '#d9575b');
+      else drawCherry(0, 0);
+      ctx.restore();
+    }
   }
 
   // Front desk, coffee bar, maintenance closet and kitchen pass, on the back wall.
@@ -475,6 +962,10 @@ export function createRenderer(canvas) {
       }
     }
 
+    // The doorway (frame and painting) is part of the still picture; it is
+    // drawn again only over a drop highlight, which sits behind it.
+    if (dragParty && canRoom(s, dragParty, r)) drawDoorway(s, lr, r);
+
     if (r.state === 'boarded') {
       // Boarded up until the room is bought back.
       ctx.fillStyle = '#b9a58c';
@@ -504,6 +995,24 @@ export function createRenderer(canvas) {
       const dh = d.y1 - d.y0;
       const low = ['arch', 'porthole', 'transom'].includes(look.door.id) || look.doorDecor.id === 'wreath';
       colourShape(r.colour, (d.x0 + d.x1) / 2, low ? d.y0 + dh * 0.62 : d.y0 + 8 + (dh - 24) / 4, 9, 'rgba(246,239,224,0.9)');
+    }
+    // A resting guest hangs a "sleeping" sign on the knob.
+    if (p && p.state === 'resting' && d.y1 - d.y0 > 60) {
+      const kx = d.x1 - 9, ky = (d.y0 + d.y1) / 2 + 4;
+      ctx.save();
+      ctx.translate(kx, ky + 2);
+      ctx.rotate(motion() ? Math.sin(performance.now() / 700 + lr.x) * 0.06 : 0);
+      ctx.fillStyle = C.cream;
+      rr(-7, 4, 14, 24, 4);
+      ctx.fill();
+      ctx.fillStyle = col;
+      circle(0, 9, 3);
+      ctx.fill();
+      ctx.fillStyle = C.cream;
+      circle(0, 9, 1.8);
+      ctx.fill();
+      text('z', 0, 24, 10, C.ink, 'center', 'italic 800');
+      ctx.restore();
     }
 
     // Dirty room: dusty overlay.
@@ -607,6 +1116,30 @@ export function createRenderer(canvas) {
     }
   }
 
+  // Around each door: a frame, a mat on the runner, and a painting above
+  // when the floor is tall enough. Paintings hang crooked in unstarred rooms.
+  function drawDoorway(s, lr, r) {
+    const d = lr.door;
+    const st = STYLE[s.plan?.hotel] || STYLE.starlite;
+    // A soft shadow and a wooden frame in the door's own shape.
+    const door = r.state === 'boarded' ? 'panel' : look.door.id;
+    ctx.fillStyle = 'rgba(60,40,28,0.12)';
+    doorPath(ctx, { x0: d.x0 - 4, y0: d.y0 - 3, x1: d.x1 + 7, y1: d.y1 }, door);
+    ctx.fill();
+    ctx.fillStyle = shade(st.frame, 0.42);
+    doorPath(ctx, { x0: d.x0 - 5, y0: d.y0 - 5, x1: d.x1 + 5, y1: d.y1 }, door);
+    ctx.fill();
+    // Painting.
+    const top = lr.cell.y0 + 10, room = d.y0 - 44 - top;
+    if (room >= 24 && r.state !== 'boarded') {
+      const h = Math.min(32, room), w = Math.round(h * 1.35);
+      const i = s.layout.rooms.indexOf(lr);
+      const stars = s.upgrades?.stars?.[r.id] || 0;
+      const tilt = s.upgrades && stars === 0 ? (i % 2 ? 0.07 : -0.06) : 0;
+      painting(st.art[i % st.art.length], lr.x, top + room / 2 + 2, w, h, st.frame, tilt);
+    }
+  }
+
   function noise(x, y) {
     ctx.strokeStyle = C.carpet;
     ctx.lineWidth = 2;
@@ -628,11 +1161,31 @@ export function createRenderer(canvas) {
     if (tier === 0) {
       ctx.fillStyle = 'rgba(140,107,82,0.16)';
       ctx.beginPath();
-      ctx.ellipse(250, top + 14, 26, 12, 0.2, 0, Math.PI * 2);
+      ctx.ellipse(118, top + 12, 24, 9, 0.15, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.ellipse(262, top + 24, 12, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(132, top + 19, 10, 6, 0, 0, Math.PI * 2);
       ctx.fill();
+    }
+    // A wall clock that keeps the shift's own time.
+    if (!s.stations?.has('tools')) {
+      const cx = 172, cy = top + 22;
+      ctx.fillStyle = shade(C.lobbyWall, -0.3);
+      circle(cx, cy, 11);
+      ctx.fill();
+      ctx.fillStyle = '#fbf6ea';
+      circle(cx, cy, 8.5);
+      ctx.fill();
+      const t = (s.clock || 0) / 10;
+      ctx.strokeStyle = C.ink;
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.sin(-t) * 6, cy - Math.cos(-t) * 6);
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.sin(-t / 12 + 1) * 4, cy - Math.cos(-t / 12 + 1) * 4);
+      ctx.stroke();
     }
     if (tier >= 1) {
       ctx.fillStyle = C.carpet;
@@ -710,8 +1263,13 @@ export function createRenderer(canvas) {
     ctx.fillStyle = look.lift.colour;
     ctx.fillRect(x0, y - h, dw, h);
     ctx.fillRect(x0 + w - dw, y - h, dw, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(x0 + 3, y - h + 4, 3, h - 8);
+    ctx.fillRect(x0 + dw + 3, y - h + 4, 3, h - 8);
     ctx.fillStyle = C.shaftDark;
     ctx.fillRect(x0 + dw - 1, y - h, 2, h);
+    const c = cherryPos(s);
+    drawCherry(c.x, c.y);
   }
 
   function drawParties(s, ui) {
@@ -727,15 +1285,16 @@ export function createRenderer(canvas) {
         rr(x - 20, y - 60, 40, 62, 14);
         ctx.fill();
       }
-      drawParty(x, y, p, p.state === 'leaving' ? 0.55 : 1, false, s.t + p.id);
+      drawParty(x, y, p, p.state === 'leaving' ? 0.55 : 1, false, s.t + p.id, heartsShown(p));
       if (p.state === 'lobby' || p.state === 'arriving') hearts(x, y - 66, heartsShown(p), 0.5);
     }
   }
 
   // A party: one to four figures in the party colour, with a mark for the type
   // (the critic passes for a tourist until checkout).
-  function drawParty(x, y, p, alpha, lifted, phase) {
+  function drawParty(x, y, p, alpha, lifted, phase, mood) {
     const type = guestOf(p).looksLike || p.type;
+    const walking = ['arriving', 'toRoom', 'leaving'].includes(p.state) && !lifted;
     const n = p.size || 1;
     const kids = type === 'family' ? n - 2 : 0;
     const spread = n > 1 ? 7 : 0;
@@ -744,7 +1303,7 @@ export function createRenderer(canvas) {
     for (let i = n - 1; i >= 0; i--) {
       const fx = x + (i - (n - 1) / 2) * spread * 1.4;
       const small = i >= n - kids;
-      drawGuest(fx, y, p.colour, 1, lifted && i === 0, phase + i, small ? 0.68 : 1, type);
+      drawGuest(fx, y, p.colour, 1, lifted && i === 0, phase + i * 0.37, small ? 0.68 : 1, type, { seed: p.id * 7 + i, walking, mood, role: i });
     }
     ctx.restore();
     // Type marks drawn once per party.
@@ -772,57 +1331,211 @@ export function createRenderer(canvas) {
 
   // A guest: big round head, hair cap, dot eyes, rosy cheeks, a soft body in
   // the party colour, and a mark for the type.
-  function drawGuest(x, y, colourKey, alpha = 1, lifted = false, phase = 0, scale = 1, type = 'tourist') {
+  // Skin and hair vary from guest to guest; the body keeps the party colour
+  // because that is what the player matches to a door.
+  const SKINS = ['#f3d3b6', '#e8b994', '#d29b74', '#a8704e', '#7d4f36', '#f6dcc6'];
+  const HAIRS = ['#7a5236', '#3f2f26', '#b88a4a', '#a8552f', '#2d2622', '#5c4535'];
+  const hash = (n) => { n = (n * 2654435761) >>> 0; n ^= n >>> 15; return n; };
+
+  function drawGuest(x, y, colourKey, alpha = 1, lifted = false, phase = 0, scale = 1, type = 'tourist', o = {}) {
     const col = COLOURS[colourKey] || C.barSoft;
+    const seed = hash(o.seed ?? Math.floor(phase * 7));
+    const skin = SKINS[seed % SKINS.length];
+    const dark = seed % SKINS.length === 3 || seed % SKINS.length === 4;
+    const hair = type === 'retirees' ? '#dcd6cc' : dark ? ['#1f1a17', '#2d2622', '#4a3326'][(seed >> 4) % 3] : HAIRS[(seed >> 4) % HAIRS.length];
+    const walking = !!o.walking && motion();
+    const step = walking ? Math.sin(phase * 11) : 0;
     ctx.save();
     ctx.globalAlpha *= alpha;
     ctx.fillStyle = 'rgba(60,40,30,0.16)';
     ctx.beginPath();
     ctx.ellipse(x, y + (lifted ? 18 : 1), 13 * scale, 3.5 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
-    const bob = motion() ? Math.sin(phase * 9) * 0.8 : 0;
+    const bob = walking ? -Math.abs(step) * 1.4 : motion() ? Math.sin(phase * 3) * 0.6 : 0;
     ctx.translate(x, y);
     ctx.scale(scale, scale);
-    ctx.fillStyle = '#5c4535';
-    rr(-8, -15, 6, 15, 2);
-    ctx.fill();
-    rr(2, -15, 6, 15, 2);
-    ctx.fill();
+    // Legs and shoes, stepping when walking.
+    const trousers = type === 'business' ? '#3f4652' : type === 'retirees' ? '#8c8478' : '#5c4535';
+    for (const [lx, k] of [[-8, 1], [2, -1]]) {
+      const lift = Math.max(0, step * k) * 3;
+      ctx.fillStyle = trousers;
+      rr(lx, -15 - lift, 6, 15, 2);
+      ctx.fill();
+      ctx.fillStyle = type === 'business' ? '#2d2622' : '#f4efe6';
+      rr(lx - 1, -3.5 - lift, 8, 4, 2);
+      ctx.fill();
+    }
     if (type === 'backpacker') {
       ctx.fillStyle = '#8a6a4a';
       rr(-17, -38 + bob, 10, 22, 4);
       ctx.fill();
+      ctx.fillStyle = '#6f553c';
+      rr(-17, -26 + bob, 10, 4, 2);
+      ctx.fill();
+      ctx.fillStyle = '#c9b48f';
+      rr(-16, -42 + bob, 8, 5, 2.5);
+      ctx.fill();
     }
+    // Arms behind the body, swinging opposite to the legs.
+    ctx.fillStyle = shade(col, -0.16);
+    for (const [ax, k] of [[-13, -1], [9, 1]]) {
+      ctx.save();
+      ctx.translate(ax + 2, -36 + bob);
+      ctx.rotate(step * k * 0.35);
+      rr(-2, 0, 4.5, 17, 2.2);
+      ctx.fill();
+      ctx.fillStyle = skin;
+      circle(0.2, 17.5, 2.6);
+      ctx.fill();
+      ctx.fillStyle = shade(col, -0.16);
+      ctx.restore();
+    }
+    // Body.
     ctx.fillStyle = col;
     rr(-12, -40 + bob, 24, 29, 11);
     ctx.fill();
+    ctx.fillStyle = 'rgba(255,250,240,0.14)';
+    rr(-9, -38 + bob, 8, 22, 4);
+    ctx.fill();
     if (type === 'business') {
-      ctx.fillStyle = '#3f4652';
-      ctx.fillRect(-2, -38 + bob, 4, 15);
+      ctx.fillStyle = '#f4efe6';
+      ctx.beginPath();
+      ctx.moveTo(-5, -40 + bob);
+      ctx.lineTo(0, -33 + bob);
+      ctx.lineTo(5, -40 + bob);
+      ctx.fill();
+      ctx.fillStyle = '#7a3f45';
+      ctx.beginPath();
+      ctx.moveTo(-1.6, -36 + bob);
+      ctx.lineTo(1.6, -36 + bob);
+      ctx.lineTo(2.4, -24 + bob);
+      ctx.lineTo(0, -21 + bob);
+      ctx.lineTo(-2.4, -24 + bob);
+      ctx.fill();
       ctx.fillStyle = '#5c4535';
-      rr(11, -19, 12, 9, 2);
+      rr(10, -20, 13, 10, 2);
+      ctx.fill();
+      ctx.fillStyle = '#3f2f26';
+      rr(14, -23, 5, 3, 1.5);
+      ctx.fill();
+    } else if (type === 'tourist') {
+      // A camera on a strap.
+      ctx.strokeStyle = '#3f2f26';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-6, -39 + bob);
+      ctx.lineTo(2, -27 + bob);
+      ctx.moveTo(6, -39 + bob);
+      ctx.lineTo(2, -27 + bob);
+      ctx.stroke();
+      ctx.fillStyle = '#3f3a36';
+      rr(-3, -29 + bob, 10, 7, 2);
+      ctx.fill();
+      ctx.fillStyle = '#a9bfc3';
+      circle(2, -25.5 + bob, 2);
+      ctx.fill();
+    } else if (type === 'retirees') {
+      ctx.fillStyle = shade(col, 0.25);
+      ctx.fillRect(-1, -39 + bob, 2, 26);
+      for (const by of [-34, -28, -22]) { ctx.fillStyle = '#efe2c4'; circle(2.5, by + bob, 1); ctx.fill(); }
+      if (o.role === 0) {
+        ctx.strokeStyle = '#7a5236';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(15, 0);
+        ctx.lineTo(13, -20);
+        ctx.quadraticCurveTo(13, -25, 9, -24);
+        ctx.stroke();
+      }
+    } else if (type === 'tourGroup' && o.role === 0) {
+      ctx.strokeStyle = '#7a6858';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(14, -18);
+      ctx.lineTo(14, -70);
+      ctx.stroke();
+      ctx.fillStyle = C.carpet;
+      ctx.beginPath();
+      ctx.moveTo(14, -70);
+      ctx.lineTo(28, -65);
+      ctx.lineTo(14, -60);
       ctx.fill();
     }
     if (opts.shapes) colourShape(colourKey, 0, -18 + bob, 5, 'rgba(246,239,224,0.92)');
+    // Head.
     const hy = -52 + bob;
-    ctx.fillStyle = C.skin;
+    ctx.fillStyle = skin;
     circle(0, hy, 12);
     ctx.fill();
-    ctx.fillStyle = type === 'retirees' ? '#d9d4cc' : C.guestHair;
+    // Hair: a few cuts, picked by the seed.
+    ctx.fillStyle = hair;
+    const cut = (seed >> 8) % 3;
     ctx.beginPath();
     ctx.arc(0, hy - 1, 12, Math.PI * 1.05, Math.PI * 1.95);
     ctx.quadraticCurveTo(0, hy - 6, -11.4, hy - 4);
     ctx.fill();
+    if (cut === 1 && scale >= 0.9) {
+      rr(-12.5, hy - 5, 4.5, 15, 2.2);
+      ctx.fill();
+      rr(8, hy - 5, 4.5, 15, 2.2);
+      ctx.fill();
+    } else if (cut === 2) {
+      circle(-6, hy - 10, 4.2);
+      ctx.fill();
+      circle(1, hy - 12, 4.6);
+      ctx.fill();
+      circle(7, hy - 10, 4);
+      ctx.fill();
+    }
+    // Face: eyes that blink now and then, rosy cheeks, and a mouth that
+    // shows how the wait is going.
+    const blink = motion() && ((phase * 0.9 + (seed % 7)) % 4.2) < 0.13;
     ctx.fillStyle = C.ink;
-    circle(-4.2, hy + 1, 1.6);
-    ctx.fill();
-    circle(4.2, hy + 1, 1.6);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(217,120,110,0.45)';
+    if (blink) {
+      ctx.fillRect(-6, hy + 0.6, 3.6, 1.2);
+      ctx.fillRect(2.4, hy + 0.6, 3.6, 1.2);
+    } else {
+      circle(-4.2, hy + 1, 1.7);
+      ctx.fill();
+      circle(4.2, hy + 1, 1.7);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      circle(-3.6, hy + 0.4, 0.6);
+      ctx.fill();
+      circle(4.8, hy + 0.4, 0.6);
+      ctx.fill();
+    }
+    ctx.fillStyle = dark ? 'rgba(200,100,90,0.35)' : 'rgba(217,120,110,0.45)';
     circle(-7, hy + 5, 2.6);
     ctx.fill();
     circle(7, hy + 5, 2.6);
     ctx.fill();
+    const mood = o.mood ?? 5;
+    ctx.strokeStyle = dark ? '#2d1d16' : C.ink;
+    ctx.lineWidth = 1.3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (mood >= 4) ctx.arc(0, hy + 4.5, 2.6, 0.2 * Math.PI, 0.8 * Math.PI);
+    else if (mood >= 2) { ctx.moveTo(-2, hy + 7); ctx.lineTo(2, hy + 7); }
+    else ctx.arc(0, hy + 9, 2.6, 1.2 * Math.PI, 1.8 * Math.PI);
+    ctx.stroke();
+    if (type === 'retirees') {
+      ctx.strokeStyle = '#6f5a48';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(-4.2, hy + 1, 3, 0, Math.PI * 2);
+      ctx.moveTo(7.2, hy + 1);
+      ctx.arc(4.2, hy + 1, 3, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (type === 'vip') {
+      ctx.fillStyle = '#2d2622';
+      rr(-8.5, hy - 1.5, 7, 4.5, 2);
+      ctx.fill();
+      rr(1.5, hy - 1.5, 7, 4.5, 2);
+      ctx.fill();
+      ctx.fillRect(-2, hy - 0.5, 4, 1.2);
+    }
     if (type === 'tourist') {
       ctx.fillStyle = '#efe2c4';
       ctx.beginPath();
@@ -830,6 +1543,8 @@ export function createRenderer(canvas) {
       ctx.fill();
       rr(-8, hy - 18, 16, 10, 4);
       ctx.fill();
+      ctx.fillStyle = shade(col, 0.1);
+      ctx.fillRect(-8, hy - 11, 16, 2.5);
     } else if (type === 'tourGroup') {
       ctx.fillStyle = C.carpet;
       ctx.beginPath();
@@ -839,6 +1554,27 @@ export function createRenderer(canvas) {
     } else if (type === 'lightSleeper') {
       ctx.fillStyle = '#9b8fc0';
       rr(-11, hy - 6, 22, 5, 2);
+      ctx.fill();
+    } else if (type === 'honeymooners' && o.role === 0) {
+      for (const [fx, c] of [[-7, '#e8b4a0'], [-2, '#f6efe0'], [3, '#e8b4a0'], [8, '#f6efe0']]) {
+        ctx.fillStyle = c;
+        circle(fx, hy - 10 + Math.abs(fx) * 0.15, 2.4);
+        ctx.fill();
+      }
+    } else if (type === 'family' && scale < 0.9 && o.role % 2 === 1) {
+      // A kid with a balloon.
+      ctx.strokeStyle = '#7a6858';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(12, -24);
+      ctx.quadraticCurveTo(16, -50, 13, -78);
+      ctx.stroke();
+      ctx.fillStyle = shade(col, 0.2);
+      ctx.beginPath();
+      ctx.ellipse(13, -86, 7, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      circle(10.5, -89, 2);
       ctx.fill();
     }
     ctx.restore();
@@ -1695,7 +2431,7 @@ export function createRenderer(canvas) {
 
   return {
     portrait,
-    resize, draw, takeEvents, toLogical, badgeSpots, chipSpots, cartSlotAt, undoAt, posOf, view, TOP_BAR,
+    resize, draw, takeEvents, toLogical, badgeSpots, chipSpots, cartSlotAt, undoAt, posOf, view, TOP_BAR, eggAt, eggPop,
     baseView: base, focus, renoSpots,
     // Styles: fn(hotelKey) -> look (js/style.js lookFor). Call again whenever
     // the look changes; lookVersion counts the calls.
