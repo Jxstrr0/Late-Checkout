@@ -63,6 +63,12 @@ function building(g, x, y, w, h, colour, floors, sign, roof = P.terra) {
     t.textContent = sign;
   }
 }
+// A small cream name board, centred on cx with its baseline at y.
+function nameBoard(g, cx, y, name, w = 100) {
+  el('rect', { x: cx - w / 2, y: y - 10, width: w, height: 13, rx: 5, fill: P.cream }, g);
+  const t = el('text', { x: cx, y, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic', 'font-weight': 700, fill: P.ink, 'font-family': 'Fraunces, Georgia, serif' }, g);
+  t.textContent = name;
+}
 function suitcase(g, x, y, c = P.terra) {
   el('path', { d: `M${x + 6} ${y} q0 -7 7 -7 q7 0 7 7`, fill: 'none', stroke: P.ink, 'stroke-width': 2 }, g);
   el('rect', { x, y, width: 26, height: 22, rx: 4, fill: c }, g);
@@ -222,6 +228,10 @@ const SCENES = {
     // The arrow sign on its pole.
     el('rect', { x: 236, y: 112, width: 3, height: 60, fill: '#8c6b52' }, g);
     el('path', { d: 'M214 104 L258 104 L268 112 L258 120 L214 120 Z', fill: '#e3a35a' }, g);
+    // The name board on the high half's roof.
+    el('rect', { x: 160, y: 84, width: 2, height: 10, fill: '#8c6b52' }, g);
+    el('rect', { x: 200, y: 84, width: 2, height: 10, fill: '#8c6b52' }, g);
+    nameBoard(g, 181, 86, 'Red Mesa Motor Lodge', 112);
     ground(g, '#e2b98c', 172);
     maggie(g, 60, 214, 0.8, 'happy');
   },
@@ -235,6 +245,7 @@ const SCENES = {
     el('path', { d: 'M182 64 L203 30 L224 64 Z', fill: '#5c4f6e' }, g);
     for (const [x, y, lit] of [[90, 112, 0], [120, 112, 1], [150, 112, 0], [197, 84, 0]]) el('rect', { x, y, width: 12, height: 18, rx: 6, fill: lit ? '#f2d27a' : '#4f4a66' }, g);
     el('path', { d: 'M118 172 L118 150 Q130 138 142 150 L142 172 Z', fill: '#4a372b' }, g); // the great door
+    nameBoard(g, 130, 140, 'Ravenmoor Castle Inn', 110); // over the great door
     ground(g, '#5a5468', 172);
     // A bat across the moon.
     el('path', { d: 'M226 50 q4 -5 8 0 q4 -5 8 0 q-4 1 -8 4 q-4 -3 -8 -4 Z', fill: '#2c2e44' }, g);
