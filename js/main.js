@@ -12,7 +12,7 @@ import { GUEST_BOOK, STAR_PAGE, BO_PAGE, firstHotel, guestFacts, guestScript, ho
 import { drawKeepsakeShelf } from './keepsakes.js';
 import { guestPreview } from './preview.js';
 import { VERSION } from './version.js';
-import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad } from './cloud.js';
+import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad, saveFingerprint } from './cloud.js';
 import { drawCoast, drawSuite, hotelIcon } from './scenes.js';
 import { STORY, drawPanel, drawTitleArt, drawMaggieBadge } from './story.js';
 import { createAudio } from './audio.js';
@@ -1433,6 +1433,7 @@ let cloudTimer = null;
 let cloudDirty = false;
 let cloudBusy = false;
 let cloudError = '';
+let cloudForce = false; // "Back up now" sends even an unchanged save
 function cloudSoon() {
   if (!cloudReady || demo || isFresh() || !cloud().on) return;
   if (!cloud().code) cloud().code = newCloudCode();
@@ -1447,7 +1448,13 @@ async function cloudFlush(leaving) {
   cloudDirty = false;
   cloudBusy = true;
   try {
+    // Skip the send when nothing changed since the last copy that went
+    // through: it saves the server a write and the phone a request.
+    const sent = saveFingerprint(save);
+    if (sent === cloud().sent && !cloudForce) return;
+    cloudForce = false;
     cloud().last = await cloudSave(cloud().code, save, { keepalive: leaving });
+    cloud().sent = sent;
     cloudError = '';
     writeSave(save);
   } catch {
@@ -1492,6 +1499,7 @@ $('cloudOn').onchange = () => {
   refreshCloud();
 };
 $('cloudNow').onclick = () => {
+  cloudForce = true;
   cloudSoon();
   cloudFlush(false);
   $('cloudNow').textContent = 'Backing up…';

@@ -185,6 +185,8 @@ export function tidySave(data) {
       on: data.cloud.on === true || (/^[2-9A-HJKMNP-Z]{16}$/.test(data.cloud.code) && data.cloud.on !== false),
       last: typeof data.cloud.last === 'number' && Number.isFinite(data.cloud.last) ? num(data.cloud.last, 0, NOW_PLUS, 0) : 0,
     };
+    // Fingerprint of the last copy sent, so an unchanged save isn't sent again.
+    if (typeof data.cloud.sent === 'string' && /^[0-9a-f]{32}$/.test(data.cloud.sent)) out.cloud.sent = data.cloud.sent;
   }
   return out;
 }
