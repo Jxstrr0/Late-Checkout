@@ -50,6 +50,14 @@ export const GUESTS = {
   sunburnt:     { patience: 9,  tip: 1.2, script: [{ item: 'aloe', alt: 'towel' }, { item: 'towel', chance: 0.5 }], bags: 0, stay: [14, 20], size: [1, 2], weight: 2, firstRest: 1.5 },
   sandcastle:   { patience: 11, tip: 1.4, script: [{ item: 'bucket', alt: 'towel' }, 'towel', { item: 'bucket', alt: 'pillow' }], bags: 2, stay: [20, 26], size: [3, 4], weight: 1.6, allFast: true },
   surfers:      { patience: 12, tip: 1.3, script: ['towel', { item: 'meal', alt: 'towel' }], bags: 1, stay: [16, 22], size: [2, 2], weight: 1.8, sandy: true },
+  // The canyon motor lodge (Hotel 7). Road trippers want ice from the patio
+  // cooler for their own cooler, then an early wake-up call. Stargazers only
+  // take a room on the high half of a split level (high), for the view, and
+  // want a star blanket from the cooler. The Prospector stays long, and
+  // leaves a gold nugget (POINTS.nugget) if he goes at five hearts (nugget).
+  roadTrippers: { patience: 10, tip: 1.3, script: [{ item: 'ice', alt: 'towel' }, { item: 'wakeup', alt: 'pillow' }], bags: 2, stay: [12, 18], size: [2, 2], weight: 2 },
+  stargazers:   { patience: 13, tip: 1.4, script: [{ item: 'blanket', alt: 'pillow' }, 'late'], bags: 1, stay: [18, 24], size: [2, 2], weight: 1.8, high: true },
+  prospector:   { patience: 16, tip: 1.2, script: [{ item: 'meal', alt: 'towel' }, { item: 'coffee', alt: 'pillow' }], bags: 2, stay: [24, 32], size: [1, 1], weight: 1.4, nugget: true },
 };
 export const GUEST_KEYS = Object.keys(GUESTS);
 
@@ -61,6 +69,7 @@ export const HOTEL_GUESTS = [
   ['lightSleeper', 'critic', 'stickler'],
   ['vip', 'galaCouple', 'novelist'],
   ['sunburnt', 'sandcastle', 'surfers'],
+  ['roadTrippers', 'stargazers', 'prospector'],
 ];
 
 // Star guests (added December 2026): now and then a guest turns up in a
@@ -92,6 +101,7 @@ export const HONOURS = {
   larch: { name: 'Greta Lindqvist', who: 'a retired ski champion who sleeps lightly', look: 'lightSleeper', size: [1, 1], bags: 1, patience: 26, tip: 2.8, stay: [20, 26], script: ['repair', 'towel', 'meal'], breakdown: 'heat', lightSleeper: true, keepsake: 'skis' },
   grand: { name: 'Cornelius Vane', who: 'the critic who never takes their sunglasses off', look: 'critic', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [24, 30], script: ['pressing', 'meal', 'towel', 'late'], topFloor: true, critic: true, criticMul: 2, keepsake: 'review' },
   boardwalk: { name: 'Ida Wren', who: 'the lifeguard who has watched this beach for forty summers', look: 'retirees', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [22, 28], script: ['aloe', 'towel', 'late'], keepsake: 'whistle' },
+  canyon: { name: 'June Castillo', who: 'the astronomer who spotted her first comet from this roof', look: 'stargazers', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [22, 28], script: ['blanket', 'meal', 'late'], high: true, keepsake: 'meteorite' },
 };
 export const HONOUR = { window: [0.4, 0.5], keepsakeHearts: 4 };
 // The keepsakes, in hotel order, for the suite's shelf.
@@ -102,6 +112,7 @@ export const KEEPSAKES = {
   skis: { name: 'A pair of wooden skis', hotel: 'larch' },
   review: { name: 'A framed five-star review', hotel: 'grand' },
   whistle: { name: "A lifeguard's whistle on a red cord", hotel: 'boardwalk' },
+  meteorite: { name: 'A sliver of meteorite', hotel: 'canyon' },
 };
 
 export const QUIRKS = {
@@ -134,10 +145,15 @@ export const REQUESTS = {
   // The boardwalk's beach shack: picked up like linen, from its own shelf.
   aloe: { station: 'shack', name: 'aloe for a sunburn' },
   bucket: { station: 'shack', name: 'a sand bucket' },
+  // The canyon motor lodge's patio cooler, up on the roof patio.
+  ice: { station: 'cooler', name: 'a bucket of ice' },
+  blanket: { station: 'cooler', name: 'a star blanket' },
 };
 // What the beach shack holds: aloe and buckets (requests) and the broom for
 // a sandy room. Each is picked up like linen, from its own spot.
 export const SHACK = ['aloe', 'bucket', 'broom'];
+// What the canyon motor lodge's patio cooler holds, each picked up like linen.
+export const COOLER = ['ice', 'blanket'];
 export const DESK_CALLS = ['wakeup', 'late'];
 
 // Breakdowns (maintenance closet, Hotel 4 on): a tap, TV or heater fails in
@@ -201,6 +217,7 @@ export const POINTS = {
   basket: 40, // a welcome basket waiting in the room, paid at rooming
   garment: 20, // collecting a garment for pressing (the return pays as a request)
   sweep: 20, // sweeping a sandy room (the clean after it pays as usual)
+  nugget: 150, // the Prospector's gold nugget, left at five hearts
   walkout: -100,
   tipBase: 100,
   fast: 10, // request delivered within fastWindow seconds (the default;
@@ -262,6 +279,8 @@ export const SPECIALS = {
   guestOfHonour: { name: 'Guest of honour', note: 'A guest of honour checks in partway through', honour: true },
   heatWave: { name: 'Heat wave', note: 'Sunburnt tourists all day, and the aloe flies off the shelf', weights: { sunburnt: 16 } },
   fireworks: { name: 'Fireworks night', note: 'Everyone stays up for the fireworks, and every party wants a late checkout', extraLate: true },
+  carRally: { name: 'Car rally', note: 'Road trippers all day, and every one wants ice', weights: { roadTrippers: 24 } },
+  meteorShower: { name: 'Meteor shower', note: 'Stargazers all night, and the high half fills first', weights: { stargazers: 18 } },
   galaNight: { name: 'Gala night', note: 'Gala couples and VIPs dress up for the ballroom', weights: { galaCouple: 8, vip: 3 } }, // the handoff's 5 and 2 left them under a quarter of arrivals
   christmasEve: { name: 'Christmas Eve', note: 'Families and newlyweds home for the holidays, and the snow keeps everyone in a little longer', weights: { family: 4, honeymooners: 3 }, stay: 1.2 },
 };
@@ -397,6 +416,32 @@ export const HOTELS = {
     spans: { 4: [168, 314] }, // floor 4's rooms (the beach huts) sit right of the shack
     upstairs: { aloe: { f: 4, x0: 20 }, bucket: { f: 4, x0: 68 }, broom: { f: 4, x0: 116 } },
   },
+  // Hotel 7 (December 2026): a split-level motor lodge in a desert canyon
+  // (Kelbo picked the layout). Each level is a low half on the left and a
+  // high half on the right, half a level up, joined by a few steps; the lift
+  // opens only onto the high halves and the roof patio, where the patio
+  // cooler keeps the ice and star blankets. roomsPerFloor counts half
+  // floors (low, high, low, ...; the last is the patio).
+  canyon: {
+    hidden: true, // built in steps: hidden from players until its art and sounds are in
+    pace: 2.3,
+    fast: { bonus: 55, window: 7 },
+    large: ['101', '201', '301', '401'], // the low halves' single rooms
+    weights: { family: 1.4, anglers: 1, roadTrippers: 4, stargazers: 3.2, prospector: 2.4 }, // its own three guests turn up often
+    name: 'The Red Mesa Motor Lodge',
+    kind: 'canyon motor lodge',
+    roomsPerFloor: [1, 2, 1, 2, 1, 2, 1, 0],
+    boarded: ['203', '401'],
+    shifts: 10,
+    length: [240, 300],
+    guests: 6,
+    stations: { cooler: 1 },
+    specials: { 5: 'carRally', 8: 'meteorShower' },
+    press: true,
+    porter: true,
+    split: { at: [128, 152], step: 0.5 }, // the steps between the halves, and seconds per half level on them
+    upstairs: { ice: { f: 8, x0: 170 }, blanket: { f: 8, x0: 222 } }, // the patio cooler, on the roof patio
+  },
 };
 // The hotels players can reach, in order. A hotel still being built is
 // hidden (HOTELS[k].hidden) and only the tests and tools see it, through
@@ -411,7 +456,7 @@ export const HOTEL_KEYS = ALL_HOTEL_KEYS.filter((k) => SHOW_HIDDEN || !HOTELS[k]
 export const EXTRA_STATIONS = ['desk', 'kitchen', 'coffee', 'maintenance', 'baskets', 'laundry'];
 // Stations that live upstairs (the boardwalk's beach shack), so only a
 // hotel with room for them opens them.
-export const UPSTAIRS_STATIONS = ['shack'];
+export const UPSTAIRS_STATIONS = ['shack', 'cooler'];
 
 // Upgrades bought between shifts. Prices and effect sizes are tuning; the doc
 // sets the kinds and tiers. Upgrades stay with their hotel; cash carries over.

@@ -6,10 +6,10 @@ import { createHash } from 'node:crypto';
 import cloudWorker from '../cloud/worker.js';
 const { MAX_BYTES, NEW_CODES_PER_DAY, RATE } = cloudWorker.limits;
 import { newCloudCode, showCode, cleanCode, saveFingerprint, cloudBody, cloudCopy } from '../js/cloud.js';
-import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying, planPath, canWalk } from '../js/sim.js';
-import { buildLayout } from '../js/layout.js';
+import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying, planPath, canWalk, canRoom } from '../js/sim.js';
+import { buildLayout, roomIdsOf } from '../js/layout.js';
 import { STORY } from '../js/story.js';
-import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS } from '../js/config.js';
+import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, COOLER } from '../js/config.js';
 import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
 import { freshSave, loadSave, writeSave, recordShift } from '../js/save.js';
@@ -1004,8 +1004,143 @@ test('the bot plays the Sandpiper: sweeps sandy rooms and serves aloe and bucket
   assert.ok(served > walkouts * 3, `${served} served, ${walkouts} walkouts`);
 });
 
+const lodge = (over = {}) => { const s = createShift({ ...campaignPlan('canyon', 3), upgrades: undefined, ...over }); s.schedule = []; s.stats.arrivals = 0; return s; };
+
+test('the Red Mesa: split-level half floors, the lift at the high halves, steps between', () => {
+  const s = lodge();
+  const L = s.layout;
+  assert.equal(L.floors, 8, 'four levels of two halves, the last half the roof patio');
+  // Rooms are numbered by level: one large room on each low half, two on each high half.
+  assert.deepEqual(s.rooms.map((r) => r.id), ['101', '102', '103', '201', '202', '203', '301', '302', '303', '401']);
+  for (const r of L.rooms) {
+    assert.equal(!!r.high, r.f % 2 === 0, r.id);
+    if (r.high) assert.ok(r.cell.x0 >= HOTELS.canyon.split.at[1] - 1e-9, `${r.id} on the right`);
+    else assert.ok(r.cell.x1 <= HOTELS.canyon.split.at[0] + 1e-9 && r.large, `${r.id} on the left, large`);
+    assert.ok(r.door.y1 - r.door.y0 >= 50, `${r.id} has a full-height door`);
+    assert.ok(r.door.x1 - r.door.x0 >= 36, `${r.id} door wide enough`);
+  }
+  // Each half floor is half a level above the one before.
+  for (let f = 2; f <= L.floors; f++) assert.ok(Math.abs((L.floorY[f - 1] - L.floorY[f]) - (L.floorY[1] - L.floorY[3]) / 2) < 1e-9);
+  assert.deepEqual(L.liftStops, [0, 2, 4, 6, 8]);
+  assert.deepEqual(L.topFloors, [6, 7]);
+  // The patio cooler is up on the roof patio, clear of the steps and the lift.
+  for (const item of COOLER) {
+    const st = L.stations[item];
+    assert.equal(st.f, 8, item);
+    assert.ok(st.rect.x0 >= HOTELS.canyon.split.at[1] && st.rect.x1 <= 314, item);
+  }
+  // The lobby is the Grand's, with every earlier lobby station open; the
+  // beach shack stays at the Sandpiper.
+  assert.deepEqual(unlockedStations('canyon', 1), ['desk', 'kitchen', 'baskets', 'coffee', 'maintenance', 'laundry', 'cooler']);
+  assert.ok(!L.stations.aloe);
+  // Its guests come one shift at a time, after everyone from the first six hotels.
+  assert.ok(unlockedGuests('canyon', 1).includes('roadTrippers') && unlockedGuests('canyon', 1).includes('surfers') && !unlockedGuests('canyon', 1).includes('stargazers'));
+  // Hidden from players until it is finished; the tools can see it.
+  assert.ok(HOTELS.canyon.hidden && ALL_HOTEL_KEYS.includes('canyon'));
+  // Saves keep its room stars by its own room numbers.
+  const sv = tidySave({ ...freshSave(), hotels: { starlite: { unlocked: 10, best: {}, expert: {}, cleared: true }, canyon: { unlocked: 1, best: {}, expert: {}, upgrades: { stars: { 103: 2, 701: 3 } } } } });
+  if (sv.hotels.canyon) assert.deepEqual(sv.hotels.canyon.upgrades.stars, { 103: 2 });
+  assert.deepEqual(roomIdsOf(HOTELS.canyon), s.rooms.map((r) => r.id));
+  assert.deepEqual(roomIdsOf(HOTELS.grand), ['101', '102', '103', '201', '202', '203', '301', '302', '303', '401', '402', '403']);
+});
+
+test('the Red Mesa: rooms on the low halves are a few steps from the lift', () => {
+  const s = lodge();
+  roomById(s, '201').state = 'dirty';
+  queueJob(s, { kind: 'room', id: '201' });
+  let stepped = false, stops = new Set();
+  runUntil(s, () => {
+    if (s.owner.climb?.via === 'steps') stepped = true;
+    if (s.owner.lift?.phase === 'exit') stops.add(s.owner.lift.to);
+    return s.queue.length === 0;
+  }, 40);
+  assert.ok(stepped, 'down the steps');
+  assert.ok([...stops].every((f) => s.layout.liftStops.includes(f)), `lift only at the high halves: ${[...stops]}`);
+  assert.equal(roomById(s, '201').state, 'free');
+  assert.equal(s.owner.f, 3);
+  // A guest of a high-half room rides straight there.
+  const near = planPath(s.layout, { f: 0, x: 283 }, { f: 2, x: roomById(s, '102').x }, 'lift', s.rules);
+  assert.ok(!near.some((seg) => seg.via));
+});
+
+test('the patio cooler: ice and star blankets are picked up on the roof patio', () => {
+  const s = lodge();
+  assert.ok(queueJob(s, { kind: 'linen', item: 'ice' }));
+  runUntil(s, () => s.owner.carry.length === 1, 30);
+  assert.equal(s.owner.carry[0].kind, 'ice');
+  assert.equal(s.owner.f, 8, 'she rode up to the patio for it');
+  const p = occupy(s, '103', { type: 'roadTrippers', size: 2, state: 'request', want: 'ice', wantSince: s.t });
+  queueJob(s, { kind: 'room', id: '103' });
+  runUntil(s, () => p.state !== 'request', 30);
+  assert.equal(p.state, 'resting');
+});
+
+test('Stargazers take only a room on the high half; others take any', () => {
+  const s = lodge();
+  const p = guest(s, { type: 'stargazers', size: 2 });
+  assert.equal(canRoom(s, p, roomById(s, '101')), false);
+  assert.equal(canRoom(s, p, roomById(s, '102')), true);
+  assert.equal(assignParty(s, p.id, '201'), false);
+  const q = guest(s, { type: 'roadTrippers', size: 2 });
+  assert.equal(canRoom(s, q, roomById(s, '101')), true);
+  // Where there is no high half (any other hotel), Stargazers take any room.
+  const t = station({ roomsPerFloor: [2, 2] });
+  assert.equal(canRoom(t, guest(t, { type: 'stargazers', size: 2 }), roomById(t, '101')), true);
+  // VIPs take the top level: its low half and the high half under it.
+  const v = guest(s, { type: 'vip' });
+  assert.ok(canRoom(s, v, roomById(s, '302')) && !canRoom(s, v, roomById(s, '202')));
+});
+
+test('the Prospector leaves a gold nugget only at five hearts', () => {
+  const tipFor = (hearts) => {
+    const s = lodge();
+    const p = occupy(s, '101', { type: 'prospector', state: 'checkout', hearts, minHearts: hearts });
+    const before = s.score;
+    queueJob(s, { kind: 'room', id: '101' });
+    runUntil(s, () => p.state === 'leaving', 30);
+    return { gain: s.score - before, nuggets: s.stats.nuggets || 0 };
+  };
+  const five = tipFor(5), four = tipFor(4);
+  assert.equal(five.nuggets, 1);
+  assert.equal(four.nuggets, 0);
+  assert.ok(five.gain - four.gain >= POINTS.nugget, `${five.gain} vs ${four.gain}`);
+});
+
+test('Car rally: mostly Road trippers; Meteor shower: mostly Stargazers', () => {
+  assert.equal(campaignPlan('canyon', 5).special, 'carRally');
+  assert.equal(campaignPlan('canyon', 8).special, 'meteorShower');
+  for (const [n, type] of [[5, 'roadTrippers'], [8, 'stargazers']]) {
+    let mine = 0, all = 0;
+    for (let i = 0; i < 10; i++) {
+      const h = createShift(campaignPlan('canyon', n, undefined, `sp-${i}`)).schedule;
+      mine += h.filter((a) => a.type === type).length;
+      all += h.length;
+    }
+    assert.ok(mine / all > 0.3, `${type}: ${mine} of ${all}`);
+  }
+});
+
+test('the bot plays the Red Mesa: rooms Stargazers high and serves the patio cooler', () => {
+  let served = 0, walkouts = 0, ice = 0;
+  for (const n of [3, 6, 9]) {
+    const s = createShift({ ...campaignPlan('canyon', n), upgrades: undefined });
+    for (let i = 0; i < 900 / DT && s.phase === 'running'; i++) {
+      botTick(s);
+      step(s, DT);
+      for (const p of s.parties) if (p.type === 'stargazers' && p.roomId) assert.ok(roomById(s, p.roomId).high, 'Stargazers on the high half');
+      s.events.length = 0;
+    }
+    assert.equal(s.phase, 'ended', `shift ${n} ends`);
+    served += s.stats.served;
+    walkouts += s.stats.walkouts;
+    ice += s.stats.guests.roadTrippers?.served || 0;
+  }
+  assert.ok(ice > 0, 'Road trippers get their ice and leave happy');
+  assert.ok(served > walkouts * 3, `${served} served, ${walkouts} walkouts`);
+});
+
 test('guest scripts: a guest type asks for the same things in the same order on every stay', () => {
-  const all = requestKinds(['desk', 'kitchen', 'coffee', 'maintenance', 'laundry', 'shack']);
+  const all = requestKinds(['desk', 'kitchen', 'coffee', 'maintenance', 'laundry', 'shack', 'cooler']);
   for (const type of GUEST_KEYS) {
     // A repair comes as a breakdown, not a bubble (tested on its own).
     const steps = scriptSteps(type).filter((st) => st.item !== 'repair');

@@ -1,6 +1,7 @@
 // Progress saved on the device (localStorage). Every call survives a missing
 // or full storage: the game still runs, it just forgets on reload.
 import { emptyUpgrades } from './upgrades.js';
+import { roomIdsOf } from './layout.js';
 import { HOTEL_KEYS, HOTELS, SUITE, UPGRADES, GUEST_KEYS, TRACKS, KEEPSAKES, HONOURS, ENDLESS_LEVELS } from './config.js';
 import { tidyStyle } from './style.js';
 import { TROPHY_IDS } from './trophies.js';
@@ -65,8 +66,7 @@ function tidyUpgrades(u, hotelKey) {
   const out = emptyUpgrades();
   if (!isObj(u)) return out;
   const h = HOTELS[hotelKey];
-  const rooms = new Set();
-  h.roomsPerFloor.forEach((n, f) => { for (let r = 1; r <= n; r++) rooms.add(`${f + 1}${String(r).padStart(2, '0')}`); });
+  const rooms = new Set(roomIdsOf(h));
   if (isObj(u.stars)) for (const id of rooms) if (own(u.stars, id)) {
     const t = int(u.stars[id], 0, UPGRADES.star.tiers, 0);
     if (t) out.stars[id] = t;

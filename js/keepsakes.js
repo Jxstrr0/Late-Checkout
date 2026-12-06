@@ -80,6 +80,15 @@ const ART = {
     el('path', { d: 'M2 9 Q8 6 14 8', fill: 'none', stroke: '#f4f7f8', 'stroke-width': 1.6, 'stroke-linecap': 'round' }, g);
     el('ellipse', { cx: 2, cy: 27, rx: 16, ry: 2.5, fill: 'rgba(78,61,49,0.15)' }, g);
   },
+  // June Castillo's sliver of meteorite, on a little card stand.
+  meteorite: (g) => {
+    el('path', { d: 'M-16 18 L16 18 L12 24 L-12 24 Z', fill: '#b98a56' }, g);
+    el('path', { d: 'M-14 14 C-18 2 -10 -14 2 -16 C14 -17 20 -4 16 8 C13 16 -6 20 -14 14 Z', fill: '#5d5874' }, g);
+    el('path', { d: 'M-8 4 C-6 -6 2 -10 8 -8', fill: 'none', stroke: '#8f8aa4', 'stroke-width': 2, 'stroke-linecap': 'round' }, g);
+    for (const [cx, cy, r] of [[6, 4, 2.2], [-4, 10, 1.6], [10, -4, 1.4]]) el('circle', { cx, cy, r, fill: '#3e3a52' }, g);
+    el('circle', { cx: -2, cy: -6, r: 1.2, fill: '#d6d1e6' }, g);
+    el('ellipse', { cx: 0, cy: 27, rx: 16, ry: 2.5, fill: 'rgba(78,61,49,0.15)' }, g);
+  },
 };
 
 // Draw keepsake id at (x, y), scaled by s.

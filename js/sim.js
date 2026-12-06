@@ -25,10 +25,10 @@ export function createShift(plan = {}) {
   const large = plan.large ?? HOTELS[hotel]?.large ?? [];
   // The Grand makes room on the lobby's back wall for the laundry press.
   const H = HOTELS[hotel];
-  const layout = buildLayout(roomsPerFloor, large, !!H?.press || (plan.stations || []).includes('laundry'), { spans: H?.spans, upstairs: H?.upstairs, deck: H?.deck, gaps: plan.gaps ?? H?.gaps, links: plan.links ?? H?.links });
+  const layout = buildLayout(roomsPerFloor, large, !!H?.press || (plan.stations || []).includes('laundry'), { spans: H?.spans, upstairs: H?.upstairs, deck: H?.deck, gaps: plan.gaps ?? H?.gaps, links: plan.links ?? H?.links, split: plan.split ?? H?.split });
   const rules = effects(upgrades, hotel);
   // Special shifts bend the rules for one shift.
-  rules.liftPerFloor *= sp.lift || 1;
+  rules.liftPerFloor *= (sp.lift || 1) * (layout.floorScale || 1); // a split level's floors are half floors
   rules.cleanTime = RULES.cleanTime * (sp.clean || 1);
   rules.criticSwing = QUIRKS.criticSwing * (sp.critic || 1);
   rules.pressTime *= sp.press || 1;
@@ -38,6 +38,7 @@ export function createShift(plan = {}) {
     f: r.f,
     x: r.x,
     large: r.large,
+    ...(r.high ? { high: true } : {}), // on a split level's high half
     colour: COLOUR_KEYS[i % COLOUR_KEYS.length],
     mult: 1,
     state: rules.boarded.includes(r.id) ? 'boarded' : 'free', // free | occupied | dirty | boarded
@@ -65,6 +66,7 @@ export function createShift(plan = {}) {
     rooms,
     neighbours: neighboursOf(layout),
     topFloor: layout.floors,
+    ...(layout.topFloors ? { topFloors: layout.topFloors } : {}), // a split level's top level is two half floors
     sizeRule: layout.rooms.some((r) => r.large), // big parties need a large room
     mix,
     parties: [],
@@ -194,7 +196,10 @@ export function canRoom(s, p, r) {
   if (!p || !r || r.state !== 'free') return false;
   if (bigParty(s, p) && !r.large) return false;
   const g = guestOf(p);
-  return !(g.vip || g.topFloor) || r.f === s.topFloor;
+  // Stargazers (and June Castillo) take only a room on a split level's high
+  // half, where there is one.
+  if (g.high && !r.high && s.rooms.some((x) => x.high)) return false;
+  return !(g.vip || g.topFloor) || (s.topFloors ? s.topFloors.includes(r.f) : r.f === s.topFloor);
 }
 
 // A room is noisy while a noisy party (a tour group) is in it.
@@ -280,7 +285,9 @@ function routePath(layout, from, to, mode, shiftRules) {
   const rates = { ...RULES, ...shiftRules }; // a shift's rules hold only what upgrades change
   const nodes = [{ f: from.f, x: from.x }, { f: to.f, x: to.x }];
   const edges = []; // [a, b, seconds, segment that takes a walker from a to b]
-  for (let f = 0; f <= layout.floors; f++) nodes.push({ f, x: layout.shaftX, shaft: true });
+  const scale = layout.floorScale || 1; // a split level's sim floors are half floors
+  const stops = layout.liftStops || Array.from({ length: layout.floors + 1 }, (_, f) => f);
+  for (const f of stops) nodes.push({ f, x: layout.shaftX, shaft: true });
   for (const L of layout.links || []) {
     const a = nodes.push({ f: L.f0, x: L.x }) - 1;
     const b = nodes.push({ f: L.f1, x: L.x }) - 1;
@@ -293,8 +300,12 @@ function routePath(layout, from, to, mode, shiftRules) {
     if (a.f === b.f && canWalk(layout, a.f, a.x, b.x)) edges.push([i, j, Math.abs(a.x - b.x) / rates.walkSpeed, { k: 'walk', x: b.x }]);
     else if (a.shaft && b.shaft && a.f !== b.f) {
       const df = Math.abs(a.f - b.f);
-      if (mode === 'lift') edges.push([i, j, 2 * rates.liftDoors + df * rates.liftPerFloor, { k: 'lift', to: b.f }]);
-      else edges.push([i, j, rates.stairsTime * df, { k: 'climb', from: a.f, to: b.f }]);
+      // rates.liftPerFloor already counts half floors (createShift); RULES' doesn't.
+      if (mode === 'lift') edges.push([i, j, 2 * rates.liftDoors + df * rates.liftPerFloor * (shiftRules === RULES ? scale : 1), { k: 'lift', to: b.f }]);
+      else {
+        const time = rates.stairsTime * df * scale;
+        edges.push([i, j, time, scale === 1 ? { k: 'climb', from: a.f, to: b.f } : { k: 'climb', from: a.f, to: b.f, time }]);
+      }
     }
   }));
   // Dijkstra over a few dozen nodes.
@@ -356,7 +367,7 @@ function advance(s, m, dt, speed) {
       }
     } else if (seg.k === 'climb') {
       const total = seg.time ?? RULES.stairsTime * Math.abs(seg.to - seg.from);
-      m.climb = m.climb || { from: seg.from, to: seg.to, t: 0, total };
+      m.climb = m.climb || { from: seg.from, to: seg.to, t: 0, total, ...(seg.via ? { via: seg.via } : {}) };
       m.climb.t += dt;
       if (m.climb.t >= total) {
         dt = m.climb.t - total;
@@ -586,7 +597,7 @@ export function undoLast(s) {
   reflowLobby(s);
   const slotX = s.layout.lobbySlots[p.slot];
   if (climb) {
-    p.climb = { from: climb.to, to: climb.from, t: climb.total - climb.t, total: climb.total };
+    p.climb = { from: climb.to, to: climb.from, t: climb.total - climb.t, total: climb.total, ...(climb.via ? { via: climb.via } : {}) };
     p.path = [{ k: 'climb', from: climb.to, to: climb.from }, ...planPath(s.layout, { f: climb.from, x: p.x }, { f: 0, x: slotX }, 'climb')];
   } else if (p.f !== 0) p.path = planPath(s.layout, p, { f: 0, x: slotX }, 'climb');
   s.events.push({ kind: 'undo', f: r.f, x: r.x });
@@ -1214,6 +1225,12 @@ function finishAction(s, a) {
     if (hearts >= RULES.hearts) {
       if (!p.honour) s.stats.guests[p.type].five++;
       s.stats.perfect++;
+      // The Prospector strikes it rich: a gold nugget on the desk.
+      if (g.nugget) {
+        addScore(s, POINTS.nugget, 'tips', { ...at, lift: 1 }, { nugget: true });
+        s.stats.nuggets = (s.stats.nuggets || 0) + 1;
+        s.events.push({ kind: 'star', ...at });
+      }
     }
     r.state = 'dirty';
     r.partyId = null;

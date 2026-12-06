@@ -207,6 +207,24 @@ const SCENES = {
     suitcase(g, 222, 186, '#7fbcae');
     maggie(g, 266, 214, 0.8, 'happy');
   },
+  canyon: (g) => {
+    sky(g, '#f1d2b0');
+    el('circle', { cx: 60, cy: 46, r: 16, fill: '#f7e3a6' }, g);
+    // Red rock mesas behind the lodge.
+    el('path', { d: 'M0 150 L0 96 L40 96 L52 110 L96 110 L104 150 Z', fill: '#c8714f' }, g);
+    el('path', { d: 'M196 150 L206 88 L262 88 L270 104 L300 104 L300 150 Z', fill: '#b5603f' }, g);
+    // The lodge in two halves, the right half up a step.
+    el('rect', { x: 92, y: 112, width: 58, height: 60, fill: '#f2dcc0' }, g);
+    el('rect', { x: 150, y: 100, width: 62, height: 72, fill: '#ecd0ae' }, g);
+    el('rect', { x: 88, y: 106, width: 66, height: 7, fill: '#c8714f' }, g);
+    el('rect', { x: 146, y: 94, width: 70, height: 7, fill: '#c8714f' }, g);
+    for (const [x, y] of [[104, 124], [128, 124], [104, 148], [128, 148], [162, 112], [188, 112], [162, 138], [188, 138]]) el('rect', { x, y, width: 12, height: 14, rx: 2, fill: '#3f8f94' }, g);
+    // The arrow sign on its pole.
+    el('rect', { x: 236, y: 112, width: 3, height: 60, fill: '#8c6b52' }, g);
+    el('path', { d: 'M214 104 L258 104 L268 112 L258 120 L214 120 Z', fill: '#e3a35a' }, g);
+    ground(g, '#e2b98c', 172);
+    maggie(g, 60, 214, 0.8, 'happy');
+  },
   // Closing panels: a guest of honour leaves Maggie their keepsake.
   'honour-starlite': (g) => {
     sky(g, '#2f3d55');
@@ -285,6 +303,21 @@ const SCENES = {
     honoured(g, 104, 214, { body: '#c8553d', hair: '#ece6dc', scale: 0.82, hat: 'M-19 -92 Q0 -100 19 -92 L12 -98 L12 -104 Q0 -110 -12 -104 L-12 -98 Z', hatColour: '#efe3c8' });
     maggie(g, 236, 214, 0.8, 'wow');
   },
+  'honour-canyon': (g) => {
+    sky(g, '#2c3152');
+    // A sky full of stars and one comet.
+    for (let i = 0; i < 40; i++) el('circle', { cx: (i * 73) % 300, cy: (i * 37) % 120, r: i % 5 ? 0.9 : 1.6, fill: '#f4eedc' }, g);
+    el('path', { d: 'M196 34 L262 14', stroke: '#f4eedc', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: 0.6 }, g);
+    el('circle', { cx: 196, cy: 34, r: 3, fill: '#fbf6e6' }, g);
+    // The roof patio's rail, and the telescope on its legs.
+    ground(g, '#8e5f42', 172);
+    el('rect', { x: 0, y: 160, width: 300, height: 4, fill: '#c8714f' }, g);
+    el('path', { d: 'M52 118 L92 102 L95 109 L55 125 Z', fill: '#cfd7da' }, g);
+    for (const [x1, x2] of [[74, 62], [74, 86]]) el('line', { x1, y1: 114, x2, y2: 172, stroke: '#8c6b52', 'stroke-width': 2.5 }, g);
+    drawKeepsake(g, 'meteorite', 150, 182, 1.1);
+    honoured(g, 104, 214, { body: '#3e4a78', hair: '#ece6dc', scale: 0.82 });
+    maggie(g, 236, 214, 0.8, 'wow');
+  },
   ending: (g) => {
     el('rect', { x: 0, y: 0, width: 300, height: 220, fill: '#efe3cf' }, g);
     el('rect', { x: 186, y: 34, width: 80, height: 70, rx: 4, fill: '#2f3d55' }, g);
@@ -308,6 +341,7 @@ export const STORY = {
   larch: [{ scene: 'mountain', text: 'Up at Larch Ridge the taps freeze, the TVs sulk and the guests can tell. Maggie hires a porter. Just the one.' }],
   grand: [{ scene: 'grand', text: 'The Grand Tamarack. Chandeliers, VIPs and a critic who never takes their sunglasses off. Deep breath.' }],
   boardwalk: [{ scene: 'boardwalk', text: 'North of the Grand, the coast road ends at a boardwalk. The Sandpiper keeps its beach shack on the roof, and the guests bring the beach in with them.' }],
+  canyon: [{ scene: 'canyon', text: 'Past the boardwalk the road turns inland, into red rock. The Red Mesa Motor Lodge is built in halves, half a level apart, and its guests come for the sky.' }],
   // Closing panels, one per hotel, the first time its guest of honour
   // leaves a keepsake (captions approved by Kelbo, 5 December 2026).
   'honour-starlite': [{ scene: 'honour-starlite', text: 'Dolores Finch sold Maggie the Starlite. After one night back, she leaves the old neon Vacancy sign with a note: Keep it lit.' }],
@@ -316,6 +350,7 @@ export const STORY = {
   'honour-larch': [{ scene: 'honour-larch', text: 'Greta Lindqvist won her gold on wooden skis. She leaves them by Maggie’s door: Warmest room on the mountain, eventually.' }],
   'honour-grand': [{ scene: 'honour-grand', text: 'Cornelius Vane never once took off the sunglasses. A week later the review arrives, framed: five stars, and one line. I would check in again.' }],
   'honour-boardwalk': [{ scene: 'honour-boardwalk', text: 'Ida Wren has watched this beach for forty summers. Tonight somebody watched out for her. She leaves her whistle on the desk: Your shift now, Maggie.' }],
+  'honour-canyon': [{ scene: 'honour-canyon', text: 'June Castillo spotted her first comet from this roof in 1971. Tonight she shows Maggie where to look. She leaves a sliver of meteorite on the desk: Keep looking up.' }],
   // The last open hotel's count leads the caption (Five while the Grand is
   // the last; it grows as more hotels open).
   ending: [{ scene: 'ending', text: `${COUNT[HOTEL_KEYS.length] || HOTEL_KEYS.length} hotels later, Maggie finally has a room of her own. Checkout is whenever she says it is.` }],
@@ -336,6 +371,7 @@ const FACADES = {
   larch: { wall: '#e4ddcc', roof: '#5f7d6b', name: 'Larch Ridge' },
   grand: { wall: '#f1e6d2', roof: '#4f86a0', name: 'The Grand Tamarack' },
   boardwalk: { wall: '#f4ecdc', roof: '#df7a64', name: 'The Sandpiper' },
+  canyon: { wall: '#f2dcc0', roof: '#c8714f', name: 'Red Mesa Motor Lodge' },
 };
 
 export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {}) {

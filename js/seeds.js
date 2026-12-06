@@ -75,5 +75,17 @@ export const CAMPAIGN_SEEDS = {
     8: 'boardwalk-8-5',
     9: 'boardwalk-9-1',
     10: 'boardwalk-10-8'
+  },
+  canyon: {
+    1: 'canyon-1-5',
+    2: 'canyon-2-5',
+    3: 'canyon-3-5',
+    4: 'canyon-4-6',
+    5: 'canyon-5',
+    6: 'canyon-6-5',
+    7: 'canyon-7-2',
+    8: 'canyon-8-6',
+    9: 'canyon-9-5',
+    10: 'canyon-10-4'
   }
 };

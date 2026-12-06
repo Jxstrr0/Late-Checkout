@@ -6,7 +6,7 @@
 // running shift, and buildSchedule() lays its arrivals.
 import { makeRng } from './rng.js';
 import { CAMPAIGN_SEEDS } from './seeds.js';
-import { COLOUR_KEYS, GUESTS, SHIFT, CURVES, CURVE_KEYS, SPECIALS, HOTELS, ALL_HOTEL_KEYS, HOTEL_GUESTS, ENDLESS, endlessLevel, DAILY, HOLIDAY, REQUESTS, RULES, BREAKDOWNS, HONOURS, HONOUR } from './config.js';
+import { COLOUR_KEYS, GUESTS, SHIFT, CURVES, CURVE_KEYS, SPECIALS, HOTELS, ALL_HOTEL_KEYS, HOTEL_GUESTS, ENDLESS, endlessLevel, DAILY, HOLIDAY, REQUESTS, RULES, BREAKDOWNS, HONOURS, HONOUR, UPSTAIRS_STATIONS } from './config.js';
 
 // The campaign plays fixed seeds, so a failed shift replays exactly the same.
 // tools/pick-seeds.js picks them from the generator and play-checks them.
@@ -28,7 +28,9 @@ export function unlockedStations(hotelKey, n) {
   const out = [];
   for (const k of ALL_HOTEL_KEYS) {
     const h = HOTELS[k];
-    for (const [st, from] of Object.entries(h.stations || {})) if (k !== hotelKey || n >= from) out.push(st);
+    // A station up on a guest floor (the beach shack, the patio cooler) is
+    // only where its own hotel has room for it.
+    for (const [st, from] of Object.entries(h.stations || {})) if (k === hotelKey ? n >= from : !UPSTAIRS_STATIONS.includes(st)) out.push(st);
     if (k === hotelKey) break;
   }
   return out;

@@ -187,6 +187,43 @@ COACHES.push({
   done: (s) => (s.stats.swept || 0) > 0 || s.owner.carry.some((i) => i.kind === 'broom'),
 });
 
+// The canyon motor lodge: the split level's steps, the patio cooler's first
+// ice, and the first Stargazers waiting for a room on the high half.
+COACHES.push({
+  id: 'split',
+  when: (s) => !!s.layout.split && s.t > 3,
+  title: 'A split level',
+  text: 'Each floor is two halves, half a level apart. The lift stops at the high halves on the right; the rooms on the left are a few steps down or up from there.',
+  hint: () => null,
+  done: (s) => !!s.owner.climb || s.t > 40,
+});
+const iceAsker = (s) => s.parties.find((p) => p.state === 'request' && p.want === 'ice');
+COACHES.push({
+  id: 'cooler',
+  when: (s) => !!s.stations?.has('cooler') && !!iceAsker(s),
+  title: 'The patio cooler',
+  text: 'Ice and star blankets wait in the cooler up on the roof patio. Road trippers want ice soon after they arrive, so fetch it while you are up there.',
+  hint: (s) => {
+    if (!s.owner.carry.some((i) => i.kind === 'ice')) return { kind: 'tap', at: stationPos(s, 'ice') };
+    const p = iceAsker(s);
+    return p ? { kind: 'tap', at: roomPos(s, p.roomId) } : null;
+  },
+  done: (s) => s.owner.carry.some((i) => i.kind === 'ice') || (s.stats.guests.roadTrippers?.served || 0) > 0,
+});
+const gazers = (s) => s.parties.find((p) => p.type === 'stargazers' && p.state === 'lobby');
+COACHES.push({
+  id: 'stargazers',
+  when: (s) => !!s.layout.split && !!gazers(s),
+  title: 'Stargazers',
+  text: 'Stargazers only take a room on the high half, on the right, where the sky is biggest. Keep one free for them.',
+  hint: (s) => {
+    const p = gazers(s);
+    const r = p && s.rooms.find((x) => x.high && x.state === 'free');
+    return r && { kind: 'drag', from: { x: p.x, y: s.layout.floorY[0] - 30 }, to: roomPos(s, r.id) };
+  },
+  done: (s) => (s.stats.guests.stargazers?.served || 0) > 0 || s.parties.some((p) => p.type === 'stargazers' && p.roomId),
+});
+
 export function nextCoach(s, seen = {}) {
   if (s.phase !== 'running') return null;
   return COACHES.find((c) => !seen[`coach-${c.id}`] && c.when(s)) || null;
