@@ -1167,8 +1167,8 @@ test('Ravenmoor: the lobby on the street mid-castle, tower above, crypt below, t
   // VIPs take the top tower floor.
   assert.equal(s.topFloor, 4);
   assert.deepEqual(roomIdsOf(HOTELS.castle), s.rooms.map((r) => r.id));
-  // Open to players, the last hotel on the road (the ending follows it).
-  assert.ok(!HOTELS.castle.hidden && HOTEL_KEYS.at(-1) === 'castle');
+  // Open to players.
+  assert.ok(!HOTELS.castle.hidden && HOTEL_KEYS.includes('castle'));
 });
 
 test('Ravenmoor: the lift travels by levels, so B1 is one floor down from the lobby', () => {
@@ -1266,8 +1266,8 @@ test('Cedar Hollow: one trunk below, two crowns above, the rope bridge on floor 
   assert.ok(unlockedGuests('treetop', 1).includes('birdwatchers') && unlockedGuests('treetop', 1).includes('knights') && !unlockedGuests('treetop', 1).includes('forager'));
   assert.deepEqual(roomIdsOf(HOTELS.treetop), s.rooms.map((r) => r.id));
   assert.equal(s.topFloor, 4);
-  // Built hidden: not on the map until its art and sounds are in.
-  assert.ok(HOTELS.treetop.hidden && !HOTEL_KEYS.includes('treetop') && ALL_HOTEL_KEYS.includes('treetop'));
+  // Open to players, right after Ravenmoor.
+  assert.ok(!HOTELS.treetop.hidden && HOTEL_KEYS[HOTEL_KEYS.indexOf('castle') + 1] === 'treetop');
 });
 
 test('Cedar Hollow: the top of the left crown is over the bridge and up the ladder', () => {
@@ -1406,7 +1406,8 @@ test('Snowglass: the lift runs up the middle, one large room to a wing', () => {
   assert.deepEqual(unlockedStations('ice', 1), ['desk', 'kitchen', 'baskets', 'coffee', 'maintenance', 'laundry', 'hut']);
   assert.ok(unlockedGuests('ice', 1).includes('aurora') && unlockedGuests('ice', 1).includes('forager'));
   assert.deepEqual(roomIdsOf(HOTELS.ice), s.rooms.map((r) => r.id));
-  assert.ok(HOTELS.ice.hidden && !HOTEL_KEYS.includes('ice') && ALL_HOTEL_KEYS.includes('ice'));
+  // Open to players, the last hotel on the road (the ending follows it).
+  assert.ok(!HOTELS.ice.hidden && HOTEL_KEYS.at(-1) === 'ice' && ALL_HOTEL_KEYS.at(-1) === 'ice');
   // Every other hotel keeps its lift on the right.
   assert.deepEqual(tree().layout.shaft, { x0: 314, x1: 374, cx: 344 });
 });

@@ -257,6 +257,42 @@ const GLYPHS = {
     c.fillRect(-9, 14, 8, 0.01);
     c.fillRect(8.6, -4, 2.8, 4.5);
   },
+  // Cedar Hollow: a cedar forking into two leafy crowns, a rope bridge
+  // slung between them.
+  forked: (c, bg) => {
+    poly(c, [[-4, 15], [-3, 4], [-11, -3], [-8, -6], [0, 1], [8, -6], [11, -3], [3, 4], [4, 15]]);
+    for (const [x, y, r] of [[-11, -9, 6], [-15, -4, 4.5], [-7, -13, 4.5], [11, -9, 6], [15, -4, 4.5], [7, -13, 4.5]]) {
+      circle(c, x, y, r);
+      c.fill();
+    }
+    c.fillStyle = bg;
+    c.beginPath();
+    c.moveTo(-7, -4);
+    c.quadraticCurveTo(0, 0, 7, -4);
+    c.lineTo(7, -2.6);
+    c.quadraticCurveTo(0, 1.4, -7, -2.6);
+    c.closePath();
+    c.fill();
+  },
+  // The Snowglass: a snowflake.
+  snowflake: (c) => {
+    c.lineWidth = 3;
+    c.lineCap = 'round';
+    c.beginPath();
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI + Math.PI / 2;
+      c.moveTo(-Math.cos(a) * 15, -Math.sin(a) * 15);
+      c.lineTo(Math.cos(a) * 15, Math.sin(a) * 15);
+    }
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2 + Math.PI / 2, x = Math.cos(a) * 9, y = Math.sin(a) * 9;
+      for (const d of [-0.7, 0.7]) {
+        c.moveTo(x, y);
+        c.lineTo(x + Math.cos(a + d) * 5, y + Math.sin(a + d) * 5);
+      }
+    }
+    c.stroke();
+  },
   crown: (c) => poly(c, [[-14, 9], [-14, -8], [-7, -1], [0, -12], [7, -1], [14, -8], [14, 9]]),
   book: (c, bg) => {
     poly(c, [[-15, -10], [-1, -7], [-1, 13], [-15, 10]]);

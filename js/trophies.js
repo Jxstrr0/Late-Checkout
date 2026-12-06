@@ -44,6 +44,8 @@ export const TROPHIES = [
   { id: 'boardwalk', name: 'Lifeguard on duty', note: 'Clear The Sandpiper.', icon: 'lighthouse', colour: 'blue', ...cleared('boardwalk') },
   { id: 'canyon', name: 'Under the big sky', note: 'Clear The Red Mesa Motor Lodge.', icon: 'mesa', colour: 'terracotta', ...cleared('canyon') },
   { id: 'castle', name: 'Lights on at Ravenmoor', note: 'Clear Ravenmoor Castle Inn.', icon: 'castle', colour: 'plum', ...cleared('castle') },
+  { id: 'treetop', name: 'Keeping watch', note: 'Clear Cedar Hollow Treetop Lodge.', icon: 'forked', colour: 'sage', ...cleared('treetop') },
+  { id: 'ice', name: 'Top of the map', note: 'Clear The Snowglass Ice Hotel.', icon: 'snowflake', colour: 'blue', ...cleared('ice') },
   { id: 'guest-book', name: 'Full guest book', note: 'Meet ten kinds of guest.', icon: 'book', colour: 'terracotta', ...count(guestsMet, 10) },
   { id: 'happy-100', name: 'A hundred happy stays', note: 'Check out 100 guests at five hearts.', icon: 'hearts', colour: 'terracotta', ...count((s) => stat(s, 'perfect'), 100) },
   { id: 'open-all-hours', name: 'Open all hours', note: 'Check out 500 guests.', icon: 'bell', colour: 'gold', ...count((s) => stat(s, 'served'), 500) },

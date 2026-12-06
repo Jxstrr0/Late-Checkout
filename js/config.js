@@ -534,7 +534,6 @@ export const HOTELS = {
   // binoculars) stands in the middle of the bridge. Floor 4 has no bridge:
   // the gap between the crowns is open air.
   treetop: {
-    hidden: true, // built in steps: hidden from players until its art and sounds are in
     pace: 2.4,
     fast: { bonus: 60, window: 7 },
     large: ['301', '302', '401', '402'], // the crowns' rooms, one to a crown
@@ -563,7 +562,6 @@ export const HOTELS = {
   // top floor beside the lift, and an ice slide runs down each outer wall
   // from the top floor to the lobby: quick, but only down.
   ice: {
-    hidden: true, // built in steps: hidden from players until its art and sounds are in
     pace: 2.4,
     fast: { bonus: 60, window: 7 },
     large: ['101', '102', '201', '202', '301', '302', '401', '402'], // one big room to a wing

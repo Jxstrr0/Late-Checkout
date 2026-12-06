@@ -17,7 +17,7 @@ export const HOTEL_TINT = {
   stillwater: { roof: '#86563a', wall: '#e8cfa2' },
   larch: { roof: '#587868', wall: '#f2ecdf' },
   grand: { roof: '#4f86a0', wall: '#f4ead8' },
-  // Hotels 6 to 8: the Sandpiper, the Red Mesa and Ravenmoor.
+  // Hotels 6 to 10: the Sandpiper, the Red Mesa, Ravenmoor, Cedar Hollow and the Snowglass.
   boardwalk: { roof: '#df7a64', wall: '#f4ecdc' },
   canyon: { roof: '#c8714f', wall: '#e6b48a' },
   castle: { roof: '#5c4f6e', wall: '#a7a2b4' },
