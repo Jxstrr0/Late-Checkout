@@ -99,7 +99,7 @@ export function drawStartArt(svg, hotelKey = 'starlite', { motion = true, tint =
   const bodyH = { 2: 196, 3: 236, 4: 270 }[L.floors];
   const tall = bodyH + ROOFS[L.roofKind].top + 6; // roof and name board on top
   const room = ground - toScene(top) - 18;
-  const s = Math.max(0.55, Math.min(1, room / tall));
+  const s = Math.max(0.55, Math.min(1.12, room / tall)); // a little bigger when there is room
   const bw = 286 * s, bh = bodyH * s;
   const bx = vw / 2 - bw / 2, by = ground - bh;
 
