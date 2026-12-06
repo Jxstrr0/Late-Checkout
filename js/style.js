@@ -173,6 +173,7 @@ export const STYLES = {
       { id: 'butter', name: 'Butter', price: 250, colour: '#f3e3ad' },
       { id: 'clay', name: 'Clay', price: 300, colour: '#e6c1aa' },
       { id: 'night', name: 'Evergreen', price: 500, colour: '#c3d1c0', unlock: { hotel: 'larch' } },
+      { id: 'frost', name: 'Frost', price: 500, colour: '#dceaf2', unlock: { hotel: 'ice' } },
     ],
   },
   paper: {
@@ -197,6 +198,7 @@ export const STYLES = {
       { id: 'mustard', name: 'Mustard carpet', price: 200, colour: '#bf8a3a' },
       { id: 'check', name: 'Checker tiles', price: 400, colour: '#4e3d31', kind: 'check' },
       { id: 'wood', name: 'Oak boards', price: 400, colour: '#9a6b4b', kind: 'wood' },
+      { id: 'moss', name: 'Moss carpet', price: 450, colour: '#6f8f5c', unlock: { hotel: 'treetop' } },
     ],
   },
 
