@@ -1,9 +1,13 @@
 // Story: a few comic panels open the game and each hotel, following Maggie
-// from the Starlite Motel to The Grand Tamarack (design doc, "Structure").
+// from the Starlite Motel up the coast to the last open hotel (design doc,
+// "Structure").
 // Each panel is a small SVG scene plus one caption.
 
 import { drawBoSvg } from './bo.js';
 import { drawKeepsake } from './keepsakes.js';
+import { HOTEL_KEYS } from './config.js';
+
+const COUNT = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs, parent) => {
@@ -156,16 +160,52 @@ const SCENES = {
     maggie(g, 100, 214, 0.85, 'wow');
   },
   boardwalk: (g) => {
+    // The Sandpiper as it stands in the game: three floors of sandy shiplap,
+    // the sun deck on top with the beach shack and two striped huts, and
+    // the lighthouse that carries the lift.
     sky(g, '#d8e8ea');
-    el('circle', { cx: 250, cy: 44, r: 18, fill: '#f7e3a6' }, g);
-    el('rect', { x: 0, y: 128, width: 300, height: 40, fill: '#8dbac0' }, g); // the sea
-    for (const x of [20, 90, 170, 250]) el('path', { d: `M${x} 140 q8 -5 16 0 q8 5 16 0`, fill: 'none', stroke: '#e8f3f3', 'stroke-width': 2 }, g);
-    building(g, 60, 76, 150, 92, '#e3f0e8', 3, 'The Sandpiper', '#df7a64');
+    el('circle', { cx: 46, cy: 40, r: 16, fill: '#f7e3a6' }, g);
+    for (const [x, y] of [[96, 30], [116, 22], [250, 36]]) el('path', { d: `M${x - 6} ${y} q3 -4 6 0 q3 -4 6 0`, fill: 'none', stroke: '#8c8f8a', 'stroke-width': 1.4, 'stroke-linecap': 'round' }, g);
+    el('rect', { x: 0, y: 122, width: 300, height: 46, fill: '#8dbac0' }, g); // the sea
+    el('rect', { x: 0, y: 122, width: 300, height: 1.5, fill: '#eef6f5' }, g);
+    for (const x of [14, 230, 262]) el('path', { d: `M${x} 140 q6 -4 12 0 q6 4 12 0`, fill: 'none', stroke: '#e8f3f3', 'stroke-width': 2 }, g);
+    // The hotel, its deck and its huts.
+    el('rect', { x: 70, y: 98, width: 124, height: 70, fill: '#f4ecdc' }, g);
+    for (let y = 104; y < 168; y += 6) el('rect', { x: 70, y, width: 124, height: 0.8, fill: '#e2d6bf' }, g);
+    for (const y of [104, 126, 148]) for (const x of [80, 108, 136, 164]) el('rect', { x, y, width: 16, height: 14, rx: 7, fill: (x + y) % 3 ? '#f7dc9a' : '#cfe3e4', stroke: '#c9a85a', 'stroke-width': 1.2 }, g);
+    el('rect', { x: 68, y: 96, width: 128, height: 4, fill: '#a08c74' }, g);
+    for (let x = 72; x < 194; x += 6) el('rect', { x, y: 84, width: 1.6, height: 12, fill: '#fbf7ee' }, g);
+    el('rect', { x: 70, y: 83, width: 124, height: 2.4, fill: '#fbf7ee' }, g);
+    el('rect', { x: 74, y: 76, width: 40, height: 20, rx: 2, fill: '#e9c98a' }, g); // the beach shack
+    for (let i = 0; i < 6; i++) el('path', { d: `M${72 + i * 7.33} 70 h7.33 v7 q-3.66 4 -7.33 0 Z`, fill: i % 2 ? '#fbf5e6' : '#df7a64' }, g);
+    for (const [hx, body, roof] of [[124, '#e58a73', '#4f8f8c'], [154, '#7fbcae', '#d46f5a']]) {
+      el('rect', { x: hx, y: 76, width: 22, height: 20, fill: '#fbf4e4' }, g);
+      for (let i = 0; i < 4; i++) if (i % 2 === 0) el('rect', { x: hx + i * 5.5, y: 80, width: 5.5, height: 16, fill: body }, g);
+      el('rect', { x: hx + 7, y: 82, width: 8, height: 14, rx: 2, fill: '#fbf7ee' }, g);
+      el('path', { d: `M${hx - 3} 77 L${hx + 11} 64 L${hx + 25} 77 Z`, fill: roof }, g);
+    }
+    // The pergola beam and its name board.
+    el('rect', { x: 66, y: 60, width: 130, height: 4, rx: 1.5, fill: '#fbf7ee' }, g);
+    el('rect', { x: 68, y: 60, width: 3, height: 24, fill: '#fbf7ee' }, g);
+    el('rect', { x: 82, y: 46, width: 100, height: 13, rx: 5, fill: P.cream }, g);
+    const t = el('text', { x: 132, y: 56, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic', 'font-weight': 700, fill: P.ink, 'font-family': 'Fraunces, Georgia, serif' }, g);
+    t.textContent = 'The Sandpiper';
+    // The lighthouse.
+    el('path', { d: 'M206 30 L120 14 L120 40 Z', fill: '#fff3c4', opacity: 0.45 }, g);
+    el('rect', { x: 194, y: 42, width: 24, height: 126, fill: '#fbf7ee' }, g);
+    for (const y of [56, 84, 112, 140]) el('rect', { x: 194, y, width: 24, height: 8, fill: '#df7a64' }, g);
+    el('rect', { x: 199, y: 26, width: 14, height: 14, fill: '#f7dc9a', stroke: '#4f5961', 'stroke-width': 2 }, g);
+    el('path', { d: 'M197 26 Q206 12 215 26 Z', fill: '#df7a64' }, g);
+    el('rect', { x: 190, y: 39, width: 32, height: 4, rx: 1.5, fill: '#4f5961' }, g);
+    // The beach and the boardwalk.
     ground(g, '#ecd9b0', 168);
-    el('rect', { x: 0, y: 166, width: 300, height: 8, fill: '#c9a27a' }, g); // the boardwalk
-    el('path', { d: 'M232 132 q18 -22 36 0 Z', fill: '#df7a64' }, g); // a beach umbrella
-    el('rect', { x: 249, y: 132, width: 2, height: 36, fill: '#8c6b52' }, g);
-    maggie(g, 262, 214, 0.8, 'happy');
+    el('rect', { x: 0, y: 166, width: 300, height: 8, fill: '#c9a27a' }, g);
+    for (let x = 12; x < 300; x += 22) el('rect', { x, y: 166, width: 1, height: 8, fill: '#a9845e' }, g);
+    el('path', { d: 'M20 150 q18 -22 36 0 Z', fill: '#df7a64' }, g); // a beach umbrella
+    el('path', { d: 'M32 141 q6 -12 12 0 Z', fill: '#fbf5e6' }, g);
+    el('rect', { x: 37, y: 150, width: 2, height: 20, fill: '#8c6b52' }, g);
+    suitcase(g, 222, 186, '#7fbcae');
+    maggie(g, 266, 214, 0.8, 'happy');
   },
   // Closing panels: a guest of honour leaves Maggie their keepsake.
   'honour-starlite': (g) => {
@@ -219,13 +259,28 @@ const SCENES = {
     maggie(g, 230, 214, 0.85, 'wow');
   },
   'honour-boardwalk': (g) => {
+    // Sundown on the beach: Ida beside her tall lifeguard chair, the
+    // Sandpiper's lighthouse lit out on the point, her whistle in the sand.
     sky(g, '#f3c9a0');
     el('circle', { cx: 150, cy: 120, r: 30, fill: '#f6a873' }, g); // the sun going down
     el('rect', { x: 0, y: 120, width: 300, height: 52, fill: '#8db1b8' }, g);
-    for (const x of [30, 120, 210]) el('path', { d: `M${x} 136 q10 -5 20 0 q10 5 20 0`, fill: 'none', stroke: '#f6dcc4', 'stroke-width': 2 }, g);
+    for (const x of [30, 120, 230]) el('path', { d: `M${x} 136 q10 -5 20 0 q10 5 20 0`, fill: 'none', stroke: '#f6dcc4', 'stroke-width': 2 }, g);
+    for (const [x, y] of [[96, 46], [116, 38]]) el('path', { d: `M${x - 6} ${y} q3 -4 6 0 q3 -4 6 0`, fill: 'none', stroke: '#8a6f62', 'stroke-width': 1.4, 'stroke-linecap': 'round' }, g);
+    // The lighthouse out on its point, its lamp just lit.
+    el('path', { d: 'M226 124 q20 -8 44 0 Z', fill: '#c9a98a' }, g);
+    el('path', { d: 'M249 92 L300 84 L300 100 Z', fill: '#fff3c4', opacity: 0.55 }, g);
+    el('rect', { x: 244, y: 96, width: 10, height: 26, fill: '#fbf7ee' }, g);
+    for (const y of [102, 112]) el('rect', { x: 244, y, width: 10, height: 4, fill: '#df7a64' }, g);
+    el('rect', { x: 245.5, y: 88, width: 7, height: 8, fill: '#fff0c2' }, g);
+    el('path', { d: 'M244 88 Q249 81 254 88 Z', fill: '#df7a64' }, g);
     ground(g, '#ecd9b0', 172);
-    el('rect', { x: 34, y: 104, width: 40, height: 6, fill: '#c8553d' }, g); // the lifeguard chair
-    for (const x of [38, 66]) el('rect', { x, y: 110, width: 4, height: 64, fill: '#d9d2c4' }, g);
+    // Her chair: tall white legs, a ladder, a red seat with a back.
+    el('path', { d: 'M30 176 L42 98 L46 98 L35 176 Z', fill: '#efe7d8' }, g);
+    el('path', { d: 'M78 176 L66 98 L62 98 L73 176 Z', fill: '#efe7d8' }, g);
+    for (const y of [118, 138, 158]) el('rect', { x: 38 - (y - 118) * 0.1, y, width: 32 + (y - 118) * 0.2, height: 3, fill: '#d9d2c4' }, g);
+    el('rect', { x: 36, y: 94, width: 36, height: 6, rx: 2, fill: '#c8553d' }, g);
+    el('rect', { x: 64, y: 74, width: 5, height: 22, rx: 2, fill: '#c8553d' }, g);
+    el('circle', { cx: 54, cy: 124, r: 7, fill: 'none', stroke: '#df7a64', 'stroke-width': 3.4 }, g); // a life ring
     drawKeepsake(g, 'whistle', 150, 182, 1.1);
     honoured(g, 104, 214, { body: '#c8553d', hair: '#ece6dc', scale: 0.82, hat: 'M-19 -92 Q0 -100 19 -92 L12 -98 L12 -104 Q0 -110 -12 -104 L-12 -98 Z', hatColour: '#efe3c8' });
     maggie(g, 236, 214, 0.8, 'wow');
@@ -261,7 +316,9 @@ export const STORY = {
   'honour-larch': [{ scene: 'honour-larch', text: 'Greta Lindqvist won her gold on wooden skis. She leaves them by Maggie’s door: Warmest room on the mountain, eventually.' }],
   'honour-grand': [{ scene: 'honour-grand', text: 'Cornelius Vane never once took off the sunglasses. A week later the review arrives, framed: five stars, and one line. I would check in again.' }],
   'honour-boardwalk': [{ scene: 'honour-boardwalk', text: 'Ida Wren has watched this beach for forty summers. Tonight somebody watched out for her. She leaves her whistle on the desk: Your shift now, Maggie.' }],
-  ending: [{ scene: 'ending', text: 'Five hotels later, Maggie finally has a room of her own. Checkout is whenever she says it is.' }],
+  // The last open hotel's count leads the caption (Five while the Grand is
+  // the last; it grows as more hotels open).
+  ending: [{ scene: 'ending', text: `${COUNT[HOTEL_KEYS.length] || HOTEL_KEYS.length} hotels later, Maggie finally has a room of her own. Checkout is whenever she says it is.` }],
 };
 
 export function drawPanel(svg, panel) {
@@ -278,7 +335,7 @@ const FACADES = {
   stillwater: { wall: '#ead7b8', roof: '#7d5439', name: 'Stillwater Lodge' },
   larch: { wall: '#e4ddcc', roof: '#5f7d6b', name: 'Larch Ridge' },
   grand: { wall: '#f1e6d2', roof: '#4f86a0', name: 'The Grand Tamarack' },
-  boardwalk: { wall: '#e3f0e8', roof: '#df7a64', name: 'The Sandpiper' },
+  boardwalk: { wall: '#f4ecdc', roof: '#df7a64', name: 'The Sandpiper' },
 };
 
 export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {}) {
