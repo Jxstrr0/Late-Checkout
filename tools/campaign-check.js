@@ -11,6 +11,7 @@
 // It reports, per shift, how many tries the goal took, the best score as a
 // share of the goal, walkouts, and cash. Any thrown error or save that does
 // not survive a round trip stops the run. Not shipped with the game.
+import { roomIdsOf } from '../js/layout.js';
 import assert from 'node:assert/strict';
 import { step, hurrying } from '../js/sim.js';
 import { startShift } from '../js/shift.js';
@@ -58,8 +59,7 @@ export function playShift(plan, skill, seed) {
 function shopping(save, hotelKey) {
   const u = save.hotels[hotelKey].upgrades;
   const h = HOTELS[hotelKey];
-  const rooms = [];
-  h.roomsPerFloor.forEach((n, f) => { for (let r = 1; r <= n; r++) rooms.push(`${f + 1}0${r}`); });
+  const rooms = roomIdsOf(h);
   const opts = [];
   for (const kind of ['shoes', 'lobby', 'elevator', 'cart', 'kitchen', 'porter']) {
     if (!forSale(kind, hotelKey)) continue;

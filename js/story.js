@@ -207,6 +207,39 @@ const SCENES = {
     suitcase(g, 222, 186, '#7fbcae');
     maggie(g, 266, 214, 0.8, 'happy');
   },
+  canyon: (g) => {
+    sky(g, '#f1d2b0');
+    el('circle', { cx: 60, cy: 46, r: 16, fill: '#f7e3a6' }, g);
+    // Red rock mesas behind the lodge.
+    el('path', { d: 'M0 150 L0 96 L40 96 L52 110 L96 110 L104 150 Z', fill: '#c8714f' }, g);
+    el('path', { d: 'M196 150 L206 88 L262 88 L270 104 L300 104 L300 150 Z', fill: '#b5603f' }, g);
+    // The lodge in two halves, the right half up a step.
+    el('rect', { x: 92, y: 112, width: 58, height: 60, fill: '#f2dcc0' }, g);
+    el('rect', { x: 150, y: 100, width: 62, height: 72, fill: '#ecd0ae' }, g);
+    el('rect', { x: 88, y: 106, width: 66, height: 7, fill: '#c8714f' }, g);
+    el('rect', { x: 146, y: 94, width: 70, height: 7, fill: '#c8714f' }, g);
+    for (const [x, y] of [[104, 124], [128, 124], [104, 148], [128, 148], [162, 112], [188, 112], [162, 138], [188, 138]]) el('rect', { x, y, width: 12, height: 14, rx: 2, fill: '#3f8f94' }, g);
+    // The arrow sign on its pole.
+    el('rect', { x: 236, y: 112, width: 3, height: 60, fill: '#8c6b52' }, g);
+    el('path', { d: 'M214 104 L258 104 L268 112 L258 120 L214 120 Z', fill: '#e3a35a' }, g);
+    ground(g, '#e2b98c', 172);
+    maggie(g, 60, 214, 0.8, 'happy');
+  },
+  castle: (g) => {
+    sky(g, '#3c3f5c');
+    el('circle', { cx: 236, cy: 44, r: 18, fill: '#f1ead2' }, g); // a full moon
+    // The castle: a keep with battlements and a tall tower, one window lit.
+    el('rect', { x: 70, y: 96, width: 120, height: 76, fill: '#9a98a6' }, g);
+    for (let x = 70; x < 186; x += 16) el('rect', { x, y: 88, width: 10, height: 10, fill: '#9a98a6' }, g);
+    el('rect', { x: 186, y: 64, width: 34, height: 108, fill: '#84829a' }, g);
+    el('path', { d: 'M182 64 L203 30 L224 64 Z', fill: '#5c4f6e' }, g);
+    for (const [x, y, lit] of [[90, 112, 0], [120, 112, 1], [150, 112, 0], [197, 84, 0]]) el('rect', { x, y, width: 12, height: 18, rx: 6, fill: lit ? '#f2d27a' : '#4f4a66' }, g);
+    el('path', { d: 'M118 172 L118 150 Q130 138 142 150 L142 172 Z', fill: '#4a372b' }, g); // the great door
+    ground(g, '#5a5468', 172);
+    // A bat across the moon.
+    el('path', { d: 'M226 50 q4 -5 8 0 q4 -5 8 0 q-4 1 -8 4 q-4 -3 -8 -4 Z', fill: '#2c2e44' }, g);
+    maggie(g, 44, 214, 0.8, 'wow');
+  },
   // Closing panels: a guest of honour leaves Maggie their keepsake.
   'honour-starlite': (g) => {
     sky(g, '#2f3d55');
@@ -285,6 +318,32 @@ const SCENES = {
     honoured(g, 104, 214, { body: '#c8553d', hair: '#ece6dc', scale: 0.82, hat: 'M-19 -92 Q0 -100 19 -92 L12 -98 L12 -104 Q0 -110 -12 -104 L-12 -98 Z', hatColour: '#efe3c8' });
     maggie(g, 236, 214, 0.8, 'wow');
   },
+  'honour-canyon': (g) => {
+    sky(g, '#2c3152');
+    // A sky full of stars and one comet.
+    for (let i = 0; i < 40; i++) el('circle', { cx: (i * 73) % 300, cy: (i * 37) % 120, r: i % 5 ? 0.9 : 1.6, fill: '#f4eedc' }, g);
+    el('path', { d: 'M196 34 L262 14', stroke: '#f4eedc', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: 0.6 }, g);
+    el('circle', { cx: 196, cy: 34, r: 3, fill: '#fbf6e6' }, g);
+    // The roof patio's rail, and the telescope on its legs.
+    ground(g, '#8e5f42', 172);
+    el('rect', { x: 0, y: 160, width: 300, height: 4, fill: '#c8714f' }, g);
+    el('path', { d: 'M52 118 L92 102 L95 109 L55 125 Z', fill: '#cfd7da' }, g);
+    for (const [x1, x2] of [[74, 62], [74, 86]]) el('line', { x1, y1: 114, x2, y2: 172, stroke: '#8c6b52', 'stroke-width': 2.5 }, g);
+    drawKeepsake(g, 'meteorite', 150, 182, 1.1);
+    honoured(g, 104, 214, { body: '#3e4a78', hair: '#ece6dc', scale: 0.82 });
+    maggie(g, 236, 214, 0.8, 'wow');
+  },
+  'honour-castle': (g) => {
+    sky(g, '#2c2e44');
+    el('rect', { x: 0, y: 0, width: 300, height: 172, fill: '#4f4a66' }, g); // a stone hall
+    for (let y = 16; y < 172; y += 22) for (let x = (y / 22) % 2 ? 0 : 20; x < 300; x += 40) el('rect', { x, y, width: 38, height: 20, rx: 2, fill: '#5d5874' }, g);
+    ground(g, '#6e6a7e', 172);
+    drawKeepsake(g, 'candlestick', 150, 176, 1.2);
+    // Sir Percival, see-through, raising his hat.
+    const ghost = el('g', { opacity: 0.55 }, g);
+    honoured(ghost, 96, 214, { body: '#dcd8e8', hair: '#f4f2fa', legs: '#cfcadd', scale: 0.82 });
+    maggie(g, 236, 214, 0.8, 'wow');
+  },
   ending: (g) => {
     el('rect', { x: 0, y: 0, width: 300, height: 220, fill: '#efe3cf' }, g);
     el('rect', { x: 186, y: 34, width: 80, height: 70, rx: 4, fill: '#2f3d55' }, g);
@@ -308,6 +367,8 @@ export const STORY = {
   larch: [{ scene: 'mountain', text: 'Up at Larch Ridge the taps freeze, the TVs sulk and the guests can tell. Maggie hires a porter. Just the one.' }],
   grand: [{ scene: 'grand', text: 'The Grand Tamarack. Chandeliers, VIPs and a critic who never takes their sunglasses off. Deep breath.' }],
   boardwalk: [{ scene: 'boardwalk', text: 'North of the Grand, the coast road ends at a boardwalk. The Sandpiper keeps its beach shack on the roof, and the guests bring the beach in with them.' }],
+  canyon: [{ scene: 'canyon', text: 'Past the boardwalk the road turns inland, into red rock. The Red Mesa Motor Lodge is built in halves, half a level apart, and its guests come for the sky.' }],
+  castle: [{ scene: 'castle', text: 'The road ends at Ravenmoor, a castle with an inn in it and a crypt under that. The guests swear the place is haunted. The guests are right.' }],
   // Closing panels, one per hotel, the first time its guest of honour
   // leaves a keepsake (captions approved by Kelbo, 5 December 2026).
   'honour-starlite': [{ scene: 'honour-starlite', text: 'Dolores Finch sold Maggie the Starlite. After one night back, she leaves the old neon Vacancy sign with a note: Keep it lit.' }],
@@ -316,6 +377,8 @@ export const STORY = {
   'honour-larch': [{ scene: 'honour-larch', text: 'Greta Lindqvist won her gold on wooden skis. She leaves them by Maggie’s door: Warmest room on the mountain, eventually.' }],
   'honour-grand': [{ scene: 'honour-grand', text: 'Cornelius Vane never once took off the sunglasses. A week later the review arrives, framed: five stars, and one line. I would check in again.' }],
   'honour-boardwalk': [{ scene: 'honour-boardwalk', text: 'Ida Wren has watched this beach for forty summers. Tonight somebody watched out for her. She leaves her whistle on the desk: Your shift now, Maggie.' }],
+  'honour-canyon': [{ scene: 'honour-canyon', text: 'June Castillo spotted her first comet from this roof in 1971. Tonight she shows Maggie where to look. She leaves a sliver of meteorite on the desk: Keep looking up.' }],
+  'honour-castle': [{ scene: 'honour-castle', text: 'For three hundred years Sir Percival haunted every room in the castle. Tonight he finally got one of his own. He leaves a silver candlestick on the desk: Leave a light on, Maggie.' }],
   // The last open hotel's count leads the caption (Five while the Grand is
   // the last; it grows as more hotels open).
   ending: [{ scene: 'ending', text: `${COUNT[HOTEL_KEYS.length] || HOTEL_KEYS.length} hotels later, Maggie finally has a room of her own. Checkout is whenever she says it is.` }],
@@ -336,6 +399,8 @@ const FACADES = {
   larch: { wall: '#e4ddcc', roof: '#5f7d6b', name: 'Larch Ridge' },
   grand: { wall: '#f1e6d2', roof: '#4f86a0', name: 'The Grand Tamarack' },
   boardwalk: { wall: '#f4ecdc', roof: '#df7a64', name: 'The Sandpiper' },
+  canyon: { wall: '#f2dcc0', roof: '#c8714f', name: 'Red Mesa Motor Lodge' },
+  castle: { wall: '#a7a2b4', roof: '#5c4f6e', name: 'Ravenmoor Castle Inn' },
 };
 
 export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {}) {

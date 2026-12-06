@@ -57,5 +57,24 @@ short effects were trimmed of silence and set to peak at -3 dBFS.
 | `sfx-boardwalk-whistle.mp3` | Two short blasts on a lifeguard's whistle (Ida Wren arrives) |
 | `sfx-boardwalk-sweep.mp3` | A broom sweeping sand off a floor (a sandy room swept) |
 
+### The Red Mesa Motor Lodge and Ravenmoor Castle Inn (December 2026)
+
+Recorded the same way, on the same plan (Eleven Music v2.5 and Eleven Sound
+Effects v3, no voices). Music matched to -16 LUFS (the last organ waltz's end
+fade trimmed), ambience to -30 LUFS, the special-shift layers to -31 LUFS; the
+short effects were trimmed of silence and set to peak at -3 dBFS.
+
+| File | What it is |
+| --- | --- |
+| `music-canyon.mp3` · `-2` · `-3` | Desert twang, tremolo baritone guitar, 92 BPM · road trip folk, harmonica and banjo, 100 BPM · lap steel and Rhodes under the stars, 82 BPM |
+| `amb-canyon.mp3` · `-2` · `-3` | Desert breeze, crickets, a far hawk · a motel's neon hum and a distant highway · desert night, a far coyote |
+| `loop-canyon-rally.mp3` | Classic car engines on a desert road (Car rally only) |
+| `sfx-canyon-star.mp3` | A shooting star's twinkle (June Castillo arrives) |
+| `sfx-canyon-nugget.mp3` | A gold nugget clinking onto the counter (the Prospector's bonus) |
+| `music-castle.mp3` · `-2` · `-3` | Harpsichord minuet, pizzicato strings, 96 BPM · lute, recorder and hurdy-gurdy, 104 BPM · organ and music box waltz, 88 BPM |
+| `amb-castle.mp3` · `-2` · `-3` | Great hall, log fire and wind · rain on the battlements, far thunder · crypt drips and draughts |
+| `loop-castle-joust.mp3` | A distant jousting tournament: crowd, hoofbeats, a herald's trumpet (Jousting tournament only) |
+| `sfx-castle-ghost.mp3` | A friendly ghost's wooo and a chime (Sir Percival arrives) |
+
 All other sound effects are synthesised in code (`js/audio.js`), which also
 has a synthesised stand-in for each recorded effect above.

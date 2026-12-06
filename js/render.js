@@ -2,8 +2,8 @@
 // storybook palette, soft rounded shapes with no outlines, crisp edges and a
 // faint paper grain, all drawn in code. Draws from sim state only.
 
-import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT } from './layout.js';
-import { COLOURS, RULES, endlessLevel, HOTELS, HONOURS } from './config.js';
+import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT, levelOf, levelY } from './layout.js';
+import { COLOURS, RULES, endlessLevel, HOTELS, HONOURS, COOLER, CUPBOARD } from './config.js';
 import { heartsShown, roomById, partyById, itemNeeded, canRoom, bigParty, guestOf, isNoisy, deskCallers, undoOffer, hurrying } from './sim.js';
 import { lookFor } from './style.js';
 import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonSky, drawSeasonRoof, drawSeasonGround, drawMaggie, drawCartBody } from './style-draw.js';
@@ -53,6 +53,8 @@ export const LOOKS = {
   larch: { wall: '#f2ecdf', wallBand: '#f8f4ea', lobbyWall: '#ece4d2', roof: '#587868', slab: '#6b4f3a', carpet: '#a8473d' },
   grand: { wall: '#f4ead8', wallBand: '#f8f0e2', lobbyWall: '#efe0c6', roof: '#4f86a0', slab: '#7a6045', carpet: '#8a3f45' },
   boardwalk: { wall: '#f4ecdc', wallBand: '#f9f3e8', lobbyWall: '#efe3cc', roof: '#df7a64', slab: '#a08c74', carpet: '#4f9a96' },
+  castle: { wall: '#e4dfe6', wallBand: '#efebf1', lobbyWall: '#d9d2de', roof: '#5c4f6e', slab: '#6e6a7e', carpet: '#7a3a4a' },
+  canyon: { wall: '#f2dcc0', wallBand: '#f7e8d4', lobbyWall: '#ecd0ae', roof: '#c8714f', slab: '#8e5f42', carpet: '#3f8f94' },
 };
 
 // Each hotel's interior: wallpaper, wainscot, picture frames and the
@@ -64,11 +66,34 @@ const STYLE = {
   larch: { pattern: 'planks', wains: 'panels', frame: '#4e3a2c', art: ['peak', 'pine', 'lake', 'moon'], lamp: 'lantern', prop: 'cupola' },
   grand: { pattern: 'diamonds', wains: 'panels', frame: '#c9a227', art: ['sea', 'lighthouse', 'portrait', 'vase'], lamp: 'bell', prop: 'flag', inlay: true },
   boardwalk: { pattern: 'planks', wains: 'boards', frame: '#7fa9a0', art: ['sea', 'sun', 'lighthouse', 'canoe'], lamp: 'lantern', prop: 'flag' },
+  castle: { pattern: 'diamonds', wains: 'panels', frame: '#6e6a7e', art: ['portrait', 'moon', 'vase', 'peak'], lamp: 'bell', prop: 'vane' },
+  canyon: { pattern: 'stripes', wains: 'boards', frame: '#a8603e', art: ['cactus', 'road', 'sun', 'moon'], lamp: 'dome', prop: 'antenna' },
 };
 
 // The lift cables, against each house's own shaft (brick, stone, glass, a
 // dark well, a white lighthouse).
-const CABLE = { marlow: '#6a5560', stillwater: '#8f8577', larch: '#5b6a70', grand: '#d2ad5a', boardwalk: '#9c8669' };
+const CABLE = { marlow: '#6a5560', stillwater: '#8f8577', larch: '#5b6a70', grand: '#d2ad5a', boardwalk: '#9c8669', canyon: '#7a5a44', castle: '#4f4a58' };
+
+// A split level (Hotel 7): each half floor reaches only across its own
+// half, the low halves (odd floors) left of the steps, the high halves
+// right of them. Elsewhere a floor reaches from the building's left wall to
+// x1.
+function halfOf(L, f, x1) {
+  if (!L.split || f === 0) return [BUILDING.x0, x1];
+  return f % 2 ? [BUILDING.x0, L.split.at[0]] : [L.split.at[1], x1];
+}
+// The floors the lift opens onto, and their names on its brass plates: on a
+// split level the high halves are named by their level, and the roof patio
+// is R.
+function liftStops(L) {
+  return L.liftStops || Array.from({ length: L.floors + 1 }, (_, f) => f);
+}
+function stopLabel(L, f) {
+  if (f === 0) return 'L';
+  if (L.levels) return L.levels[f] < 0 ? `B${-L.levels[f]}` : String(L.levels[f]); // a crypt's floors are B1, B2
+  if (!L.split) return String(f);
+  return f === L.floors ? 'R' : String(f / 2);
+}
 
 // Mix a colour toward white (k > 0) or toward black (k < 0).
 function shade(hex, k) {
@@ -264,6 +289,8 @@ export function createRenderer(canvas) {
     }
     drawLobby(s);
     drawShack(s);
+    drawCooler(s);
+    drawCupboard(s);
     drawCar(s, false);
     drawParties(s, ui);
     const inCar = s.owner.lift && s.owner.lift.phase !== 'call';
@@ -428,16 +455,32 @@ export function createRenderer(canvas) {
   // Everything under the roof that stands still.
   function paintInside(s, st) {
     const L = s.layout;
-    const { x0, x1, top, ground } = BUILDING;
+    const { x0, x1, top } = BUILDING;
+    const ground = L.floorY[0]; // the lobby's floor, on the street (mid-building over a crypt)
+    const bottom = BUILDING.ground; // the building's foot
     // Guest floors, then the lobby: paint, wallpaper, the wavy band, a
     // wainscot and mouldings (or the house's own walls).
     const paper = paperPattern(ctx, look.paper.id, C.wall);
     const lobbyPaper = paperPattern(ctx, look.paper.id, C.lobbyWall);
+    if (L.split) {
+      // Behind the steps, and the solid half level under the first high half.
+      const [a, b] = L.split.at;
+      ctx.fillStyle = shade(C.wall, -0.1);
+      ctx.fillRect(a, top, b - a, L.floorTop[0] - top);
+      ctx.fillRect(b, L.floorY[2], SHAFT.x0 - b, L.floorTop[0] - L.floorY[2]);
+    }
     if (house) {
-      for (let f = 1; f <= L.floors; f++) houseWall(ctx, hotelKey, C, x0, SHAFT.x0, L.floorTop[f], L.floorY[f], C.wall, f, paper);
-      houseWall(ctx, hotelKey, C, x0, SHAFT.x0, L.floorTop[0], ground, C.lobbyWall, 0, lobbyPaper);
+      for (let f = 1; f <= L.floors; f++) {
+        const [a, b] = halfOf(L, f, SHAFT.x0);
+        houseWall(ctx, hotelKey, C, a, b, L.floorTop[f], L.floorY[f], C.wall, f, paper, L);
+      }
+      houseWall(ctx, hotelKey, C, x0, SHAFT.x0, L.floorTop[0], ground, C.lobbyWall, 0, lobbyPaper, L);
     } else {
-      for (let f = 1; f <= L.floors; f++) drawWall(x0, SHAFT.x0, L.floorTop[f], L.floorY[f], C.wall, st, f, paper, 40, 14);
+      for (let f = 1; f <= L.floors; f++) {
+        const [a, b] = halfOf(L, f, SHAFT.x0);
+        const below = levelOf(L, f) < 0; // a crypt floor: darker, and no wallpaper
+        drawWall(a, b, L.floorTop[f], L.floorY[f], below ? shade(C.wall, -0.16) : C.wall, st, f, below ? null : paper, 40, 14);
+      }
       drawWall(x0, SHAFT.x0, L.floorTop[0], ground, C.lobbyWall, st, 0, lobbyPaper, 110, 18);
     }
     // Lobby window (the desk and coffee bar take that wall in later hotels).
@@ -487,21 +530,21 @@ export function createRenderer(canvas) {
     if (house) houseShaft(ctx, hotelKey, C, L);
     else {
       ctx.fillStyle = C.shaft;
-      ctx.fillRect(SHAFT.x0, top, SHAFT.x1 - SHAFT.x0, ground - top);
+      ctx.fillRect(SHAFT.x0, top, SHAFT.x1 - SHAFT.x0, bottom - top);
       ctx.fillStyle = 'rgba(70,80,76,0.045)';
-      for (let y = top + 34; y < ground; y += 34) ctx.fillRect(SHAFT.x0, y, SHAFT.x1 - SHAFT.x0, 1);
+      for (let y = top + 34; y < bottom; y += 34) ctx.fillRect(SHAFT.x0, y, SHAFT.x1 - SHAFT.x0, 1);
       ctx.fillStyle = 'rgba(70,80,76,0.12)';
-      ctx.fillRect(SHAFT.x0, top, 4, ground - top);
+      ctx.fillRect(SHAFT.x0, top, 4, bottom - top);
     }
     ctx.fillStyle = house ? CABLE[hotelKey] : C.shaftDark;
-    ctx.fillRect(SHAFT.cx - 9, top, 2, ground - top);
-    ctx.fillRect(SHAFT.cx + 7, top, 2, ground - top);
+    ctx.fillRect(SHAFT.cx - 9, top, 2, bottom - top);
+    ctx.fillRect(SHAFT.cx + 7, top, 2, bottom - top);
     ctx.fillStyle = shade(house ? CABLE[hotelKey] : C.shaftDark, -0.15);
-    for (let y = top + 40; y < ground; y += 102) {
+    for (let y = top + 40; y < bottom; y += 102) {
       ctx.fillRect(SHAFT.cx - 11, y, 6, 3);
       ctx.fillRect(SHAFT.cx + 5, y, 6, 3);
     }
-    for (let f = 0; f <= L.floors; f++) {
+    for (const f of liftStops(L)) {
       const py = L.floorTop[f] + 14;
       ctx.fillStyle = 'rgba(60,40,28,0.15)';
       rr(SHAFT.cx + 10, py - 4.5, 13, 11, 3);
@@ -511,37 +554,41 @@ export function createRenderer(canvas) {
       ctx.fill();
       ctx.fillStyle = '#e8cd8a';
       ctx.fillRect(SHAFT.cx + 12, py - 4.5, 9, 1);
-      text(f === 0 ? 'L' : String(f), SHAFT.cx + 16.5, py + 3, 8, C.ink, 'center', '800');
+      text(stopLabel(L, f), SHAFT.cx + 16.5, py + 3, 8, C.ink, 'center', '800');
     }
     // Elevator upgrades add brass trim to the shaft.
     const lift = s.upgrades?.elevator || 0;
     if (lift >= 1) {
       ctx.fillStyle = '#c9a227';
-      ctx.fillRect(SHAFT.x0, top, 3, ground - top);
-      ctx.fillRect(SHAFT.x1 - 3, top, 3, ground - top);
+      ctx.fillRect(SHAFT.x0, top, 3, bottom - top);
+      ctx.fillRect(SHAFT.x1 - 3, top, 3, bottom - top);
     }
     // Floor slabs with a lit edge, a runner along each corridor, and the
     // lobby floor.
+    // (A split level's half floors each have a slab only under their own half.)
     ctx.fillStyle = C.slab;
-    for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0, L.floorY[f] - 2, x1 - x0, 9);
+    for (let f = 1; f <= L.floors; f++) { const [a, b] = halfOf(L, f, x1); ctx.fillRect(a, L.floorY[f] - 2, b - a, 9); }
     ctx.fillStyle = shade(C.slab, 0.18);
-    for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0, L.floorY[f] - 2, x1 - x0, 2);
+    for (let f = 1; f <= L.floors; f++) { const [a, b] = halfOf(L, f, x1); ctx.fillRect(a, L.floorY[f] - 2, b - a, 2); }
     // Board joints along each slab and a shadowed underside.
     for (let f = 1; f <= L.floors; f++) {
       const y = L.floorY[f];
+      const [a, b] = halfOf(L, f, x1);
       ctx.fillStyle = shade(C.slab, -0.16);
-      for (let x = x0 + 14 + (f % 2) * 23; x < x1; x += 46) ctx.fillRect(x, y + 1, 1, 5);
+      for (let x = x0 + 14 + (f % 2) * 23; x < x1; x += 46) if (x > a && x < b) ctx.fillRect(x, y + 1, 1, 5);
       ctx.fillStyle = shade(C.slab, -0.22);
-      ctx.fillRect(x0, y + 6, x1 - x0, 1);
+      ctx.fillRect(a, y + 6, b - a, 1);
     }
     ctx.fillStyle = shade(C.carpet, 0.05);
-    for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0 + 6, L.floorY[f] - 5, SHAFT.x0 - x0 - 12, 3);
+    for (let f = 1; f <= L.floors; f++) { const [a, b] = halfOf(L, f, SHAFT.x0); ctx.fillRect(a + 6, L.floorY[f] - 5, b - a - 12, 3); }
     // The runner's woven edge.
     ctx.fillStyle = shade(C.carpet, 0.3);
-    for (let f = 1; f <= L.floors; f++) ctx.fillRect(x0 + 6, L.floorY[f] - 5, SHAFT.x0 - x0 - 12, 0.8);
+    for (let f = 1; f <= L.floors; f++) { const [a, b] = halfOf(L, f, SHAFT.x0); ctx.fillRect(a + 6, L.floorY[f] - 5, b - a - 12, 0.8); }
+    if (L.split) splitSteps(L);
     if (house) houseSlabs(ctx, hotelKey, C, L);
-    if (house && look.carpet.id === 'hotel') houseFloor(ctx, hotelKey, C, ground, H - BOTTOM_BAR);
-    else drawFloorStrip(ctx, look.carpet, x0, x1, ground, H - BOTTOM_BAR, C.carpet);
+    if (house && look.carpet.id === 'hotel') houseFloor(ctx, hotelKey, C, bottom, H - BOTTOM_BAR);
+    else drawFloorStrip(ctx, look.carpet, x0, x1, bottom, H - BOTTOM_BAR, C.carpet);
+    if (L.crypt) cryptGround(L, ground);
     // A doormat inside the entrance.
     ctx.fillStyle = shade(C.carpet, -0.28);
     rr(x0 + 1, ground - 1, 34, 4, 2);
@@ -549,11 +596,11 @@ export function createRenderer(canvas) {
     if (house) return houseOutside(ctx, hotelKey, C, L);
     // Corner boards, and a downpipe from the gutter.
     ctx.fillStyle = shade(C.slab, 0.12);
-    ctx.fillRect(x0 - 3, top, 3, ground - top);
-    ctx.fillRect(x1, top, 3, ground - top);
+    ctx.fillRect(x0 - 3, top, 3, bottom - top);
+    ctx.fillRect(x1, top, 3, bottom - top);
     ctx.fillStyle = shade(C.slab, 0.32);
-    ctx.fillRect(x0 - 3, top, 1, ground - top);
-    ctx.fillRect(x1, top, 1, ground - top);
+    ctx.fillRect(x0 - 3, top, 1, bottom - top);
+    ctx.fillRect(x1, top, 1, bottom - top);
     const pipe = '#a49c90';
     ctx.fillStyle = pipe;
     ctx.fillRect(x1 + 5, top, 4, ground - top - 6);
@@ -806,15 +853,53 @@ export function createRenderer(canvas) {
     drawLobbyDecor(s);
 
     // A call light per floor on the shaft.
-    for (let f = 0; f <= L.floors; f++) {
-      const here = Math.abs(s.elevator.pos - f) < 0.05;
+    for (const f of liftStops(L)) {
+      const here = Math.abs(s.elevator.pos - levelOf(L, f)) < 0.05;
       ctx.fillStyle = here ? C.mustard : C.cream;
       circle(SHAFT.cx, L.floorTop[f] + 14, 5);
       ctx.fill();
     }
-    drawSeasonGround(ctx, look.season.id, x0, x1, ground, W);
+    drawSeasonGround(ctx, look.season.id, x0, x1, L.floorY[0], W);
     // String lights along the eaves, over the top floor.
     drawStringLights(ctx, look.lights, x0 - 6, x1 + 6, top + 1, tt + 1.3);
+  }
+
+  // A crypt (the castle inn): the street runs past the lobby's floor, with
+  // earth on either side of the building down to the crypt's foot.
+  function cryptGround(L, ground) {
+    const { x0, x1 } = BUILDING;
+    ctx.fillStyle = '#6b5a4e';
+    ctx.fillRect(0, ground, x0 - 3, BUILDING.ground - ground);
+    ctx.fillRect(x1 + 3, ground, W - x1 - 3, BUILDING.ground - ground);
+    ctx.fillStyle = '#5a4a40';
+    for (let y = ground + 18; y < BUILDING.ground; y += 26) {
+      ctx.fillRect(2, y, 8, 3);
+      ctx.fillRect(x1 + 6, y + 9, 9, 3);
+    }
+    ctx.fillStyle = '#7d8f5c';
+    ctx.fillRect(0, ground - 2, x0 - 3, 5);
+    ctx.fillRect(x1 + 3, ground - 2, W - x1 - 3, 5);
+  }
+
+  // A split level's steps: a short flight between each pair of half floors,
+  // in the gap between the low and the high halves.
+  function splitSteps(L) {
+    const [a, b] = L.split.at;
+    for (let f = 1; f < L.floors; f++) {
+      const lo = Math.max(L.floorY[f], L.floorY[f + 1]), hi = Math.min(L.floorY[f], L.floorY[f + 1]);
+      const n = 4, rise = (lo - hi) / n, run = (b - a) / n;
+      const leftLow = f % 2 === 1; // the low half is on the left, so the flight climbs to the right
+      ctx.fillStyle = shade(C.slab, -0.08);
+      for (let i = 0; i < n; i++) {
+        const x = leftLow ? a + i * run : b - (i + 1) * run;
+        ctx.fillRect(x, lo - (i + 1) * rise, run + 0.5, (i + 1) * rise + 7);
+      }
+      ctx.fillStyle = shade(C.slab, 0.18);
+      for (let i = 0; i < n; i++) {
+        const x = leftLow ? a + i * run : b - (i + 1) * run;
+        ctx.fillRect(x, lo - (i + 1) * rise, run + 0.5, 1.5);
+      }
+    }
   }
 
   // A wall: paint and the chosen wallpaper above a wainscot with a rail, the
@@ -1552,6 +1637,56 @@ export function createRenderer(canvas) {
     }
   }
 
+  // The patio cooler on the roof patio (the canyon motor lodge): a cooler
+  // chest under a sun shade, the ice and the star blankets each their own
+  // tap target.
+  function drawCooler(s) {
+    const S = s.layout.stations;
+    if (!S.ice || !s.stations?.has('cooler')) return;
+    const x0 = S.ice.rect.x0 - 6, x1 = S.blanket.rect.x1 + 6;
+    const y1 = S.ice.rect.y1 + 6, y0 = S.ice.rect.y0 + 1;
+    // A turquoise chest with a white lid (the ramada over the patio shades
+    // it, and the name board hangs just above).
+    ctx.fillStyle = 'rgba(90,50,30,0.14)';
+    rr(x0 + 2, y0 + 3, x1 - x0, y1 - y0, 6);
+    ctx.fill();
+    ctx.fillStyle = '#3f8f94';
+    rr(x0, y0, x1 - x0, y1 - y0, 6);
+    ctx.fill();
+    ctx.fillStyle = '#f4efe6';
+    ctx.fillRect(x0 + 3, y0 + 2, x1 - x0 - 6, 3);
+    ctx.fillStyle = '#2f7479';
+    ctx.fillRect(x0, y1 - 6, x1 - x0, 2);
+    for (const k of COOLER) {
+      const R = S[k].rect;
+      ctx.fillStyle = '#fbf5e6';
+      rr(R.x0 + 2, R.y0 + 8, R.x1 - R.x0 - 4, R.y1 - R.y0 - 10, 6);
+      ctx.fill();
+      item(k, R.x0 + 8, R.y0 + 12, 28);
+    }
+  }
+
+  // The crypt cupboard (the castle inn): an old oak cupboard on B1, its doors
+  // open on the candles and the hot-water bottles, each its own tap target.
+  function drawCupboard(s) {
+    const S = s.layout.stations;
+    if (!S.candle || !s.stations?.has('cupboard')) return;
+    const x0 = S.candle.rect.x0 - 4, x1 = S.hotwater.rect.x1 + 1;
+    const y1 = S.candle.rect.y1 + 6, y0 = S.candle.rect.y0 - 10;
+    ctx.fillStyle = '#5e4636';
+    rr(x0, y0, x1 - x0, y1 - y0, 5);
+    ctx.fill();
+    ctx.fillStyle = '#4a372b';
+    ctx.fillRect(x0 - 3, y0 - 3, x1 - x0 + 6, 6);
+    for (const k of CUPBOARD) {
+      const R = S[k].rect;
+      ctx.fillStyle = '#efe6d4';
+      rr(R.x0 + 2, R.y0 + 8, R.x1 - R.x0 - 4, R.y1 - R.y0 - 10, 6);
+      ctx.fill();
+      item(k, R.x0 + 8, R.y0 + 12, 28);
+    }
+  }
+
   function drawRoom(s, lr, ui) {
     const r = roomById(s, lr.id);
     const d = lr.door;
@@ -1904,19 +2039,22 @@ export function createRenderer(canvas) {
 
   function posOf(s, m) {
     const L = s.layout;
-    const lerpFloor = (pos) => {
-      const f0 = Math.floor(pos), u = pos - f0;
-      return f0 >= L.floors ? L.floorY[L.floors] : L.floorY[f0] + (L.floorY[f0 + 1] - L.floorY[f0]) * u;
-    };
-    if (m.lift && m.lift.phase !== 'call') return { x: L.shaftX, y: lerpFloor(s.elevator.pos), inCar: true };
+    if (m.lift && m.lift.phase !== 'call') return { x: L.shaftX, y: levelY(L, s.elevator.pos), inCar: true };
+    // A split level's few steps between half floors are in sight; the back
+    // stairs aren't.
+    if (m.climb?.via === 'steps') {
+      const u = Math.min(1, m.climb.t / m.climb.total);
+      const [a, b] = L.split.at;
+      const up = m.climb.to > m.climb.from;
+      const lowToHigh = m.climb.from % 2 === 1; // odd half floors are the low halves, left of the steps
+      return { x: m.x + (u - 0.5) * (b - a) * 0.5 * (lowToHigh ? 1 : -1), y: L.floorY[m.climb.from] + (L.floorY[m.climb.to] - L.floorY[m.climb.from]) * u, up };
+    }
     if (m.climb) return null; // guests take the back stairs, out of sight
     return { x: m.x, y: L.floorY[m.f] };
   }
 
   function carY(s) {
-    const L = s.layout;
-    const pos = s.elevator.pos, f0 = Math.floor(pos), u = pos - f0;
-    return f0 >= L.floors ? L.floorY[L.floors] : L.floorY[f0] + (L.floorY[f0 + 1] - L.floorY[f0]) * u;
+    return levelY(s.layout, s.elevator.pos);
   }
 
   function drawCar(s, front) {
@@ -2644,7 +2782,7 @@ export function createRenderer(canvas) {
     if (!q?.length) return;
     const left = Math.max(0, RULES.hearts - Math.max(...q.map((a) => a.lost || 0)));
     // Between the wall stations and the lobby guests' hearts.
-    const x = BUILDING.x0 + 4, y = BUILDING.ground - 104;
+    const x = BUILDING.x0 + 4, y = s.layout.floorY[0] - 104;
     ctx.fillStyle = 'rgba(60,40,28,0.82)';
     rr(x, y, 58, 25, 8);
     ctx.fill();
@@ -3439,6 +3577,68 @@ export function createRenderer(canvas) {
     ctx.fillStyle = '#b5893f';
     ctx.fillRect(-z * 0.13, z * 0.14, z * 0.26, z * 0.06);
     ctx.restore();
+  };
+  // The canyon motor lodge's patio cooler: a bucket of ice, and a star
+  // blanket folded square.
+  EXTRA_ITEMS.ice = (x, y, z) => {
+    ctx.fillStyle = '#c9d6d8';
+    ctx.beginPath();
+    ctx.moveTo(x + z * 0.2, y + z * 0.38);
+    ctx.lineTo(x + z * 0.8, y + z * 0.38);
+    ctx.lineTo(x + z * 0.72, y + z * 0.9);
+    ctx.lineTo(x + z * 0.28, y + z * 0.9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#9fb2b5';
+    ctx.fillRect(x + z * 0.2, y + z * 0.38, z * 0.6, z * 0.07);
+    // Cubes heaped over the rim.
+    ctx.fillStyle = '#eef6f8';
+    for (const [cx, cy] of [[0.32, 0.22], [0.5, 0.16], [0.66, 0.24], [0.42, 0.3], [0.58, 0.31]]) {
+      rr(x + z * (cx - 0.09), y + z * (cy - 0.07), z * 0.18, z * 0.15, z * 0.04);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#bcd9e0';
+    ctx.fillRect(x + z * 0.47, y + z * 0.12, z * 0.06, z * 0.03);
+  };
+  EXTRA_ITEMS.blanket = (x, y, z) => {
+    ctx.fillStyle = '#3e4a78';
+    rr(x + z * 0.12, y + z * 0.26, z * 0.76, z * 0.56, z * 0.08);
+    ctx.fill();
+    ctx.fillStyle = '#2f3a63';
+    ctx.fillRect(x + z * 0.12, y + z * 0.5, z * 0.76, z * 0.06);
+    ctx.fillStyle = '#f2d27a';
+    for (const [cx, cy, r] of [[0.3, 0.36, 0.05], [0.56, 0.4, 0.035], [0.72, 0.68, 0.05], [0.4, 0.7, 0.035]]) {
+      ctx.beginPath();
+      ctx.arc(x + z * cx, y + z * cy, z * r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  // The castle inn's crypt cupboard: a candle in its holder, and a
+  // hot-water bottle in a knitted cover.
+  EXTRA_ITEMS.candle = (x, y, z) => {
+    ctx.fillStyle = '#c9a227';
+    ctx.beginPath();
+    ctx.ellipse(x + z * 0.5, y + z * 0.86, z * 0.3, z * 0.08, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f4ecd8';
+    rr(x + z * 0.4, y + z * 0.34, z * 0.2, z * 0.5, z * 0.04);
+    ctx.fill();
+    ctx.fillStyle = '#e9a23b';
+    ctx.beginPath();
+    ctx.moveTo(x + z * 0.5, y + z * 0.08);
+    ctx.quadraticCurveTo(x + z * 0.62, y + z * 0.24, x + z * 0.5, y + z * 0.32);
+    ctx.quadraticCurveTo(x + z * 0.38, y + z * 0.24, x + z * 0.5, y + z * 0.08);
+    ctx.fill();
+  };
+  EXTRA_ITEMS.hotwater = (x, y, z) => {
+    ctx.fillStyle = '#b5523b';
+    rr(x + z * 0.22, y + z * 0.26, z * 0.56, z * 0.64, z * 0.16);
+    ctx.fill();
+    ctx.fillStyle = '#8f3f2d';
+    rr(x + z * 0.42, y + z * 0.1, z * 0.16, z * 0.2, z * 0.04);
+    ctx.fill();
+    ctx.fillStyle = '#e9c98a';
+    for (let i = 0; i < 3; i++) ctx.fillRect(x + z * 0.26, y + z * (0.42 + i * 0.14), z * 0.48, z * 0.04);
   };
   EXTRA_ITEMS.garment = (x, y, z, colourKey) => {
     const col = COLOURS[colourKey] || '#2d2622';

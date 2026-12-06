@@ -187,6 +187,80 @@ COACHES.push({
   done: (s) => (s.stats.swept || 0) > 0 || s.owner.carry.some((i) => i.kind === 'broom'),
 });
 
+// The canyon motor lodge: the split level's steps, the patio cooler's first
+// ice, and the first Stargazers waiting for a room on the high half.
+COACHES.push({
+  id: 'split',
+  when: (s) => !!s.layout.split && s.t > 3,
+  title: 'A split level',
+  text: 'Each floor is two halves, half a level apart. The lift stops at the high halves on the right; the rooms on the left are a few steps down or up from there.',
+  hint: () => null,
+  done: (s) => !!s.owner.climb || s.t > 40,
+});
+const iceAsker = (s) => s.parties.find((p) => p.state === 'request' && p.want === 'ice');
+COACHES.push({
+  id: 'cooler',
+  when: (s) => !!s.stations?.has('cooler') && !!iceAsker(s),
+  title: 'The patio cooler',
+  text: 'Ice and star blankets wait in the cooler up on the roof patio. Road trippers want ice soon after they arrive, so fetch it while you are up there.',
+  hint: (s) => {
+    if (!s.owner.carry.some((i) => i.kind === 'ice')) return { kind: 'tap', at: stationPos(s, 'ice') };
+    const p = iceAsker(s);
+    return p ? { kind: 'tap', at: roomPos(s, p.roomId) } : null;
+  },
+  done: (s) => s.owner.carry.some((i) => i.kind === 'ice') || (s.stats.guests.roadTrippers?.served || 0) > 0,
+});
+const gazers = (s) => s.parties.find((p) => p.type === 'stargazers' && p.state === 'lobby');
+COACHES.push({
+  id: 'stargazers',
+  when: (s) => !!s.layout.split && !!gazers(s),
+  title: 'Stargazers',
+  text: 'Stargazers only take a room on the high half, on the right, where the sky is biggest. Keep one free for them.',
+  hint: (s) => {
+    const p = gazers(s);
+    const r = p && s.rooms.find((x) => x.high && x.state === 'free');
+    return r && { kind: 'drag', from: { x: p.x, y: s.layout.floorY[0] - 30 }, to: roomPos(s, r.id) };
+  },
+  done: (s) => (s.stats.guests.stargazers?.served || 0) > 0 || s.parties.some((p) => p.type === 'stargazers' && p.roomId),
+});
+
+// The castle inn: the lift going down to the crypt, the crypt cupboard's
+// first candle, and the first Ghost hunters waiting for a crypt room.
+COACHES.push({
+  id: 'crypt',
+  when: (s) => !!s.layout.crypt && s.t > 3,
+  title: 'The crypt',
+  text: 'The lobby is on the street, halfway up the castle. The tower rooms are above it, and the crypt rooms below. The lift goes down to B1 and B2 too.',
+  hint: () => null,
+  done: (s) => s.owner.f > 0 && s.owner.f <= (s.layout.crypt || 0) || s.t > 40,
+});
+const candleAsker = (s) => s.parties.find((p) => p.state === 'request' && p.want === 'candle');
+COACHES.push({
+  id: 'cupboard',
+  when: (s) => !!s.stations?.has('cupboard') && !!candleAsker(s),
+  title: 'The crypt cupboard',
+  text: 'Candles and hot-water bottles live in the old cupboard down on B1. Ghost hunters want a candle, so take one down with you.',
+  hint: (s) => {
+    if (!s.owner.carry.some((i) => i.kind === 'candle')) return { kind: 'tap', at: stationPos(s, 'candle') };
+    const p = candleAsker(s);
+    return p ? { kind: 'tap', at: roomPos(s, p.roomId) } : null;
+  },
+  done: (s) => s.owner.carry.some((i) => i.kind === 'candle') || (s.stats.guests.ghostHunters?.served || 0) > 0,
+});
+const hunters = (s) => s.parties.find((p) => p.type === 'ghostHunters' && p.state === 'lobby');
+COACHES.push({
+  id: 'ghost-hunters',
+  when: (s) => !!s.layout.crypt && !!hunters(s),
+  title: 'Ghost hunters',
+  text: 'Ghost hunters only take a room down in the crypt. Keep one free for them.',
+  hint: (s) => {
+    const p = hunters(s);
+    const r = p && s.rooms.find((x) => x.low && x.state === 'free');
+    return r && { kind: 'drag', from: { x: p.x, y: s.layout.floorY[0] - 30 }, to: roomPos(s, r.id) };
+  },
+  done: (s) => (s.stats.guests.ghostHunters?.served || 0) > 0 || s.parties.some((p) => p.type === 'ghostHunters' && p.roomId),
+});
+
 export function nextCoach(s, seen = {}) {
   if (s.phase !== 'running') return null;
   return COACHES.find((c) => !seen[`coach-${c.id}`] && c.when(s)) || null;
