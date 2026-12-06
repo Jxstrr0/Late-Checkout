@@ -35,6 +35,7 @@ const LOOKS = {
   boardwalk: { wall: '#f4ecdc', roof: '#df7a64', floors: 3, roofKind: 'gable', back: 'sea', hills: ['#7f93ad', '#6f86a3'], ground: ['#d8bf98', '#e8d3ad'], sand: true },
   canyon: { wall: '#f2dcc0', roof: '#c8714f', floors: 2, roofKind: 'adobe', back: 'mesa', hills: ['#c47a5f', '#a9604d'], ground: ['#b78a68', '#cfa27c'], sand: true },
   castle: { wall: '#a7a2b4', roof: '#5c4f6e', floors: 3, roofKind: 'castle', back: 'crags', hills: ['#5f5574', '#4d4562'], ground: ['#4f4a52', '#69636c'], stone: true, sky: ['#2f2c52', '#7a6a98', '#c79a9a'] },
+  treetop: { wall: '#d9b98c', roof: '#5e8a5a', floors: 4, roofKind: 'canopy', back: 'forest', hills: ['#6f8a78', '#58735f'], ground: ['#5d4e3e', '#7a6550'], logs: true, tree: true },
 };
 const lookOf = (k) => LOOKS[k] || LOOKS.starlite;
 // How far each roof reaches above the walls (spires, flags and turrets
@@ -47,6 +48,7 @@ const ROOFS = {
   mansard: { top: 112, board: -88 },
   adobe: { top: 62, board: -62 },
   castle: { top: 114, board: -66 },
+  canopy: { top: 92, board: -64 },
 };
 // Motels get the neon VACANCY sign; the others a lamp post by the path.
 const NEON = ['starlite', 'canyon', 'boardwalk'];
@@ -202,6 +204,11 @@ function backdrop(g, L, vw, y, ox) {
       cactus(g, ox + 40, y - 4, 1);
       cactus(g, ox + 360, y - 4, 0.8);
       break;
+    case 'forest': // tall cedars, near and far
+      wave(30, 40, far);
+      for (let x = -6; x < vw; x += 30) pine(g, x, y - 6, 1.6 + ((x * 7) % 5) / 8, far);
+      for (let x = 8; x < vw; x += 44) if (Math.abs(x - vw / 2) > 120) pine(g, x, y + 2, 1.2 + ((x * 3) % 4) / 8, near);
+      break;
     case 'crags': // dark hills, a bare tree and a few bats
       wave(60, 60, far);
       wave(18, 34, near);
@@ -255,6 +262,17 @@ function building(g, L, name, h) {
       el('rect', { x: wx + 11.75, y: wy, width: 2.5, height: wh, fill: L.wall, opacity: 0.85 }, g);
       if (lit && (i + r) % 3 === 0) el('rect', { x: wx, y: wy, width: 26, height: 12, rx: 5, fill: '#e3b46e' }, g);
     }
+  }
+  // The treetop lodge: bark up both sides of the trunk, and the top two
+  // floors split into two crowns with a rope bridge across the gap.
+  if (L.tree) {
+    for (const x of [-6, w - 4]) el('rect', { x, y: 0, width: 10, height: h, rx: 3, fill: '#80543a' }, g);
+    const gx = w / 2 - 24, gy = -4, gh = fh * 2 + 2;
+    el('rect', { x: gx, y: gy, width: 48, height: gh + 4, fill: '#8a76a0' }, g);
+    for (const x of [gx - 4, gx + 46]) el('rect', { x, y: gy, width: 6, height: gh + 4, rx: 2, fill: '#80543a' }, g);
+    el('path', { d: `M${gx} ${gh - 6} q24 8 48 0`, fill: 'none', stroke: '#c9a27a', 'stroke-width': 3 }, g);
+    el('path', { d: `M${gx} ${gh - 24} q24 10 48 0`, fill: 'none', stroke: '#c9a27a', 'stroke-width': 1.6 }, g);
+    for (let i = 1; i < 6; i++) el('rect', { x: gx + i * 8 - 0.6, y: gh - 22 + Math.sin((i / 6) * Math.PI) * 5, width: 1.2, height: 16, fill: '#c9a27a' }, g);
   }
   // Lobby: two big windows and the lit front door under an awning.
   const ly = (rows - 1) * fh + 12, lh = h - ly;
@@ -316,6 +334,13 @@ function roof(g, L, w) {
     case 'adobe': // a flat roof with a stepped parapet and roof beams
       el('path', { d: `M-4 2 V-18 H40 V-28 H${w - 40} V-18 H${w + 4} V2 Z`, fill: c }, g);
       for (let x = 20; x < w; x += 36) el('rect', { x, y: 4, width: 8, height: 5, rx: 2, fill: '#7d4a32' }, g);
+      break;
+    case 'canopy': // a great crown of leaves over a shake roof
+      for (const [cx, cy, r, k] of [[-6, -26, 34, 0], [60, -52, 44, 1], [w / 2, -66, 48, 0], [w - 60, -54, 44, 1], [w + 6, -26, 34, 0]]) {
+        el('circle', { cx, cy: cy + 4, r, fill: '#466b46' }, g);
+        el('circle', { cx: cx - 4, cy, r: r * 0.86, fill: k ? '#6c9a63' : c }, g);
+      }
+      el('path', { d: `M-14 4 L10 -14 L${w - 10} -14 L${w + 14} 4 Z`, fill: '#80543a' }, g);
       break;
     case 'castle': // battlements and two turrets with pointed roofs
       el('rect', { x: -4, y: -20, width: w + 8, height: 22, fill: L.wall }, g);

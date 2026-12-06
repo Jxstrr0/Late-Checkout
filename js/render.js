@@ -57,6 +57,7 @@ export const LOOKS = {
   boardwalk: { wall: '#f4ecdc', wallBand: '#f9f3e8', lobbyWall: '#efe3cc', roof: '#df7a64', slab: '#a08c74', carpet: '#4f9a96' },
   castle: { wall: '#e4dfe6', wallBand: '#efebf1', lobbyWall: '#d9d2de', roof: '#5c4f6e', slab: '#6e6a7e', carpet: '#7a3a4a' },
   canyon: { wall: '#f2dcc0', wallBand: '#f7e8d4', lobbyWall: '#ecd0ae', roof: '#c8714f', slab: '#8e5f42', carpet: '#3f8f94' },
+  treetop: { wall: '#f0dcbc', wallBand: '#f6e8d0', lobbyWall: '#e9cda4', roof: '#5e8a5a', slab: '#7a5238', carpet: '#6f8f5c' },
 };
 
 // Each hotel's interior: wallpaper, wainscot, picture frames and the
@@ -70,11 +71,12 @@ const STYLE = {
   boardwalk: { pattern: 'planks', wains: 'boards', frame: '#7fa9a0', art: ['sea', 'sun', 'lighthouse', 'canoe'], lamp: 'lantern', prop: 'flag' },
   castle: { pattern: 'diamonds', wains: 'panels', frame: '#6e6a7e', art: ['portrait', 'moon', 'vase', 'peak'], lamp: 'bell', prop: 'vane' },
   canyon: { pattern: 'stripes', wains: 'boards', frame: '#a8603e', art: ['cactus', 'road', 'sun', 'moon'], lamp: 'dome', prop: 'antenna' },
+  treetop: { pattern: 'planks', wains: 'boards', frame: '#8a5a3c', art: ['pine', 'lake', 'sun', 'moon'], lamp: 'lantern', prop: 'vane' },
 };
 
 // The lift cables, against each house's own shaft (brick, stone, glass, a
 // dark well, a white lighthouse).
-const CABLE = { marlow: '#6a5560', stillwater: '#8f8577', larch: '#5b6a70', grand: '#d2ad5a', boardwalk: '#9c8669', canyon: '#7a5a44', castle: '#4f4a58' };
+const CABLE = { marlow: '#6a5560', stillwater: '#8f8577', larch: '#5b6a70', grand: '#d2ad5a', boardwalk: '#9c8669', canyon: '#7a5a44', castle: '#4f4a58', treetop: '#c9a27a' };
 
 // A split level (Hotel 7): each half floor reaches only across its own
 // half, the low halves (odd floors) left of the steps, the high halves
@@ -3912,7 +3914,7 @@ export function createRenderer(canvas) {
 
   // A guest drawn on a small canvas of its own, for the guest book. Locked
   // guests are a plain silhouette.
-  const PORTRAIT_SIZE = { family: 3, honeymooners: 2, retirees: 2, tourGroup: 2, anglers: 3, galaCouple: 2, sandcastle: 3, surfers: 2, roadTrippers: 2, stargazers: 2, ghostHunters: 2, knights: 3 };
+  const PORTRAIT_SIZE = { family: 3, honeymooners: 2, retirees: 2, tourGroup: 2, anglers: 3, galaCouple: 2, sandcastle: 3, surfers: 2, roadTrippers: 2, stargazers: 2, ghostHunters: 2, knights: 3, birdwatchers: 2, scouts: 2 };
   function portrait(target, type, colourKey, locked) {
     const keep = ctx, keepFestive = festive;
     const w = target.width, h = target.height;
