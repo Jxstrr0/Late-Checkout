@@ -99,6 +99,19 @@ const ART = {
     el('path', { d: 'M0 -34 Q5 -27 0 -23 Q-5 -27 0 -34 Z', fill: '#e9a23b' }, g);
     el('ellipse', { cx: 0, cy: 27, rx: 16, ry: 2.5, fill: 'rgba(78,61,49,0.15)' }, g);
   },
+  // Hazel Fairweather's carved wooden owl, on a slice of cedar.
+  owl: (g) => {
+    el('ellipse', { cx: 0, cy: 22, rx: 15, ry: 4, fill: '#b98a56' }, g);
+    el('path', { d: 'M-11 20 C-14 6 -12 -10 -8 -16 L-6 -24 L-2 -17 L2 -17 L6 -24 L8 -16 C12 -10 14 6 11 20 Z', fill: '#a8774f' }, g);
+    el('path', { d: 'M-6 18 C-9 8 -8 0 -4 -2 M6 18 C9 8 8 0 4 -2', fill: 'none', stroke: '#7d5638', 'stroke-width': 1.6, 'stroke-linecap': 'round' }, g);
+    for (const cx of [-4.5, 4.5]) {
+      el('circle', { cx, cy: -8, r: 4.2, fill: '#e6cfa8' }, g);
+      el('circle', { cx, cy: -8, r: 1.8, fill: '#3d2c22' }, g);
+    }
+    el('path', { d: 'M-1.5 -4 L1.5 -4 L0 -0.5 Z', fill: '#e9a23b' }, g);
+    for (const y of [4, 9, 14]) el('path', { d: `M-3 ${y} q3 2 6 0`, fill: 'none', stroke: '#7d5638', 'stroke-width': 1.2 }, g);
+    el('ellipse', { cx: 0, cy: 27, rx: 16, ry: 2.5, fill: 'rgba(78,61,49,0.15)' }, g);
+  },
 };
 
 // Draw keepsake id at (x, y), scaled by s.

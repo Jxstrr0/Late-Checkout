@@ -190,6 +190,24 @@ const REGIONS = {
       for (const [dx, dy] of [[60, 70], [-60, 66], [130, -40]]) el('circle', { cx: p.x + dx, cy: p.y + dy, r: 4, fill: 'none', stroke: '#b69a6c', 'stroke-width': 1.2, 'stroke-dasharray': '2 1.5' }, g);
     },
   },
+  treetop: {
+    ground: '#a8bb98',
+    scenery(g, p, m) {
+      // Old-growth forest: tall cedars thick on both sides, a creek, a fire
+      // lookout on its stilts, and birds over the canopy.
+      el('path', { d: `M${p.x - 200} ${p.y + 70} q70 -30 140 0 t140 -10 t150 18`, fill: 'none', stroke: '#9cc3c4', 'stroke-width': 7, 'stroke-linecap': 'round' }, g);
+      for (const [dx, dy, s] of [[-160, -110, 1.5], [-130, -80, 1.8], [-170, -30, 1.4], [-120, 40, 1.6], [-150, 80, 1.3], [110, -120, 1.6], [150, -90, 1.4], [130, -40, 1.7], [160, 30, 1.3], [100, 70, 1.5], [-80, -130, 1.2], [60, -140, 1.3]]) pine(g, p.x + dx, p.y + dy, s);
+      const lx = p.x - 70, ly = p.y - 50;
+      for (const dx of [-7, 7]) el('line', { x1: lx + dx, y1: ly, x2: lx + dx * 0.4, y2: ly - 34, stroke: '#7d5a42', 'stroke-width': 1.6 }, g);
+      el('path', { d: `M${lx - 6} ${ly - 12} L${lx + 6} ${ly - 24} M${lx + 6} ${ly - 12} L${lx - 6} ${ly - 24}`, stroke: '#7d5a42', 'stroke-width': 1 }, g);
+      el('rect', { x: lx - 8, y: ly - 44, width: 16, height: 10, rx: 1.5, fill: '#e8d7b4' }, g);
+      el('rect', { x: lx - 6, y: ly - 42, width: 12, height: 5, fill: '#9cc3c4' }, g);
+      el('path', { d: `M${lx - 10} ${ly - 44} L${lx} ${ly - 51} L${lx + 10} ${ly - 44} Z`, fill: '#8a5a3a' }, g);
+      const birds = el('g', { fill: 'none', stroke: '#4e3d31', 'stroke-width': 1.2, 'stroke-linecap': 'round' }, g);
+      for (const [dx, dy] of [[40, -150], [58, -142], [76, -156]]) el('path', { d: `M${p.x + dx} ${p.y + dy} q3 -3 6 0 q3 -3 6 0` }, birds);
+      if (m.motion) loop(birds, 'translate', '0 0; 10 -3; 0 0', '6s');
+    },
+  },
   castle: {
     ground: '#b9bcb0',
     scenery(g, p, m) {

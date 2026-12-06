@@ -265,3 +265,37 @@ export function nextCoach(s, seen = {}) {
   if (s.phase !== 'running') return null;
   return COACHES.find((c) => !seen[`coach-${c.id}`] && c.when(s)) || null;
 }
+
+// The treetop lodge: the crowns and the rope bridge, the canopy post's
+// first binoculars, and the first Scout troop.
+COACHES.push({
+  id: 'crowns',
+  when: (s) => !!s.layout.bridge && s.t > 3,
+  title: 'Up in the crowns',
+  text: 'Above floor 2 the cedar forks in two. The lift runs up the right-hand crown; the left one is across the rope bridge on floor 3, and its top room is up a ladder.',
+  hint: () => null,
+  done: (s) => s.owner.climb?.via === 'ladder' || (s.owner.f === 3 && s.owner.x < 128) || s.t > 40,
+});
+const binocAsker = (s) => s.parties.find((p) => p.state === 'request' && (p.want === 'binoculars' || p.want === 'bugspray'));
+COACHES.push({
+  id: 'canopy',
+  when: (s) => !!s.stations?.has('canopy') && !!binocAsker(s),
+  title: 'The canopy post',
+  text: 'Bug spray and binoculars wait at the post in the middle of the rope bridge. Birdwatchers want binoculars, and almost everyone in the woods wants bug spray.',
+  hint: (s) => {
+    const p = binocAsker(s);
+    if (!p) return null;
+    if (!s.owner.carry.some((i) => i.kind === p.want)) return { kind: 'tap', at: stationPos(s, p.want) };
+    return { kind: 'tap', at: roomPos(s, p.roomId) };
+  },
+  done: (s) => s.owner.carry.some((i) => i.kind === 'binoculars' || i.kind === 'bugspray') || (s.stats.guests.birdwatchers?.served || 0) > 0,
+});
+const troop = (s) => s.parties.find((p) => p.type === 'scouts' && p.state === 'lobby');
+COACHES.push({
+  id: 'scouts',
+  when: (s) => !!s.layout.bridge && !!troop(s),
+  title: 'A Scout troop',
+  text: 'Four small parties at once, and loud. Birdwatchers sleep lightly, so keep the troop away from them.',
+  hint: () => null,
+  done: (s) => s.parties.some((p) => p.type === 'scouts' && p.roomId) || s.t > 200,
+});

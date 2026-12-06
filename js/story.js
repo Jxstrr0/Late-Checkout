@@ -284,6 +284,27 @@ const SCENES = {
     el('path', { d: 'M226 50 q4 -5 8 0 q4 -5 8 0 q-4 1 -8 4 q-4 -3 -8 -4 Z', fill: '#2c2e44' }, g);
     maggie(g, 44, 214, 0.8, 'wow');
   },
+  treetop: (g) => {
+    sky(g, '#cfe0d8');
+    // Old cedars behind, then the forked trunk with a cabin in each crown.
+    for (const [x, h, c] of [[20, 120, '#5e7d5a'], [62, 150, '#4f6e4c'], [250, 140, '#4f6e4c'], [286, 110, '#5e7d5a']]) el('path', { d: `M${x} ${180 - h} L${x + 26} 180 L${x - 26} 180 Z`, fill: c }, g);
+    el('path', { d: 'M140 180 L142 120 L112 70 L122 66 L150 108 L178 66 L188 70 L158 120 L160 180 Z', fill: '#8a5a3c' }, g);
+    el('ellipse', { cx: 116, cy: 52, rx: 46, ry: 26, fill: '#5e8a5a' }, g);
+    el('ellipse', { cx: 186, cy: 52, rx: 46, ry: 26, fill: '#5e8a5a' }, g);
+    el('rect', { x: 96, y: 60, width: 40, height: 26, fill: '#d9b98c' }, g);
+    el('rect', { x: 166, y: 60, width: 40, height: 26, fill: '#d9b98c' }, g);
+    for (const x of [104, 122, 174, 192]) el('rect', { x, y: 66, width: 8, height: 10, rx: 2, fill: '#f2d27a' }, g);
+    // The rope bridge between the crowns, sagging a little.
+    el('path', { d: 'M136 84 Q151 94 166 84', fill: 'none', stroke: '#c9a27a', 'stroke-width': 3 }, g);
+    for (let x = 140; x < 164; x += 5) el('line', { x1: x, y1: 86 + Math.sin((x - 136) / 30 * Math.PI) * 7, x2: x, y2: 80 + Math.sin((x - 136) / 30 * Math.PI) * 5, stroke: '#a9845e', 'stroke-width': 1 }, g);
+    // The lobby cabin around the foot of the trunk.
+    el('rect', { x: 110, y: 146, width: 80, height: 34, fill: '#d9b98c' }, g);
+    el('path', { d: 'M104 146 L150 128 L196 146 Z', fill: '#5e8a5a' }, g);
+    nameBoard(g, 150, 162, 'Cedar Hollow', 84);
+    ground(g, '#a8bb98', 180);
+    suitcase(g, 222, 186, '#5e8a5a');
+    maggie(g, 44, 214, 0.8, 'wow');
+  },
   // Closing panels: a guest of honour leaves Maggie their keepsake.
   'honour-starlite': (g) => {
     sky(g, '#2f3d55');
@@ -388,6 +409,20 @@ const SCENES = {
     honoured(ghost, 96, 214, { body: '#dcd8e8', hair: '#f4f2fa', legs: '#cfcadd', scale: 0.82 });
     maggie(g, 236, 214, 0.8, 'wow');
   },
+  'honour-treetop': (g) => {
+    sky(g, '#f3d9b4'); // first light
+    el('circle', { cx: 232, cy: 70, r: 16, fill: '#f7e3a6' }, g);
+    // Treetops below the lookout, and the lookout's rail.
+    for (let x = -10; x < 320; x += 34) el('path', { d: `M${x} 172 L${x + 17} ${120 + (x * 7) % 22} L${x + 34} 172 Z`, fill: x % 68 ? '#4f6e4c' : '#5e7d5a' }, g);
+    ground(g, '#8a5a3c', 172);
+    el('rect', { x: 0, y: 156, width: 300, height: 4, fill: '#c9a27a' }, g);
+    for (let x = 10; x < 300; x += 30) el('rect', { x, y: 156, width: 3, height: 16, fill: '#a9845e' }, g);
+    // Two birds heading out.
+    for (const [x, y] of [[60, 40], [80, 52]]) el('path', { d: `M${x} ${y} q5 -5 10 0 q5 -5 10 0`, fill: 'none', stroke: '#4f5961', 'stroke-width': 1.6 }, g);
+    drawKeepsake(g, 'owl', 150, 178, 1.15);
+    honoured(g, 104, 214, { body: '#6f7d4f', hair: '#ece6dc', scale: 0.82, glasses: true, hat: 'M-21 -90 Q0 -96 21 -90 L14 -94 L12 -104 Q0 -108 -12 -104 L-14 -94 Z', hatColour: '#8c6b52' });
+    maggie(g, 236, 214, 0.8, 'wow');
+  },
   ending: (g) => {
     el('rect', { x: 0, y: 0, width: 300, height: 220, fill: '#efe3cf' }, g);
     el('rect', { x: 186, y: 34, width: 80, height: 70, rx: 4, fill: '#2f3d55' }, g);
@@ -413,6 +448,7 @@ export const STORY = {
   boardwalk: [{ scene: 'boardwalk', text: 'North of the Grand, the coast road ends at a boardwalk. The Sandpiper keeps its beach shack on the roof, and the guests bring the beach in with them.' }],
   canyon: [{ scene: 'canyon', text: 'Past the boardwalk the road turns inland, into red rock. The Red Mesa Motor Lodge is built in halves, half a level apart, and its guests come for the sky.' }],
   castle: [{ scene: 'castle', text: 'The road ends at Ravenmoor, a castle with an inn in it and a crypt under that. The guests swear the place is haunted. The guests are right.' }],
+  treetop: [{ scene: 'treetop', text: 'The road did not end at Ravenmoor after all. It climbs north into the old cedars, where Cedar Hollow hangs its rooms in one great forked tree. Mind the rope bridge.' }],
   // Closing panels, one per hotel, the first time its guest of honour
   // leaves a keepsake (captions approved by Kelbo, 5 December 2026).
   'honour-starlite': [{ scene: 'honour-starlite', text: 'Dolores Finch sold Maggie the Starlite. After one night back, she leaves the old neon Vacancy sign with a note: Keep it lit.' }],
@@ -423,6 +459,7 @@ export const STORY = {
   'honour-boardwalk': [{ scene: 'honour-boardwalk', text: 'Ida Wren has watched this beach for forty summers. Tonight somebody watched out for her. She leaves her whistle on the desk: Your shift now, Maggie.' }],
   'honour-canyon': [{ scene: 'honour-canyon', text: 'June Castillo spotted her first comet from this roof in 1971. Tonight she shows Maggie where to look. She leaves a sliver of meteorite on the desk: Keep looking up.' }],
   'honour-castle': [{ scene: 'honour-castle', text: 'For three hundred years Sir Percival haunted every room in the castle. Tonight he finally got one of his own. He leaves a silver candlestick on the desk: Leave a light on, Maggie.' }],
+  'honour-treetop': [{ scene: 'honour-treetop', text: 'Hazel Fairweather kept the fire lookout above these trees for fifty years. Tonight she finally sleeps up in one. She leaves a carved wooden owl on the desk: Keep watch, Maggie.' }],
   // The last open hotel's count leads the caption (Five while the Grand is
   // the last; it grows as more hotels open).
   ending: [{ scene: 'ending', text: `${COUNT[HOTEL_KEYS.length] || HOTEL_KEYS.length} hotels later, Maggie finally has a room of {her} own. Checkout is whenever {she} says it is.` }],
@@ -447,6 +484,7 @@ const FACADES = {
   boardwalk: { wall: '#f4ecdc', roof: '#df7a64', name: 'The Sandpiper' },
   canyon: { wall: '#f2dcc0', roof: '#c8714f', name: 'Red Mesa Motor Lodge' },
   castle: { wall: '#a7a2b4', roof: '#5c4f6e', name: 'Ravenmoor Castle Inn' },
+  treetop: { wall: '#d9b98c', roof: '#5e8a5a', name: 'Cedar Hollow Treetop Lodge' },
 };
 
 export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {}) {

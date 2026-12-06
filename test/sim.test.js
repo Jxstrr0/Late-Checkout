@@ -9,7 +9,7 @@ import { newCloudCode, showCode, cleanCode, saveFingerprint, cloudBody, cloudCop
 import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying, planPath, canWalk, canRoom } from '../js/sim.js';
 import { buildLayout, roomIdsOf } from '../js/layout.js';
 import { STORY } from '../js/story.js';
-import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, COOLER, CUPBOARD } from '../js/config.js';
+import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, COOLER, CUPBOARD, CANOPY } from '../js/config.js';
 import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
 import { freshSave, loadSave, writeSave, recordShift } from '../js/save.js';
@@ -1168,7 +1168,7 @@ test('Ravenmoor: the lobby on the street mid-castle, tower above, crypt below, t
   assert.equal(s.topFloor, 4);
   assert.deepEqual(roomIdsOf(HOTELS.castle), s.rooms.map((r) => r.id));
   // Open to players, the last hotel on the road (the ending follows it).
-  assert.ok(!HOTELS.castle.hidden && HOTEL_KEYS.at(-1) === 'castle' && ALL_HOTEL_KEYS.at(-1) === 'castle');
+  assert.ok(!HOTELS.castle.hidden && HOTEL_KEYS.at(-1) === 'castle');
 });
 
 test('Ravenmoor: the lift travels by levels, so B1 is one floor down from the lobby', () => {
@@ -1245,8 +1245,133 @@ test('the bot plays Ravenmoor: rooms Ghost hunters in the crypt and serves the c
   assert.ok(served > walkouts * 3, `${served} served, ${walkouts} walkouts`);
 });
 
+const tree = (over = {}) => { const s = createShift({ ...campaignPlan('treetop', 3), upgrades: undefined, ...over }); s.schedule = []; s.stats.arrivals = 0; return s; };
+
+test('Cedar Hollow: one trunk below, two crowns above, the rope bridge on floor 3', () => {
+  const s = tree();
+  const L = s.layout;
+  assert.deepEqual(s.rooms.map((r) => r.id), ['101', '102', '103', '201', '202', '203', '301', '302', '401', '402']);
+  // One large room in each crown, clear of the gap between them.
+  for (const id of ['301', '401']) assert.ok(roomById(s, id).large && L.rooms.find((r) => r.id === id).cell.x1 <= 128 + 1e-9, id);
+  for (const id of ['302', '402']) assert.ok(roomById(s, id).large && L.rooms.find((r) => r.id === id).cell.x0 >= 196 - 1e-9, id);
+  for (const r of L.rooms) assert.ok(r.door.x1 - r.door.x0 >= 50, `${r.id} door wide enough`);
+  // The bridge is on floor 3; floor 4 is open air between the crowns.
+  assert.deepEqual(L.bridge, { f: 3, at: [128, 196] });
+  assert.ok(canWalk(L, 3, 60, 250) && !canWalk(L, 4, 60, 250));
+  // The canopy post stands on the bridge: two shelves, one above the other.
+  const [lo, hi] = CANOPY.map((k) => L.stations[k]);
+  for (const st of [lo, hi]) assert.ok(st.f === 3 && st.rect.x0 >= 128 && st.rect.x1 <= 196);
+  assert.ok(hi.rect.y1 <= lo.rect.y0 && lo.rect.y1 - lo.rect.y0 >= 40 && hi.rect.y1 - hi.rect.y0 >= 40);
+  assert.deepEqual(unlockedStations('treetop', 1), ['desk', 'kitchen', 'baskets', 'coffee', 'maintenance', 'laundry', 'canopy']);
+  assert.ok(unlockedGuests('treetop', 1).includes('birdwatchers') && unlockedGuests('treetop', 1).includes('knights') && !unlockedGuests('treetop', 1).includes('forager'));
+  assert.deepEqual(roomIdsOf(HOTELS.treetop), s.rooms.map((r) => r.id));
+  assert.equal(s.topFloor, 4);
+  // Built hidden: not on the map until its art and sounds are in.
+  assert.ok(HOTELS.treetop.hidden && !HOTEL_KEYS.includes('treetop') && ALL_HOTEL_KEYS.includes('treetop'));
+});
+
+test('Cedar Hollow: the top of the left crown is over the bridge and up the ladder', () => {
+  const s = tree();
+  roomById(s, '401').state = 'dirty';
+  queueJob(s, { kind: 'room', id: '401' });
+  let laddered = false, bridged = false, inGap = false;
+  runUntil(s, () => {
+    const o = s.owner;
+    if (o.climb?.via === 'ladder') laddered = true;
+    if (o.f === 3 && o.x > 128 && o.x < 196) bridged = true;
+    if (o.f === 4 && !o.climb && o.x > 128 && o.x < 196) inGap = true;
+    return s.queue.length === 0;
+  }, 40);
+  assert.ok(laddered && bridged && !inGap, `ladder ${laddered}, bridge ${bridged}, in the gap ${inGap}`);
+  assert.equal(roomById(s, '401').state, 'free');
+  // The right crown's top room is a plain lift ride.
+  const near = planPath(s.layout, { f: 0, x: 283 }, { f: 4, x: roomById(s, '402').x }, 'lift', s.rules);
+  assert.ok(!near.some((seg) => seg.via));
+});
+
+test('Cedar Hollow: the rope bridge is slow to cross, twice as slow in a Windstorm', () => {
+  const cross = (special) => {
+    const s = tree({ special });
+    Object.assign(s.owner, { f: 3, x: 250, path: [{ k: 'walk', x: 60 }] });
+    let t = 0;
+    while (s.owner.path.length && t < 10) { step(s, DT); t += DT; }
+    return t;
+  };
+  const plain = 190 / RULES.walkSpeed;
+  const calm = cross(null), windy = cross('windstorm');
+  assert.ok(calm > plain + 0.05 && calm < plain + 0.3, `calm ${calm.toFixed(2)}s`);
+  assert.ok(windy > calm + 0.25, `windy ${windy.toFixed(2)}s`);
+  // The ladder sways too; the hotel's own links are left alone.
+  const w = tree({ special: 'windstorm' });
+  assert.equal(w.layout.links[0].time, HOTELS.treetop.links[0].time * 2);
+  assert.equal(HOTELS.treetop.links[0].time, 1.2);
+  assert.equal(campaignPlan('treetop', 8).special, 'windstorm');
+});
+
+test('the canopy post: bug spray and binoculars are picked up out on the bridge', () => {
+  const s = tree();
+  assert.ok(queueJob(s, { kind: 'linen', item: 'binoculars' }));
+  runUntil(s, () => s.owner.carry.length === 1, 30);
+  assert.equal(s.owner.carry[0].kind, 'binoculars');
+  assert.ok(s.owner.f === 3 && s.owner.x > 128 && s.owner.x < 196, 'she went out on the bridge for it');
+  const p = occupy(s, '202', { type: 'birdwatchers', size: 2, state: 'request', want: 'binoculars', wantSince: s.t });
+  queueJob(s, { kind: 'room', id: '202' });
+  runUntil(s, () => p.state !== 'request', 30);
+  assert.equal(p.state, 'resting');
+});
+
+test('the Mushroom forager at five hearts: the next room-service order is ready at once', () => {
+  const s = tree();
+  const p = occupy(s, '101', { type: 'forager', state: 'checkout', hearts: 5, minHearts: 5 });
+  queueJob(s, { kind: 'room', id: '101' });
+  runUntil(s, () => p.state === 'leaving', 30);
+  assert.equal(s.kitchen.forage, 1);
+  queueJob(s, { kind: 'kitchen' });
+  runUntil(s, () => !!s.kitchen.cooking, 30);
+  assert.equal(s.kitchen.cooking.total, RULES.forageCook);
+  assert.equal(s.kitchen.forage, 0);
+  // A forager sent home on four hearts leaves nothing.
+  const t = tree();
+  const q = occupy(t, '101', { type: 'forager', state: 'checkout', hearts: 4, minHearts: 4 });
+  queueJob(t, { kind: 'room', id: '101' });
+  runUntil(t, () => q.state === 'leaving', 30);
+  assert.ok(!t.kitchen.forage);
+  assert.ok(GUESTS.birdwatchers.lightSleeper && GUESTS.scouts.noisy && GUESTS.scouts.group === 4);
+});
+
+test('Dawn chorus: mostly Birdwatchers', () => {
+  assert.equal(campaignPlan('treetop', 5).special, 'dawnChorus');
+  let mine = 0, all = 0;
+  for (let i = 0; i < 10; i++) {
+    const h = createShift(campaignPlan('treetop', 5, undefined, `sp-${i}`)).schedule;
+    mine += h.filter((a) => a.type === 'birdwatchers').length;
+    all += h.length;
+  }
+  assert.ok(mine / all > 0.3, `${mine} of ${all}`);
+});
+
+test('the bot plays Cedar Hollow: crosses the bridge and serves the canopy post', () => {
+  let served = 0, walkouts = 0, birders = 0;
+  for (const n of [3, 6, 9]) {
+    const s = createShift({ ...campaignPlan('treetop', n), upgrades: undefined });
+    for (let i = 0; i < 900 / DT && s.phase === 'running'; i++) {
+      botTick(s);
+      step(s, DT);
+      const o = s.owner;
+      assert.ok(!(o.f === 4 && !o.climb && o.x > 128 && o.x < 196), 'never standing in the open air');
+      s.events.length = 0;
+    }
+    assert.equal(s.phase, 'ended', `shift ${n} ends`);
+    served += s.stats.served;
+    walkouts += s.stats.walkouts;
+    birders += s.stats.guests.birdwatchers?.served || 0;
+  }
+  assert.ok(birders > 0, 'Birdwatchers get their binoculars and leave happy');
+  assert.ok(served > walkouts * 3, `${served} served, ${walkouts} walkouts`);
+});
+
 test('guest scripts: a guest type asks for the same things in the same order on every stay', () => {
-  const all = requestKinds(['desk', 'kitchen', 'coffee', 'maintenance', 'laundry', 'shack', 'cooler', 'cupboard']);
+  const all = requestKinds(['desk', 'kitchen', 'coffee', 'maintenance', 'laundry', 'shack', 'cooler', 'cupboard', 'canopy']);
   for (const type of GUEST_KEYS) {
     // A repair comes as a breakdown, not a bubble (tested on its own).
     const steps = scriptSteps(type).filter((st) => st.item !== 'repair');

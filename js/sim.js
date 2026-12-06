@@ -25,7 +25,13 @@ export function createShift(plan = {}) {
   const large = plan.large ?? HOTELS[hotel]?.large ?? [];
   // The Grand makes room on the lobby's back wall for the laundry press.
   const H = HOTELS[hotel];
-  const layout = buildLayout(roomsPerFloor, large, !!H?.press || (plan.stations || []).includes('laundry'), { spans: H?.spans, upstairs: H?.upstairs, deck: H?.deck, gaps: plan.gaps ?? H?.gaps, links: plan.links ?? H?.links, split: plan.split ?? H?.split, crypt: plan.crypt ?? H?.crypt });
+  const layout = buildLayout(roomsPerFloor, large, !!H?.press || (plan.stations || []).includes('laundry'), { spans: H?.spans, upstairs: H?.upstairs, deck: H?.deck, gaps: plan.gaps ?? H?.gaps, links: plan.links ?? H?.links, split: plan.split ?? H?.split, crypt: plan.crypt ?? H?.crypt, bridge: plan.bridge ?? H?.bridge });
+  // Windstorm (the treetop lodge): the rope bridge and the ladder sway, so
+  // crossing them takes longer. Copies, so the hotel's own config stays put.
+  if (sp.windy) {
+    if (layout.slow) layout.slow = Object.fromEntries(Object.entries(layout.slow).map(([f, zs]) => [f, zs.map(([a, b, k]) => [a, b, k * sp.windy])]));
+    if (layout.links) layout.links = layout.links.map((L) => (L.kind === 'ladder' ? { ...L, time: (L.time ?? RULES.stairsTime) * sp.windy } : L));
+  }
   const rules = effects(upgrades, hotel);
   // Special shifts bend the rules for one shift.
   rules.liftPerFloor *= (sp.lift || 1) * (layout.floorScale || 1); // a split level's floors are half floors
@@ -353,6 +359,21 @@ export function itemNeeded(s, item) {
   return s.parties.some((p) => p.want === item.kind || p.requestsLeft.includes(item.kind));
 }
 
+// The slow stretch (x0, x1, how many times slower) a walker at x on floor f
+// is crossing, heading dir (+1 right, -1 left), if any.
+function slowAt(L, f, x, dir) {
+  for (const z of L.slow?.[f] || []) if ((dir > 0 ? x >= z[0] && x < z[1] : x > z[0] && x <= z[1])) return z;
+  return null;
+}
+// The first slow stretch's edge between x and the goal, if any.
+function nextSlowEdge(L, f, x, goal) {
+  let best = null;
+  for (const [a, b] of L.slow?.[f] || []) for (const e of [a, b]) {
+    if ((goal > x ? e > x && e <= goal : e < x && e >= goal) && (best == null || Math.abs(e - x) < Math.abs(best - x))) best = e;
+  }
+  return best;
+}
+
 // Moves a walker along its path. Returns true when the path is finished.
 function advance(s, m, dt, speed) {
   while (dt > 0 && m.path.length) {
@@ -360,11 +381,18 @@ function advance(s, m, dt, speed) {
     if (seg.k === 'walk') {
       const d = seg.x - m.x;
       if (Math.abs(d) > 0.01) m.facing = Math.sign(d);
-      const step = speed * dt;
-      if (Math.abs(d) <= step) {
-        m.x = seg.x;
-        dt -= Math.abs(d) / speed;
-        m.path.shift();
+      // A slow stretch (the treetop lodge's rope bridge) is walked at a
+      // fraction of the pace: walk to its nearest edge, then on at its pace.
+      const zone = slowAt(s.layout, m.f, m.x, Math.sign(d));
+      const v = speed / (zone ? zone[2] : 1);
+      let goal = seg.x;
+      const edge = zone ? (d > 0 ? zone[1] : zone[0]) : nextSlowEdge(s.layout, m.f, m.x, seg.x);
+      if (edge != null && (d > 0 ? edge < goal : edge > goal)) goal = edge;
+      const dist = Math.abs(goal - m.x), step = v * dt;
+      if (dist <= step) {
+        m.x = goal;
+        dt -= dist / v;
+        if (goal === seg.x) m.path.shift();
       } else {
         m.x += Math.sign(d) * step;
         dt = 0;
@@ -1089,7 +1117,10 @@ function finishAction(s, a) {
     return;
   }
   if (a.kind === 'order') {
-    s.kitchen.cooking = { t: 0, total: s.rules.cookTime };
+    // The forager's chanterelles: the next order is ready almost at once.
+    const quick = (s.kitchen.forage || 0) > 0;
+    if (quick) s.kitchen.forage--;
+    s.kitchen.cooking = { t: 0, total: quick ? RULES.forageCook : s.rules.cookTime };
     return;
   }
   if (a.kind === 'plate') {
@@ -1236,6 +1267,12 @@ function finishAction(s, a) {
         addScore(s, POINTS.nugget, 'tips', { ...at, lift: 1 }, { nugget: true });
         s.stats.nuggets = (s.stats.nuggets || 0) + 1;
         s.events.push({ kind: 'star', ...at });
+      }
+      // The Mushroom forager leaves a basket of chanterelles for the kitchen.
+      if (g.forager && s.stations.has('kitchen')) {
+        s.kitchen.forage = (s.kitchen.forage || 0) + 1;
+        s.stats.forage = (s.stats.forage || 0) + 1;
+        s.events.push({ kind: 'forage', ...at });
       }
     }
     r.state = 'dirty';
