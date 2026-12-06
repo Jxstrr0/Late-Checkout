@@ -69,6 +69,17 @@ const ART = {
     }
     for (const [y, w] of [[-1, 30], [5, 26], [11, 28]]) el('rect', { x: -w / 2, y, width: w, height: 2, rx: 1, fill: '#b8ab98' }, g);
   },
+  // Ida Wren's lifeguard whistle, on its red cord.
+  whistle: (g) => {
+    el('path', { d: 'M-4 6 C-26 4 -24 -26 -2 -24 C18 -22 16 2 2 4', fill: 'none', stroke: '#c8553d', 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
+    el('path', { d: 'M-2 -24 C2 -26 6 -24 6 -20', fill: 'none', stroke: '#a8432f', 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
+    el('rect', { x: -6, y: 4, width: 14, height: 5, rx: 1.5, fill: '#b9c2c6' }, g);
+    el('circle', { cx: 10, cy: 14, r: 10, fill: '#cfd7da' }, g);
+    el('rect', { x: -12, y: 8, width: 18, height: 10, rx: 2.5, fill: '#cfd7da' }, g);
+    el('circle', { cx: 10, cy: 14, r: 4, fill: '#9aa4a8' }, g);
+    el('path', { d: 'M2 9 Q8 6 14 8', fill: 'none', stroke: '#f4f7f8', 'stroke-width': 1.6, 'stroke-linecap': 'round' }, g);
+    el('ellipse', { cx: 2, cy: 27, rx: 16, ry: 2.5, fill: 'rgba(78,61,49,0.15)' }, g);
+  },
 };
 
 // Draw keepsake id at (x, y), scaled by s.
@@ -78,18 +89,23 @@ export function drawKeepsake(parent, id, x, y, s = 1) {
   return g;
 }
 
-// The suite's keepsake shelf: five places on a wall shelf, in hotel order.
+// The suite's keepsake shelf: one place per hotel on a wall shelf, in hotel
+// order, closer together and a little smaller once there are more than five.
 // An empty place shows a faint outline of the shape to come.
 export function drawKeepsakeShelf(svg, ids, owned = {}) {
   svg.innerHTML = '';
   el('rect', { x: 0, y: 0, width: 300, height: 76, rx: 8, fill: '#efe3cf' }, svg);
   el('rect', { x: 8, y: 62, width: 284, height: 6, rx: 2, fill: WOOD }, svg);
   for (const x of [26, 274]) el('path', { d: `M${x - 4} 68 L${x + 4} 68 L${x} 74 Z`, fill: '#7d5439' }, svg);
+  const gap = Math.min(60, 270 / Math.max(1, ids.length));
+  const k = Math.min(0.9, gap / 66);
+  const x0 = 150 - (gap * (ids.length - 1)) / 2;
   ids.forEach((id, i) => {
-    const x = 30 + i * 60;
-    if (owned[id]) drawKeepsake(svg, id, x, 34, 0.9);
+    const x = x0 + i * gap;
+    const y = 62 - 28 * k;
+    if (owned[id]) drawKeepsake(svg, id, x, y, k);
     else {
-      const ghost = drawKeepsake(svg, id, x, 34, 0.9);
+      const ghost = drawKeepsake(svg, id, x, y, k);
       ghost.setAttribute('opacity', '0.13');
       ghost.setAttribute('style', 'filter: grayscale(1)');
     }

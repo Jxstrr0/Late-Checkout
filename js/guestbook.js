@@ -1,7 +1,7 @@
 // The guest book: one page per guest type, filled in the first time a party
 // of that type checks out. Words only (no DOM), so main.js lays it out and
 // the tests can check every guest has a page.
-import { GUESTS, HOTEL_GUESTS, HOTEL_KEYS, HOTELS, REQUESTS, HONOURS } from './config.js';
+import { GUESTS, HOTEL_GUESTS, ALL_HOTEL_KEYS, HOTELS, REQUESTS, HONOURS } from './config.js';
 import { scriptSteps } from './generator.js';
 
 // note = the page's paragraph; quirk = one line for the brief card's guest
@@ -21,12 +21,15 @@ export const GUEST_BOOK = [
   { type: 'stickler', name: 'Stickler', colour: 'blue', quirk: 'Something in their room always breaks early on.', note: 'Reading glasses on a chain and a list of everything wrong with the room. Something always breaks soon after they arrive, so keep the toolbox handy, then fetch the pillow they ask for. Fussy, and they tip for it.' },
   { type: 'galaCouple', name: 'Gala couple', colour: 'plum', quirk: 'A jacket to press: collect it, press it, bring it back.', note: 'Dressed for the ballroom, nearly. Collect the jacket at their door, put it in the press and bring it back when it is done: they wait happily while it presses. Then supper in the room, and a handsome tip.' },
   { type: 'novelist', name: 'Novelist', colour: 'terracotta', quirk: 'A long stay, and coffee carried up to the door.', note: 'A scarf, a notebook and a book that is nearly finished. Stays longer than anyone, wants two coffees brought to the door, then a late checkout to write the last chapter.' },
+  { type: 'sunburnt', name: 'Sunburnt tourist', colour: 'terracotta', quirk: 'Wants aloe the moment they reach the room.', note: 'Fell asleep on the beach and has the stripes to prove it. No bags, just a beach towel, and they ask for aloe from the beach shack almost as soon as they reach the room: have it on the cart when you room them.' },
+  { type: 'sandcastle', name: 'Sandcastle family', colour: 'sage', quirk: 'Bucket, towel, bucket: all fast, and the tip doubles.', note: 'Three or four of them, a spade each and big plans for the tide line. They ask for a sand bucket, a towel, then another bucket. Bring every one fast and the tip doubles. They need a large room.' },
+  { type: 'surfers', name: 'Surfers', colour: 'blue', quirk: 'Leave the room sandy: sweep it with the broom.', note: 'Wetsuits, one board each and sand in everything. They want a towel and a hot meal, and they leave the room sandy: bring the broom from the beach shack before you clean it.' },
 ];
 
 // The hotel where a guest type first turns up.
 export function firstHotel(type) {
   const i = HOTEL_GUESTS.findIndex((list) => list.includes(type));
-  return HOTELS[HOTEL_KEYS[Math.max(0, i)]].name;
+  return HOTELS[ALL_HOTEL_KEYS[Math.max(0, i)]].name;
 }
 
 // The small facts under a guest's note: tip and bags, from the rules.

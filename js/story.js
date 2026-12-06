@@ -155,6 +155,18 @@ const SCENES = {
     for (const x of [40, 260]) el('circle', { cx: x, cy: 170, r: 12, fill: P.sage }, g);
     maggie(g, 100, 214, 0.85, 'wow');
   },
+  boardwalk: (g) => {
+    sky(g, '#d8e8ea');
+    el('circle', { cx: 250, cy: 44, r: 18, fill: '#f7e3a6' }, g);
+    el('rect', { x: 0, y: 128, width: 300, height: 40, fill: '#8dbac0' }, g); // the sea
+    for (const x of [20, 90, 170, 250]) el('path', { d: `M${x} 140 q8 -5 16 0 q8 5 16 0`, fill: 'none', stroke: '#e8f3f3', 'stroke-width': 2 }, g);
+    building(g, 60, 76, 150, 92, '#e3f0e8', 3, 'The Sandpiper', '#df7a64');
+    ground(g, '#ecd9b0', 168);
+    el('rect', { x: 0, y: 166, width: 300, height: 8, fill: '#c9a27a' }, g); // the boardwalk
+    el('path', { d: 'M232 132 q18 -22 36 0 Z', fill: '#df7a64' }, g); // a beach umbrella
+    el('rect', { x: 249, y: 132, width: 2, height: 36, fill: '#8c6b52' }, g);
+    maggie(g, 262, 214, 0.8, 'happy');
+  },
   // Closing panels: a guest of honour leaves Maggie their keepsake.
   'honour-starlite': (g) => {
     sky(g, '#2f3d55');
@@ -206,6 +218,18 @@ const SCENES = {
     el('rect', { x: 30, y: 168, width: 36, height: 10, rx: 2, fill: P.cream }, g); // the post
     maggie(g, 230, 214, 0.85, 'wow');
   },
+  'honour-boardwalk': (g) => {
+    sky(g, '#f3c9a0');
+    el('circle', { cx: 150, cy: 120, r: 30, fill: '#f6a873' }, g); // the sun going down
+    el('rect', { x: 0, y: 120, width: 300, height: 52, fill: '#8db1b8' }, g);
+    for (const x of [30, 120, 210]) el('path', { d: `M${x} 136 q10 -5 20 0 q10 5 20 0`, fill: 'none', stroke: '#f6dcc4', 'stroke-width': 2 }, g);
+    ground(g, '#ecd9b0', 172);
+    el('rect', { x: 34, y: 104, width: 40, height: 6, fill: '#c8553d' }, g); // the lifeguard chair
+    for (const x of [38, 66]) el('rect', { x, y: 110, width: 4, height: 64, fill: '#d9d2c4' }, g);
+    drawKeepsake(g, 'whistle', 150, 182, 1.1);
+    honoured(g, 104, 214, { body: '#c8553d', hair: '#ece6dc', scale: 0.82, hat: 'M-19 -92 Q0 -100 19 -92 L12 -98 L12 -104 Q0 -110 -12 -104 L-12 -98 Z', hatColour: '#efe3c8' });
+    maggie(g, 236, 214, 0.8, 'wow');
+  },
   ending: (g) => {
     el('rect', { x: 0, y: 0, width: 300, height: 220, fill: '#efe3cf' }, g);
     el('rect', { x: 186, y: 34, width: 80, height: 70, rx: 4, fill: '#2f3d55' }, g);
@@ -228,6 +252,7 @@ export const STORY = {
   stillwater: [{ scene: 'lake', text: 'Stillwater Lodge sits on a lake so calm it feels rude to be busy. The coffee bar helps with that.' }],
   larch: [{ scene: 'mountain', text: 'Up at Larch Ridge the taps freeze, the TVs sulk and the guests can tell. Maggie hires a porter. Just the one.' }],
   grand: [{ scene: 'grand', text: 'The Grand Tamarack. Chandeliers, VIPs and a critic who never takes their sunglasses off. Deep breath.' }],
+  boardwalk: [{ scene: 'boardwalk', text: 'North of the Grand, the coast road ends at a boardwalk. The Sandpiper keeps its beach shack on the roof, and the guests bring the beach in with them.' }],
   // Closing panels, one per hotel, the first time its guest of honour
   // leaves a keepsake (captions approved by Kelbo, 5 December 2026).
   'honour-starlite': [{ scene: 'honour-starlite', text: 'Dolores Finch sold Maggie the Starlite. After one night back, she leaves the old neon Vacancy sign with a note: Keep it lit.' }],
@@ -235,6 +260,7 @@ export const STORY = {
   'honour-stillwater': [{ scene: 'honour-stillwater', text: 'Walt Pedersen has fished Stillwater every summer since 1974. This year the grandkids tied the fly. He leaves it framed, for Maggie.' }],
   'honour-larch': [{ scene: 'honour-larch', text: 'Greta Lindqvist won her gold on wooden skis. She leaves them by Maggie’s door: Warmest room on the mountain, eventually.' }],
   'honour-grand': [{ scene: 'honour-grand', text: 'Cornelius Vane never once took off the sunglasses. A week later the review arrives, framed: five stars, and one line. I would check in again.' }],
+  'honour-boardwalk': [{ scene: 'honour-boardwalk', text: 'Ida Wren has watched this beach for forty summers. Tonight somebody watched out for her. She leaves her whistle on the desk: Your shift now, Maggie.' }],
   ending: [{ scene: 'ending', text: 'Five hotels later, Maggie finally has a room of her own. Checkout is whenever she says it is.' }],
 };
 
@@ -252,6 +278,7 @@ const FACADES = {
   stillwater: { wall: '#ead7b8', roof: '#7d5439', name: 'Stillwater Lodge' },
   larch: { wall: '#e4ddcc', roof: '#5f7d6b', name: 'Larch Ridge' },
   grand: { wall: '#f1e6d2', roof: '#4f86a0', name: 'The Grand Tamarack' },
+  boardwalk: { wall: '#e3f0e8', roof: '#df7a64', name: 'The Sandpiper' },
 };
 
 export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {}) {

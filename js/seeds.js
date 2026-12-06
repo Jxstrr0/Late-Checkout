@@ -63,5 +63,17 @@ export const CAMPAIGN_SEEDS = {
     8: 'grand-8-4',
     9: 'grand-9-5',
     10: 'grand-10-8'
+  },
+  boardwalk: {
+    1: 'boardwalk-1-8',
+    2: 'boardwalk-2-4',
+    3: 'boardwalk-3',
+    4: 'boardwalk-4-9',
+    5: 'boardwalk-5-9',
+    6: 'boardwalk-6-8',
+    7: 'boardwalk-7-9',
+    8: 'boardwalk-8-5',
+    9: 'boardwalk-9-1',
+    10: 'boardwalk-10-8'
   }
 };

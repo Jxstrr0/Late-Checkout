@@ -854,8 +854,155 @@ test('stations open hotel by hotel', () => {
   assert.ok(kinds.has('meal'), 'Marlow guests order room service');
 });
 
+// ------------------------------------------------- Hotel 6: the Sandpiper
+const beach = (over = {}) => { const s = createShift({ ...campaignPlan('boardwalk', 3), upgrades: undefined, ...over }); s.schedule = []; s.stats.arrivals = 0; return s; };
+
+test('the Sandpiper: three room floors, two beach huts and the beach shack up on the sun deck', () => {
+  const s = beach();
+  assert.equal(s.topFloor, 4);
+  assert.equal(s.layout.deck, 4);
+  assert.deepEqual(s.rooms.filter((r) => r.f === 4).map((r) => r.id), ['401', '402']);
+  for (const r of s.layout.rooms.filter((r) => r.f === 4)) assert.ok(r.cell.x0 >= 168 - 1e-9, 'the huts sit right of the shack');
+  for (const item of ['aloe', 'bucket', 'broom']) {
+    const st = s.layout.stations[item];
+    assert.equal(st.f, 4, item);
+    assert.ok(st.rect.x1 - st.rect.x0 >= 44 && st.rect.x1 <= 168, item);
+  }
+  // The lobby is the Grand's, with every earlier station open, plus the shack.
+  assert.deepEqual(unlockedStations('boardwalk', 1), ['desk', 'kitchen', 'baskets', 'coffee', 'maintenance', 'laundry', 'shack']);
+  assert.ok(s.layout.stations.press);
+  // Its guests come one shift at a time, after everyone from the first five hotels.
+  assert.ok(unlockedGuests('boardwalk', 1).includes('sunburnt') && !unlockedGuests('boardwalk', 1).includes('sandcastle'));
+  assert.ok(unlockedGuests('boardwalk', 3).includes('surfers') && unlockedGuests('boardwalk', 3).includes('novelist'));
+  // Hidden from players while it is being built, but the tools can see it.
+  if (process.env.LC_SHOW_HIDDEN !== '1') assert.ok(!HOTEL_KEYS.includes('boardwalk'));
+  // A save that already cleared the hotel before a new one opens it on load.
+  const old = tidySave({ ...freshSave(), hotels: { starlite: { unlocked: 10, best: {}, expert: {}, cleared: true }, marlow: { unlocked: 10, best: {}, expert: {}, cleared: true } } });
+  assert.ok(old.hotels.stillwater && !old.hotels.larch);
+  // Other hotels lay out exactly as before (no deck, no shack).
+  const g = createShift(campaignPlan('grand', 6));
+  assert.equal(g.layout.deck, 0);
+  assert.ok(!g.layout.stations.aloe && !g.stations.has('shack'));
+});
+
+test('the beach shack: aloe, buckets and the broom are picked up up on the deck', () => {
+  const s = beach();
+  assert.ok(queueJob(s, { kind: 'linen', item: 'aloe' }));
+  runUntil(s, () => s.owner.carry.length === 1, 30);
+  assert.equal(s.owner.carry[0].kind, 'aloe');
+  assert.equal(s.owner.f, 4, 'she rode up to the deck for it');
+  const p = occupy(s, '101', { type: 'sunburnt', state: 'request', want: 'aloe', wantSince: s.t });
+  queueJob(s, { kind: 'room', id: '101' });
+  runUntil(s, () => p.state !== 'request', 30);
+  assert.equal(p.state, 'resting');
+  assert.equal(s.owner.carry.length, 0);
+});
+
+test('a Sunburnt tourist asks for aloe almost as soon as they reach the room', () => {
+  const s = beach();
+  const p = guest(s, { type: 'sunburnt', bags: 0, requestsLeft: ['aloe'], rest: 8, patience: 9 });
+  assert.ok(assignParty(s, p.id, '102'));
+  runUntil(s, () => p.state === 'resting', 30);
+  const t0 = s.t;
+  runUntil(s, () => p.state === 'request', 30);
+  assert.equal(p.want, 'aloe');
+  assert.ok(s.t - t0 <= GUESTS.sunburnt.firstRest + 0.05, `asked after ${s.t - t0}s`);
+  // No bags: straight to resting.
+  assert.equal(GUESTS.sunburnt.bags, 0);
+});
+
+test('the Sandcastle family doubles the tip only if every ask came fast', () => {
+  const tipFor = (late) => {
+    const s = beach();
+    const p = occupy(s, '101', { type: 'sandcastle', size: 3, state: 'request', want: 'bucket', wantSince: 0 });
+    s.owner.carry.push({ id: 99, kind: 'bucket' });
+    if (late) s.t = HOTELS.boardwalk.fast.window + 1; // the bucket comes late
+    p.wantSince = 0;
+    queueJob(s, { kind: 'room', id: '101' });
+    runUntil(s, () => p.state === 'resting', 30);
+    p.state = 'checkout';
+    p.hearts = 5;
+    const before = s.breakdown.tips;
+    queueJob(s, { kind: 'room', id: '101' });
+    runUntil(s, () => p.state === 'leaving', 30);
+    return s.breakdown.tips - before;
+  };
+  const fast = tipFor(false), slow = tipFor(true);
+  assert.equal(fast, Math.round(POINTS.tipBase * GUESTS.sandcastle.tip * 2));
+  assert.equal(slow, Math.round(POINTS.tipBase * GUESTS.sandcastle.tip));
+});
+
+test('Surfers leave the room sandy: the broom sweeps it, then it is cleaned as usual', () => {
+  const s = beach();
+  const p = occupy(s, '102', { type: 'surfers', size: 2, state: 'checkout' });
+  queueJob(s, { kind: 'room', id: '102' });
+  runUntil(s, () => p.state === 'leaving', 30);
+  const r = roomById(s, '102');
+  assert.equal(r.state, 'dirty');
+  assert.ok(r.sandy);
+  // Without the broom the tap is turned away, with a broom sign on the door.
+  let signs = 0;
+  const q = s.queue.length;
+  assert.equal(queueJob(s, { kind: 'room', id: '102' }), false);
+  assert.equal(s.queue.length, q);
+  signs = s.events.filter((e) => e.kind === 'needBroom').length;
+  assert.equal(signs, 1);
+  // With the broom on its way, the same tap is taken.
+  assert.ok(queueJob(s, { kind: 'linen', item: 'broom' }));
+  assert.ok(queueJob(s, { kind: 'room', id: '102' }));
+  const before = s.score;
+  runUntil(s, () => r.state === 'free', 40);
+  assert.ok(!r.sandy);
+  assert.equal(s.owner.carry.length, 0, 'the broom goes back');
+  assert.equal(s.score - before, POINTS.sweep + POINTS.clean);
+  // An ordinary guest leaves no sand.
+  const t = beach();
+  const q2 = occupy(t, '101', { type: 'tourist', state: 'checkout' });
+  queueJob(t, { kind: 'room', id: '101' });
+  runUntil(t, () => q2.state === 'leaving', 30);
+  assert.ok(!roomById(t, '101').sandy);
+  // No sand where there is no beach shack (the test hotel).
+  const u = station({ roomsPerFloor: [2, 2] });
+  const q3 = occupy(u, '101', { type: 'surfers', size: 2, state: 'checkout' });
+  queueJob(u, { kind: 'room', id: '101' });
+  runUntil(u, () => q3.state === 'leaving', 30);
+  assert.ok(!roomById(u, '101').sandy);
+});
+
+test('Fireworks night: every party ends on a late checkout; Heat wave: mostly Sunburnt tourists', () => {
+  const f = createShift(campaignPlan('boardwalk', 8));
+  assert.equal(f.special, 'fireworks');
+  assert.ok(f.schedule.length > 5);
+  for (const a of f.schedule) assert.equal(a.requests[a.requests.length - 1], 'late', `${a.type}: ${a.requests}`);
+  assert.equal(campaignPlan('boardwalk', 5).special, 'heatWave');
+  let sun = 0, all = 0, plain = 0, plainAll = 0;
+  for (let i = 0; i < 12; i++) {
+    const h = createShift(campaignPlan('boardwalk', 5, undefined, `heat-${i}`)).schedule;
+    sun += h.filter((a) => a.type === 'sunburnt').length;
+    all += h.length;
+    const c = createShift(campaignPlan('boardwalk', 6, undefined, `heat-${i}`)).schedule;
+    plain += c.filter((a) => a.type === 'sunburnt').length;
+    plainAll += c.length;
+  }
+  assert.ok(sun / all > 0.3 && sun / all > (2 * plain) / plainAll, `${sun} of ${all}, ${plain} of ${plainAll} on a usual shift`);
+});
+
+test('the bot plays the Sandpiper: sweeps sandy rooms and serves aloe and buckets', () => {
+  let swept = 0, served = 0, walkouts = 0;
+  for (const n of [3, 6, 9]) {
+    const s = createShift({ ...campaignPlan('boardwalk', n), upgrades: undefined });
+    for (let i = 0; i < 900 / DT && s.phase === 'running'; i++) { botTick(s); step(s, DT); s.events.length = 0; }
+    assert.equal(s.phase, 'ended', `shift ${n} ends`);
+    swept += s.stats.swept || 0;
+    served += s.stats.served;
+    walkouts += s.stats.walkouts;
+  }
+  assert.ok(swept > 0, 'sandy rooms get swept');
+  assert.ok(served > walkouts * 3, `${served} served, ${walkouts} walkouts`);
+});
+
 test('guest scripts: a guest type asks for the same things in the same order on every stay', () => {
-  const all = requestKinds(['desk', 'kitchen', 'coffee', 'maintenance', 'laundry']);
+  const all = requestKinds(['desk', 'kitchen', 'coffee', 'maintenance', 'laundry', 'shack']);
   for (const type of GUEST_KEYS) {
     // A repair comes as a breakdown, not a bubble (tested on its own).
     const steps = scriptSteps(type).filter((st) => st.item !== 'repair');

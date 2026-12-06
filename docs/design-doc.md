@@ -51,8 +51,13 @@ Fourteen guest types, each a small bundle of numbers plus at most one quirk. Pat
 | Stickler | 8 | x1.4 | Repair, pillow | Something in their room always breaks early in the stay (Hotel 4, shift 3 on); never part of the random breakdown roll |
 | Gala couple | 9 | x1.8 | Pressing, meal | The laundry service's guest (Hotel 5, shift 2 on) |
 | Novelist | 15 | x1.1 | Coffee, coffee, late checkout | A long stay (26 to 34 s); the coffee is carried up to the door (Hotel 5, shift 3 on) |
+| Sunburnt tourist | 9 | x1.2 | Aloe (a towel where there is no beach shack), then maybe a towel (50%) | No bags, and asks for the aloe 1.5 seconds after reaching the room (Hotel 6, shift 1 on) |
+| Sandcastle family | 11 | x1.4 | Bucket, towel, bucket (towel and pillow where there is no beach shack) | Three or four, so a large room; the tip doubles if every ask comes within the fast window (Hotel 6, shift 2 on) |
+| Surfers | 12 | x1.3 | Towel, meal | Always two; they leave the room sandy, and a sandy room needs the beach shack's broom before it can be cleaned (Hotel 6, shift 3 on) |
 
 **Laundry service** (added December 2026, from the Hotel Dash comparison). The Grand Tamarack's station, from shift 2, and the game's first two-trip request. The press stands on the lobby's back wall: in the Grand the front desk and coffee bar move left over the street door, every back-wall station 44 px wide, to make room (Kelbo picked this over a laundry room in place of 103). A Gala couple's bubble shows a jacket on a hanger in their colour. Tap their door and Maggie collects it: it takes a cart slot and belongs to that party, like a bag, and pays $20. Tap the press to put it in: it presses for 8 seconds, one garment at a time, and finished garments wait on a rail that holds two (a third waits in the press until there is room). Tap the press again to take one off the rail, then tap the door to bring it back: $40, as a request. The guests stop losing hearts from the collection until it is pressed, then lose them again until it is back (and once the clock has run out, a garment kept on the cart no longer holds them). Fast service is judged on the collection; the collection and the return each count as a request for chains. A garment at the wrong door is turned away, the bin refuses one, and a party that walks out takes theirs from the cart, the press or the rail. A tap on the press while one presses waits for it, like the kitchen pass. A one-time coach card walks through it the first time.
+
+**The Sandpiper's beach shack** (added December 2026, Hotel 6, Kelbo picked the sun deck layout and the names). The Sandpiper is the first hotel with a layout of its own: three guest floors under an open-air sun deck, reached by the lift like any floor. The deck holds two striped beach huts (401 and 402, so the top floor for a VIP) and the beach shack, three pick-up spots side by side, each 44 px wide: aloe, sand buckets and the broom. The lobby is the Grand's, every earlier station included, which is why the shack lives upstairs. Aloe and buckets are picked up like linen and delivered like any request. The broom is for sandy rooms: Surfers leave their room sandy at checkout (or when they walk out), drawn as a drift of sand across the doorway with a broom in the status bubble. A tap on a sandy room with no broom on the cart or on its way is turned away with a broom sign over the door; with the broom, Maggie sweeps (1 s) and cleans (3 s) in one job, pays $20 for the sweep plus the usual $20 clean, counts one link of a cleaning chain, and the broom goes back. Sand only comes where there is a beach shack. Two one-time coach cards introduce the shack (on the first Sunburnt tourist) and the broom (on the first sandy room).
 
 **The Novelist's coffee** is carried to the door like linen; pouring for a party in the lobby is unchanged. **The Stickler's repair** comes as a breakdown (tap, TV or heater) early in the stay, 5% to 15% of the way through, fixed with the toolbox as usual.
 
@@ -86,6 +91,7 @@ Ten stations: seven in the first hotel, then one more in each of Hotels 2 to 4. 
 | Maintenance closet | Toolbox for breakdowns (tap, TV, heating) that drain a room until fixed | Hotel 4 |
 | Welcome basket shelf | Holds two baskets, restocking one every 30 seconds; leave one by a free room's door and the next party roomed there pays $40 | Hotel 2, shift 3 |
 | Laundry press | Presses a collected garment in 8 seconds, one at a time; the rail holds two finished | Hotel 5, shift 2 |
+| Beach shack | Up on the sun deck: aloe and sand buckets (picked up like linen) and the broom for a sandy room | Hotel 6 |
 
 ## Scoring
 
@@ -99,6 +105,7 @@ Score is cash: every point earned in a shift is a dollar to spend on the hotel a
 | Room cleaned | 20 |
 | Welcome basket | 40, paid when the next party is roomed where it waits (Hotel 2 on) |
 | Garment collected for pressing | 20 (bringing it back pays as a request) |
+| Sandy room swept | 20, on top of the clean that follows (Hotel 6) |
 | Fast service | +10 for a request delivered within 5 seconds at the Starlite (and in the Daily and Holiday Shifts); more in the bigger hotels: Marlow +20 within 6 s, Stillwater +35 within 6 s, Larch Ridge +40 within 7 s, the Grand +50 within 7 s |
 | Chain | +20 per link when the same job repeats back to back: second +20, third +40, and so on |
 | Checkout tip | 100 x guest tip x (hearts / 5) x room multiplier |
@@ -129,7 +136,7 @@ Each hotel starts run-down with its own set of upgrades, and it visibly improves
 
 **Renovate shop and styles** (added December 2026, at Kelbo's request). On the renovate screen each room, the lobby, the elevator, the roof and Maggie carry a small round "+" (gold when an upgrade there is affordable). Tapping one, or the Shop button, opens a sheet over the bottom half of the screen while the hotel zooms onto what is being bought. Its Upgrades tab sells the table above; its other tabs sell styles, which are purely cosmetic: Maggie's top, hairstyle, hair colour, hat, glasses, trousers or skirt, shoes and cart, and each hotel's door style and door decor, wall colour, wallpaper, floors, lobby corner piece, wall art, lift doors, roof, sign, string lights and season. A style is tried on by tapping it and bought with cash (150 to 900); a few unlock by reaching a hotel or earning gold keys. Maggie's look is one look everywhere; each hotel keeps its own, and a style bought once can be used in every hotel. Door colours never change, because they matter for matching.
 
-**Owner's suite.** Gold keys from expert scores furnish one showpiece room, item by item: bed, rug, lamps, curtains and about a dozen more at 3 to 5 keys each. It is cosmetic, and it is the reason to replay shifts for expert. Under it, a keepsake shelf has five places, one for each hotel's guest of honour.
+**Owner's suite.** Gold keys from expert scores furnish one showpiece room, item by item: bed, rug, lamps, curtains and about a dozen more at 3 to 5 keys each. It is cosmetic, and it is the reason to replay shifts for expert. Under it, a keepsake shelf has one place for each hotel's guest of honour.
 
 **Guests of honour** (added December 2026, from the Hotel Dash comparison). Each hotel's shift 10 is its finale, a special shift called Guest of honour. A named, one-off guest checks in 40% to 50% of the way through (from a draw of their own, so the rest of the shift arrives as it would anyway), keeps to a fixed script and tips double. Sending them home with four hearts or more earns a keepsake for the suite's shelf and, the first time, a closing comic panel (listed under "Read again" in Settings). The shift still passes or fails on score alone, and the keepsake can be earned on any replay, goal met or not. They are more patient than most guests, but their scripts are long and shift 10 is busy, so they need to come first. They wear a gold rosette, with another by their door; the brief card names them and shows them first under "Checking in", and the results card gives their hearts and whether the keepsake was earned. They count in the goal estimate, and the bots serve them first. A shift 10 seed is only picked if the 1 s bot earns the keepsake. One trophy, Guests of honour, is for all five.
 
@@ -140,6 +147,7 @@ Each hotel starts run-down with its own set of upgrades, and it visibly improves
 | Stillwater Lodge | Walt Pedersen and two grandkids, here every summer since 1974 | 32 | x2.4 | A party of three, so a large room | Wake-up call, meal, pillow | A framed fishing fly |
 | Larch Ridge Resort | Greta Lindqvist, a retired ski champion | 26 | x2.8 | A light sleeper, so a quiet room | Repair (the heater), towel, meal | A pair of wooden skis |
 | The Grand Tamarack | Cornelius Vane, the critic who never takes their sunglasses off | 32 | x2.0 | Top floor; final hearts swing the score like a Critic's, doubled | Pressing, meal, towel, late checkout | A framed five-star review |
+| The Sandpiper | Ida Wren, the lifeguard who has watched this beach for forty summers | 32 | x2.0 | None | Aloe, towel, late checkout | A lifeguard's whistle on a red cord |
 
 **Trophies** (added December 2026, at Kelbo's request). Thirty-one little rosettes for long-term goals sit on a trophy shelf, opened from the world map. Some come from a single shift (no walkouts with eight guests or more, every guest out at five hearts, a room at ×4, a critic sent home at five hearts); the rest from the career (a chain of five, 100 fast deliveries, gold keys, each hotel cleared, every guest met, 100 five-heart stays, 500 checkouts, 25 VIPs, star guests, a seven-day Daily streak, five minutes in endless, endless played in all five hotels, three minutes in Peak week, $100,000 earned, the owner's suite, five styles, the Holiday Shift, all five guests of honour's keepsakes). Three are secret until earned. Trophies earned in a shift show on the results card; others arrive as a small note once the owner is out of a shift, never during one. Unearned trophies show how to earn them and how far along they are. A save from before trophies shelves the ones it has already earned, quietly.
 
@@ -166,12 +174,14 @@ Every shift is built from a seed and three inputs: the hotel, the shift number a
 | Full house | Every room starts occupied and due to check out |
 | Guest of honour | Every hotel's shift 10: a named guest of honour checks in partway through (below) |
 | Gala night | Gala couples and VIPs dress up for the ballroom (weights 8 and 3; the Grand's shift 8, in place of Full house) |
+| Heat wave | Sunburnt tourists all day (weight 16; the Sandpiper's shift 5) |
+| Fireworks night | Everyone stays up: every party adds a late checkout to the end of its script (the Sandpiper's shift 8) |
 
 The campaign uses 50 fixed seeds, picked from the generator and play-checked, so a failed shift replays exactly the same. Endless mode and the Daily Shift generate live, without special shifts. The Daily Shift takes the date as its seed, so every player gets the same shift that day.
 
 ## Structure
 
-Five hotels of ten shifts each, set on the fictional Tamarack Coast and picked from a world map. Meeting the goal unlocks the next shift, and clearing shift 10 unlocks the next hotel.
+Five hotels of ten shifts each, with three more being added (December 2026: a seaside boardwalk, a desert canyon motor lodge and a haunted castle inn, each with a layout quirk of its own), set on the fictional Tamarack Coast and picked from a world map. Meeting the goal unlocks the next shift, and clearing shift 10 unlocks the next hotel.
 
 | # | Hotel | Guest floors | Rooms (start to renovated) | New station | New guests | Shift length |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -180,6 +190,9 @@ Five hotels of ten shifts each, set on the fictional Tamarack Coast and picked f
 | 3 | Stillwater Lodge (lakeside lodge) | 3 | 6 to 9 | Coffee bar | Retirees, Tour group, Anglers | 3 to 4 min |
 | 4 | Larch Ridge Resort (mountain resort) | 4 | 8 to 10 | Maintenance closet | Light sleeper, Critic, Stickler | 4 min |
 | 5 | The Grand Tamarack (grand hotel) | 4 | 8 to 12 | Laundry press | VIP, Gala couple, Novelist | 4 to 5 min |
+| 6 | The Sandpiper (boardwalk hotel) | 3 and a sun deck | 8 to 11 | Beach shack (on the sun deck) | Sunburnt tourist, Sandcastle family, Surfers | 4 to 5 min |
+
+A hotel still being built is hidden from players (HOTELS[k].hidden: off the map, out of saves and the next-hotel unlock) until its art and sounds are in; the balance tools play it with LC_SHOW_HIDDEN=1. When a new hotel opens, a save that has already cleared the hotel before it gets it at once.
 
 Each hotel includes one or two special shifts, placed after shift 3. Endless mode and the Daily Shift unlock once the Starlite Motel is cleared.
 

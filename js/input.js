@@ -2,6 +2,7 @@
 // cancel it, drag a waiting party onto a room (or tap the party, then the room).
 
 import { assignParty, queueJob, cancelJob, partyById, undoLast } from './sim.js';
+import { SHACK } from './config.js';
 
 const DRAG_START = 8; // logical px before a press becomes a drag
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= r * r;
@@ -64,6 +65,8 @@ export function attachInput(canvas, renderer, game) {
     if (st.has('maintenance') && pad(S.tools.rect, 0, 4)) return { kind: 'tools' };
     if (st.has('laundry') && S.press && pad(S.press.rect, 0, 4)) return { kind: 'press' };
     if (st.has('kitchen') && pad(S.kitchen.rect, 0, 4)) return { kind: 'kitchen' };
+    // The boardwalk's beach shack, up on the sun deck: picked up like linen.
+    if (st.has('shack')) for (const item of SHACK) if (S[item] && pad(S[item].rect, 0, 4)) return { kind: 'linen', item };
     return null;
   }
 

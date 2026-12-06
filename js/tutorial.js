@@ -159,6 +159,34 @@ COACHES.push({
   done: (s) => !!s.laundry && (!!s.laundry.pressing || s.laundry.rail.length > 0 || s.stats.pressed > 0),
 });
 
+// The boardwalk's beach shack, up on the sun deck: the first aloe, and the
+// first sandy room.
+const aloeAsker = (s) => s.parties.find((p) => p.state === 'request' && p.want === 'aloe');
+COACHES.push({
+  id: 'shack',
+  when: (s) => !!s.stations?.has('shack') && (!!aloeAsker(s) || s.parties.some((p) => p.type === 'sunburnt' && p.roomId && p.state !== 'leaving')),
+  title: 'The beach shack',
+  text: 'Aloe, sand buckets and the broom live up on the sun deck. A Sunburnt tourist asks for aloe as soon as they reach the room, so pick it up on the way.',
+  hint: (s) => {
+    if (!s.owner.carry.some((i) => i.kind === 'aloe')) return { kind: 'tap', at: stationPos(s, 'aloe') };
+    const p = aloeAsker(s);
+    return p ? { kind: 'tap', at: roomPos(s, p.roomId) } : null;
+  },
+  done: (s) => s.owner.carry.some((i) => i.kind === 'aloe') || (s.stats.guests.sunburnt?.served || 0) > 0,
+});
+COACHES.push({
+  id: 'sand',
+  when: (s) => s.rooms.some((r) => r.sandy && r.state === 'dirty'),
+  title: 'A sandy room',
+  text: 'Surfers leave sand behind. Bring the broom from the beach shack, then tap the room: Maggie sweeps it and cleans it in one go, for $20 more.',
+  hint: (s) => {
+    const r = s.rooms.find((x) => x.sandy && x.state === 'dirty');
+    if (!r) return null;
+    return s.owner.carry.some((i) => i.kind === 'broom') ? { kind: 'tap', at: roomPos(s, r.id) } : { kind: 'tap', at: stationPos(s, 'broom') };
+  },
+  done: (s) => (s.stats.swept || 0) > 0 || s.owner.carry.some((i) => i.kind === 'broom'),
+});
+
 export function nextCoach(s, seen = {}) {
   if (s.phase !== 'running') return null;
   return COACHES.find((c) => !seen[`coach-${c.id}`] && c.when(s)) || null;

@@ -41,6 +41,15 @@ export const GUESTS = {
   galaCouple:   { patience: 9,  tip: 1.8, script: ['pressing', 'meal'], bags: 2, stay: [16, 24], size: [2, 2], weight: 1.5 },
   // A long stay and two coffees carried up to the door.
   novelist:     { patience: 15, tip: 1.1, script: ['coffee', 'coffee', 'late'], bags: 1, stay: [26, 34], size: [1, 1], weight: 1.2 },
+  // The boardwalk (Hotel 6). A Sunburnt tourist travels light and asks for
+  // aloe almost as soon as they reach the room (firstRest seconds). The
+  // Sandcastle family asks for the beach shack's buckets and a towel in turn,
+  // and doubles the tip if every one comes fast (allFast). Surfers leave
+  // their room sandy (sandy): it needs the beach shack's broom before it can
+  // be cleaned. alt = what they ask for where there's no beach shack.
+  sunburnt:     { patience: 9,  tip: 1.2, script: [{ item: 'aloe', alt: 'towel' }, { item: 'towel', chance: 0.5 }], bags: 0, stay: [14, 20], size: [1, 2], weight: 2, firstRest: 1.5 },
+  sandcastle:   { patience: 11, tip: 1.4, script: [{ item: 'bucket', alt: 'towel' }, 'towel', { item: 'bucket', alt: 'pillow' }], bags: 2, stay: [20, 26], size: [3, 4], weight: 1.6, allFast: true },
+  surfers:      { patience: 12, tip: 1.3, script: ['towel', { item: 'meal', alt: 'towel' }], bags: 1, stay: [16, 22], size: [2, 2], weight: 1.8, sandy: true },
 };
 export const GUEST_KEYS = Object.keys(GUESTS);
 
@@ -51,6 +60,7 @@ export const HOTEL_GUESTS = [
   ['retirees', 'tourGroup', 'anglers'],
   ['lightSleeper', 'critic', 'stickler'],
   ['vip', 'galaCouple', 'novelist'],
+  ['sunburnt', 'sandcastle', 'surfers'],
 ];
 
 // Star guests (added December 2026): now and then a guest turns up in a
@@ -81,6 +91,7 @@ export const HONOURS = {
   stillwater: { name: 'Walt Pedersen', who: 'here every summer since 1974, with two grandkids', look: 'anglers', size: [3, 3], bags: 2, patience: 32, tip: 2.4, stay: [22, 28], script: ['wakeup', 'meal', 'pillow'], keepsake: 'fly' },
   larch: { name: 'Greta Lindqvist', who: 'a retired ski champion who sleeps lightly', look: 'lightSleeper', size: [1, 1], bags: 1, patience: 26, tip: 2.8, stay: [20, 26], script: ['repair', 'towel', 'meal'], breakdown: 'heat', lightSleeper: true, keepsake: 'skis' },
   grand: { name: 'Cornelius Vane', who: 'the critic who never takes their sunglasses off', look: 'critic', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [24, 30], script: ['pressing', 'meal', 'towel', 'late'], topFloor: true, critic: true, criticMul: 2, keepsake: 'review' },
+  boardwalk: { name: 'Ida Wren', who: 'the lifeguard who has watched this beach for forty summers', look: 'retirees', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [22, 28], script: ['aloe', 'towel', 'late'], keepsake: 'whistle' },
 };
 export const HONOUR = { window: [0.4, 0.5], keepsakeHearts: 4 };
 // The keepsakes, in hotel order, for the suite's shelf.
@@ -90,6 +101,7 @@ export const KEEPSAKES = {
   fly: { name: 'A framed fishing fly', hotel: 'stillwater' },
   skis: { name: 'A pair of wooden skis', hotel: 'larch' },
   review: { name: 'A framed five-star review', hotel: 'grand' },
+  whistle: { name: "A lifeguard's whistle on a red cord", hotel: 'boardwalk' },
 };
 
 export const QUIRKS = {
@@ -119,7 +131,13 @@ export const REQUESTS = {
   coffee: { station: 'coffee', name: 'a coffee' },
   pressing: { station: 'laundry', name: 'a jacket to press' },
   repair: { station: 'maintenance', name: 'a repair', breakdown: true },
+  // The boardwalk's beach shack: picked up like linen, from its own shelf.
+  aloe: { station: 'shack', name: 'aloe for a sunburn' },
+  bucket: { station: 'shack', name: 'a sand bucket' },
 };
+// What the beach shack holds: aloe and buckets (requests) and the broom for
+// a sandy room. Each is picked up like linen, from its own spot.
+export const SHACK = ['aloe', 'bucket', 'broom'];
 export const DESK_CALLS = ['wakeup', 'late'];
 
 // Breakdowns (maintenance closet, Hotel 4 on): a tap, TV or heater fails in
@@ -170,6 +188,7 @@ export const RULES = {
   railMax: 2, // finished garments the rail holds
   garmentTime: 0.35, // collecting it at the door
   pressLoad: 0.3, // putting it in the press, or taking one off the rail
+  sweepTime: 1, // the beach shack's broom: a sandy room's sweep, before the usual clean
   hurry: 4, // fast finish: how much faster the end of a shift runs while nobody needs her
   closeBeat: 0.8, // seconds between the last guest leaving and the results
 };
@@ -181,6 +200,7 @@ export const POINTS = {
   clean: 20,
   basket: 40, // a welcome basket waiting in the room, paid at rooming
   garment: 20, // collecting a garment for pressing (the return pays as a request)
+  sweep: 20, // sweeping a sandy room (the clean after it pays as usual)
   walkout: -100,
   tipBase: 100,
   fast: 10, // request delivered within fastWindow seconds (the default;
@@ -240,6 +260,8 @@ export const SPECIALS = {
   criticInTown: { name: 'Critic in town', note: 'A Critic is coming, and their review counts double', critic: 2 },
   fullHouse: { name: 'Full house', note: 'Every room starts occupied and due to check out', fullHouse: true },
   guestOfHonour: { name: 'Guest of honour', note: 'A guest of honour checks in partway through', honour: true },
+  heatWave: { name: 'Heat wave', note: 'Sunburnt tourists all day, and the aloe flies off the shelf', weights: { sunburnt: 16 } },
+  fireworks: { name: 'Fireworks night', note: 'Everyone stays up for the fireworks, and every party wants a late checkout', extraLate: true },
   galaNight: { name: 'Gala night', note: 'Gala couples and VIPs dress up for the ballroom', weights: { galaCouple: 8, vip: 3 } }, // the handoff's 5 and 2 left them under a quarter of arrivals
   christmasEve: { name: 'Christmas Eve', note: 'Families and newlyweds home for the holidays, and the snow keeps everyone in a little longer', weights: { family: 4, honeymooners: 3 }, stay: 1.2 },
 };
@@ -350,11 +372,47 @@ export const HOTELS = {
     press: true, // the lobby's back wall makes room for the laundry press
     porter: true,
   },
+  // Hotel 6 (December 2026): the first of three hotels with a layout of
+  // its own. The lobby is the Grand's (every earlier station is open), so
+  // the beach shack sits up on the roof's sun deck, beside two beach huts:
+  // spans gives the huts the right part of floor 4, and upstairs puts the
+  // shack's aloe, buckets and broom on the left.
+  boardwalk: {
+    hidden: true, // built in steps: hidden from players (map, saves, the next-hotel unlock) until its art and sounds are in
+    pace: 2.3,
+    fast: { bonus: 55, window: 7 },
+    large: ['101', '201', '301'],
+    weights: { family: 1.4, anglers: 1, sunburnt: 4, sandcastle: 2.6, surfers: 3.2 }, // its own three guests turn up often
+    name: 'The Sandpiper',
+    kind: 'boardwalk hotel',
+    roomsPerFloor: [3, 3, 3, 2],
+    boarded: ['203', '303', '402'],
+    shifts: 10,
+    length: [240, 300],
+    guests: 5,
+    stations: { shack: 1 },
+    specials: { 5: 'heatWave', 8: 'fireworks' },
+    press: true,
+    porter: true,
+    deck: 4, // the floor that is the open-air sun deck
+    spans: { 4: [168, 314] }, // floor 4's rooms (the beach huts) sit right of the shack
+    upstairs: { aloe: { f: 4, x0: 20 }, bucket: { f: 4, x0: 68 }, broom: { f: 4, x0: 116 } },
+  },
 };
-export const HOTEL_KEYS = Object.keys(HOTELS);
+// The hotels players can reach, in order. A hotel still being built is
+// hidden (HOTELS[k].hidden) and only the tests and tools see it, through
+// ALL_HOTEL_KEYS.
+export const ALL_HOTEL_KEYS = Object.keys(HOTELS);
+// The balance tools can play a hidden hotel as if it were open
+// (LC_SHOW_HIDDEN=1 node tools/campaign-check.js); the game never can.
+const SHOW_HIDDEN = typeof process !== 'undefined' && process.env?.LC_SHOW_HIDDEN === '1';
+export const HOTEL_KEYS = ALL_HOTEL_KEYS.filter((k) => SHOW_HIDDEN || !HOTELS[k].hidden);
 
 // Stations beyond the core seven's lobby, rack, cart, elevator, linen and bin.
 export const EXTRA_STATIONS = ['desk', 'kitchen', 'coffee', 'maintenance', 'baskets', 'laundry'];
+// Stations that live upstairs (the boardwalk's beach shack), so only a
+// hotel with room for them opens them.
+export const UPSTAIRS_STATIONS = ['shack'];
 
 // Upgrades bought between shifts. Prices and effect sizes are tuning; the doc
 // sets the kinds and tiers. Upgrades stay with their hotel; cash carries over.

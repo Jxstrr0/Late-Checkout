@@ -24,7 +24,8 @@ export function createShift(plan = {}) {
   // plan can name its own (the test hotel); otherwise the hotel's.
   const large = plan.large ?? HOTELS[hotel]?.large ?? [];
   // The Grand makes room on the lobby's back wall for the laundry press.
-  const layout = buildLayout(roomsPerFloor, large, !!HOTELS[hotel]?.press || (plan.stations || []).includes('laundry'));
+  const H = HOTELS[hotel];
+  const layout = buildLayout(roomsPerFloor, large, !!H?.press || (plan.stations || []).includes('laundry'), H ? { spans: H.spans, upstairs: H.upstairs, deck: H.deck } : {});
   const rules = effects(upgrades, hotel);
   // Special shifts bend the rules for one shift.
   rules.liftPerFloor *= sp.lift || 1;
@@ -44,6 +45,7 @@ export function createShift(plan = {}) {
     broken: null, // tap | tv | heat, until fixed with the toolbox
     brokenSince: 0,
     basket: false, // a welcome basket waiting by the door
+    sandy: false, // left sandy by Surfers: needs the beach shack's broom before the clean
   }));
   const schedule = endless ? [] : buildSchedule(rng, { ...plan, mix, length });
   const rackX = layout.stations.rack.x;
@@ -148,6 +150,9 @@ function fillHouse(s) {
     s.stats.arrivals++;
   });
 }
+// Surfers leave sand behind, where there's a beach shack broom to sweep it.
+const sandsRoom = (s, p) => !!guestOf(p).sandy && s.stations.has('shack');
+
 const pickResident = (s) => s.rng.pick(s.mix.filter((k) => !GUESTS[k].vip && !GUESTS[k].group).concat('tourist'));
 
 // Rooms beside each other on the same floor are adjacent (noise travels).
@@ -245,7 +250,8 @@ export function targetPos(s, target) {
     return { f: 0, x: p ? p.x + 16 : s.layout.stations.coffee.x };
   }
   const key = target.kind === 'linen' ? target.item : target.kind;
-  return { f: 0, x: s.layout.stations[key].x };
+  const st = s.layout.stations[key];
+  return { f: st.f || 0, x: st.x };
 }
 
 // The owner rides the elevator; guests take the back stairs (hidden).
@@ -269,6 +275,8 @@ export function itemNeeded(s, item) {
   }
   if (item.kind === 'toolbox') return s.rooms.some((r) => r.broken);
   if (item.kind === 'basket') return s.rooms.some((r) => r.state !== 'boarded' && !r.basket);
+  // The broom is for a sandy room, now or once Surfers check out.
+  if (item.kind === 'broom') return s.rooms.some((r) => r.sandy) || s.parties.some((p) => guestOf(p).sandy && p.state !== 'leaving');
   // Linen and meals count as needed if a guest wants one now or will ask later.
   return s.parties.some((p) => p.want === item.kind || p.requestsLeft.includes(item.kind));
 }
@@ -419,6 +427,17 @@ export function queueJob(s, target) {
     const r = roomById(s, target.id);
     if (!r || r.state === 'boarded' || (r.state === 'free' && !r.broken && !basketFor(s, r))) {
       s.events.push({ kind: 'fizzle', ...(r ? { f: r.f, x: r.x } : {}) });
+      return false;
+    }
+  }
+  // A sandy room can't be cleaned without the broom: with none on the cart
+  // or on its way, the tap is turned away with a broom sign on the door.
+  if (target.kind === 'room') {
+    const r = roomById(s, target.id);
+    const broom = s.owner.carry.filter((i) => i.kind === 'broom').length + s.queue.filter((j) => j.target.kind === 'linen' && j.target.item === 'broom').length;
+    const sweeps = s.queue.filter((j) => j.target.kind === 'room' && roomById(s, j.target.id)?.sandy && roomById(s, j.target.id)?.state === 'dirty').length;
+    if (r.state === 'dirty' && r.sandy && !r.partyId && broom <= sweeps) {
+      s.events.push({ kind: 'needBroom', roomId: r.id, f: r.f, x: r.x });
       return false;
     }
   }
@@ -668,7 +687,9 @@ function updateParties(s, dt) {
       case 'toRoom':
         if (!p.path.length) {
           p.state = p.bagsLeft > 0 ? 'awaitBags' : 'resting';
-          p.timer = 0;
+          // A Sunburnt tourist asks for the aloe almost at once.
+          const quick = guestOf(p).firstRest;
+          p.timer = quick != null && p.state === 'resting' ? Math.max(0, p.rest - quick) : 0;
         }
         break;
       case 'resting':
@@ -811,6 +832,7 @@ function walkout(s, p) {
     r.mult = 1;
     r.state = 'dirty';
     r.partyId = null;
+    if (sandsRoom(s, p)) r.sandy = true;
   }
   // Bags still on the rack go with them; bags already on the cart are now
   // dead weight and need a trip to the discard bin.
@@ -936,6 +958,12 @@ function chooseAction(s, target) {
   }
   if (r.broken && o.carry.some((i) => i.kind === 'toolbox')) return { kind: 'fix', total: RULES.fixTime };
   if (p && p.state === 'checkout') return { kind: 'collect', total: RULES.collectTime };
+  if (r.state === 'dirty' && r.sandy) {
+    // A sandy room needs the broom first: sweep, then the usual clean.
+    if (o.carry.some((i) => i.kind === 'broom')) return { kind: 'sweep', total: RULES.sweepTime + s.rules.cleanTime };
+    s.events.push({ kind: 'needBroom', roomId: r.id, f: r.f, x: r.x });
+    return null;
+  }
   if (r.state === 'dirty') return { kind: 'clean', total: s.rules.cleanTime };
   if (r.state === 'free' && !r.basket && o.carry.some((i) => i.kind === 'basket')) return { kind: 'leaveBasket', total: RULES.basketDrop };
   return null;
@@ -1098,8 +1126,11 @@ function finishAction(s, a) {
     const g = guestOf(p);
     // Honeymooners double their tip if they never dropped below 4 hearts.
     const honey = g.honeymoon && p.minHearts > QUIRKS.honeymoonFloor - 1 ? 2 : 1;
+    // The Sandcastle family doubles it if every ask came fast.
+    const castle = g.allFast && !p.slow ? 2 : 1;
     const starry = p.star ? STARS.tip : 1;
-    const base = POINTS.tipBase * g.tip * honey * starry * (hearts / 5);
+    const base = POINTS.tipBase * g.tip * honey * castle * starry * (hearts / 5);
+    if (castle > 1) s.events.push({ kind: 'castle', ...at });
     if (g.critic) criticVerdict(s, hearts, at, g.criticMul, p.honour);
     const tip = Math.round(base * p.multAtRooming);
     s.score += tip;
@@ -1128,6 +1159,7 @@ function finishAction(s, a) {
     }
     r.state = 'dirty';
     r.partyId = null;
+    if (sandsRoom(s, p)) r.sandy = true;
     leave(s, p);
   } else if (a.kind === 'leaveBasket') {
     // Neutral: it neither builds nor breaks a chain, and earns nothing until
@@ -1141,6 +1173,19 @@ function finishAction(s, a) {
     r.state = 'free';
     addScore(s, POINTS.clean, 'service', at);
     chainJob(s, 'clean', at);
+  } else if (a.kind === 'sweep') {
+    // The broom goes back to the shack with her; the sweep pays on its own,
+    // then the clean as usual (one link of a cleaning chain).
+    const i = o.carry.findIndex((x) => x.kind === 'broom');
+    if (i < 0 || r.state !== 'dirty' || !r.sandy) return;
+    o.carry.splice(i, 1);
+    r.sandy = false;
+    r.state = 'free';
+    addScore(s, POINTS.sweep, 'service', { ...at, lift: 1 }, { sweep: true });
+    addScore(s, POINTS.clean, 'service', at);
+    chainJob(s, 'clean', at);
+    s.stats.swept = (s.stats.swept || 0) + 1;
+    s.events.push({ kind: 'swept', roomId: r.id });
   }
 }
 
@@ -1159,6 +1204,7 @@ function serveRequest(s, p, r, fast = true) {
   addScore(s, POINTS.request, 'service', at);
   const secs = s.t - p.wantSince;
   if (fast) fastBonus(s, secs, at);
+  if (secs > s.rules.fastWindow) p.slow = true; // the Sandcastle family's double tip is off
   chainJob(s, 'request', at);
   s.events.push({ kind: 'served', roomId: r.id, item: p.want, secs });
   // A late checkout means a longer rest before they ring to leave.
