@@ -76,5 +76,16 @@ short effects were trimmed of silence and set to peak at -3 dBFS.
 | `loop-castle-joust.mp3` | A distant jousting tournament: crowd, hoofbeats, a herald's trumpet (Jousting tournament only) |
 | `sfx-castle-ghost.mp3` | A friendly ghost's wooo and a chime (Sir Percival arrives) |
 
+### Entrances for the first three guests of honour (December 2026)
+
+Eleven Sound Effects v3 on the same plan, 1.5 seconds each, mono, set to peak
+at about -3 dBFS.
+
+| File | What it is |
+| --- | --- |
+| `sfx-starlite-neon.mp3` | An old neon sign flickering on and humming (Dolores Finch arrives) |
+| `sfx-marlow-bell.mp3` | A brass desk bell, ding ding (Abel Marlow arrives) |
+| `sfx-stillwater-reel.mp3` | A fishing reel's cast and a small splash (Walt Pedersen arrives) |
+
 All other sound effects are synthesised in code (`js/audio.js`), which also
 has a synthesised stand-in for each recorded effect above.

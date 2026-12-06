@@ -3,6 +3,7 @@
 // faint paper grain, all drawn in code. Draws from sim state only.
 
 import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT, levelOf, levelY } from './layout.js';
+import { drawSpecialBack, drawSpecialFront } from './special-sky.js';
 import { COLOURS, RULES, endlessLevel, HOTELS, HONOURS, COOLER, CUPBOARD } from './config.js';
 import { heartsShown, roomById, partyById, itemNeeded, canRoom, bigParty, guestOf, isNoisy, deskCallers, undoOffer, hurrying } from './sim.js';
 import { lookFor } from './style.js';
@@ -332,7 +333,7 @@ export function createRenderer(canvas) {
 
   // ------------------------------------------------------------ scenery
 
-  function drawSky() {
+  function drawSky(s) {
     ctx.fillStyle = '#f2d9a4';
     circle(326, 86, 26);
     ctx.fill();
@@ -345,6 +346,8 @@ export function createRenderer(canvas) {
     // season over the still picture instead (see drawBuilding).
     if (house) houseSky(ctx, hotelKey, tt);
     else drawSeasonSky(ctx, look.season.id, W, H, tt);
+    // A special shift's sign in the sky (js/special-sky.js).
+    if (s?.plan?.special) drawSpecialBack(ctx, s.plan.special, tt);
   }
 
   // The roof, walls, lobby window, doorways and the paintings over the doors only
@@ -825,6 +828,7 @@ export function createRenderer(canvas) {
       houseFront(ctx, hotelKey, tt);
       if (look.season.id !== 'none') drawSeasonSky(ctx, look.season.id, W, H, tt, (skyOf[hotelKey] ||= openSky(hotelKey)));
     }
+    if (s.plan?.special) drawSpecialFront(ctx, s.plan.special, tt, house ? (skyOf[hotelKey] ||= openSky(hotelKey)) : (x, y) => y < top - 40 || x < x0 - 4 || x > x1 + 4);
     // A lazy curl of chimney smoke (each house has its chimney elsewhere,
     // and the Grand has none).
     const smoke = house ? house.smoke : { x: x1 - 54, y: top - 52 };
