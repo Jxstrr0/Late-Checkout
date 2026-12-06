@@ -6,7 +6,8 @@ import { createHash } from 'node:crypto';
 import cloudWorker from '../cloud/worker.js';
 const { MAX_BYTES, NEW_CODES_PER_DAY, RATE } = cloudWorker.limits;
 import { newCloudCode, showCode, cleanCode, saveFingerprint, cloudBody, cloudCopy } from '../js/cloud.js';
-import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying } from '../js/sim.js';
+import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying, planPath, canWalk } from '../js/sim.js';
+import { buildLayout } from '../js/layout.js';
 import { STORY } from '../js/story.js';
 import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
@@ -2515,6 +2516,79 @@ test('the backup server answers only over HTTPS, as data, and hides its errors',
   assert.equal(down.status, 503);
   assert.deepEqual(down.json, { error: 'try again later' });
   await s.settle();
+});
+
+// Hotels 7 and 8 (December 2026): floors with gaps (a canyon) and extra
+// links between floors (ladders, secret passages), routed by planPath.
+const CANYON = { gaps: { 1: [[150, 180]], 2: [[150, 180]] }, links: [{ f0: 1, f1: 2, x: 30, kind: 'ladder' }, { f0: 2, f1: 3, x: 30, kind: 'ladder' }] };
+// Walks a path from a spot, failing on any walk across a gap; returns where it ends.
+const follow = (layout, from, path) => {
+  let { f, x } = from;
+  for (const seg of path) {
+    if (seg.k === 'walk') { assert.ok(canWalk(layout, f, x, seg.x), `no walk across a gap on floor ${f} (${x} to ${seg.x})`); x = seg.x; }
+    else if (seg.k === 'lift') { assert.equal(x, layout.shaftX, 'the lift is boarded at the shaft'); f = seg.to; }
+    else { assert.equal(seg.from, f, 'a climb starts on the floor she is on'); f = seg.to; }
+  }
+  return { f, x };
+};
+
+test('routes: hotels without gaps or links keep the plain lift route', () => {
+  const L = buildLayout([2, 2, 2]);
+  assert.deepEqual(planPath(L, { f: 0, x: 100 }, { f: 2, x: 50 }), [{ k: 'walk', x: L.shaftX }, { k: 'lift', to: 2 }, { k: 'walk', x: 50 }]);
+  assert.deepEqual(planPath(L, { f: 1, x: 100 }, { f: 1, x: 50 }), [{ k: 'walk', x: 50 }]);
+  assert.equal(L.gaps, undefined);
+  assert.equal(L.links, undefined);
+});
+
+test('routes: across the canyon by the floor that has a bridge, then down the ladder', () => {
+  const L = buildLayout([2, 2, 2], [], false, CANYON);
+  const room = L.rooms.find((r) => r.id === '101');
+  for (const mode of ['lift', 'climb']) {
+    const path = planPath(L, { f: 0, x: 283 }, { f: 1, x: room.x }, mode);
+    assert.deepEqual(follow(L, { f: 0, x: 283 }, path), { f: 1, x: room.x }, mode);
+    assert.ok(path.some((seg) => seg.via === 'ladder'), `${mode}: down the ladder`);
+    assert.equal(path.some((seg) => seg.k === 'lift'), mode === 'lift', `${mode}: only the owner rides the lift`);
+  }
+  // On her own side of the canyon, the plain route.
+  const near = L.rooms.find((r) => r.id === '102');
+  assert.deepEqual(planPath(L, { f: 0, x: 283 }, { f: 1, x: near.x }), [{ k: 'walk', x: L.shaftX }, { k: 'lift', to: 1 }, { k: 'walk', x: near.x }]);
+  // Back from the far side to the lobby.
+  assert.deepEqual(follow(L, { f: 1, x: room.x }, planPath(L, { f: 1, x: room.x }, { f: 0, x: 283 })), { f: 0, x: 283 });
+});
+
+test('routes: a secret passage beats the lift only when it is on the way', () => {
+  const L = buildLayout([3, 3, 3], [], false, { links: [{ f0: 1, f1: 3, x: 30, time: 0.6, kind: 'passage' }] });
+  const viaPassage = planPath(L, { f: 3, x: 60 }, { f: 1, x: 90 });
+  assert.ok(viaPassage.some((seg) => seg.via === 'passage' && seg.time === 0.6));
+  assert.deepEqual(follow(L, { f: 3, x: 60 }, viaPassage), { f: 1, x: 90 });
+  const byLift = planPath(L, { f: 3, x: 290 }, { f: 1, x: 290 });
+  assert.ok(byLift.some((seg) => seg.k === 'lift') && !byLift.some((seg) => seg.via));
+});
+
+test('routes: the owner crosses the canyon in play and never walks over it', () => {
+  const s = createShift({ seed: 'canyon', roomsPerFloor: [2, 2, 2], ...CANYON });
+  s.schedule = [];
+  roomById(s, '101').state = 'dirty';
+  queueJob(s, { kind: 'room', id: '101' });
+  let sawLadder = false;
+  runUntil(s, () => {
+    const o = s.owner;
+    if (o.climb) sawLadder = true;
+    else if (!o.lift || o.lift.phase === 'call') assert.ok(canWalk(s.layout, o.f, o.x, o.x) && !(s.layout.gaps[o.f] || []).some(([a, b]) => o.x > a && o.x < b), 'never standing in the canyon');
+    return s.queue.length === 0;
+  });
+  assert.ok(sawLadder, 'she took the ladder');
+  assert.equal(roomById(s, '101').state, 'free');
+  // A cancel mid-ladder finishes that rung of the climb rather than dropping her.
+  roomById(s, '101').state = 'dirty';
+  queueJob(s, { kind: 'rack' });
+  queueJob(s, { kind: 'room', id: '101' });
+  runUntil(s, () => s.queue.length === 1);
+  runUntil(s, () => !!s.owner.climb);
+  const to = s.owner.climb.to;
+  cancelJob(s, 0);
+  runUntil(s, () => !s.owner.climb);
+  assert.equal(s.owner.f, to);
 });
 
 test('the coast road map: every hotel has a patch, in order up the map', () => {
