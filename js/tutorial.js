@@ -107,6 +107,12 @@ export function hintFor(step, s) {
   return step.hint(s);
 }
 
+// The card whose pointing hand is still up. The hand stays only until the
+// player does the thing once, then lets go for good: the moment can come
+// back (a basket is used up by the next guest, another request turns up)
+// and the hand must not come back with it.
+export const handStays = (step, s) => (step && !step.done(s) ? step : null);
+
 // One-time coach cards for things that turn up after the first shift, in
 // any mode but the tests. Each shows once (save.seen['coach-<id>']), with
 // the same card and pointing hand as the tutorial.
