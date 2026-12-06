@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { createHash } from 'node:crypto';
+import cloudWorker from '../cloud/worker.js';
+const { MAX_BYTES, NEW_CODES_PER_DAY, RATE } = cloudWorker.limits;
 import { newCloudCode, showCode, cleanCode, saveFingerprint, cloudBody, cloudCopy } from '../js/cloud.js';
 import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying } from '../js/sim.js';
 import { STORY } from '../js/story.js';
@@ -1662,6 +1667,25 @@ test('cloud codes are 16 unambiguous characters, and typed codes are cleaned', (
   assert.equal(cleanCode('O7QF-2MXP-9WCD-HT4R'), null, 'O is never used, so it is a typo');
 });
 
+test('a backup code never carries the cloud code', async () => {
+  const s = { ...freshSave(), cash: 4321, cloud: { code: 'K7QF2MXP9WCDHT4R', on: true, last: 99, sent: 'a'.repeat(32) } };
+  const back = await readBackup(await backupCode(s));
+  assert.equal(back.cash, 4321);
+  assert.deepEqual(back.cloud, { code: null, on: true, last: 0 }, 'only "backup is on" travels');
+  assert.equal(s.cloud.code, 'K7QF2MXP9WCDHT4R', 'the save on the device keeps its code');
+  assert.deepEqual((await readBackup(await backupCode({ ...s, cloud: { ...s.cloud, on: false } }))).cloud, { code: null, on: false, last: 0 });
+  assert.equal((await readBackup(await backupCode(freshSave()))).cloud, undefined, 'no cloud backup, nothing added');
+  // Codes made before 1.31.2 hold their maker's cloud code: reading one leaves it behind.
+  const raw = JSON.stringify(s);
+  const oldLc2 = 'LC2:p' + Buffer.from(raw).toString('base64url');
+  const oldLc1 = 'LC1:' + btoa(raw);
+  for (const old of [`${oldLc2}.${checkLetters(oldLc2)}`, oldLc1]) {
+    const got = await readBackup(old);
+    assert.equal(got.cash, 4321);
+    assert.deepEqual(got.cloud, { code: null, on: true, last: 0 });
+  }
+});
+
 test('the cloud code never leaves the device inside a cloud copy', () => {
   const save = { ...freshSave(), cash: 120, cloud: { code: 'K7QF2MXP9WCDHT4R', on: true, last: 5, sent: 'a'.repeat(32) } };
   const sent = cloudBody(save, 1234);
@@ -2164,6 +2188,181 @@ test('trophies come back from the save check, and junk is dropped', () => {
   assert.deepEqual(t.trophies, { 'first-night': '2026-12-05' });
   assert.equal({}.polluted, undefined);
   assert.equal(tidySave({ ...save, trophies: [1] }).trophies, undefined);
+});
+
+// ------------------------------------------------- the cloud backup server
+// cloud/worker.js against a real SQLite database (Node's own), dressed as
+// D1: prepare().bind().first() and batch(), which is all the Worker uses.
+function fakeD1() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync(new URL('../cloud/schema.sql', import.meta.url), 'utf8'));
+  const stmt = (sql, args = []) => ({ sql, args, bind: (...a) => stmt(sql, a), first: async () => db.prepare(sql).get(...args) ?? null, run: async () => db.prepare(sql).run(...args) });
+  return {
+    db,
+    prepare: (sql) => stmt(sql),
+    batch: async (list) => {
+      db.exec('BEGIN');
+      try { const out = list.map((q) => db.prepare(q.sql).run(...q.args)); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; }
+    },
+  };
+}
+let fakeIp = 0;
+function cloudServer() {
+  const DB = fakeD1();
+  const ip = `198.51.100.${++fakeIp}`; // each test is its own caller
+  const waits = [];
+  // The old KV store, while it is still attached: read only for a code with
+  // nothing in D1, and never written.
+  const kv = new Map();
+  const env = { DB, SAVES: { get: async (k) => kv.get(k) ?? null, put() { throw new Error('the Worker wrote to KV'); } } };
+  const call = async (method, path, body, headers = {}, base = 'https://backup.example') => {
+    const init = { method, headers: { 'CF-Connecting-IP': ip, ...headers } };
+    if (body !== undefined) init.body = typeof body === 'string' ? body : JSON.stringify(body);
+    const r = await cloudWorker.fetch(new Request(base + path, init), env, { waitUntil: (p) => waits.push(p) });
+    const text = await r.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch {}
+    return { status: r.status, json, text, headers: r.headers };
+  };
+  return { DB, env, kv, call, rows: (sql, ...a) => DB.db.prepare(sql).all(...a), settle: () => Promise.all(waits) };
+}
+const CODE_A = 'K7QF2MXP9WCDHT4R', CODE_B = 'M3NP8QRS2TUV6WXY';
+const cloudSaveOf = (over = {}) => ({ ...freshSave(), cash: 120, ...over });
+
+test('the backup server keeps a copy and hands it back, without the cloud code', async () => {
+  const s = cloudServer();
+  const save = cloudSaveOf({ cloud: { code: CODE_A, on: true, last: 5, sent: 'a'.repeat(32) } });
+  assert.equal((await s.call('GET', '/v1/save/' + CODE_A)).status, 404);
+  const put = await s.call('PUT', '/v1/save/' + CODE_A, { savedAt: 1000, save });
+  assert.deepEqual(put.json, { ok: true, savedAt: 1000 });
+  const got = await s.call('GET', '/v1/save/k7qf-2mxp-9wcd-ht4r'); // as a player types it
+  assert.equal(got.status, 200);
+  assert.equal(got.json.savedAt, 1000);
+  assert.deepEqual(got.json.save, cloudSaveOf(), 'the progress comes back, the cloud section does not');
+  assert.deepEqual(saveFromData(got.json.save), cloudSaveOf(), 'and it passes the game\'s save check');
+  // Nothing in the database holds the code: rows are filed under its hash.
+  const all = JSON.stringify([s.rows('SELECT * FROM saves'), s.rows('SELECT * FROM snapshots'), s.rows('SELECT * FROM usage')]);
+  assert.ok(!all.includes(CODE_A), 'no code in any table');
+  assert.equal(s.rows('SELECT count(*) n FROM snapshots')[0].n, 1, 'one snapshot for the day');
+  // The same progress again (only the cloud settings differ) is not written.
+  const again = await s.call('PUT', '/v1/save/' + CODE_A, { savedAt: 2000, save: { ...save, cloud: { code: CODE_A, on: true, last: 999 } } });
+  assert.equal(again.json.unchanged, true);
+  assert.equal((await s.call('GET', '/v1/save/' + CODE_A)).json.savedAt, 1000);
+  // Another code is another save: it can't read or change this one.
+  await s.call('PUT', '/v1/save/' + CODE_B, { savedAt: 3000, save: cloudSaveOf({ cash: 999 }) });
+  assert.equal((await s.call('GET', '/v1/save/' + CODE_A)).json.save.cash, 120);
+  assert.equal((await s.call('GET', '/v1/save/' + CODE_B)).json.save.cash, 999);
+  await s.settle();
+});
+
+test('the backup server reads the old KV store only for a code with nothing in D1', async () => {
+  const s = cloudServer();
+  const CODE_C = 'P4RS9TUV3WXY7ZAB';
+  const id = createHash('sha256').update(CODE_C).digest('hex');
+  s.kv.set('save:' + id, JSON.stringify({ savedAt: 500, save: cloudSaveOf({ cash: 77 }) }));
+  const old = await s.call('GET', '/v1/save/' + CODE_C);
+  assert.equal(old.status, 200);
+  assert.equal(old.json.save.cash, 77, 'a copy from before the move still restores');
+  // Once the code has a copy in D1, that is the one handed back.
+  await s.call('PUT', '/v1/save/' + CODE_C, { savedAt: 900, save: cloudSaveOf({ cash: 300 }) });
+  assert.equal((await s.call('GET', '/v1/save/' + CODE_C)).json.save.cash, 300);
+  // With the old store taken away, the Worker carries on.
+  delete s.env.SAVES;
+  assert.equal((await s.call('GET', '/v1/save/' + CODE_C)).json.save.cash, 300);
+  assert.equal((await s.call('GET', '/v1/save/' + CODE_B)).status, 404);
+  await s.settle();
+});
+
+test('the backup server treats every value as data, never as SQL', async () => {
+  const s = cloudServer();
+  const sql = ["' OR '1'='1", "'); DROP TABLE saves;--", "x' UNION SELECT label FROM labels--", "'||(SELECT body FROM saves LIMIT 1)||'", '?1', "%' OR id LIKE '%"];
+  const save = cloudSaveOf({ hotel: sql[0], suite: sql, seen: Object.fromEntries(sql.map((q, i) => [q, i])), extra: { deep: sql } });
+  s.DB.db.prepare('INSERT INTO labels (id, label) VALUES (?, ?)').run('someone', 'private note');
+  assert.equal((await s.call('PUT', '/v1/save/' + CODE_A, { savedAt: 1, save })).status, 200);
+  assert.deepEqual((await s.call('GET', '/v1/save/' + CODE_A)).json.save, save, 'it comes back letter for letter');
+  assert.equal(s.rows('SELECT count(*) n FROM saves')[0].n, 1);
+  assert.equal(s.rows('SELECT count(*) n FROM labels')[0].n, 1, 'the labels table is untouched');
+  // The address itself only ever takes a well-formed code, and the labels are not reachable.
+  for (const path of ["/v1/save/'OR'1'='1'--AAAAA", '/v1/save/%25%25%25%25%25%25%25%25%25%25%25%25%25%25%25%25', '/v1/labels', '/v1/label/' + CODE_A, '/v1/snapshots/' + CODE_A, '/', '/v1/save/' + CODE_A + '/x']) {
+    const r = await s.call('GET', path);
+    assert.equal(r.status, 404, path);
+    assert.ok(!r.text.includes('private note'));
+  }
+  assert.equal((await s.call('GET', '/v1/save/O' + CODE_A.slice(1))).status, 400, 'a letter no code has');
+  for (const m of ['POST', 'DELETE', 'PATCH']) assert.equal((await s.call(m, '/v1/save/' + CODE_A)).status, 405);
+  await s.settle();
+});
+
+test('the backup server turns away what is not a save, or is too big', async () => {
+  const s = cloudServer();
+  const put = (body, headers) => s.call('PUT', '/v1/save/' + CODE_A, body, headers);
+  for (const bad of ['hello', '', 'null', '[]', '"x"', { savedAt: 1 }, { savedAt: 1, save: [] }, { savedAt: 1, save: { cash: '1', hotels: { starlite: {} } } },
+    { savedAt: 1, save: { cash: 1 } }, { savedAt: 1, save: { cash: 1, hotels: 1 } }, { savedAt: 1, save: { cash: 1, hotels: {} } }, { savedAt: 1, save: { cash: -5, hotels: { starlite: {} } } },
+    '{"savedAt":1,"save":{"cash":1e400,"hotels":{"starlite":{}}}}', { savedAt: '1', save: cloudSaveOf() }, { savedAt: null, save: cloudSaveOf() }, { savedAt: 1.5, save: cloudSaveOf() },
+    { savedAt: -1, save: cloudSaveOf() }, { savedAt: 1e308, save: cloudSaveOf() }, '{"savedAt":1e999,"save":{"cash":1,"hotels":{"starlite":{}}}}']) {
+    assert.equal((await put(bad)).status, 400, JSON.stringify(bad).slice(0, 60));
+  }
+  assert.equal(s.rows('SELECT count(*) n FROM saves')[0].n, 0, 'none of it was stored');
+  // The limit is in bytes: 3-byte letters count three times.
+  const padded = (ch, bytes) => { const base = JSON.stringify({ savedAt: 1, save: cloudSaveOf({ pad: '' }) }); const each = new TextEncoder().encode(ch).length; return JSON.stringify({ savedAt: 1, save: cloudSaveOf({ pad: ch.repeat(Math.floor((bytes - base.length) / each)) }) }); };
+  assert.equal((await put(padded('a', MAX_BYTES))).status, 200, 'right at the limit');
+  assert.equal((await put(padded('a', MAX_BYTES + 2))).status, 413);
+  assert.equal((await put(padded('€', MAX_BYTES + 3))).status, 413, 'counted in bytes, not letters');
+  assert.equal((await put(padded('€', MAX_BYTES * 2))).status, 413);
+  assert.equal((await put('{}', { 'Content-Length': String(MAX_BYTES * 100) })).status, 413, 'a huge upload is refused before it is read');
+  assert.ok(new TextEncoder().encode(s.rows('SELECT body FROM saves')[0].body).length <= MAX_BYTES + 256);
+  await s.settle();
+});
+
+test('the backup server slows one busy address and caps new codes in a day', async () => {
+  const s = cloudServer();
+  const codeFor = (i) => { const A = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; let c = ''; for (let n = i + 31 ** 4, k = 0; k < 16; k++, n = Math.floor(n / 31)) c += A[n % 31]; return c; };
+  // Writes: RATE.PUT in ten minutes from one address, then 429.
+  let last;
+  for (let i = 0; i < RATE.PUT; i++) last = await s.call('PUT', '/v1/save/' + CODE_A, { savedAt: i, save: cloudSaveOf({ cash: i }) });
+  assert.equal(last.status, 200);
+  const over = await s.call('PUT', '/v1/save/' + CODE_A, { savedAt: 1, save: cloudSaveOf({ cash: 7777 }) });
+  assert.equal(over.status, 429);
+  assert.ok(over.headers.get('Retry-After'));
+  assert.equal((await s.call('GET', '/v1/save/' + CODE_A)).json.save.cash, RATE.PUT - 1, 'the write past the limit changed nothing');
+  // Reads have their own count.
+  for (let i = 1; i < RATE.GET; i++) assert.equal((await s.call('GET', '/v1/save/' + CODE_A)).status, 200);
+  assert.equal((await s.call('GET', '/v1/save/' + CODE_A)).status, 429);
+  // Brand-new codes: NEW_CODES_PER_DAY a day across everyone, then "busy".
+  // (Each from its own address, as a crowd would be.)
+  const crowd = (i) => ({ 'CF-Connecting-IP': `203.0.113.${i % 250}:${i}` });
+  const taken = s.rows('SELECT new_saves FROM usage')[0].new_saves;
+  assert.equal(taken, 1);
+  for (let i = taken; i < NEW_CODES_PER_DAY; i++) assert.equal((await s.call('PUT', '/v1/save/' + codeFor(i), { savedAt: 1, save: cloudSaveOf() }, crowd(i))).status, 200);
+  const full = await s.call('PUT', '/v1/save/' + codeFor(5000), { savedAt: 1, save: cloudSaveOf() }, crowd(5000));
+  assert.equal(full.status, 429);
+  assert.equal(s.rows('SELECT count(*) n FROM saves')[0].n, NEW_CODES_PER_DAY);
+  // A player who already has a copy is never turned away for that.
+  const mine = await s.call('PUT', '/v1/save/' + codeFor(3), { savedAt: 2, save: cloudSaveOf({ cash: 4321 }) }, crowd(9000));
+  assert.equal(mine.status, 200);
+  assert.equal((await s.call('GET', '/v1/save/' + codeFor(3), undefined, crowd(9001))).json.save.cash, 4321);
+  await s.settle();
+});
+
+test('the backup server answers only over HTTPS, as data, and hides its errors', async () => {
+  const s = cloudServer();
+  const plain = await s.call('GET', '/v1/save/' + CODE_A, undefined, {}, 'http://backup.example');
+  assert.equal(plain.status, 400);
+  assert.equal(plain.json.error, 'use https');
+  await s.call('PUT', '/v1/save/' + CODE_A, { savedAt: 1, save: cloudSaveOf({ note: '<script>alert(1)</script>' }) });
+  const got = await s.call('GET', '/v1/save/' + CODE_A, undefined, { Origin: 'https://evil.example' });
+  assert.equal(got.headers.get('Content-Type'), 'application/json');
+  assert.equal(got.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.equal(got.headers.get('Cache-Control'), 'no-store');
+  assert.match(got.headers.get('Content-Security-Policy'), /default-src 'none'/);
+  assert.equal(got.headers.get('Access-Control-Allow-Origin'), 'https://latecheckout.longlight.games', 'a stranger\'s page is not let in');
+  assert.equal((await s.call('OPTIONS', '/v1/save/' + CODE_A, undefined, { Origin: 'https://evil.example' })).status, 204);
+  // A database that fails says "try again later" and nothing about itself.
+  s.env.DB = { prepare() { throw new Error('D1_ERROR: no such table: saves at secret/path.js:12'); } };
+  const down = await s.call('GET', '/v1/save/' + CODE_A);
+  assert.equal(down.status, 503);
+  assert.deepEqual(down.json, { error: 'try again later' });
+  await s.settle();
 });
 
 await Promise.all(pending);

@@ -383,7 +383,9 @@ export function settingsOf(save) {
 //
 // Old "LC1:" codes (plain base64 of the JSON, no check letters, made up to
 // version 1.29) still load, so every backup a player already has keeps
-// working. Codes are only ever read here, on the player's own phone.
+// working. Codes are only ever read here, on the player's own phone. A code
+// never carries the cloud code (since 1.31.2), and one inside an older code
+// is left behind when it is read.
 const CODE = 'LC2:';
 const OLD_CODE = 'LC1:';
 const CHECK_LEN = 7;
@@ -467,9 +469,17 @@ export function saveFromData(data) {
   return tidySave(data);
 }
 
+// A backup code is made to be copied about (a note, a message, a friend),
+// so it never carries the cloud code: whoever holds a cloud code can read
+// and replace that cloud copy. Only "cloud backup is on" travels with it.
+const withoutCloudCode = (save) => {
+  const { cloud, ...rest } = save;
+  return cloud ? { ...rest, cloud: { code: null, on: cloud.on === true, last: 0 } } : rest;
+};
+
 // The save as a code. Resolves to a string like "LC2:z....abc1234".
 export async function backupCode(save) {
-  const bytes = new TextEncoder().encode(JSON.stringify(save));
+  const bytes = new TextEncoder().encode(JSON.stringify(withoutCloudCode(save)));
   let payload = `p${toB64(bytes)}`;
   if (canSquash()) {
     try { payload = `z${toB64(await squash(bytes))}`; } catch { /* keep the plain one */ }
@@ -488,7 +498,7 @@ export async function readBackupCode(text) {
     if (s.startsWith(OLD_CODE)) {
       const bytes = Uint8Array.from(atob(s.slice(OLD_CODE.length)), (c) => c.charCodeAt(0));
       const save = saveFromData(JSON.parse(new TextDecoder().decode(bytes)));
-      return save ? { save } : { problem: 'not-a-save' };
+      return save ? { save: withoutCloudCode(save) } : { problem: 'not-a-save' };
     }
     if (!s.startsWith(CODE)) return { problem: 'not-ours' };
     const dot = s.lastIndexOf('.');
@@ -501,8 +511,9 @@ export async function readBackupCode(text) {
       if (!canSquash()) return { problem: 'cant-open' };
       bytes = await unsquash(bytes);
     } else if (kind !== 'p') return { problem: 'damaged' };
+    // A code made before 1.31.2 holds its maker's cloud code: it is left behind.
     const save = saveFromData(JSON.parse(new TextDecoder().decode(bytes)));
-    return save ? { save } : { problem: 'not-a-save' };
+    return save ? { save: withoutCloudCode(save) } : { problem: 'not-a-save' };
   } catch {
     return { problem: 'not-a-save' };
   }
