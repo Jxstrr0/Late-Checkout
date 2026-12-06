@@ -17,8 +17,8 @@ export const HOTEL_TINT = {
   stillwater: { roof: '#86563a', wall: '#e8cfa2' },
   larch: { roof: '#587868', wall: '#f2ecdf' },
   grand: { roof: '#4f86a0', wall: '#f4ead8' },
-  // Hotels 6 to 8 (stand-ins until their own art lands).
-  boardwalk: { roof: '#e58d7a', wall: '#f3e6d2' },
+  // Hotels 6 to 8 (the Sandpiper has its own look; 7 and 8 are stand-ins).
+  boardwalk: { roof: '#df7a64', wall: '#f4ecdc' },
   canyon: { roof: '#c8714f', wall: '#e6b48a' },
   castle: { roof: '#5c4f6e', wall: '#a7a2b4' },
 };
@@ -61,17 +61,24 @@ export function hotelIcon(g, key, x, y, s = 1, locked = false) {
     for (const wy of [-11.6, -5.6]) for (let wx = -7; wx < 7; wx += 5) el('rect', { x: wx, y: wy, width: 2.8, height: 3.2, rx: 0.6, fill: lit }, h);
     el('rect', { x: -11, y: -7.6, width: 22, height: 1.3, rx: 0.6, fill: locked ? '#a8a195' : '#6b4f3a' }, h);
   } else if (key === 'boardwalk') {
-    // A seaside boardwalk hotel: pastel clapboard, a striped awning, a flag.
-    const trim = locked ? '#c8c1b4' : '#7cb4c4';
-    el('rect', { x: -12, y: -17, width: 24, height: 17, rx: 1.2, fill: wall }, h);
-    for (let yy = -15; yy < 0; yy += 2.6) el('rect', { x: -12, y: yy, width: 24, height: 0.5, fill: 'rgba(120,100,80,0.18)' }, h);
-    el('path', { d: 'M-14 -17 L0 -26 L14 -17 Z', fill: roof }, h);
-    el('circle', { cx: 0, cy: -20.5, r: 1.8, fill: lit }, h);
-    for (let i = 0; i < 6; i++) el('rect', { x: -12 + i * 4, y: -9.4, width: 4, height: 2.6, fill: i % 2 ? '#fbf7ef' : trim }, h);
-    for (const wx of [-9, -4, 2, 7]) el('rect', { x: wx, y: -14.4, width: 2.6, height: 3.2, rx: 0.6, fill: lit }, h);
-    el('rect', { x: -1.6, y: -5.6, width: 3.2, height: 5.6, rx: 0.8, fill: trim }, h);
-    el('rect', { x: 10, y: -30, width: 0.8, height: 13, fill: locked ? '#b9b2a4' : '#8c6b52' }, h);
-    el('path', { d: 'M10.8 -30 L16 -28.4 L10.8 -26.8 Z', fill: trim }, h);
+    // The Sandpiper: sandy shiplap under an open sun deck with two striped
+    // beach huts, and a white lighthouse with coral bands carrying the lift.
+    const trim = locked ? '#e9e4da' : '#fbf7ee', coral = locked ? '#c8c1b4' : '#df7a64', sea = locked ? '#c4bdb0' : '#7fbcae';
+    el('rect', { x: -13, y: -15, width: 20, height: 15, rx: 1.2, fill: wall }, h);
+    for (let yy = -13; yy < 0; yy += 2.6) el('rect', { x: -13, y: yy, width: 20, height: 0.5, fill: 'rgba(120,100,80,0.16)' }, h);
+    el('rect', { x: -13.6, y: -15.8, width: 21.2, height: 1.2, rx: 0.5, fill: trim }, h);
+    for (const [hx, body, top] of [[-10.5, coral, sea], [-3.5, sea, coral]]) {
+      el('rect', { x: hx, y: -20, width: 5, height: 4.4, fill: body }, h);
+      el('rect', { x: hx + 1.7, y: -18.6, width: 1.6, height: 3, fill: trim }, h);
+      el('path', { d: `M${hx - 0.8} -20 L${hx + 2.5} -23 L${hx + 5.8} -20 Z`, fill: top }, h);
+    }
+    for (const wy of [-11.6, -6.6]) for (const wx of [-10.5, -5.5, -0.5]) el('rect', { x: wx, y: wy, width: 2.6, height: 3.2, rx: 0.6, fill: lit }, h);
+    for (let i = 0; i < 4; i++) el('rect', { x: -13 + i * 2.6, y: -3.6, width: 2.6, height: 1.4, fill: i % 2 ? trim : coral }, h);
+    el('rect', { x: 7, y: -24, width: 6.6, height: 24, rx: 0.8, fill: trim }, h);
+    for (const by of [-21, -13, -5]) el('rect', { x: 7, y: by, width: 6.6, height: 2.2, fill: coral }, h);
+    el('rect', { x: 6.2, y: -25.2, width: 8.2, height: 1.2, rx: 0.5, fill: locked ? '#b9b2a4' : '#4f5961' }, h);
+    el('rect', { x: 8.3, y: -28.6, width: 4, height: 3.4, rx: 0.5, fill: lit }, h);
+    el('path', { d: 'M7.6 -28.6 Q10.3 -33 13 -28.6 Z', fill: coral }, h);
   } else if (key === 'canyon') {
     // A desert canyon motor lodge: adobe walls, roof beams and an arrow sign.
     const beam = locked ? '#b9b2a4' : '#8a5a3a';
