@@ -373,7 +373,7 @@ export function drawCoastRoad(svg, hotels, { motion = true, reveal = -1 } = {}) 
     }
   });
 
-  // More of the coast to come: fog and drifting clouds over the far north.
+  // More hotels to come past the last one: fog and drifting clouds over the far north.
   el('rect', { x: 0, y: 0, width: W, height: TOP + 40, fill: 'url(#cmFog)' }, svg);
   const cl = el('g', { fill: '#fbf7ef' }, svg);
   for (const [x, y, s] of [[70, 120, 1.6], [230, 70, 2], [330, 170, 1.4], [150, 220, 1.2]]) {
@@ -382,7 +382,7 @@ export function drawCoastRoad(svg, hotels, { motion = true, reveal = -1 } = {}) 
     el('rect', { x: -9, y: -10, width: 18, height: 9, rx: 4.5 }, c);
     if (motion) loop(c, 'translate', '0 0; 10 0; 0 0', `${20 + x / 20}s`);
   }
-  label(svg, W / 2, TOP - 40, 'More of the coast, coming soon', 14, { 'text-anchor': 'middle', 'font-style': 'italic', 'font-weight': 700, fill: '#9a8a78' });
+  label(svg, W / 2, TOP - 40, 'The road goes on. More hotels coming soon', 14, { 'text-anchor': 'middle', 'font-style': 'italic', 'font-weight': 700, fill: '#9a8a78' });
 
   // Maggie's wagon, parked at the hotel being played.
   const here = Math.max(0, hotels.findIndex((h) => h.here));
