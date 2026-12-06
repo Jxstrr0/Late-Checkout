@@ -33,6 +33,8 @@ import { ALL_HOTEL_KEYS } from '../js/config.js';
 import { mapPins, mapHeight, hasRegion, MAP_W } from '../js/coastmap.js';
 import { TROPHIES, TROPHY_IDS, earnTrophies, trophiesEarned } from '../js/trophies.js';
 import { GLYPH_NAMES } from '../js/trophy-art.js';
+import { HEROES, HERO_IDS, heroOf, heroText } from '../js/hero.js';
+import { groupsOf } from '../js/style.js';
 import { STYLES, STYLE_TABS, lookFor, shopState, buyStyle, useStyle, optionOf, lockText, expertsEarned } from '../js/style.js';
 
 const DT = 1 / 60;
@@ -2505,6 +2507,52 @@ test('styles come back from the save check, and junk styles are dropped', () => 
   assert.equal({}.polluted, undefined);
   assert.deepEqual(tidySave({ ...clean, style: 'lots' }).style, undefined);
   assert.deepEqual(tidySave({ ...clean, style: [1] }).style, undefined);
+});
+
+test('the innkeeper: Maggie by default, Milo when picked, each with a look of their own', () => {
+  // Older saves have no hero and stay Maggie's.
+  const old = freshSave();
+  assert.equal(heroOf(old).id, 'maggie');
+  assert.equal(tidySave(old).hero, undefined, 'an older save gains no hero field');
+  assert.equal(tidySave({ ...old, hero: 'milo' }).hero, 'milo');
+  assert.equal(tidySave({ ...old, hero: 'maggie' }).hero, 'maggie');
+  for (const bad of ['bob', '__proto__', 7, null, { id: 'milo' }]) assert.equal(tidySave({ ...old, hero: bad }).hero, undefined, String(bad));
+  // Captions: the name and her words swap; nothing is left in braces.
+  const milo = HEROES.milo;
+  assert.equal(heroText('Maggie Hale, 28. {She} says {she} loves {her} motel.', milo), 'Milo Hale, 28. He says he loves his motel.');
+  assert.equal(heroText('Maggie’s door', milo), 'Milo’s door');
+  for (const id of HERO_IDS) {
+    for (const [key, panels] of Object.entries(STORY)) for (const p of panels) assert.ok(!/[{}]/.test(heroText(p.text, HEROES[id])), `${key} for ${id}`);
+    for (const t of TROPHIES) assert.ok(!/[{}]/.test(heroText(t.name, HEROES[id])), t.id);
+  }
+  assert.ok(!/Maggie|\bshe\b|\bher\b/.test(STORY.intro.map((p) => heroText(p.text, milo)).join(' ')), 'the opening story speaks of Milo');
+  assert.ok(!/Maggie|\bshe\b|\bher\b/.test(heroText(STORY.ending[0].text, milo)));
+  // Milo starts with his own free look; Maggie's stays as it was.
+  const m = { ...freshSave(), hero: 'milo' };
+  const lm = lookFor(m, 'starlite'), lg = lookFor(old, 'starlite');
+  assert.equal(lm.hairdo.id, 'crop');
+  assert.equal(lm.hair.id, 'chestnut');
+  assert.equal(lm.beard.id, 'stubble');
+  assert.equal(lg.hairdo.id, 'bun');
+  assert.equal(lg.beard.id, 'none');
+  assert.equal(shopState(m, 'hairdo', 'crop').state, 'owned', 'his starting crop is free for him');
+  assert.equal(shopState(old, 'hairdo', 'crop').state, 'cash', 'but bought for Maggie');
+  assert.ok(groupsOf('maggie', m).includes('beard') && !groupsOf('maggie', old).includes('beard'), 'the Face group is on his tab only');
+  // Each keeps their own picks; bought styles are shared.
+  let s = { ...m, cash: 1000 };
+  s = buyStyle(s, 'hat', 'beanie', 'starlite').save;
+  s = useStyle(s, 'hairdo', 'bun', 'starlite').save; // Maggie's free bun, picked by Milo
+  assert.deepEqual(s.style.milo, { hat: 'beanie', hairdo: 'bun' });
+  assert.deepEqual(s.style.maggie, {}, "Milo's picks leave Maggie's look alone");
+  assert.equal(lookFor({ ...s, hero: 'maggie' }, 'starlite').hat.id, 'none');
+  assert.equal(shopState({ ...s, hero: 'maggie' }, 'hat', 'beanie').state, 'owned');
+  s = useStyle(s, 'hairdo', 'crop', 'starlite').save;
+  assert.deepEqual(s.style.milo, { hat: 'beanie' }, 'his own default is stored as no entry');
+  assert.deepEqual(tidySave(s).style, s.style, 'a real save with both looks passes unchanged');
+  // A hand-edited save: Maggie cannot wear his free crop or a beard unbought.
+  const evil = tidySave({ ...old, style: { owned: [], maggie: { hairdo: 'crop', beard: 'beard' }, milo: { hairdo: 'swoop', beard: 'none', hair: 'chestnut' }, hotels: {} } });
+  assert.deepEqual(evil.style.maggie, {});
+  assert.deepEqual(evil.style.milo, { beard: 'none' }, 'clean-shaven is free for him; an unbought quiff and his own default are dropped');
 });
 
 test('the Holiday Shift: a fixed snowy Starlite shift in season, its best kept and its gift given once', () => {
