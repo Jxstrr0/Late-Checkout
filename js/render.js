@@ -8,6 +8,7 @@ import { heartsShown, roomById, partyById, itemNeeded, canRoom, bigParty, guestO
 import { lookFor } from './style.js';
 import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonSky, drawSeasonRoof, drawSeasonGround, drawMaggie, drawCartBody } from './style-draw.js';
 import { createBo, drawBoPortrait, BO_SPOT } from './bo.js';
+import { GUEST_LOOKS, HONOUR_LOOKS, KID_TYPES } from './guest-looks.js';
 import { houseOf, houseBackdrop, houseSky, houseFront, openSky, houseRoof, roofLine, houseWall, houseShaft, houseSlabs, houseFloor, houseDoorFrame, houseLamp, houseEntrance, houseLobby, houseClockFace, clockPendulum, houseOutside, liftDial } from './hotel-art.js';
 
 const C = {
@@ -2109,10 +2110,11 @@ export function createRenderer(canvas) {
   function drawParty(x, y, p, alpha, lifted, phase, mood) {
     // A guest of honour is drawn as their look, with a touch of their own
     // (Cornelius Vane is 'vane': sunglasses and a trilby).
-    const type = p.honour === 'grand' ? 'vane' : p.star ? 'star' : p.honour ? p.type : guestOf(p).looksLike || p.type;
+    // (Ida Wren and Sir Percival have looks of their own: js/guest-looks.js.)
+    const type = p.honour === 'grand' ? 'vane' : HONOUR_LOOKS[p.honour] || (p.star ? 'star' : p.honour ? p.type : guestOf(p).looksLike || p.type);
     const walking = ['arriving', 'toRoom', 'leaving'].includes(p.state) && !lifted;
     const n = p.size || 1;
-    const kids = type === 'family' ? n - 2 : p.honour === 'stillwater' ? 2 : 0; // Walt Pedersen's two grandkids
+    const kids = KID_TYPES.has(type) ? n - 2 : p.honour === 'stillwater' ? 2 : 0; // Walt Pedersen's two grandkids
     const spread = n > 1 ? 7 : 0;
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -2200,35 +2202,67 @@ export function createRenderer(canvas) {
   // because that is what the player matches to a door.
   const SKINS = ['#f3d3b6', '#e8b994', '#d29b74', '#a8704e', '#7d4f36', '#f6dcc6'];
   const HAIRS = ['#7a5236', '#3f2f26', '#b88a4a', '#a8552f', '#2d2622', '#5c4535'];
-  const hash = (n) => { n = (n * 2654435761) >>> 0; n ^= n >>> 15; return n; };
+  // Kept unsigned (>>> 0 at the end): a negative result picked no skin or
+  // hair at all, so about half the guests were drawn with a see-through head.
+  const hash = (n) => { n = (n * 2654435761) >>> 0; n ^= n >>> 15; return n >>> 0; };
 
   function drawGuest(x, y, colourKey, alpha = 1, lifted = false, phase = 0, scale = 1, type = 'tourist', o = {}) {
     const col = COLOURS[colourKey] || C.barSoft;
     const seed = hash(o.seed ?? Math.floor(phase * 7));
-    const skin = SKINS[seed % SKINS.length];
+    // The guests from hotels 6 to 8 add their clothes and kit from
+    // js/guest-looks.js (lk), and may change skin (sunburn) or hair.
+    const lk = GUEST_LOOKS[type];
+    const ownSkin = SKINS[seed % SKINS.length];
+    const skin = lk?.skin ? lk.skin(ownSkin) : ownSkin;
     const dark = seed % SKINS.length === 3 || seed % SKINS.length === 4;
-    const hair = type === 'retirees' || type === 'stickler' ? '#dcd6cc' : dark ? ['#1f1a17', '#2d2622', '#4a3326'][(seed >> 4) % 3] : HAIRS[(seed >> 4) % HAIRS.length];
+    let hair = type === 'retirees' || type === 'stickler' ? '#dcd6cc' : dark ? ['#1f1a17', '#2d2622', '#4a3326'][(seed >> 4) % 3] : HAIRS[(seed >> 4) % HAIRS.length];
+    if (lk?.hair) hair = lk.hair(hair, seed);
     const walking = !!o.walking && motion();
     const step = walking ? Math.sin(phase * 11) : 0;
     ctx.save();
-    ctx.globalAlpha *= alpha;
+    ctx.globalAlpha *= alpha * (lk?.alpha ?? 1);
     ctx.fillStyle = 'rgba(60,40,30,0.16)';
     ctx.beginPath();
-    ctx.ellipse(x, y + (lifted ? 18 : 1), 13 * scale, 3.5 * scale, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + (lifted ? 18 : 1), (lk?.float ? 9 : 13) * scale, 3.5 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
     const bob = walking ? -Math.abs(step) * 1.4 : motion() ? Math.sin(phase * 3) * 0.6 : 0;
     ctx.translate(x, y);
     ctx.scale(scale, scale);
+    // A floating guest (the castle ghost) hovers a little off the floor.
+    if (lk?.float) ctx.translate(0, -7 + (motion() ? Math.sin(phase * 2) * 1.5 : 0));
+    const P = lk && { hy: -52 + bob, bob, col, role: o.role || 0, kid: scale < 0.9, phase, motion: motion(), skin, ownSkin, hair, C, shade };
     // Legs and shoes, stepping when walking.
     const trousers = type === 'business' ? '#3f4652' : type === 'retirees' ? '#8c8478' : type === 'star' ? '#efe2c4' : type === 'anglers' ? '#6f6a4e' : type === 'galaCouple' ? '#2d2622' : type === 'stickler' ? '#5f5a63' : type === 'vane' ? '#3f3a36' : type === 'novelist' ? '#7a5a3e' : '#5c4535';
-    for (const [lx, k] of [[-8, 1], [2, -1]]) {
+    for (const [lx, k] of lk?.tail ? [] : [[-8, 1], [2, -1]]) {
       const lift = Math.max(0, step * k) * 3;
-      ctx.fillStyle = trousers;
-      rr(lx, -15 - lift, 6, 15, 2);
-      ctx.fill();
-      ctx.fillStyle = type === 'business' || type === 'galaCouple' ? '#2d2622' : '#f4efe6';
-      rr(lx - 1, -3.5 - lift, 8, 4, 2);
-      ctx.fill();
+      if (lk?.shorts) {
+        // Bare legs under a pair of shorts.
+        ctx.fillStyle = skin;
+        rr(lx + 0.5, -15 - lift, 5, 15, 2);
+        ctx.fill();
+        ctx.fillStyle = lk.trousers;
+        rr(lx - 0.5, -15 - lift, 7, 7, 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = lk?.trousers || trousers;
+        rr(lx, -15 - lift, 6, 15, 2);
+        ctx.fill();
+      }
+      if (lk?.pyjamas) {
+        ctx.fillStyle = lk.pyjamas;
+        ctx.fillRect(lx + 1.5, -15 - lift, 1, 13);
+        ctx.fillRect(lx + 3.8, -15 - lift, 1, 13);
+      }
+      ctx.fillStyle = lk?.shoes === 'skin' ? skin : lk?.shoes || (type === 'business' || type === 'galaCouple' ? '#2d2622' : '#f4efe6');
+      if (lk?.shorts && !lk.tail) {
+        // Flip-flops or sandals: a thin sole and a strap.
+        rr(lx - 1, -1.5 - lift, 8, 2, 1);
+        ctx.fill();
+        ctx.fillRect(lx + 2.2, -4 - lift, 1.6, 3);
+      } else {
+        rr(lx - 1, -3.5 - lift, 8, 4, 2);
+        ctx.fill();
+      }
     }
     if (type === 'backpacker') {
       ctx.fillStyle = '#8a6a4a';
@@ -2241,8 +2275,10 @@ export function createRenderer(canvas) {
       rr(-16, -42 + bob, 8, 5, 2.5);
       ctx.fill();
     }
+    lk?.back?.(ctx, P);
     // Arms behind the body, swinging opposite to the legs.
-    ctx.fillStyle = shade(col, -0.16);
+    const sleeve = lk?.sleeves || shade(col, -0.16);
+    ctx.fillStyle = sleeve;
     for (const [ax, k] of [[-13, -1], [9, 1]]) {
       ctx.save();
       ctx.translate(ax + 2, -36 + bob);
@@ -2252,7 +2288,7 @@ export function createRenderer(canvas) {
       ctx.fillStyle = skin;
       circle(0.2, 17.5, 2.6);
       ctx.fill();
-      ctx.fillStyle = shade(col, -0.16);
+      ctx.fillStyle = sleeve;
       ctx.restore();
     }
     // Body (a star guest's is a long coat).
@@ -2489,12 +2525,14 @@ export function createRenderer(canvas) {
       ctx.lineTo(14, -60);
       ctx.fill();
     }
+    lk?.front?.(ctx, P);
     if (opts.shapes) colourShape(colourKey, 0, -18 + bob, 5, 'rgba(246,239,224,0.92)');
     // Head.
     const hy = -52 + bob;
     ctx.fillStyle = skin;
     circle(0, hy, 12);
     ctx.fill();
+    lk?.face?.(ctx, P);
     // Hair: a few cuts, picked by the seed.
     ctx.fillStyle = hair;
     const cut = (seed >> 8) % 3;
@@ -2584,7 +2622,7 @@ export function createRenderer(canvas) {
       ctx.stroke();
     }
     const kid = type === 'family' && scale < 0.9 && o.role % 2 === 1;
-    if (festive && !kid) {
+    if (festive && !kid && type !== 'percival') {
       // Christmas Eve: a Santa hat, its tip flopping to one side.
       const flop = o.role % 2 ? -1 : 1;
       ctx.fillStyle = '#c2453d';
@@ -2599,6 +2637,8 @@ export function createRenderer(canvas) {
       ctx.fill();
       circle(flop * 9.5, hy - 20, 3.2);
       ctx.fill();
+    } else if (lk?.head) {
+      lk.head(ctx, P);
     } else if (type === 'tourist') {
       ctx.fillStyle = '#efe2c4';
       ctx.beginPath();
@@ -3781,7 +3821,7 @@ export function createRenderer(canvas) {
 
   // A guest drawn on a small canvas of its own, for the guest book. Locked
   // guests are a plain silhouette.
-  const PORTRAIT_SIZE = { family: 3, honeymooners: 2, retirees: 2, tourGroup: 2, anglers: 3, galaCouple: 2 };
+  const PORTRAIT_SIZE = { family: 3, honeymooners: 2, retirees: 2, tourGroup: 2, anglers: 3, galaCouple: 2, sandcastle: 3, surfers: 2, roadTrippers: 2, stargazers: 2, ghostHunters: 2, knights: 3 };
   function portrait(target, type, colourKey, locked) {
     const keep = ctx, keepFestive = festive;
     const w = target.width, h = target.height;
