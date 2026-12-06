@@ -16,7 +16,7 @@ import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad } from './cloud
 import { drawCoast, drawSuite, hotelIcon } from './scenes.js';
 import { STORY, drawPanel, drawTitleArt, drawMaggieBadge } from './story.js';
 import { createAudio } from './audio.js';
-import { nextStep, hintFor, STEPS, nextCoach } from './tutorial.js';
+import { nextStep, hintFor, STEPS, nextCoach, handStays } from './tutorial.js';
 import { campaignPlan, dailyPlan, endlessPlan, holidayPlan, holidaySeason, unlockedStations } from './generator.js';
 import { startPwa } from './pwa.js';
 import { makeStamp, syncStamp, openStamp, passportSupported } from './passport.js';
@@ -212,6 +212,7 @@ function begin(n, m = mode, quick = false) {
   shiftNo = n;
   plan = shiftPlan(n);
   shift = startShift(plan);
+  coachStep = null; // a hand left up last shift doesn't follow her into this one
   renderer.setLook(lookFn); // the Holiday Shift dresses the hotel for the season
   ui.reset();
   acc = 0;
@@ -755,7 +756,9 @@ function coachTick() {
       setState('coach');
       return;
     }
-    ui.hint = coachStep && !STEPS.includes(coachStep) ? hintFor(coachStep, shift) : null;
+    if (STEPS.includes(coachStep)) coachStep = null; // the tutorial is over
+    coachStep = handStays(coachStep, shift);
+    ui.hint = hintFor(coachStep, shift);
     return;
   }
   $('coachSkip').hidden = false;
@@ -770,6 +773,7 @@ function coachTick() {
     setState('coach');
     return;
   }
+  coachStep = handStays(coachStep, shift);
   ui.hint = hintFor(coachStep, shift);
 }
 $('coachGo').onclick = () => setState('playing');

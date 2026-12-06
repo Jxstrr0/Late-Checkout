@@ -21,7 +21,7 @@ import { GUEST_BOOK, BO_PAGE, guestFacts, guestScript, firstHotel } from '../js/
 import { createBo, drawBoPortrait, drawBoSvg, BO_NAME, BO_SPOT } from '../js/bo.js';
 import { VERSION as GAME_VERSION } from '../js/version.js';
 import { stampFields, STAMP_KEY } from '../js/passport.js';
-import { nextStep, hintFor, STEPS, nextCoach } from '../js/tutorial.js';
+import { nextStep, hintFor, STEPS, nextCoach, COACHES, handStays } from '../js/tutorial.js';
 import { SUITE, HOTEL_KEYS, TRACKS } from '../js/config.js';
 import { TROPHIES, TROPHY_IDS, earnTrophies, trophiesEarned } from '../js/trophies.js';
 import { GLYPH_NAMES } from '../js/trophy-art.js';
@@ -1486,6 +1486,36 @@ test('the tutorial coaches each first moment, then lets go', () => {
   runUntil(fresh, () => fresh.parties.some((p) => p.state === 'lobby'), 30);
   const hint = hintFor(STEPS[0], fresh);
   assert.equal(hint.kind, 'drag');
+});
+
+test('a coach hand lets go once the thing is done, even if the moment comes back', () => {
+  // The welcome basket card: the hand points at the shelf until a basket is
+  // taken. Once that basket is used up by the next guest, the hand stays down.
+  const basketCard = COACHES.find((c) => c.id === 'baskets');
+  const s = createShift({ seed: 'bk-hand', stations: ['baskets'], roomsPerFloor: [2, 2] });
+  s.schedule = [];
+  run(s, 5);
+  assert.equal(nextCoach(s, {}).id, 'baskets', 'the card turns up in a quiet moment');
+  let held = handStays(basketCard, s);
+  assert.equal(hintFor(held, s).kind, 'tap', 'the hand points at the shelf');
+  queueJob(s, { kind: 'baskets' });
+  queueJob(s, { kind: 'room', id: '101' });
+  runUntil(s, () => s.queue.length === 0);
+  held = handStays(held, s);
+  assert.equal(held, null, 'a basket by the door: the hand lets go');
+  assignParty(s, guest(s).id, '101'); // the basket is used up
+  assert.ok(!basketCard.done(s), 'the moment is back (no basket out)…');
+  assert.equal(hintFor(handStays(held, s), s), null, '…but the hand stays down');
+  // The same for the tutorial: a second request after the first is served.
+  const t = quiet('tut-hand');
+  const p = guest(t, { state: 'request', want: 'towel', roomId: '101' });
+  const reqStep = STEPS.find((x) => x.id === 'request');
+  let h = handStays(reqStep, t);
+  assert.ok(hintFor(h, t));
+  p.state = 'resting';
+  h = handStays(h, t);
+  p.state = 'request';
+  assert.equal(hintFor(handStays(h, t), t), null);
 });
 
 test('a backup code round-trips the whole save, and junk is refused', () => {
