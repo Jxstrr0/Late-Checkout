@@ -2,7 +2,7 @@
 // cancel it, drag a waiting party onto a room (or tap the party, then the room).
 
 import { assignParty, queueJob, cancelJob, partyById, undoLast } from './sim.js';
-import { SHACK, COOLER } from './config.js';
+import { SHACK, COOLER, CUPBOARD } from './config.js';
 
 const DRAG_START = 8; // logical px before a press becomes a drag
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= r * r;
@@ -69,6 +69,8 @@ export function attachInput(canvas, renderer, game) {
     if (st.has('shack')) for (const item of SHACK) if (S[item] && pad(S[item].rect, 0, 4)) return { kind: 'linen', item };
     // The canyon motor lodge's patio cooler, up on the roof patio: the same.
     if (st.has('cooler')) for (const item of COOLER) if (S[item] && pad(S[item].rect, 0, 4)) return { kind: 'linen', item };
+    // The castle inn's crypt cupboard, down in the crypt: the same.
+    if (st.has('cupboard')) for (const item of CUPBOARD) if (S[item] && pad(S[item].rect, 0, 4)) return { kind: 'linen', item };
     return null;
   }
 

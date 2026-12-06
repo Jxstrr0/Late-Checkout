@@ -57,6 +57,14 @@ export const GUESTS = {
   // leaves a gold nugget (POINTS.nugget) if he goes at five hearts (nugget).
   roadTrippers: { patience: 10, tip: 1.3, script: [{ item: 'ice', alt: 'towel' }, { item: 'wakeup', alt: 'pillow' }], bags: 2, stay: [12, 18], size: [2, 2], weight: 2 },
   stargazers:   { patience: 13, tip: 1.4, script: [{ item: 'blanket', alt: 'pillow' }, 'late'], bags: 1, stay: [18, 24], size: [2, 2], weight: 1.8, high: true },
+  // The castle inn (Hotel 8). Ghost hunters only take a room down in the
+  // crypt (low) and want a candle from the crypt cupboard. The Night owl
+  // plays the organ at 3 a.m.: noisy, like a Tour group, so the rooms beside
+  // theirs drain faster. Knight reenactors bring three bags of armour and
+  // want a feast: room service twice, then a towel.
+  ghostHunters: { patience: 12, tip: 1.4, script: [{ item: 'candle', alt: 'towel' }, 'late'], bags: 1, stay: [16, 22], size: [2, 2], weight: 2, low: true },
+  nightOwl:     { patience: 14, tip: 1.3, script: [{ item: 'hotwater', alt: 'pillow' }, { item: 'coffee', alt: 'towel' }], bags: 1, stay: [18, 24], size: [1, 1], weight: 1.6, noisy: true },
+  knights:      { patience: 11, tip: 1.5, script: [{ item: 'meal', alt: 'towel' }, { item: 'meal', alt: 'towel' }, 'towel'], bags: 3, stay: [20, 26], size: [3, 4], weight: 1.6 },
   prospector:   { patience: 16, tip: 1.2, script: [{ item: 'meal', alt: 'towel' }, { item: 'coffee', alt: 'pillow' }], bags: 2, stay: [24, 32], size: [1, 1], weight: 1.4, nugget: true },
 };
 export const GUEST_KEYS = Object.keys(GUESTS);
@@ -70,6 +78,7 @@ export const HOTEL_GUESTS = [
   ['vip', 'galaCouple', 'novelist'],
   ['sunburnt', 'sandcastle', 'surfers'],
   ['roadTrippers', 'stargazers', 'prospector'],
+  ['ghostHunters', 'nightOwl', 'knights'],
 ];
 
 // Star guests (added December 2026): now and then a guest turns up in a
@@ -102,6 +111,7 @@ export const HONOURS = {
   grand: { name: 'Cornelius Vane', who: 'the critic who never takes their sunglasses off', look: 'critic', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [24, 30], script: ['pressing', 'meal', 'towel', 'late'], topFloor: true, critic: true, criticMul: 2, keepsake: 'review' },
   boardwalk: { name: 'Ida Wren', who: 'the lifeguard who has watched this beach for forty summers', look: 'retirees', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [22, 28], script: ['aloe', 'towel', 'late'], keepsake: 'whistle' },
   canyon: { name: 'June Castillo', who: 'the astronomer who spotted her first comet from this roof', look: 'stargazers', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [22, 28], script: ['blanket', 'meal', 'late'], high: true, keepsake: 'meteorite' },
+  castle: { name: 'Sir Percival', who: 'the castle ghost, who has never once been given a room', look: 'retirees', size: [1, 1], bags: 0, patience: 34, tip: 2.0, stay: [22, 28], script: ['candle', 'meal', 'late'], keepsake: 'candlestick' },
 };
 export const HONOUR = { window: [0.4, 0.5], keepsakeHearts: 4 };
 // The keepsakes, in hotel order, for the suite's shelf.
@@ -113,6 +123,7 @@ export const KEEPSAKES = {
   review: { name: 'A framed five-star review', hotel: 'grand' },
   whistle: { name: "A lifeguard's whistle on a red cord", hotel: 'boardwalk' },
   meteorite: { name: 'A sliver of meteorite', hotel: 'canyon' },
+  candlestick: { name: 'A silver candlestick', hotel: 'castle' },
 };
 
 export const QUIRKS = {
@@ -148,12 +159,17 @@ export const REQUESTS = {
   // The canyon motor lodge's patio cooler, up on the roof patio.
   ice: { station: 'cooler', name: 'a bucket of ice' },
   blanket: { station: 'cooler', name: 'a star blanket' },
+  // The castle inn's crypt cupboard, down in the crypt.
+  candle: { station: 'cupboard', name: 'a candle' },
+  hotwater: { station: 'cupboard', name: 'a hot-water bottle' },
 };
 // What the beach shack holds: aloe and buckets (requests) and the broom for
 // a sandy room. Each is picked up like linen, from its own spot.
 export const SHACK = ['aloe', 'bucket', 'broom'];
 // What the canyon motor lodge's patio cooler holds, each picked up like linen.
 export const COOLER = ['ice', 'blanket'];
+// What the castle inn's crypt cupboard holds, each picked up like linen.
+export const CUPBOARD = ['candle', 'hotwater'];
 export const DESK_CALLS = ['wakeup', 'late'];
 
 // Breakdowns (maintenance closet, Hotel 4 on): a tap, TV or heater fails in
@@ -281,6 +297,8 @@ export const SPECIALS = {
   fireworks: { name: 'Fireworks night', note: 'Everyone stays up for the fireworks, and every party wants a late checkout', extraLate: true },
   carRally: { name: 'Car rally', note: 'Road trippers all day, and every one wants ice', weights: { roadTrippers: 24 } },
   meteorShower: { name: 'Meteor shower', note: 'Stargazers all night, and the high half fills first', weights: { stargazers: 18 } },
+  ghostTour: { name: 'Ghost tour', note: 'Ghost hunters all night, and every one wants the crypt', weights: { ghostHunters: 24 } },
+  jousting: { name: 'Jousting tournament', note: 'Knight reenactors all day, and the kitchen never stops', weights: { knights: 26 } },
   galaNight: { name: 'Gala night', note: 'Gala couples and VIPs dress up for the ballroom', weights: { galaCouple: 8, vip: 3 } }, // the handoff's 5 and 2 left them under a quarter of arrivals
   christmasEve: { name: 'Christmas Eve', note: 'Families and newlyweds home for the holidays, and the snow keeps everyone in a little longer', weights: { family: 4, honeymooners: 3 }, stay: 1.2 },
 };
@@ -442,6 +460,33 @@ export const HOTELS = {
     split: { at: [128, 152], step: 0.5 }, // the steps between the halves, and seconds per half level on them
     upstairs: { ice: { f: 8, x0: 170 }, blanket: { f: 8, x0: 222 } }, // the patio cooler, on the roof patio
   },
+  // Hotel 8 (December 2026), the last on the road: a haunted castle inn
+  // with its crypt under the lobby (Kelbo picked the layout). The lobby
+  // sits on the street mid-building, two tower floors above and two crypt
+  // floors below; the lift goes down too. roomsPerFloor lists the crypt
+  // first, B1 (just under the lobby) then B2, then the tower floors. The
+  // crypt cupboard (candles, hot-water bottles) takes the right of B1.
+  castle: {
+    hidden: true, // built in steps: hidden from players until its art and sounds are in
+    pace: 2.4,
+    fast: { bonus: 60, window: 7 },
+    large: ['B11', 'B21', '101', '201'],
+    weights: { family: 1.2, anglers: 1, ghostHunters: 4, nightOwl: 2.6, knights: 3 }, // its own three guests turn up often
+    name: 'Ravenmoor Castle Inn',
+    kind: 'castle inn',
+    roomsPerFloor: [2, 3, 3, 3],
+    crypt: 2,
+    boarded: ['B23', '103', '203'],
+    shifts: 10,
+    length: [240, 300],
+    guests: 7,
+    stations: { cupboard: 1 },
+    specials: { 5: 'ghostTour', 8: 'jousting' },
+    press: true,
+    porter: true,
+    spans: { 1: [16, 222] }, // B1's two rooms sit left of the cupboard
+    upstairs: { candle: { f: 1, x0: 224 }, hotwater: { f: 1, x0: 268 } },
+  },
 };
 // The hotels players can reach, in order. A hotel still being built is
 // hidden (HOTELS[k].hidden) and only the tests and tools see it, through
@@ -456,7 +501,7 @@ export const HOTEL_KEYS = ALL_HOTEL_KEYS.filter((k) => SHOW_HIDDEN || !HOTELS[k]
 export const EXTRA_STATIONS = ['desk', 'kitchen', 'coffee', 'maintenance', 'baskets', 'laundry'];
 // Stations that live upstairs (the boardwalk's beach shack), so only a
 // hotel with room for them opens them.
-export const UPSTAIRS_STATIONS = ['shack', 'cooler'];
+export const UPSTAIRS_STATIONS = ['shack', 'cooler', 'cupboard'];
 
 // Upgrades bought between shifts. Prices and effect sizes are tuning; the doc
 // sets the kinds and tiers. Upgrades stay with their hotel; cash carries over.

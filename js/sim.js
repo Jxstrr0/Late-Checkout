@@ -4,7 +4,7 @@
 import { makeRng } from './rng.js';
 import { COLOUR_KEYS, GUESTS, RULES, POINTS, SHIFT, CHAIN_JOBS, QUIRKS, SPECIALS, endlessLevel, REQUESTS, DESK_CALLS, STARS, HOTELS, HONOURS, HONOUR } from './config.js';
 import { buildSchedule, extendEndless } from './generator.js';
-import { buildLayout } from './layout.js';
+import { buildLayout, levelOf } from './layout.js';
 import { effects } from './upgrades.js';
 
 let nextId = 1;
@@ -25,7 +25,7 @@ export function createShift(plan = {}) {
   const large = plan.large ?? HOTELS[hotel]?.large ?? [];
   // The Grand makes room on the lobby's back wall for the laundry press.
   const H = HOTELS[hotel];
-  const layout = buildLayout(roomsPerFloor, large, !!H?.press || (plan.stations || []).includes('laundry'), { spans: H?.spans, upstairs: H?.upstairs, deck: H?.deck, gaps: plan.gaps ?? H?.gaps, links: plan.links ?? H?.links, split: plan.split ?? H?.split });
+  const layout = buildLayout(roomsPerFloor, large, !!H?.press || (plan.stations || []).includes('laundry'), { spans: H?.spans, upstairs: H?.upstairs, deck: H?.deck, gaps: plan.gaps ?? H?.gaps, links: plan.links ?? H?.links, split: plan.split ?? H?.split, crypt: plan.crypt ?? H?.crypt });
   const rules = effects(upgrades, hotel);
   // Special shifts bend the rules for one shift.
   rules.liftPerFloor *= (sp.lift || 1) * (layout.floorScale || 1); // a split level's floors are half floors
@@ -39,6 +39,7 @@ export function createShift(plan = {}) {
     x: r.x,
     large: r.large,
     ...(r.high ? { high: true } : {}), // on a split level's high half
+    ...(r.low ? { low: true } : {}), // down in a crypt
     colour: COLOUR_KEYS[i % COLOUR_KEYS.length],
     mult: 1,
     state: rules.boarded.includes(r.id) ? 'boarded' : 'free', // free | occupied | dirty | boarded
@@ -199,6 +200,8 @@ export function canRoom(s, p, r) {
   // Stargazers (and June Castillo) take only a room on a split level's high
   // half, where there is one.
   if (g.high && !r.high && s.rooms.some((x) => x.high)) return false;
+  // Ghost hunters take only a room down in a crypt, where there is one.
+  if (g.low && !r.low && s.rooms.some((x) => x.low)) return false;
   return !(g.vip || g.topFloor) || (s.topFloors ? s.topFloors.includes(r.f) : r.f === s.topFloor);
 }
 
@@ -299,7 +302,7 @@ function routePath(layout, from, to, mode, shiftRules) {
     if (i === j) return;
     if (a.f === b.f && canWalk(layout, a.f, a.x, b.x)) edges.push([i, j, Math.abs(a.x - b.x) / rates.walkSpeed, { k: 'walk', x: b.x }]);
     else if (a.shaft && b.shaft && a.f !== b.f) {
-      const df = Math.abs(a.f - b.f);
+      const df = Math.abs(levelOf(layout, a.f) - levelOf(layout, b.f));
       // rates.liftPerFloor already counts half floors (createShift); RULES' doesn't.
       if (mode === 'lift') edges.push([i, j, 2 * rates.liftDoors + df * rates.liftPerFloor * (shiftRules === RULES ? scale : 1), { k: 'lift', to: b.f }]);
       else {
@@ -366,7 +369,7 @@ function advance(s, m, dt, speed) {
         dt = 0;
       }
     } else if (seg.k === 'climb') {
-      const total = seg.time ?? RULES.stairsTime * Math.abs(seg.to - seg.from);
+      const total = seg.time ?? RULES.stairsTime * Math.abs(levelOf(s.layout, seg.to) - levelOf(s.layout, seg.from));
       m.climb = m.climb || { from: seg.from, to: seg.to, t: 0, total, ...(seg.via ? { via: seg.via } : {}) };
       m.climb.t += dt;
       if (m.climb.t >= total) {
@@ -413,10 +416,12 @@ function rideLift(s, m, seg, dt) {
   };
   // Lift events are for sound only (the Grand's brass cage): stop when the
   // car pulls up at a floor, go when it sets off with her inside.
+  // The car's position is in levels (a crypt's floors are below the lobby's 0).
+  const lv = (f) => levelOf(s.layout, f);
   while (dt > 0 && m.lift) {
     if (L.phase === 'call') {
-      const away = car.pos !== m.f;
-      if (moveCar(m.f)) {
+      const away = car.pos !== lv(m.f);
+      if (moveCar(lv(m.f))) {
         L.phase = 'board';
         if (away) s.events.push({ kind: 'lift', stop: true });
       }
@@ -426,7 +431,7 @@ function rideLift(s, m, seg, dt) {
         s.events.push({ kind: 'lift', go: true });
       }
     } else if (L.phase === 'ride') {
-      if (moveCar(L.to)) {
+      if (moveCar(lv(L.to))) {
         m.f = L.to;
         L.phase = 'exit';
         s.events.push({ kind: 'lift', stop: true });

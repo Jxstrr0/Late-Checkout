@@ -89,6 +89,16 @@ const ART = {
     el('circle', { cx: -2, cy: -6, r: 1.2, fill: '#d6d1e6' }, g);
     el('ellipse', { cx: 0, cy: 27, rx: 16, ry: 2.5, fill: 'rgba(78,61,49,0.15)' }, g);
   },
+  // Sir Percival's silver candlestick, still lit.
+  candlestick: (g) => {
+    el('ellipse', { cx: 0, cy: 22, rx: 14, ry: 4, fill: '#b9c2c6' }, g);
+    el('path', { d: 'M-4 20 L-3 -2 L3 -2 L4 20 Z', fill: '#cfd7da' }, g);
+    el('ellipse', { cx: 0, cy: 6, rx: 6, ry: 2.5, fill: '#b9c2c6' }, g);
+    el('ellipse', { cx: 0, cy: -3, rx: 9, ry: 3, fill: '#cfd7da' }, g);
+    el('rect', { x: -3.5, y: -22, width: 7, height: 19, rx: 1.5, fill: '#f4ecd8' }, g);
+    el('path', { d: 'M0 -34 Q5 -27 0 -23 Q-5 -27 0 -34 Z', fill: '#e9a23b' }, g);
+    el('ellipse', { cx: 0, cy: 27, rx: 16, ry: 2.5, fill: 'rgba(78,61,49,0.15)' }, g);
+  },
 };
 
 // Draw keepsake id at (x, y), scaled by s.

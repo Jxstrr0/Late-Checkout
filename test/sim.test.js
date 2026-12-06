@@ -9,7 +9,7 @@ import { newCloudCode, showCode, cleanCode, saveFingerprint, cloudBody, cloudCop
 import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying, planPath, canWalk, canRoom } from '../js/sim.js';
 import { buildLayout, roomIdsOf } from '../js/layout.js';
 import { STORY } from '../js/story.js';
-import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, COOLER } from '../js/config.js';
+import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, COOLER, CUPBOARD } from '../js/config.js';
 import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
 import { freshSave, loadSave, writeSave, recordShift } from '../js/save.js';
@@ -1139,8 +1139,110 @@ test('the bot plays the Red Mesa: rooms Stargazers high and serves the patio coo
   assert.ok(served > walkouts * 3, `${served} served, ${walkouts} walkouts`);
 });
 
+const inn = (over = {}) => { const s = createShift({ ...campaignPlan('castle', 3), upgrades: undefined, ...over }); s.schedule = []; s.stats.arrivals = 0; return s; };
+
+test('Ravenmoor: the lobby on the street mid-castle, tower above, crypt below, the lift going down', () => {
+  const s = inn();
+  const L = s.layout;
+  assert.deepEqual(s.rooms.map((r) => r.id), ['B11', 'B12', 'B21', 'B22', 'B23', '101', '102', '103', '201', '202', '203']);
+  assert.deepEqual(L.levels, [0, -1, -2, 1, 2]);
+  // B1 and B2 are under the lobby's floor, the tower floors over its ceiling.
+  for (const r of L.rooms) {
+    if (r.low) assert.ok(r.door.y0 >= L.floorY[0] - 1e-9, `${r.id} below the lobby`);
+    else assert.ok(r.door.y1 <= L.floorTop[0] + 1e-9, `${r.id} above the lobby`);
+  }
+  assert.ok(Math.abs(L.floorY[2] - 724) < 1e-9, 'B2 stands on the building\'s foot');
+  // Lobby stations hang off the lobby's own floor.
+  assert.equal(L.stations.rack.rect.y1, L.floorY[0]);
+  // The crypt cupboard sits right of B1's two rooms.
+  for (const item of CUPBOARD) {
+    const st = L.stations[item];
+    assert.equal(st.f, 1, item);
+    assert.ok(st.rect.x0 >= 222 && st.rect.x1 <= 314, item);
+  }
+  assert.deepEqual(unlockedStations('castle', 1), ['desk', 'kitchen', 'baskets', 'coffee', 'maintenance', 'laundry', 'cupboard']);
+  // VIPs take the top tower floor.
+  assert.equal(s.topFloor, 4);
+  assert.deepEqual(roomIdsOf(HOTELS.castle), s.rooms.map((r) => r.id));
+  assert.ok(HOTELS.castle.hidden && ALL_HOTEL_KEYS.at(-1) === 'castle');
+});
+
+test('Ravenmoor: the lift travels by levels, so B1 is one floor down from the lobby', () => {
+  const time = (id) => {
+    const s = inn();
+    roomById(s, id).state = 'dirty';
+    queueJob(s, { kind: 'room', id });
+    return { t: runUntil(s, () => s.queue.length === 0, 40), s };
+  };
+  const b1 = time('B11'), t1 = time('101'), b2 = time('B21');
+  assert.equal(b1.s.owner.f, 1);
+  assert.equal(b1.s.elevator.pos, -1);
+  assert.equal(b2.s.elevator.pos, -2);
+  assert.equal(t1.s.elevator.pos, 1);
+  assert.ok(Math.abs(b1.t - t1.t) < 0.6, `B1 ${b1.t.toFixed(2)}s, tower 1 ${t1.t.toFixed(2)}s`);
+  assert.ok(b2.t > b1.t, 'B2 is further down');
+  // A guest climbs the back stairs by levels too.
+  const s = inn();
+  const g = guest(s, { type: 'tourist', bags: 0 });
+  assignParty(s, g.id, 'B11');
+  runUntil(s, () => !!g.climb, 20);
+  assert.ok(Math.abs(g.climb.total - RULES.stairsTime) < 1e-9);
+});
+
+test('the crypt cupboard: candles and hot-water bottles are picked up down on B1', () => {
+  const s = inn();
+  assert.ok(queueJob(s, { kind: 'linen', item: 'candle' }));
+  runUntil(s, () => s.owner.carry.length === 1, 30);
+  assert.equal(s.owner.carry[0].kind, 'candle');
+  assert.equal(s.owner.f, 1, 'she rode down to the crypt for it');
+});
+
+test('Ghost hunters take only a crypt room; the Night owl is noisy', () => {
+  const s = inn();
+  const p = guest(s, { type: 'ghostHunters', size: 2 });
+  assert.equal(canRoom(s, p, roomById(s, '102')), false);
+  assert.equal(canRoom(s, p, roomById(s, 'B12')), true);
+  const t = station({ roomsPerFloor: [2, 2] });
+  assert.equal(canRoom(t, guest(t, { type: 'ghostHunters', size: 2 }), roomById(t, '101')), true);
+  assert.ok(GUESTS.nightOwl.noisy);
+  assert.equal(GUESTS.knights.bags, 3);
+});
+
+test('Ghost tour: mostly Ghost hunters; Jousting tournament: mostly Knight reenactors', () => {
+  assert.equal(campaignPlan('castle', 5).special, 'ghostTour');
+  assert.equal(campaignPlan('castle', 8).special, 'jousting');
+  for (const [n, type] of [[5, 'ghostHunters'], [8, 'knights']]) {
+    let mine = 0, all = 0;
+    for (let i = 0; i < 10; i++) {
+      const h = createShift(campaignPlan('castle', n, undefined, `sp-${i}`)).schedule;
+      mine += h.filter((a) => a.type === type).length;
+      all += h.length;
+    }
+    assert.ok(mine / all > 0.3, `${type}: ${mine} of ${all}`);
+  }
+});
+
+test('the bot plays Ravenmoor: rooms Ghost hunters in the crypt and serves the cupboard', () => {
+  let served = 0, walkouts = 0, hunted = 0;
+  for (const n of [3, 6, 9]) {
+    const s = createShift({ ...campaignPlan('castle', n), upgrades: undefined });
+    for (let i = 0; i < 900 / DT && s.phase === 'running'; i++) {
+      botTick(s);
+      step(s, DT);
+      for (const p of s.parties) if (p.type === 'ghostHunters' && p.roomId) assert.ok(roomById(s, p.roomId).low, 'Ghost hunters in the crypt');
+      s.events.length = 0;
+    }
+    assert.equal(s.phase, 'ended', `shift ${n} ends`);
+    served += s.stats.served;
+    walkouts += s.stats.walkouts;
+    hunted += s.stats.guests.ghostHunters?.served || 0;
+  }
+  assert.ok(hunted > 0, 'Ghost hunters get their candle and leave happy');
+  assert.ok(served > walkouts * 3, `${served} served, ${walkouts} walkouts`);
+});
+
 test('guest scripts: a guest type asks for the same things in the same order on every stay', () => {
-  const all = requestKinds(['desk', 'kitchen', 'coffee', 'maintenance', 'laundry', 'shack', 'cooler']);
+  const all = requestKinds(['desk', 'kitchen', 'coffee', 'maintenance', 'laundry', 'shack', 'cooler', 'cupboard']);
   for (const type of GUEST_KEYS) {
     // A repair comes as a breakdown, not a bubble (tested on its own).
     const steps = scriptSteps(type).filter((st) => st.item !== 'repair');

@@ -87,5 +87,17 @@ export const CAMPAIGN_SEEDS = {
     8: 'canyon-8-6',
     9: 'canyon-9-5',
     10: 'canyon-10-4'
+  },
+  castle: {
+    1: 'castle-1-5',
+    2: 'castle-2-9',
+    3: 'castle-3',
+    4: 'castle-4-2',
+    5: 'castle-5-2',
+    6: 'castle-6-9',
+    7: 'castle-7-2',
+    8: 'castle-8-1',
+    9: 'castle-9-2',
+    10: 'castle-10-2'
   }
 };

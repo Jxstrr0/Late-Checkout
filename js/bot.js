@@ -2,7 +2,7 @@
 // Each tick it keeps two jobs queued, picking the most urgent one (fewest
 // hearts left) and preferring jobs on the floor it will already be on.
 import { assignParty, queueJob, itemNeeded, targetPos, canRoom, bigParty, guestOf, isNoisy, partyById, deskCallers } from './sim.js';
-import { RULES, DESK_CALLS, SHACK, COOLER } from './config.js';
+import { RULES, DESK_CALLS, SHACK, COOLER, CUPBOARD } from './config.js';
 
 // Habits: how much a floor of travel is worth in hearts of urgency, and how
 // many jobs to keep queued. Goal estimates try a few and keep the best.
@@ -171,7 +171,7 @@ export function laundryAndDoorCoffee(s, add, free, pri = (p) => p.hearts) {
 // What can be picked up like linen on this shift: towels and pillows, and
 // the beach shack's aloe and buckets where it is open (the broom is
 // fetched by sweepJobs).
-export const pickups = (s) => ['towel', 'pillow', ...(s.stations.has('shack') ? SHACK.filter((k) => k !== 'broom') : []), ...(s.stations.has('cooler') ? COOLER : [])];
+export const pickups = (s) => ['towel', 'pillow', ...(s.stations.has('shack') ? SHACK.filter((k) => k !== 'broom') : []), ...(s.stations.has('cooler') ? COOLER : []), ...(s.stations.has('cupboard') ? CUPBOARD : [])];
 
 // Is there a broom on the cart, or on its way, for every sandy room queued?
 export function broomFor(s) {

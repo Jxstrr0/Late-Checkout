@@ -325,7 +325,7 @@ function pickBriefGuest(type) {
   if (briefPick.startsWith('honour:')) {
     const key = briefPick.slice(7);
     const H = HONOURS[key];
-    const rule = H.size[0] >= RULES.bigParty ? ' A party of three, so a large room.' : H.lightSleeper ? ' A light sleeper, so a quiet room.' : H.topFloor ? ' Top floor only, and their review counts double.' : H.high ? ' A room on the high half only, for the view.' : '';
+    const rule = H.size[0] >= RULES.bigParty ? ' A party of three, so a large room.' : H.lightSleeper ? ' A light sleeper, so a quiet room.' : H.topFloor ? ' Top floor only, and their review counts double.' : H.high ? ' A room on the high half only, for the view.' : H.low ? ' A room in the crypt only.' : '';
     el.innerHTML = `<h3>${H.name}</h3>${scriptRow(briefPick)}<p class="small">Guest of honour: ${H.who}. Tips double.${rule} Four hearts or more earns ${KEEPSAKES[H.keepsake].name.toLowerCase()}.</p>`;
     fillIcons(el);
     return;
@@ -1461,6 +1461,8 @@ const COMICS = [
   ['honour-boardwalk', 'Ida Wren'],
   ['canyon', 'Red Mesa'],
   ['honour-canyon', 'June Castillo'],
+  ['castle', 'Ravenmoor'],
+  ['honour-castle', 'Sir Percival'],
   ['ending', 'Ending'],
 ];
 function refreshComics(inShift) {
