@@ -2537,6 +2537,11 @@ test('the Holiday Shift: a fixed snowy Starlite shift in season, its best kept a
 });
 
 
+test('every hand-placed special shift shows a sign of itself in the sky', async () => {
+  const { SPECIAL_SKIES } = await import('../js/special-sky.js');
+  for (const k of ALL_HOTEL_KEYS) for (const sp of Object.values(HOTELS[k].specials || {})) assert.ok(SPECIAL_SKIES.includes(sp), `${sp} (${k}) has a sky`);
+});
+
 test('trophies: each one is complete, and a fresh save has none', () => {
   assert.equal(new Set(TROPHY_IDS).size, TROPHIES.length, 'ids are unique');
   for (const t of TROPHIES) {
