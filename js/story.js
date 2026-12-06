@@ -305,6 +305,26 @@ const SCENES = {
     suitcase(g, 222, 186, '#5e8a5a');
     maggie(g, 44, 214, 0.8, 'wow');
   },
+  ice: (g) => {
+    sky(g, '#2a3352');
+    // The northern lights over the frozen bay.
+    el('path', { d: 'M0 46 Q60 20 120 44 T240 36 T300 40 L300 62 Q240 52 180 64 T60 58 T0 70 Z', fill: '#7fd0a8', opacity: 0.5 }, g);
+    el('path', { d: 'M20 30 Q90 8 160 30 T300 22 L300 34 Q220 30 160 42 T20 42 Z', fill: '#a98fd6', opacity: 0.4 }, g);
+    for (const [x, y] of [[30, 14], [78, 60], [140, 12], [212, 18], [270, 64], [256, 10]]) el('circle', { cx: x, cy: y, r: 1.4, fill: '#fff' }, g);
+    // The ice hotel: a round hall of snow blocks with a tower up the middle.
+    el('path', { d: 'M74 172 L74 112 Q150 72 226 112 L226 172 Z', fill: '#e4f0f6' }, g);
+    for (let y = 124; y < 172; y += 12) el('line', { x1: 74, y1: y, x2: 226, y2: y, stroke: '#c3d8e4', 'stroke-width': 1 }, g);
+    el('rect', { x: 136, y: 70, width: 28, height: 102, fill: '#cfe3ee' }, g);
+    el('path', { d: 'M132 70 L150 48 L168 70 Z', fill: '#7fa8c8' }, g);
+    for (const [x, y] of [[92, 128], [112, 128], [184, 128], [204, 128], [144, 84]]) el('rect', { x, y, width: 10, height: 12, rx: 5, fill: '#f2d27a' }, g);
+    // The slides curling down the outer walls.
+    el('path', { d: 'M78 112 Q58 140 66 172', fill: 'none', stroke: '#9cc4dc', 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+    el('path', { d: 'M222 112 Q242 140 234 172', fill: 'none', stroke: '#9cc4dc', 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+    nameBoard(g, 150, 156, 'The Snowglass', 84);
+    ground(g, '#eef4f8', 172);
+    suitcase(g, 250, 186, '#7fa8c8');
+    maggie(g, 44, 214, 0.8, 'wow');
+  },
   // Closing panels: a guest of honour leaves Maggie their keepsake.
   'honour-starlite': (g) => {
     sky(g, '#2f3d55');
@@ -423,6 +443,18 @@ const SCENES = {
     honoured(g, 104, 214, { body: '#6f7d4f', hair: '#ece6dc', scale: 0.82, glasses: true, hat: 'M-21 -90 Q0 -96 21 -90 L14 -94 L12 -104 Q0 -108 -12 -104 L-14 -94 Z', hatColour: '#8c6b52' });
     maggie(g, 236, 214, 0.8, 'wow');
   },
+  'honour-ice': (g) => {
+    sky(g, '#1f2a46');
+    el('path', { d: 'M0 30 Q75 6 150 30 T300 24 L300 52 Q225 40 150 56 T0 56 Z', fill: '#7fd0a8', opacity: 0.45 }, g);
+    el('rect', { x: 0, y: 70, width: 300, height: 102, fill: '#cfe3ee' }, g); // the ice hall's wall
+    for (let y = 82; y < 172; y += 18) for (let x = (y / 18) % 2 ? 0 : 24; x < 300; x += 48) el('rect', { x, y, width: 46, height: 16, rx: 2, fill: '#dcecf4' }, g);
+    ground(g, '#eef4f8', 172);
+    drawKeepsake(g, 'globe', 150, 176, 1.2);
+    // Eli in his parka and toque, with a white beard.
+    const eli = honoured(g, 104, 214, { body: '#c96f5a', hair: '#ece6dc', legs: '#4f5d6e', scale: 0.82, hat: 'M-17 -84 Q-18 -104 0 -104 Q18 -104 17 -84 Z M-3 -110 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0', hatColour: '#7fa8c8' });
+    el('path', { d: 'M-13 -76 Q-12 -56 0 -56 Q12 -56 13 -76 Q8 -65 4 -65 L-4 -65 Q-8 -65 -13 -76 Z', fill: '#ece6dc' }, eli);
+    maggie(g, 236, 214, 0.8, 'wow');
+  },
   ending: (g) => {
     el('rect', { x: 0, y: 0, width: 300, height: 220, fill: '#efe3cf' }, g);
     el('rect', { x: 186, y: 34, width: 80, height: 70, rx: 4, fill: '#2f3d55' }, g);
@@ -449,6 +481,7 @@ export const STORY = {
   canyon: [{ scene: 'canyon', text: 'Past the boardwalk the road turns inland, into red rock. The Red Mesa Motor Lodge is built in halves, half a level apart, and its guests come for the sky.' }],
   castle: [{ scene: 'castle', text: 'The road ends at Ravenmoor, a castle with an inn in it and a crypt under that. The guests swear the place is haunted. The guests are right.' }],
   treetop: [{ scene: 'treetop', text: 'The road did not end at Ravenmoor after all. It climbs north into the old cedars, where Cedar Hollow hangs its rooms in one great forked tree. Mind the rope bridge.' }],
+  ice: [{ scene: 'ice', text: 'At the very top of the map the road runs out onto a frozen bay. The Snowglass is carved fresh from the ice every winter, with a lift up the middle and slides down the sides.' }],
   // Closing panels, one per hotel, the first time its guest of honour
   // leaves a keepsake (captions approved by Kelbo, 5 December 2026).
   'honour-starlite': [{ scene: 'honour-starlite', text: 'Dolores Finch sold Maggie the Starlite. After one night back, she leaves the old neon Vacancy sign with a note: Keep it lit.' }],
@@ -460,6 +493,7 @@ export const STORY = {
   'honour-canyon': [{ scene: 'honour-canyon', text: 'June Castillo spotted her first comet from this roof in 1971. Tonight she shows Maggie where to look. She leaves a sliver of meteorite on the desk: Keep looking up.' }],
   'honour-castle': [{ scene: 'honour-castle', text: 'For three hundred years Sir Percival haunted every room in the castle. Tonight he finally got one of his own. He leaves a silver candlestick on the desk: Leave a light on, Maggie.' }],
   'honour-treetop': [{ scene: 'honour-treetop', text: 'Hazel Fairweather kept the fire lookout above these trees for fifty years. Tonight she finally sleeps up in one. She leaves a carved wooden owl on the desk: Keep watch, Maggie.' }],
+  'honour-ice': [{ scene: 'honour-ice', text: 'Eli Northcott has carved this hotel out of the frozen bay every winter for thirty years. Tonight he finally gets to stay in it. He leaves a snow globe of the Starlite on the desk: Every road leads home, Maggie.' }],
   // The last open hotel's count leads the caption (Five while the Grand is
   // the last; it grows as more hotels open).
   ending: [{ scene: 'ending', text: `${COUNT[HOTEL_KEYS.length] || HOTEL_KEYS.length} hotels later, Maggie finally has a room of {her} own. Checkout is whenever {she} says it is.` }],
@@ -485,6 +519,7 @@ const FACADES = {
   canyon: { wall: '#f2dcc0', roof: '#c8714f', name: 'Red Mesa Motor Lodge' },
   castle: { wall: '#a7a2b4', roof: '#5c4f6e', name: 'Ravenmoor Castle Inn' },
   treetop: { wall: '#d9b98c', roof: '#5e8a5a', name: 'Cedar Hollow Treetop Lodge' },
+  ice: { wall: '#e4f0f6', roof: '#7fa8c8', name: 'The Snowglass Ice Hotel' },
 };
 
 export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {}) {

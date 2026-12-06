@@ -208,6 +208,27 @@ const REGIONS = {
       if (m.motion) loop(birds, 'translate', '0 0; 10 -3; 0 0', '6s');
     },
   },
+  ice: {
+    ground: '#e9eef0',
+    scenery(g, p, m) {
+      // The end of the road: a frozen bay, snowy spruce, an ice-fishing hut
+      // and a dog sled's tracks, with the northern lights over it all.
+      const sky = el('g', { opacity: 0.75 }, g);
+      el('path', { d: `M${p.x - 180} ${p.y - 120} q60 -40 120 -10 t120 -16 t130 6`, fill: 'none', stroke: '#9ad6b8', 'stroke-width': 9, 'stroke-linecap': 'round' }, sky);
+      el('path', { d: `M${p.x - 160} ${p.y - 100} q70 -30 130 -4 t130 -14`, fill: 'none', stroke: '#b9a6d8', 'stroke-width': 5, 'stroke-linecap': 'round' }, sky);
+      if (m.motion) loop(sky, 'translate', '0 0; 6 -3; 0 0', '8s');
+      el('ellipse', { cx: p.x + 40, cy: p.y + 60, rx: 150, ry: 36, fill: '#cfe2ec' }, g);
+      for (let k = 0; k < 5; k++) el('line', { x1: p.x - 40 + k * 30, y1: p.y + 56 + (k % 2) * 8, x2: p.x - 22 + k * 30, y2: p.y + 54 + (k % 2) * 8, stroke: '#eef6fa', 'stroke-width': 1.4 }, g);
+      for (const [dx, dy, s] of [[-150, -60, 1.3], [-120, -20, 1.5], [-170, 20, 1.2], [140, -40, 1.4], [120, 10, 1.2], [160, -90, 1.1]]) {
+        pine(g, p.x + dx, p.y + dy, s);
+        el('path', { d: `M${p.x + dx - 4 * s} ${p.y + dy - 18 * s} L${p.x + dx} ${p.y + dy - 26 * s} L${p.x + dx + 4 * s} ${p.y + dy - 18 * s} Z`, fill: '#fbfbf8' }, g);
+      }
+      const hx = p.x + 110, hy = p.y + 64;
+      el('rect', { x: hx - 7, y: hy - 9, width: 14, height: 9, fill: '#b5584b' }, g);
+      el('path', { d: `M${hx - 9} ${hy - 9} L${hx} ${hy - 15} L${hx + 9} ${hy - 9} Z`, fill: '#fbfbf8' }, g);
+      el('path', { d: `M${p.x - 90} ${p.y + 84} q40 -10 90 0 t100 -6`, fill: 'none', stroke: '#c9d6dc', 'stroke-width': 1.2, 'stroke-dasharray': '3 3' }, g);
+    },
+  },
   castle: {
     ground: '#b9bcb0',
     scenery(g, p, m) {

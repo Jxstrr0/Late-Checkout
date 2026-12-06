@@ -49,6 +49,16 @@ export const LARGE_TILE = 1.25;
 // slow (walkers take `slow` times as long to cross); layout.slow keeps it
 // by floor for the sim. An upstairs pick-up spot with row 1 sits on a
 // shelf above row 0's, both on the same x (a post with two shelves).
+//
+// shaft (Hotel 10, the ice hotel) = [x0, x1]: the lift runs up the middle
+// of the building instead of down the right-hand side. Every floor is then
+// two wings, left and right of the lift, unless spans says otherwise, and
+// the lobby's stations are shared out either side of it (centreLobby):
+// desk, coffee and press on the left over the street door and the queue;
+// tools, linen, kitchen, baskets, rack and bin on the right, with the hotel
+// dog's bed under the linen closet (boX). layout.shaft is the lift's x0,
+// x1 and cx for the renderer; links may be oneWay (an ice slide only goes
+// down).
 export const UP_W = 44;
 export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}) {
   const floors = roomsPerFloor.length; // guest floors; floor 0 is the lobby
@@ -73,6 +83,9 @@ export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}
     floorTop[f] = floorY[f] - (split && f < floors ? 2 * guestH : guestH);
   }
   const roomH = split ? 2 * guestH : guestH;
+  const shaft = extra.shaft ? { x0: extra.shaft[0], x1: extra.shaft[1], cx: (extra.shaft[0] + extra.shaft[1]) / 2 } : SHAFT;
+  const centre = shaft.x1 < BUILDING.x1 - 1; // a lift with rooms on both sides
+  const wings = [[BUILDING.x0, shaft.x0], [shaft.x1, BUILDING.x1]];
   const splitSpans = {};
   if (split) for (let f = 1; f <= floors; f++) splitSpans[f] = f % 2 ? [BUILDING.x0, split.at[0]] : [split.at[1], SHAFT.x0];
   const rooms = [];
@@ -81,7 +94,7 @@ export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}
     const level = split ? Math.ceil(f / 2) : f;
     const first = split && f % 2 === 0 ? 2 : 1; // the high half's rooms follow the low half's on its level
     const ids = Array.from({ length: n }, (_, r) => (f <= crypt ? `B${f}${r + 1}` : `${level - crypt}0${r + first}`));
-    const span = extra.spans?.[f] || splitSpans[f] || [BUILDING.x0, SHAFT.x0];
+    const span = extra.spans?.[f] || splitSpans[f] || (centre ? wings : [BUILDING.x0, SHAFT.x0]);
     // One stretch, or several (shared out in order, as evenly as they go).
     const stretches = Array.isArray(span[0]) ? span : [span];
     const per = stretches.map((_, k) => Math.floor(n / stretches.length) + (k < n % stretches.length ? 1 : 0));
@@ -123,7 +136,8 @@ export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}
     floorY,
     floorTop,
     rooms,
-    shaftX: SHAFT.cx,
+    shaftX: shaft.cx,
+    shaft,
     entranceX: BUILDING.x0 - 30,
     // Lobby queue slots, front first.
     lobbySlots: [140, 106, 72, 38],
@@ -193,12 +207,38 @@ export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}
       tools: { x: 173, rect: { x0: 151, x1: 195, y0: g - 176, y1: g - 122 } },
     });
   }
+  if (centre) centreLobby(out, g, shaft); // after the press: it places all of them
   return out;
+}
+
+// A centre lift (the ice hotel): the left of the lobby keeps the street
+// door, the queue and the desk, coffee bar and press over them; the right
+// takes the toolbox, the linen closet, the kitchen with the baskets under
+// it, the luggage rack under those and the bin under the toolbox. Bo
+// Berry's bed goes under the linen closet, as in every lobby.
+function centreLobby(out, g, shaft) {
+  const r0 = shaft.x1 + 1; // the right-hand lobby starts just past the lift
+  const wall = (x0) => ({ x: x0 + 22, rect: { x0, x1: x0 + 44, y0: g - 170, y1: g - 118 } });
+  Object.assign(out.stations, {
+    desk: wall(16),
+    coffee: wall(61),
+    press: wall(106),
+    tools: { x: r0 + 22, rect: { x0: r0, x1: r0 + 44, y0: g - 176, y1: g - 122 } },
+    towel: { x: r0 + 72, rect: { x0: r0 + 46, x1: r0 + 98, y0: g - 176, y1: g - 126 } },
+    pillow: { x: r0 + 72, rect: { x0: r0 + 46, x1: r0 + 98, y0: g - 122, y1: g - 72 } },
+    kitchen: { x: r0 + 123, rect: { x0: r0 + 100, x1: r0 + 146, y0: g - 176, y1: g - 112 } },
+    baskets: { x: r0 + 123, rect: { x0: r0 + 101, x1: r0 + 145, y0: g - 110, y1: g - 66 } },
+    rack: { x: r0 + 123, rect: { x0: r0 + 100, x1: r0 + 146, y0: g - 64, y1: g } },
+    bin: { x: r0 + 20, rect: { x0: r0 + 6, x1: r0 + 34, y0: g - 40, y1: g } },
+  });
+  out.boX = r0 + 72 - 15; // the dog's bed, under the linen closet
+  out.clockX = r0 + 22; // the lobby clock, over the toolbox
+  out.ownerStart = { f: 0, x: r0 + 72 };
 }
 
 // Every room id in a hotel (HOTELS[k]), as its layout numbers them: a split
 // level numbers rooms by level, not by half floor.
-export const roomIdsOf = (h) => buildLayout(h.roomsPerFloor, [], false, { split: h.split, crypt: h.crypt, spans: h.spans }).rooms.map((r) => r.id);
+export const roomIdsOf = (h) => buildLayout(h.roomsPerFloor, [], false, { split: h.split, crypt: h.crypt, spans: h.spans, shaft: h.shaft }).rooms.map((r) => r.id);
 
 // How many floors up from the lobby floor f is (below it, negative: a crypt).
 export const levelOf = (L, f) => (L.levels ? L.levels[f] : f);

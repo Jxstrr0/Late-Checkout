@@ -76,6 +76,15 @@ export const GUESTS = {
   birdwatchers: { patience: 11, tip: 1.4, script: [{ item: 'binoculars', alt: 'pillow' }, { item: 'wakeup', alt: 'towel' }], bags: 1, stay: [16, 22], size: [2, 2], weight: 2, lightSleeper: true },
   scouts:       { patience: 10, tip: 0.9, script: [{ item: 'bugspray', alt: 'towel' }], bags: 1, stay: [14, 20], size: [1, 2], weight: 0.7, group: 4, noisy: true },
   forager:      { patience: 15, tip: 1.2, script: [{ item: 'bugspray', alt: 'towel' }, { item: 'meal', alt: 'pillow' }], bags: 1, stay: [24, 32], size: [1, 1], weight: 1.4, forager: true },
+  // The ice hotel (Hotel 10). Aurora chasers take only a top-floor room and
+  // want a wool throw from the warming hut, then a wake-up call when the
+  // lights come out. Dog sledders bring three bags (a sled's worth) and want
+  // hot cocoa and room service. Polar plungers come in from the bay
+  // freezing: they lose hearts twice as fast until their towel comes
+  // (plunge), ask for it almost at once, then want cocoa.
+  aurora:       { patience: 13, tip: 1.5, script: [{ item: 'throw', alt: 'pillow' }, 'wakeup'], bags: 1, stay: [18, 24], size: [2, 2], weight: 1.6, topFloor: true },
+  sledders:     { patience: 12, tip: 1.3, script: [{ item: 'cocoa', alt: 'towel' }, { item: 'meal', alt: 'pillow' }], bags: 3, stay: [18, 24], size: [1, 2], weight: 1.8 },
+  plungers:     { patience: 14, tip: 1.3, script: ['towel', { item: 'cocoa', alt: 'pillow' }], bags: 1, stay: [12, 18], size: [2, 2], weight: 2, plunge: true, firstRest: 1.5 },
 };
 export const GUEST_KEYS = Object.keys(GUESTS);
 
@@ -90,6 +99,7 @@ export const HOTEL_GUESTS = [
   ['roadTrippers', 'stargazers', 'prospector'],
   ['ghostHunters', 'nightOwl', 'knights'],
   ['birdwatchers', 'scouts', 'forager'],
+  ['aurora', 'sledders', 'plungers'],
 ];
 
 // Star guests (added December 2026): now and then a guest turns up in a
@@ -124,6 +134,7 @@ export const HONOURS = {
   canyon: { name: 'June Castillo', who: 'the astronomer who spotted her first comet from this roof', look: 'stargazers', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [22, 28], script: ['blanket', 'meal', 'late'], high: true, keepsake: 'meteorite' },
   castle: { name: 'Sir Percival', who: 'the castle ghost, who has never once been given a room', look: 'retirees', size: [1, 1], bags: 0, patience: 34, tip: 2.0, stay: [22, 28], script: ['candle', 'meal', 'late'], keepsake: 'candlestick' },
   treetop: { name: 'Hazel Fairweather', who: 'the fire-lookout keeper who kept watch over these trees for fifty years', look: 'birdwatchers', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [22, 28], script: ['binoculars', 'meal', 'late'], keepsake: 'owl' },
+  ice: { name: 'Eli Northcott', who: 'the ice carver who has carved this hotel out of the frozen bay every winter for thirty years', look: 'sledders', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [22, 28], script: ['throw', 'cocoa', 'late'], keepsake: 'globe' },
 };
 export const HONOUR = { window: [0.4, 0.5], keepsakeHearts: 4 };
 // The keepsakes, in hotel order, for the suite's shelf.
@@ -137,11 +148,13 @@ export const KEEPSAKES = {
   meteorite: { name: 'A sliver of meteorite', hotel: 'canyon' },
   candlestick: { name: 'A silver candlestick', hotel: 'castle' },
   owl: { name: 'A carved wooden owl', hotel: 'treetop' },
+  globe: { name: 'A snow globe of the Starlite', hotel: 'ice' },
 };
 
 export const QUIRKS = {
   noiseDrain: 1.5, // waiting guests beside a noisy room lose hearts this much faster (tuning)
   lightSleeperDrain: 2, // light sleepers beside a noisy room: twice as fast (doc)
+  plungeDrain: 2, // Polar plungers, until their towel comes
   honeymoonFloor: 4, // tip doubles if hearts never drop below this (doc)
   criticSwing: 0.1, // final hearts move the shift score up or down by up to 10% (doc)
 };
@@ -178,6 +191,9 @@ export const REQUESTS = {
   // The treetop lodge's canopy post, out on the rope bridge.
   bugspray: { station: 'canopy', name: 'bug spray' },
   binoculars: { station: 'canopy', name: 'binoculars' },
+  // The ice hotel's warming hut, on the top floor beside the lift.
+  throw: { station: 'hut', name: 'a wool throw' },
+  cocoa: { station: 'hut', name: 'a hot cocoa' },
 };
 // What the beach shack holds: aloe and buckets (requests) and the broom for
 // a sandy room. Each is picked up like linen, from its own spot.
@@ -188,6 +204,8 @@ export const COOLER = ['ice', 'blanket'];
 export const CUPBOARD = ['candle', 'hotwater'];
 // What the treetop lodge's canopy post holds, each picked up like linen.
 export const CANOPY = ['bugspray', 'binoculars'];
+// What the ice hotel's warming hut holds, each picked up like linen.
+export const HUT = ['throw', 'cocoa'];
 export const DESK_CALLS = ['wakeup', 'late'];
 
 // Breakdowns (maintenance closet, Hotel 4 on): a tap, TV or heater fails in
@@ -320,6 +338,8 @@ export const SPECIALS = {
   jousting: { name: 'Jousting tournament', note: 'Knight reenactors all day, and the kitchen never stops', weights: { knights: 26 } },
   dawnChorus: { name: 'Dawn chorus', note: 'Birdwatchers all morning, and every one wants binoculars', weights: { birdwatchers: 22 } },
   windstorm: { name: 'Windstorm', note: 'The rope bridge and the ladder sway, so crossing takes twice as long', windy: 2 },
+  iceFestival: { name: 'Ice festival', note: 'A coachload of ice carvers in town for the festival', mix: ['tourGroup'], weights: { tourGroup: 12 } },
+  northernLights: { name: 'Northern lights', note: 'The lights come out halfway through, and every party wants a wake-up call at once', aurora: 0.5 },
   galaNight: { name: 'Gala night', note: 'Gala couples and VIPs dress up for the ballroom', weights: { galaCouple: 8, vip: 3 } }, // the handoff's 5 and 2 left them under a quarter of arrivals
   christmasEve: { name: 'Christmas Eve', note: 'Families and newlyweds home for the holidays, and the snow keeps everyone in a little longer', weights: { family: 4, honeymooners: 3 }, stay: 1.2 },
 };
@@ -536,6 +556,37 @@ export const HOTELS = {
     bridge: { f: 3, at: [128, 196], slow: 1.25 }, // the rope bridge: a little slower to cross
     upstairs: { bugspray: { f: 3, x0: 140, row: 0 }, binoculars: { f: 3, x0: 140, row: 1 } }, // the canopy post, two shelves
   },
+  // Hotel 10 (December 2026), the end of the road: an ice hotel on a frozen
+  // bay under the northern lights (Kelbo picked the ice slides). A round
+  // ice hall with the lift up the middle and one large room in each wing
+  // on every floor. The warming hut (wool throws, hot cocoa) sits on the
+  // top floor beside the lift, and an ice slide runs down each outer wall
+  // from the top floor to the lobby: quick, but only down.
+  ice: {
+    hidden: true, // built in steps: hidden from players until its art and sounds are in
+    pace: 2.4,
+    fast: { bonus: 60, window: 7 },
+    large: ['101', '102', '201', '202', '301', '302', '401', '402'], // one big room to a wing
+    weights: { family: 1.2, anglers: 1, aurora: 2.6, sledders: 3.4, plungers: 3.6 }, // its own three guests turn up often
+    name: 'The Snowglass Ice Hotel',
+    kind: 'ice hotel',
+    roomsPerFloor: [2, 2, 2, 2],
+    boarded: ['202'],
+    shifts: 10,
+    length: [240, 300],
+    guests: 9,
+    stations: { hut: 1 },
+    specials: { 5: 'iceFestival', 8: 'northernLights' },
+    press: true,
+    porter: true,
+    shaft: [165, 225], // the lift, up the middle
+    spans: { 4: [[16, 121], [225, 374]] }, // the warming hut takes the top floor's left wing beside the lift
+    links: [
+      { f0: 4, f1: 0, x: 24, time: 1.4, kind: 'slide', oneWay: true }, // down the left wall to the street door
+      { f0: 4, f1: 0, x: 366, time: 1.4, kind: 'slide', oneWay: true }, // down the right wall
+    ],
+    upstairs: { throw: { f: 4, x0: 121, row: 0 }, cocoa: { f: 4, x0: 121, row: 1 } }, // the warming hut, two shelves
+  },
 };
 // The hotels players can reach, in order. A hotel still being built is
 // hidden (HOTELS[k].hidden) and only the tests and tools see it, through
@@ -550,7 +601,7 @@ export const HOTEL_KEYS = ALL_HOTEL_KEYS.filter((k) => SHOW_HIDDEN || !HOTELS[k]
 export const EXTRA_STATIONS = ['desk', 'kitchen', 'coffee', 'maintenance', 'baskets', 'laundry'];
 // Stations that live upstairs (the boardwalk's beach shack), so only a
 // hotel with room for them opens them.
-export const UPSTAIRS_STATIONS = ['shack', 'cooler', 'cupboard', 'canopy'];
+export const UPSTAIRS_STATIONS = ['shack', 'cooler', 'cupboard', 'canopy', 'hut'];
 
 // Upgrades bought between shifts. Prices and effect sizes are tuning; the doc
 // sets the kinds and tiers. Upgrades stay with their hotel; cash carries over.

@@ -111,5 +111,17 @@ export const CAMPAIGN_SEEDS = {
     8: 'treetop-8-3',
     9: 'treetop-9-1',
     10: 'treetop-10-4'
+  },
+  ice: {
+    1: 'ice-1-9',
+    2: 'ice-2-2',
+    3: 'ice-3-7',
+    4: 'ice-4-8',
+    5: 'ice-5-7',
+    6: 'ice-6-4',
+    7: 'ice-7-4',
+    8: 'ice-8-3',
+    9: 'ice-9-3',
+    10: 'ice-10'
   }
 };

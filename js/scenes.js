@@ -23,6 +23,7 @@ export const HOTEL_TINT = {
   castle: { roof: '#5c4f6e', wall: '#a7a2b4' },
   // Hotels 9 and 10: Cedar Hollow and the Snowglass.
   treetop: { roof: '#5e8a5a', wall: '#d9b98c' },
+  ice: { roof: '#7fa8c8', wall: '#e4f0f6' },
 };
 // A small hotel: a lit facade under its roof. state: open | locked.
 // Also used on its own (the map list's row icons).
@@ -107,6 +108,17 @@ export function hotelIcon(g, key, x, y, s = 1, locked = false) {
     el('rect', { x: 9, y: -19, width: 3, height: 3, rx: 0.6, fill: lit }, h);
     el('path', { d: 'M-4 -9 Q0 -7 4 -13', fill: 'none', stroke: locked ? '#bdb5a6' : '#6b4a2e', 'stroke-width': 0.9 }, h);
     el('path', { d: 'M-3 0 Q0 -3 3 0 Z', fill: bark }, h);
+  } else if (key === 'ice') {
+    // An ice hotel: a round dome of ice blocks with a tall lantern up the
+    // middle, a warm doorway, and a ribbon of northern lights over it.
+    const ice = locked ? '#d6d0c4' : '#e4f0f6', line = locked ? '#c3bcae' : '#b6d0de';
+    if (!locked) el('path', { d: 'M-18 -30 Q-6 -38 4 -31 Q12 -26 20 -33', fill: 'none', stroke: '#9ad6b8', 'stroke-width': 2.4, 'stroke-linecap': 'round', opacity: 0.8 }, h);
+    el('path', { d: 'M-15 0 L-15 -10 Q-15 -24 0 -24 Q15 -24 15 -10 L15 0 Z', fill: ice }, h);
+    for (const y of [-6, -12, -18]) el('line', { x1: -15, y1: y, x2: 15, y2: y, stroke: line, 'stroke-width': 0.6 }, h);
+    el('rect', { x: -3, y: -29, width: 6, height: 29, rx: 1.5, fill: locked ? '#cfc8ba' : '#cfe2ec' }, h);
+    el('rect', { x: -1.6, y: -27, width: 3.2, height: 4, rx: 1, fill: lit }, h);
+    el('path', { d: 'M-10 0 L-10 -5 A3 3 0 0 1 -4 -5 L-4 0 Z', fill: lit }, h);
+    el('path', { d: 'M4 0 L4 -5 A3 3 0 0 1 10 -5 L10 0 Z', fill: locked ? '#c8c1b4' : '#9fc3d6' }, h);
   } else if (key === 'castle') {
     // A haunted castle inn: two turrets with pointed roofs, one window aglow.
     const dim = locked ? '#cfc8ba' : '#6c6680', ghost = locked ? '#cfc8ba' : '#e8f0c8';

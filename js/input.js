@@ -2,7 +2,7 @@
 // cancel it, drag a waiting party onto a room (or tap the party, then the room).
 
 import { assignParty, queueJob, cancelJob, partyById, undoLast } from './sim.js';
-import { SHACK, COOLER, CUPBOARD, CANOPY } from './config.js';
+import { SHACK, COOLER, CUPBOARD, CANOPY, HUT } from './config.js';
 
 const DRAG_START = 8; // logical px before a press becomes a drag
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= r * r;
@@ -74,6 +74,7 @@ export function attachInput(canvas, renderer, game) {
     // The treetop lodge's canopy post, out on the rope bridge: two shelves,
     // so no padding up or down between them.
     if (st.has('canopy')) for (const item of CANOPY) if (S[item] && pad(S[item].rect, 0, 0)) return { kind: 'linen', item };
+    if (st.has('hut')) for (const item of HUT) if (S[item] && pad(S[item].rect, 0, 0)) return { kind: 'linen', item };
     return null;
   }
 

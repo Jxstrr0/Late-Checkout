@@ -25,7 +25,7 @@ export function createShift(plan = {}) {
   const large = plan.large ?? HOTELS[hotel]?.large ?? [];
   // The Grand makes room on the lobby's back wall for the laundry press.
   const H = HOTELS[hotel];
-  const layout = buildLayout(roomsPerFloor, large, !!H?.press || (plan.stations || []).includes('laundry'), { spans: H?.spans, upstairs: H?.upstairs, deck: H?.deck, gaps: plan.gaps ?? H?.gaps, links: plan.links ?? H?.links, split: plan.split ?? H?.split, crypt: plan.crypt ?? H?.crypt, bridge: plan.bridge ?? H?.bridge });
+  const layout = buildLayout(roomsPerFloor, large, !!H?.press || (plan.stations || []).includes('laundry'), { spans: H?.spans, upstairs: H?.upstairs, deck: H?.deck, gaps: plan.gaps ?? H?.gaps, links: plan.links ?? H?.links, split: plan.split ?? H?.split, crypt: plan.crypt ?? H?.crypt, bridge: plan.bridge ?? H?.bridge, shaft: plan.shaft ?? H?.shaft });
   // Windstorm (the treetop lodge): the rope bridge and the ladder sway, so
   // crossing them takes longer. Copies, so the hotel's own config stays put.
   if (sp.windy) {
@@ -227,6 +227,8 @@ export function drainRate(s, p) {
   if (p.roomId && p.state !== 'lobby' && s.neighbours[p.roomId].some((id) => isNoisy(s, id))) {
     rate *= guestOf(p).lightSleeper ? QUIRKS.lightSleeperDrain : QUIRKS.noiseDrain;
   }
+  // Polar plungers come in freezing, until their towel comes.
+  if (guestOf(p).plunge && !p.warm) rate *= QUIRKS.plungeDrain;
   return rate;
 }
 export const roomById = (s, id) => s.rooms.find((r) => r.id === id);
@@ -303,7 +305,7 @@ function routePath(layout, from, to, mode, shiftRules) {
     const b = nodes.push({ f: L.f1, x: L.x }) - 1;
     const secs = L.time ?? rates.stairsTime * Math.abs(L.f1 - L.f0);
     edges.push([a, b, secs, { k: 'climb', from: L.f0, to: L.f1, time: L.time, via: L.kind }]);
-    edges.push([b, a, secs, { k: 'climb', from: L.f1, to: L.f0, time: L.time, via: L.kind }]);
+    if (!L.oneWay) edges.push([b, a, secs, { k: 'climb', from: L.f1, to: L.f0, time: L.time, via: L.kind }]); // an ice slide only goes down
   }
   nodes.forEach((a, i) => nodes.forEach((b, j) => {
     if (i === j) return;
@@ -661,9 +663,28 @@ export function step(s, dt) {
   updateBaskets(s, dt);
   updateLaundry(s, dt);
   updateParties(s, dt);
+  northernLights(s);
   updateOwner(s, dt);
   updatePorter(s, dt);
   checkEnd(s);
+}
+
+// Northern lights (the ice hotel's special): partway through, the lights
+// come out and every party resting in a room wants a wake-up call at once
+// (rung through from the desk), whatever else they were going to ask for.
+function northernLights(s) {
+  const at = SPECIALS[s.special]?.aurora;
+  if (!at || s.auroraDone || s.endless || s.t < (s.plan.length || 0) * at) return;
+  s.auroraDone = true;
+  s.events.push({ kind: 'aurora' });
+  if (!s.stations.has('desk')) return;
+  for (const p of s.parties) {
+    if (p.state !== 'resting' || !p.roomId) continue;
+    p.state = 'request';
+    p.want = 'wakeup';
+    p.wantSince = s.t;
+    s.events.push({ kind: 'request', roomId: p.roomId, item: p.want });
+  }
 }
 
 function arrivals(s) {
@@ -1327,6 +1348,7 @@ function serveRequest(s, p, r, fast = true) {
   s.events.push({ kind: 'served', roomId: r.id, item: p.want, secs });
   // A late checkout means a longer rest before they ring to leave.
   const extra = REQUESTS[p.want]?.extraStay || 0;
+  if (p.want === 'towel') p.warm = true; // a Polar plunger warms up
   p.want = null;
   p.state = 'resting';
   p.timer = -extra;
