@@ -1666,6 +1666,25 @@ test('cloud codes are 16 unambiguous characters, and typed codes are cleaned', (
   assert.equal(cleanCode('O7QF-2MXP-9WCD-HT4R'), null, 'O is never used, so it is a typo');
 });
 
+test('a backup code never carries the cloud code', async () => {
+  const s = { ...freshSave(), cash: 4321, cloud: { code: 'K7QF2MXP9WCDHT4R', on: true, last: 99, sent: 'a'.repeat(32) } };
+  const back = await readBackup(await backupCode(s));
+  assert.equal(back.cash, 4321);
+  assert.deepEqual(back.cloud, { code: null, on: true, last: 0 }, 'only "backup is on" travels');
+  assert.equal(s.cloud.code, 'K7QF2MXP9WCDHT4R', 'the save on the device keeps its code');
+  assert.deepEqual((await readBackup(await backupCode({ ...s, cloud: { ...s.cloud, on: false } }))).cloud, { code: null, on: false, last: 0 });
+  assert.equal((await readBackup(await backupCode(freshSave()))).cloud, undefined, 'no cloud backup, nothing added');
+  // Codes made before 1.31.2 hold their maker's cloud code: reading one leaves it behind.
+  const raw = JSON.stringify(s);
+  const oldLc2 = 'LC2:p' + Buffer.from(raw).toString('base64url');
+  const oldLc1 = 'LC1:' + btoa(raw);
+  for (const old of [`${oldLc2}.${checkLetters(oldLc2)}`, oldLc1]) {
+    const got = await readBackup(old);
+    assert.equal(got.cash, 4321);
+    assert.deepEqual(got.cloud, { code: null, on: true, last: 0 });
+  }
+});
+
 test('the cloud code never leaves the device inside a cloud copy', () => {
   const save = { ...freshSave(), cash: 120, cloud: { code: 'K7QF2MXP9WCDHT4R', on: true, last: 5, sent: 'a'.repeat(32) } };
   const sent = cloudBody(save, 1234);

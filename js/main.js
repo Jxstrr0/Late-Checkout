@@ -1372,7 +1372,13 @@ $('backupLoad').onclick = async () => {
     $('backupHelp').textContent = `This backup has ${money(data.cash)} cash and ${Object.keys(data.hotels).length} hotels open.`;
     return;
   }
+  // The progress comes from the code; a cloud code never does. A device
+  // with a cloud code keeps it, and its switch. One without takes the
+  // code's switch ("backup was on") and gets a cloud code of its own with
+  // the next copy.
+  const myCloud = save.cloud;
   save = data;
+  if (myCloud?.code) save.cloud = { code: myCloud.code, on: myCloud.on, last: 0 };
   hotelKey = save.hotel && save.hotels[save.hotel] ? save.hotel : 'starlite';
   audio.setEnabled(settings());
   applyComfort();

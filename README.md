@@ -66,7 +66,7 @@ All seven stages are built. The 50 campaign seeds are bot-checked; they still wa
 
 ## Backup codes
 
-Settings > Backup code makes the whole save into one line of text, to copy into a note or keep as a file (`late-checkout-backup-YYYY-MM-DD.txt`). Since 1.30 a code looks like `LC2:z<squashed save>.<7 check letters>` (`js/save.js`): the save is squashed with the browser's own deflate, so codes are much shorter (a full five-hotel career went from about 1,900 characters to about 350), and the check letters turn away a code that was cut off or changed instead of loading the wrong progress. Older `LC1:` codes still load. Codes are only ever read on the player's own phone, and every restored code goes through the save check (`tidySave`).
+Settings > Backup code makes the whole save into one line of text, to copy into a note or keep as a file (`late-checkout-backup-YYYY-MM-DD.txt`). Since 1.30 a code looks like `LC2:z<squashed save>.<7 check letters>` (`js/save.js`): the save is squashed with the browser's own deflate, so codes are much shorter (a full five-hotel career went from about 1,900 characters to about 350), and the check letters turn away a code that was cut off or changed instead of loading the wrong progress. Older `LC1:` codes still load. Codes are only ever read on the player's own phone, and every restored code goes through the save check (`tidySave`). A backup code never carries the cloud code (since 1.31.2): it is made to be copied about, and whoever holds a cloud code can read and replace that cloud copy. Only "cloud backup is on" travels with it; a restore keeps the device's own cloud code, or makes a new one with the next copy. A cloud code inside an older backup code is left behind when it is read.
 
 ## Cloud backup
 
