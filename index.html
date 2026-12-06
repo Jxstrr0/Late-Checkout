@@ -171,7 +171,6 @@ button.link { background:transparent; color:var(--ink); font-size:14px; min-heig
 .story .row2 { align-items:center; }
 .story #storySkip { flex:0 0 auto; width:auto; padding:0 12px; }
 /* World map and owner's suite */
-.coast { width:100%; height:auto; display:block; border-radius:18px; margin:2px 0 8px; }
 .hotels { list-style:none; margin:0; padding:0; text-align:left; }
 .hotels li { border-top:1px solid #e6d8c4; }
 .hotels li:first-child { border-top:0; }
@@ -212,11 +211,52 @@ html:not(.inshift) .turnshift { display:none; }
 .shiftpips i.done { background:var(--terra); }
 .shiftpips i.gold { background:var(--mustard); box-shadow:0 0 0 1.5px #f6e3a8 inset; }
 .shiftpips i.next { background:transparent; box-shadow:inset 0 0 0 2px var(--mustard); }
-#map h2 { font-size:30px; }
-.mapwrap { position:relative; }
-.mapwrap .gear { top:8px; left:8px; right:auto; background:rgba(246,239,224,0.9); }
-.mappin { transition:transform .2s; transform-box:fill-box; transform-origin:50% 100%; }
-@media (hover:hover) { .mappin:hover { transform:scale(1.08); } }
+/* The Coast Road map: full screen, scrolling, a top bar and a bottom dock. */
+.screen.mapscreen { display:block; padding:0; background:#efe8da; }
+.mapscroll { position:absolute; inset:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+.mapscroll::-webkit-scrollbar { display:none; }
+.mapwrap { position:relative; width:100%; max-width:560px; margin:0 auto; box-shadow:0 0 30px rgba(78,61,49,0.16); }
+.coast { display:block; width:100%; height:auto; }
+.mappins { position:absolute; inset:0; }
+.mappins button { position:absolute; margin:0; min-height:44px; padding:0; border-radius:28px; background:transparent; transform-origin:50% 60%; transition:transform .15s; }
+.mappins button:active { transform:scale(0.96); }
+.mappins button:disabled { cursor:default; }
+@media (hover:hover) { .mappins button:not(:disabled):hover { box-shadow:inset 0 0 0 3px rgba(214,164,65,0.5); } }
+.maptop { position:absolute; left:0; right:0; top:0; display:flex; align-items:center; gap:6px; padding:calc(10px + env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right)) 24px max(10px, env(safe-area-inset-left));
+  background:linear-gradient(#f6efe0 58%, rgba(246,239,224,0)); pointer-events:none; }
+.maptop > * { pointer-events:auto; }
+.maptop, .mapfoot { box-sizing:border-box; width:100%; max-width:560px; margin:0 auto; }
+@media (max-height: 700px) { .mapmodes, .mapfoot .holidaybtn .small { display:none; } }
+.maptop h2 { flex:1; min-width:0; font-size:19px; letter-spacing:-0.01em; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.maptop .round, .maptop .mapgear { position:static; flex:none; width:44px; height:44px; min-height:44px; margin:0; padding:0; border-radius:50%; background:#efe3cf; color:var(--ink); display:grid; place-items:center; }
+.maptop .round svg { width:22px; height:22px; }
+.mapchip { flex:none; height:36px; padding:0 10px; border-radius:99px; background:#efe3cf; display:flex; align-items:center; gap:8px; font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; }
+/* During the road trip the bars step aside. */
+.maptop, .mapfoot { transition:opacity .3s; }
+html.travelling .maptop, html.travelling .mapfoot { opacity:0; }
+.mapfoot { position:absolute; left:0; right:0; bottom:0; display:flex; flex-direction:column; align-items:center; gap:6px; padding:0 max(10px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left)); pointer-events:none; }
+.mapfoot > * { pointer-events:auto; width:100%; max-width:440px; margin:0; }
+.mapfoot .nudge { box-shadow:0 4px 14px rgba(70,50,30,0.2); }
+.mapfoot .holidaybtn { min-height:48px; padding:6px 12px; gap:10px; box-shadow:0 6px 16px rgba(70,50,30,0.25); }
+.mapfoot .holidaybtn .flake { width:30px; height:30px; font-size:16px; }
+.mapfoot .holidaybtn b { font-size:15px; }
+.mapfoot .holidaybtn > span:last-child { min-width:0; }
+.mapfoot .holidaybtn .small { font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mapmodes { width:auto !important; max-width:340px; padding:5px 12px; border-radius:99px; background:rgba(246,239,224,0.94); font-size:12.5px; text-align:center; box-shadow:0 2px 8px rgba(70,50,30,0.15); }
+.mapmodes:empty { display:none; }
+.mapdock { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:2px; padding:6px 4px; border-radius:22px; background:var(--bar); box-shadow:0 6px 18px rgba(60,40,20,0.3); }
+.mapdock button { position:relative; display:flex; flex-direction:column; align-items:center; gap:3px; min-height:56px; margin:0; padding:4px 0 2px; background:transparent; color:var(--cream); font-size:11.5px; border-radius:14px; }
+.mapdock i { width:34px; height:34px; border-radius:12px; background:#7a6553; display:grid; place-items:center; }
+.mapdock i svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.mapdock i canvas { width:30px; height:30px; }
+.mapdock button.waiting i { background:var(--mustard); color:var(--ink); }
+.mapdock button.waiting::after { content:''; position:absolute; top:3px; right:calc(50% - 21px); width:10px; height:10px; border-radius:50%; background:var(--terra); box-shadow:0 0 0 2px var(--bar); }
+.mapdock small { position:absolute; top:2px; right:calc(50% - 26px); min-width:18px; padding:0 4px; border-radius:9px; background:var(--cream); color:var(--ink); font-size:10px; line-height:16px; font-weight:800; }
+.mapdock small:empty { display:none; }
+#travel { position:fixed; inset:0; z-index:60; cursor:pointer; }
+#travel svg { position:absolute; inset:0; width:100%; height:100%; }
+.travelTag { position:absolute; left:0; right:0; top:44%; margin:0; text-align:center; color:var(--cream); font-size:30px; font-style:italic; font-weight:800; pointer-events:none; text-wrap:balance; padding:0 20px; }
+.travelTag small { display:block; margin-bottom:6px; font-size:13px; font-style:normal; letter-spacing:2px; text-transform:uppercase; opacity:0.85; }
 .hotels b { display:block; font-size:16px; line-height:1.2; }
 .hotels span.small { display:block; margin:0; }
 .suite { width:100%; height:auto; display:block; border-radius:16px; background:#efe3cf; margin:4px 0 10px; }
@@ -382,7 +422,6 @@ html.bigtext details.fold > summary small { font-size:15px; }
   .card > .stickyfoot { bottom:-16px; margin:12px -20px -16px; padding:14px 20px 16px; }
   h1 { font-size:38px; }
   h2 { font-size:28px; }
-  .coast { width:72%; margin:0 auto 4px; }
   .hotels button { min-height:46px; padding:3px 4px; }
   .hotels .pin { width:26px; height:26px; font-size:14px; }
   .sub { margin-bottom:10px; }
@@ -483,28 +522,32 @@ html.bigtext .shelf button.trophy { font-size:14px; }
   </div>
 </section>
 
-<section class="screen" id="map" hidden>
-  <div class="card">
+<section class="screen mapscreen" id="map" hidden>
+  <!-- The Coast Road (js/coastmap.js): the map fills the screen and scrolls;
+       the hotels' buttons sit over their buildings (#mapPins). -->
+  <div class="mapscroll" id="mapScroll">
+    <div class="mapwrap" id="mapWrap">
+      <svg class="coast" id="coast" aria-hidden="true"></svg>
+      <div class="mappins" id="mapPins"></div>
+    </div>
+  </div>
+  <div class="maptop">
+    <button class="round" id="mapTitle" aria-label="Title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <h2>Tamarack Coast</h2>
-    <p class="sub" id="mapCash">Cash $0 · 0 gold keys</p>
-    <div class="mapwrap">
-      <svg class="coast" id="coast" viewBox="0 0 300 190" aria-hidden="true"></svg>
-      <button class="gear" data-settings aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.6 5-1.7-.5a7 7 0 0 1-.6 1.5l.9 1.6a1 1 0 0 1-.2 1.2l-1.4 1.4a1 1 0 0 1-1.2.2l-1.6-.9a7 7 0 0 1-1.5.6l-.5 1.7a1 1 0 0 1-1 .7h-2a1 1 0 0 1-1-.7l-.5-1.7a7 7 0 0 1-1.5-.6l-1.6.9a1 1 0 0 1-1.2-.2L3.6 17.5a1 1 0 0 1-.2-1.2l.9-1.6a7 7 0 0 1-.6-1.5l-1.7-.5a1 1 0 0 1-.7-1v-2a1 1 0 0 1 .7-1l1.7-.5c.1-.5.4-1 .6-1.5l-.9-1.6a1 1 0 0 1 .2-1.2L5 2.5a1 1 0 0 1 1.2-.2l1.6.9a7 7 0 0 1 1.5-.6l.5-1.7a1 1 0 0 1 1-.7h2a1 1 0 0 1 1 .7l.5 1.7c.5.1 1 .4 1.5.6l1.6-.9a1 1 0 0 1 1.2.2l1.4 1.4a1 1 0 0 1 .2 1.2l-.9 1.6c.3.5.5 1 .6 1.5l1.7.5a1 1 0 0 1 .7 1v2a1 1 0 0 1-.7 1Z"/></svg></button>
-    </div>
-    <ul class="hotels" id="hotelList"></ul>
-    <button id="mapHoliday" class="holidaybtn" hidden><span class="flake" aria-hidden="true">❄</span><span><b>Holiday Shift</b><span class="small" id="mapHolidayNote"></span></span></button>
-    <div class="row2">
-      <button id="mapDaily" class="alt">Daily Shift</button>
-      <button id="mapEndless" class="alt">Endless</button>
-    </div>
-    <p class="small" id="mapModes"></p>
-    <div class="row2">
-      <button id="mapSuite" class="alt">Owner's suite</button>
-      <button id="mapBook" class="alt">Guest book</button>
-    </div>
-    <button id="mapTrophies" class="alt trophybtn"><canvas width="88" height="88" aria-hidden="true"></canvas><span>Trophy shelf <small id="mapTrophyCount"></small></span></button>
+    <span class="mapchip"><span id="mapCash">$0</span><span id="mapKeys" aria-label="Gold keys">🔑 0</span></span>
+    <button class="gear mapgear" data-settings aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.6 5-1.7-.5a7 7 0 0 1-.6 1.5l.9 1.6a1 1 0 0 1-.2 1.2l-1.4 1.4a1 1 0 0 1-1.2.2l-1.6-.9a7 7 0 0 1-1.5.6l-.5 1.7a1 1 0 0 1-1 .7h-2a1 1 0 0 1-1-.7l-.5-1.7a7 7 0 0 1-1.5-.6l-1.6.9a1 1 0 0 1-1.2-.2L3.6 17.5a1 1 0 0 1-.2-1.2l.9-1.6a7 7 0 0 1-.6-1.5l-1.7-.5a1 1 0 0 1-.7-1v-2a1 1 0 0 1 .7-1l1.7-.5c.1-.5.4-1 .6-1.5l-.9-1.6a1 1 0 0 1 .2-1.2L5 2.5a1 1 0 0 1 1.2-.2l1.6.9a7 7 0 0 1 1.5-.6l.5-1.7a1 1 0 0 1 1-.7h2a1 1 0 0 1 1 .7l.5 1.7c.5.1 1 .4 1.5.6l1.6-.9a1 1 0 0 1 1.2.2l1.4 1.4a1 1 0 0 1 .2 1.2l-.9 1.6c.3.5.5 1 .6 1.5l1.7.5a1 1 0 0 1 .7 1v2a1 1 0 0 1-.7 1Z"/></svg></button>
+  </div>
+  <div class="mapfoot">
     <button id="mapBackup" class="nudge" hidden>It’s been a while since your last backup. <u>Back up now</u></button>
-    <button id="mapTitle" class="link">Title</button>
+    <button id="mapHoliday" class="holidaybtn" hidden><span class="flake" aria-hidden="true">❄</span><span><b>Holiday Shift</b><span class="small" id="mapHolidayNote"></span></span></button>
+    <p class="mapmodes" id="mapModes"></p>
+    <nav class="mapdock" aria-label="More to do">
+      <button id="mapDaily"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg></i>Daily</button>
+      <button id="mapEndless"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 8a4 4 0 1 0 0 8c3 0 7-8 10-8a4 4 0 1 1 0 8c-3 0-7-8-10-8z"/></svg></i>Endless</button>
+      <button id="mapSuite"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 18v-6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6M3 15h18M6 9V6h5v3"/></svg></i>Suite</button>
+      <button id="mapBook"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h11"/></svg></i>Guests</button>
+      <button id="mapTrophies"><i aria-hidden="true"><canvas width="88" height="88"></canvas></i>Trophies<small id="mapTrophyCount"></small></button>
+    </nav>
   </div>
 </section>
 

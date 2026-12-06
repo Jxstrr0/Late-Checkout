@@ -28,6 +28,8 @@ import { VERSION as GAME_VERSION } from '../js/version.js';
 import { stampFields, STAMP_KEY } from '../js/passport.js';
 import { nextStep, hintFor, STEPS, nextCoach, COACHES, handStays } from '../js/tutorial.js';
 import { SUITE, HOTEL_KEYS, TRACKS } from '../js/config.js';
+import { ALL_HOTEL_KEYS } from '../js/config.js';
+import { mapPins, mapHeight, hasRegion, MAP_W } from '../js/coastmap.js';
 import { TROPHIES, TROPHY_IDS, earnTrophies, trophiesEarned } from '../js/trophies.js';
 import { GLYPH_NAMES } from '../js/trophy-art.js';
 import { STYLES, STYLE_TABS, lookFor, shopState, buyStyle, useStyle, optionOf, lockText, expertsEarned } from '../js/style.js';
@@ -2510,6 +2512,21 @@ test('the backup server answers only over HTTPS, as data, and hides its errors',
   assert.equal(down.status, 503);
   assert.deepEqual(down.json, { error: 'try again later' });
   await s.settle();
+});
+
+test('the coast road map: every hotel has a patch, in order up the map', () => {
+  for (const k of ALL_HOTEL_KEYS) assert.ok(hasRegion(k), `${k} needs an entry in REGIONS (js/coastmap.js)`);
+  for (const n of [5, 8, 10]) {
+    const pins = mapPins(n);
+    assert.equal(pins.length, n);
+    assert.ok(mapHeight(n) > mapHeight(n - 1));
+    pins.forEach((p, i) => {
+      // Room for the building and its name plate inside the map.
+      assert.ok(p.x - 66 >= 0 && p.x + 66 <= MAP_W, `pin ${i} fits across`);
+      assert.ok(p.y - 120 > 0 && p.y + 80 < mapHeight(n), `pin ${i} fits down`);
+      if (i) assert.ok(p.y < pins[i - 1].y, 'each hotel is north of the one before');
+    });
+  }
 });
 
 await Promise.all(pending);

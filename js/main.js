@@ -13,7 +13,9 @@ import { drawKeepsakeShelf } from './keepsakes.js';
 import { guestPreview } from './preview.js';
 import { VERSION } from './version.js';
 import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad, saveFingerprint } from './cloud.js';
-import { drawCoast, drawSuite, hotelIcon } from './scenes.js';
+import { drawSuite, hotelIcon } from './scenes.js';
+import { drawCoastRoad } from './coastmap.js';
+import { roadTrip, travelling } from './travel.js';
 import { STORY, drawPanel, drawTitleArt, drawMaggieBadge } from './story.js';
 import { createAudio } from './audio.js';
 import { gondolaAt, GONDOLA } from './hotel-art.js';
@@ -405,7 +407,10 @@ function results() {
     save = r.save;
     newKey = r.newKey;
     note = `Cash to spend: ${money(save.cash)}`;
-    if (r.newHotel) note += ` · ${HOTELS[r.newHotel].name} is open on the map.`;
+    if (r.newHotel) {
+      note += ` · ${HOTELS[r.newHotel].name} is open on the map.`;
+      mapReveal = r.newHotel; // its road paves itself next time the map opens
+    }
     if (r.newHotel && hotelKey === 'starlite') note += ' So are the Daily Shift and endless mode.';
     // A first keepsake from a guest of honour: its closing panel after the results.
     if (r.newKeepsake && !save.seen?.[`story-honour-${hotelKey}`]) storyDue.push(`honour-${hotelKey}`);
@@ -800,54 +805,88 @@ $('coachSkip').onclick = () => {
 
 // ------------------------------------------------------------ world map
 
-// Five hotels along the Tamarack Coast. Clearing shift 10 opens the next.
+// The Coast Road (js/coastmap.js): every hotel in HOTEL_KEYS, south to north.
+// Clearing shift 10 opens the next. Picking one plays the road trip
+// (js/travel.js), and the game switches to it while the screen is covered.
+let mapLayout = null; // what drawCoastRoad returned, for the road trip
+let mapReveal = null; // a hotel opened since the map was last shown
+// #reveal plays the newest open hotel's opening, for testing.
+if (location.hash === '#reveal') mapReveal = [...HOTEL_KEYS].reverse().find((k) => save.hotels[k]) || null;
+
 function pickHotel(k) {
-  if (!save.hotels[k]) return;
-  hotelKey = k;
-  save.hotel = k;
-  persist();
-  playStory(k === 'starlite' ? 'intro' : k, () => enterRenovate());
+  if (!save.hotels[k] || travelling()) return;
+  const from = HOTEL_KEYS.indexOf(hotelKey), to = HOTEL_KEYS.indexOf(k);
+  roadTrip({
+    scroller: $('mapScroll'), wrap: $('mapWrap'), layout: mapLayout, from, to,
+    name: HOTELS[k].name, colour: mapLayout.colourOf(k), motion: settings().motion,
+    onArrive: () => audio.sfx('arrive', {}),
+    swap: () => {
+      hotelKey = k;
+      save.hotel = k;
+      persist();
+      // Behind a first visit's comic, the new hotel (not the old one) shows.
+      shift = null;
+      buildPreview();
+      playStory(k === 'starlite' ? 'intro' : k, () => enterRenovate());
+    },
+  });
+}
+
+// One hotel's line under its name: where it's up to, or how to open it.
+function hotelStatus(k, i) {
+  const h = HOTELS[k], hs = save.hotels[k];
+  const keys = hs ? Object.keys(hs.expert).length : 0;
+  if (!hs) return `Clear ${HOTELS[HOTEL_KEYS[i - 1]].name} to open`;
+  return hs.cleared ? `Cleared · ${keysText(keys)}` : `Shift ${hs.unlocked} of ${h.shifts}${keys ? ` · ${keysText(keys)}` : ''}`;
+}
+// Ten pips: cleared shifts, gold for each gold key, the next shift ringed.
+function hotelPips(k) {
+  const hs = save.hotels[k];
+  if (!hs) return null;
+  return Array.from({ length: HOTELS[k].shifts }, (_, j) => {
+    const n = j + 1;
+    return hs.expert[n] ? 'gold' : hs.cleared || n < hs.unlocked ? 'done' : n === hs.unlocked ? 'next' : '';
+  });
 }
 
 function refreshMap() {
-  $('mapCash').textContent = `Cash ${money(save.cash)} · ${keysText(save.keys)}`;
-  $('mapTrophyCount').textContent = `${trophiesEarned(save)} of ${TROPHIES.length}`;
+  $('mapCash').textContent = money(save.cash);
+  $('mapKeys').textContent = `🔑 ${save.keys}`;
+  $('mapKeys').setAttribute('aria-label', keysText(save.keys));
+  $('mapTrophyCount').textContent = trophiesEarned(save) ? String(trophiesEarned(save)) : '';
+  $('mapTrophies').setAttribute('aria-label', `Trophy shelf, ${trophiesEarned(save)} of ${TROPHIES.length}`);
   drawTrophy($('mapTrophies').querySelector('canvas'), { colour: 'gold', icon: 'star' }, trophiesEarned(save) ? 'earned' : 'locked');
   $('mapBackup').hidden = !backupDue();
   keepStorage();
-  drawCoast($('coast'), HOTEL_KEYS.map((k) => ({ key: k, open: !!save.hotels[k], here: k === hotelKey, cleared: !!save.hotels[k]?.cleared })), settings().motion, pickHotel);
-  const list = $('hotelList');
-  list.innerHTML = '';
-  HOTEL_KEYS.forEach((k, i) => {
-    const h = HOTELS[k];
-    const hs = save.hotels[k];
-    const li = document.createElement('li');
-    if (k === hotelKey) li.className = 'here';
-    const btn = document.createElement('button');
-    btn.disabled = !hs;
-    const keys = hs ? Object.keys(hs.expert).length : 0;
-    const status = !hs
-      ? `Clear ${HOTELS[HOTEL_KEYS[i - 1]].name} to open`
-      : hs.cleared ? `Cleared · ${keys} of ${h.shifts} gold keys` : `Shift ${hs.unlocked} of ${h.shifts}${keys ? ` · ${keysText(keys)}` : ''}`;
-    btn.innerHTML = `<svg class="hicon" viewBox="-16 -32 32 36" aria-hidden="true"></svg><span class="hinfo"><b>${h.name}</b><span class="small">${status}</span></span>`;
-    hotelIcon(btn.querySelector('svg'), k, 0, 0, 1, !hs);
-    if (hs) {
-      // Ten pips: cleared shifts, gold for each gold key, the next shift ringed.
-      const pips = document.createElement('span');
-      pips.className = 'shiftpips';
-      pips.setAttribute('aria-label', `${hs.cleared ? h.shifts : hs.unlocked - 1} of ${h.shifts} shifts cleared, ${keys} gold keys`);
-      for (let n = 1; n <= h.shifts; n++) {
-        const pip = document.createElement('i');
-        if (hs.expert[n]) pip.className = 'gold';
-        else if (hs.cleared || n < hs.unlocked) pip.className = 'done';
-        else if (n === hs.unlocked) pip.className = 'next';
-        pips.appendChild(pip);
-      }
-      btn.querySelector('.hinfo').appendChild(pips);
-    }
-    btn.onclick = () => pickHotel(k);
-    li.appendChild(btn);
-    list.appendChild(li);
+  // The map itself, with a just-opened hotel's road paving itself.
+  const hotels = HOTEL_KEYS.map((k, i) => ({
+    key: k, name: HOTELS[k].name, open: !!save.hotels[k], here: k === hotelKey,
+    cleared: !!save.hotels[k]?.cleared, status: hotelStatus(k, i), pips: hotelPips(k),
+  }));
+  const reveal = mapReveal && save.hotels[mapReveal] ? HOTEL_KEYS.indexOf(mapReveal) : -1;
+  mapReveal = null;
+  mapLayout = drawCoastRoad($('coast'), hotels, { motion: settings().motion, reveal });
+  // A real button over each hotel, so it can be tapped, focused and read out.
+  const pins = $('mapPins');
+  pins.innerHTML = '';
+  hotels.forEach((h, i) => {
+    const p = mapLayout.pins[i];
+    const b = document.createElement('button');
+    b.style.left = `${((p.x - 66) / mapLayout.W) * 100}%`;
+    b.style.width = `${(132 / mapLayout.W) * 100}%`;
+    b.style.top = `${((p.y - 96) / mapLayout.H) * 100}%`;
+    b.style.height = `${(176 / mapLayout.H) * 100}%`;
+    b.disabled = !h.open;
+    b.setAttribute('aria-label', `${i + 1}. ${h.name}, ${h.status}${h.here ? ', you are here' : ''}`);
+    b.onclick = () => pickHotel(h.key);
+    pins.appendChild(b);
+  });
+  // Scroll so the hotel being played (or the one just opened) sits mid-screen.
+  const focus = reveal >= 0 ? reveal : Math.max(0, HOTEL_KEYS.indexOf(hotelKey));
+  requestAnimationFrame(() => {
+    const k = $('mapWrap').clientWidth / mapLayout.W;
+    // A just-opened hotel sits higher, so its new road shows below it.
+    $('mapScroll').scrollTop = mapLayout.pins[focus].y * k - $('mapScroll').clientHeight * (reveal >= 0 ? 0.3 : 0.42);
   });
   // Christmas Eve, in season.
   $('mapHoliday').hidden = !holidayOpen();
@@ -857,20 +896,20 @@ function refreshMap() {
   const open = allModes || modesUnlocked(save);
   $('mapDaily').disabled = $('mapEndless').disabled = !open;
   const today = save.daily[dailyPlan().day];
-  const eb = endlessBest(save); // the best across all fifteen boards
+  const eb = endlessBest(save); // the best across all the endless boards
   const bests = [today != null && `Today's best ${money(today)}`, eb != null && `Endless best ${money(eb)}`].filter(Boolean);
   $('mapModes').textContent = open ? bests.join(' · ') : 'Clear the Starlite Motel to open the Daily Shift and endless mode.';
-  // Today's Daily Shift, still waiting: its button leads, with a streak to keep.
-  const waiting = dailyWaiting();
-  $('mapDaily').className = waiting ? 'waiting' : 'alt';
+  // Today's Daily Shift, still waiting: its button glows, with a streak to keep.
+  const waiting = open && dailyWaiting();
+  $('mapDaily').classList.toggle('waiting', waiting);
   const streak = dailyStreak(save, dailyPlan().day);
   if (open && waiting) $('mapModes').textContent = streak > 1 ? `Today’s Daily Shift is waiting · ${streak}-day streak` : 'Today’s Daily Shift is waiting';
-  else if (open && streak > 1) $('mapModes').textContent += ` · ${streak}-day streak`;
+  else if (open && streak > 1) $('mapModes').textContent += `${bests.length ? ' · ' : ''}${streak}-day streak`;
 }
 
 // ------------------------------------------------------------ endless picker
 
-// Map, then Endless: the five hotels (each opens with its own shift 10), then
+// Map, then Endless: the hotels (each opens with its own shift 10), then
 // the three levels for the hotel picked, each with its best score and
 // longest time. #all-modes opens every board for testing.
 function refreshEndless() {
@@ -1595,6 +1634,7 @@ function evenPace(dt) {
 function paint(dt) {
   if (state === 'renovate' && preview) renderer.draw(preview, ui, 0);
   else if (shift) renderer.draw(shift, ui, state === 'playing' ? dt : 0);
+  else if (state === 'story' && preview) renderer.draw(preview, { hud: false }, 0); // a hotel's comic, over that hotel
   else renderer.draw(attract, { hud: false }, 0);
   stale = false;
 }
