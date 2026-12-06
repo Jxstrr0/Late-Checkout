@@ -14,6 +14,15 @@
 // instead. Sound effects are still synthesised with the Web Audio API.
 // Browsers only allow sound after a tap, so unlock() is called from the
 // first pointer press.
+//
+// A few hotels have extra recorded sounds (December 2026, same ElevenLabs
+// models): the Larch's gondola hum and lobby fire as layers whose loudness
+// follows the scene (setScene, called each frame by main.js), short
+// recorded effects (audio/sfx-<hotel>-<name>.mp3) for the Grand's brass lift
+// and the guests of honour, each with a synthesised stand-in until it loads,
+// and Gala night's own music and party ("gala" in TRACKS, config.js).
+
+import { TRACKS as NAMES } from './config.js';
 
 // Bus levels. The files are loudness-matched when they're made (music at
 // -16 LUFS, ambience at -30; see CREDITS.md), so these set the mix, measured
@@ -26,8 +35,28 @@ const XFADE = { music: 3, amb: 2 };
 const FLIP_FADE = { music: 6, amb: 5 };
 // Times round before flipping: about 2.5 minutes of each, both kinds.
 const PASSES = { music: 2, amb: 5 };
-const VERSIONS = ['', '-2', '-3'];
-const fileFor = (kind, key, version = '') => `audio/${kind}-${key}${version}.mp3`;
+// Version n of a kind for a key: no suffix, then -2, -3. How many each key
+// has comes from its names in TRACKS (three for a hotel, fewer for Gala night).
+const suffix = (n) => (n > 1 ? `-${n}` : '');
+const countOf = (kind, key) => NAMES[key]?.[kind]?.length || 3;
+const fileFor = (kind, key, n = 1) => `audio/${kind}-${key}${suffix(n)}.mp3`;
+
+// Looping layers over a hotel's ambience, at a level the scene sets.
+export const LAYERS = {
+  larch: { fire: 'audio/loop-larch-fire.mp3', gondola: 'audio/loop-larch-gondola.mp3' },
+};
+// Recorded short effects, by name: the file and its level against the
+// synthesised effects (the files peak at -3 dBFS).
+export const SAMPLES = {
+  clunk: { file: 'audio/sfx-larch-clunk.mp3', vol: 0.35 }, // the gondola's grip over a tower
+  cableBell: { file: 'audio/sfx-larch-bell.mp3', vol: 0.8 }, // Greta Lindqvist arrives
+  gate: { file: 'audio/sfx-grand-gate.mp3', vol: 0.4 }, // the brass lift's scissor gate
+  liftDing: { file: 'audio/sfx-grand-ding.mp3', vol: 0.25 }, // and its bell at each stop
+  fanfare: { file: 'audio/sfx-grand-fanfare.mp3', vol: 0.45 }, // Cornelius Vane arrives
+  flash: { file: 'audio/sfx-grand-flash.mp3', vol: 0.9 }, // and writes his review
+};
+// Which hotel's lobby each effect belongs to, so it is loaded there.
+export const SAMPLES_OF = { larch: ['clunk', 'cableBell'], grand: ['gate', 'liftDing', 'fanfare', 'flash'] };
 
 // Synthesised fallback tracks, used only when a hotel's music file fails.
 
@@ -39,6 +68,7 @@ const TRACKS = {
   stillwater: { bpm: 80, root: 60, scale: [0, 2, 4, 7, 9], chords: [0, 4, 5, 3], lead: 'sine', swing: 0 }, // calm lake
   larch: { bpm: 90, root: 52, scale: [0, 2, 4, 5, 7, 9], chords: [0, 5, 3, 4], lead: 'triangle', swing: 0.08 }, // mountain air
   grand: { bpm: 100, root: 58, scale: [0, 2, 4, 7, 9, 11], chords: [0, 3, 4, 5], lead: 'sine', swing: 0.1 }, // ballroom
+  gala: { bpm: 112, root: 58, scale: [0, 2, 4, 7, 9, 11], chords: [0, 5, 3, 4], lead: 'sine', swing: 0.14 }, // Gala night at the Grand
 };
 // Major-scale degrees used for chord roots.
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
@@ -57,6 +87,10 @@ export function createAudio() {
   let step = 0;
   let timer = null;
   let seed = 1;
+  let sceneHotel = null; // the hotel on screen (the music may be Gala night's)
+  const layers = {}; // name -> { gain, loop } for the playing hotel's layers
+  let layersFor = null;
+  const samples = {}; // effect name -> AudioBuffer once loaded
   const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
   function unlock() {
@@ -73,6 +107,7 @@ export function createAudio() {
       sfxBus = bus(0);
       setEnabled(on);
       if (trackKey) startHotel(trackKey);
+      if (sceneHotel) startScene(sceneHotel);
       // iOS stops the sound for a phone call, Siri or an alarm ("interrupted").
       // Tell the game, so it can pause the shift.
       ctx.onstatechange = () => {
@@ -266,7 +301,9 @@ export function createAudio() {
   function startHotel(key) {
     stopSynth();
     // Keep only this hotel's files in memory: a decoded track is ~25 MB.
-    const ours = new RegExp(`-${key}(-\\d)?\\.mp3$`);
+    // (The hotel on screen keeps its layers and effects too: on Gala night
+    // the music is the gala's, the lift is still the Grand's.)
+    const ours = new RegExp(`-(${[key, sceneHotel].filter(Boolean).join('|')})(-\\w+)?\\.mp3$`);
     for (const path of buffers.keys()) if (!key || !ours.test(path)) buffers.delete(path);
     for (const kind of ['music', 'amb']) startKind(kind, key);
   }
@@ -280,7 +317,7 @@ export function createAudio() {
     if (!key) return;
     const ids = allowed(kind, key); // version numbers, 1 to 3
     playingFor[kind] = ids.join('');
-    const paths = ids.map((n) => fileFor(kind, key, VERSIONS[n - 1]));
+    const paths = ids.map((n) => fileFor(kind, key, n));
     // Start on a random version, so coming back to a hotel isn't always the same.
     const first = Math.floor(Math.random() * ids.length);
     const opts = { xf: XFADE[kind], flip: FLIP_FADE[kind], passes: PASSES[kind] };
@@ -311,7 +348,7 @@ export function createAudio() {
       if (!playingFor[kind] || ids.join('') === playingFor[kind]) continue; // not started, or no change
       playingFor[kind] = ids.join('');
       const loop = loops[kind];
-      const paths = ids.map((n) => fileFor(kind, trackKey, VERSIONS[n - 1]));
+      const paths = ids.map((n) => fileFor(kind, trackKey, n));
       if (loop && ids.includes(loop.current())) loop.retarget(paths, ids);
       else startKind(kind, trackKey);
     }
@@ -320,7 +357,7 @@ export function createAudio() {
   // The versions of a kind a hotel may play, as numbers from 1: all but the
   // switched-off ones, or all of them if every one is off.
   function allowed(kind, key) {
-    const all = VERSIONS.map((_, i) => i + 1);
+    const all = Array.from({ length: countOf(kind, key) }, (_, i) => i + 1);
     const mute = Array.isArray(on.mute) ? on.mute : [];
     const left = all.filter((n) => !mute.includes(`${kind}-${key}-${n}`));
     return left.length ? left : all;
@@ -336,6 +373,83 @@ export function createAudio() {
     if (key === trackKey) return;
     trackKey = key;
     if (ctx) startHotel(key);
+  }
+
+  // ------------------------------------------------------------ scene sounds
+
+  // Each frame main.js says which hotel is on screen and how it looks:
+  // { hotel, busy (0 to 1, how full the lobby is), gondola (the Larch
+  // cabin's x, or null when it is parked with motion off) }.
+  let lastGondola = null;
+  function setScene(sc = {}) {
+    const hotel = sc.hotel || null;
+    if (hotel !== sceneHotel) {
+      sceneHotel = hotel;
+      lastGondola = null;
+      if (ctx) startScene(hotel);
+    }
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    if (layers.fire) {
+      // The lobby fire: low when the lobby is quiet, up to full as it fills.
+      layers.fire.gain.gain.setTargetAtTime(0.3 + 0.7 * Math.max(0, Math.min(1, sc.busy || 0)), now, 1.2);
+    }
+    if (layers.gondola) {
+      // The cable hums all the time, a little louder while the cabin
+      // crosses over the hotel.
+      const x = sc.gondola;
+      const near = x == null ? 0 : Math.max(0, 1 - Math.abs(x - 195) / 230);
+      layers.gondola.gain.gain.setTargetAtTime(0.22 + 0.3 * near, now, 0.8);
+      // A clunk as the grip rolls over each tower.
+      if (x != null && lastGondola != null && x > lastGondola && x - lastGondola < 20) {
+        for (const px of sc.pylons || []) if (lastGondola < px && x >= px) sfx('clunk');
+      }
+      lastGondola = x;
+    }
+  }
+
+  // Start the hotel's layers (silent until setScene raises them) and load
+  // its recorded effects.
+  function startScene(hotel) {
+    if (layersFor !== hotel) {
+      for (const name of Object.keys(layers)) {
+        layers[name].loop?.stop(1.5);
+        delete layers[name];
+      }
+      layersFor = hotel;
+      for (const [name, path] of Object.entries(LAYERS[hotel] || {})) {
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        gain.connect(ambBus);
+        const layer = (layers[name] = { gain, loop: null });
+        load(path).then((b) => {
+          if (!b || layers[name] !== layer) return; // failed, or the hotel changed meanwhile
+          layer.loop = loopVersions([path], [1], 0, gain, { xf: XFADE.amb, flip: FLIP_FADE.amb, passes: Infinity });
+          layer.loop.begin(b);
+        });
+      }
+    }
+    for (const name of SAMPLES_OF[hotel] || []) {
+      if (samples[name]) continue;
+      load(SAMPLES[name].file).then((b) => {
+        if (b) samples[name] = b;
+      });
+    }
+  }
+
+  // Play a recorded effect if it has loaded; false if not (the caller then
+  // plays its synthesised stand-in).
+  function sample(name, delay = 0) {
+    const b = samples[name];
+    if (!b) return false;
+    const src = ctx.createBufferSource();
+    const g = ctx.createGain();
+    src.buffer = b;
+    g.gain.value = SAMPLES[name].vol;
+    src.connect(g);
+    g.connect(sfxBus);
+    src.start(ctx.currentTime + delay);
+    return true;
   }
 
   // ------------------------------------------------------------ synthesised fallback
@@ -420,6 +534,14 @@ export function createAudio() {
     bo: () => [740, 932].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.12, dur: 0.09, type: 'triangle', vol: 0.13, slide: 1.35 })),
     // A star guest's big tip: a bright little run of chimes on top of the coins.
     star: () => [1047, 1319, 1568, 2093, 2637].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + 0.1 + i * 0.06, dur: 0.4, vol: 0.09 })),
+    // Recorded hotel effects, each with a synthesised stand-in for before
+    // its file has loaded (or if it can't).
+    clunk: () => sample('clunk') || tone(sfxBus, { f: 90, dur: 0.18, type: 'triangle', vol: 0.08, filter: 400 }),
+    cableBell: () => sample('cableBell') || [0, 0.32].forEach((d) => { tone(sfxBus, { f: 1175, t: ctx.currentTime + d, dur: 0.7, vol: 0.12 }); tone(sfxBus, { f: 2350, t: ctx.currentTime + d, dur: 0.4, vol: 0.04 }); }),
+    gate: () => sample('gate') || noise(sfxBus, { dur: 0.12, vol: 0.12, freq: 2600, q: 3 }),
+    liftDing: () => sample('liftDing') || tone(sfxBus, { f: 1568, dur: 0.6, vol: 0.06 }),
+    fanfare: () => sample('fanfare') || [523, 659, 784, 1047].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.11, dur: i === 3 ? 0.7 : 0.16, type: 'sawtooth', vol: 0.05, filter: 2400 })),
+    flash: () => sample('flash', 0.25) || noise(sfxBus, { t: ctx.currentTime + 0.25, dur: 0.3, vol: 0.2, freq: 5000, q: 0.5 }),
   };
 
   function sfx(name, e = {}) {
@@ -434,6 +556,17 @@ export function createAudio() {
       if (n > 3) break;
       let name = null;
       if (e.kind === 'pop') name = e.tip ? 'tip' : e.chain ? 'chain' : e.fast ? 'fast' : null;
+      // A guest of honour's own entrance: Greta to a cable-car bell, Vane to a fanfare.
+      else if (e.kind === 'arrive' && e.honour) name = { larch: 'cableBell', grand: 'fanfare' }[e.honour] || 'arrive';
+      // The Grand's brass lift: the gate clacks shut as it sets off, and at
+      // each stop the bell dings and the gate clacks open.
+      else if (e.kind === 'lift') {
+        if (sceneHotel === 'grand') {
+          if (e.stop) sfx('liftDing');
+          sfx('gate');
+        }
+        continue;
+      }
       else if (SFX[e.kind]) name = e.kind;
       else if (e.kind === 'served' || e.kind === 'garment') name = 'pop';
       else if (e.kind === 'undo') name = 'tap';
@@ -442,6 +575,8 @@ export function createAudio() {
         sfx(name, e);
         n++;
       }
+      // Cornelius Vane's verdict comes with a photographer's flash.
+      if (e.kind === 'critic' && e.honour === 'grand') sfx('flash');
     }
   }
 
@@ -459,6 +594,6 @@ export function createAudio() {
     sfxBus.gain.setTargetAtTime(LEVELS.sfx * v(on.sfxVol), ctx.currentTime, 0.05);
   }
 
-  const api = { unlock, setMusic, sfx, events, setEnabled, nowPlaying, state: on, onInterrupt: null };
+  const api = { unlock, setMusic, setScene, sfx, events, setEnabled, nowPlaying, state: on, onInterrupt: null };
   return api;
 }

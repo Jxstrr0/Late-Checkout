@@ -36,7 +36,7 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 | `js/scenes.js` | SVG for the world map and the owner's suite |
 | `js/story.js`, `js/tutorial.js` | Comic panels; first-shift coaching |
 | `js/keepsakes.js` | The guests of honour's keepsakes, drawn for the suite's shelf and the closing panels |
-| `js/audio.js` | Three music and three ambience versions per hotel (files in `audio/`), taking turns; synthesised sound effects |
+| `js/audio.js` | Three music and three ambience versions per hotel (files in `audio/`), taking turns; Gala night's own music; the Larch's gondola and lobby fire layers; recorded lift and guest-of-honour effects; the rest synthesised |
 | `js/main.js` | Screens and the frame loop |
 
 ## Status

@@ -22,4 +22,25 @@ Effects v3, 30 seconds, looping.
 | Larch Ridge Resort | Folk-pop, mandolin and strings, 90 BPM · Celtic folk, fiddle and tin whistle, 96 BPM · alpine lodge, accordion and sleigh bells, 100 BPM | Fireplace, wind outside · wind in the pines, wind chimes · snowy village, sleigh bells |
 | The Grand Tamarack | Light swing, strings and clarinet, 100 BPM · 1930s ballroom foxtrot, saxes and muted brass, 112 BPM · cocktail-hour jazz piano, 96 BPM | Marble lobby, murmur, glasses · fountain, footsteps, elevator chime · rainy foyer, luggage carts |
 
-Sound effects are synthesised in code (`js/audio.js`).
+### Larch Ridge, the Grand and Gala night (December 2026)
+
+Recorded the same way, on the same plan (Eleven Music v2.5 and Eleven Sound
+Effects v3, no voices). Gala night's music was matched to -16 LUFS (the big
+band's end fade trimmed), its party and the Larch's gondola hum to -30 LUFS,
+the Larch's lobby fire to -32 LUFS; the short effects were trimmed of lead-in
+silence and set to peak at -3 dBFS.
+
+| File | What it is |
+| --- | --- |
+| `music-gala.mp3` · `music-gala-2.mp3` | Gala night at the Grand: string quartet, lilting waltz, 100 BPM · 1940s big band swing, 120 BPM |
+| `amb-gala.mp3` | Gala party: murmur of guests, champagne glasses, soft laughter |
+| `loop-larch-fire.mp3` | Larch Ridge lobby fire, crackling (louder as the lobby fills) |
+| `loop-larch-gondola.mp3` | Larch Ridge gondola cable, a distant hum over the pulleys |
+| `sfx-larch-clunk.mp3` | The gondola cabin's grip rolling over a tower |
+| `sfx-larch-bell.mp3` | A brass cable-car bell, ding ding (Greta Lindqvist arrives) |
+| `sfx-grand-gate.mp3` · `sfx-grand-ding.mp3` | The Grand's brass lift: scissor gate clack, floor bell |
+| `sfx-grand-fanfare.mp3` | A short trumpet fanfare (Cornelius Vane arrives) |
+| `sfx-grand-flash.mp3` | A press camera's flash bulb (Vane's review) |
+
+All other sound effects are synthesised in code (`js/audio.js`), which also
+has a synthesised stand-in for each recorded effect above.
