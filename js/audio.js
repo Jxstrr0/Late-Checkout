@@ -44,6 +44,7 @@ const fileFor = (kind, key, n = 1) => `audio/${kind}-${key}${suffix(n)}.mp3`;
 // Looping layers over a hotel's ambience, at a level the scene sets.
 export const LAYERS = {
   larch: { fire: 'audio/loop-larch-fire.mp3', gondola: 'audio/loop-larch-gondola.mp3' },
+  boardwalk: { fireworks: 'audio/loop-boardwalk-fireworks.mp3' }, // Fireworks night only
 };
 // Recorded short effects, by name: the file and its level against the
 // synthesised effects (the files peak at -3 dBFS).
@@ -54,9 +55,11 @@ export const SAMPLES = {
   liftDing: { file: 'audio/sfx-grand-ding.mp3', vol: 0.25 }, // and its bell at each stop
   fanfare: { file: 'audio/sfx-grand-fanfare.mp3', vol: 0.45 }, // Cornelius Vane arrives
   flash: { file: 'audio/sfx-grand-flash.mp3', vol: 0.9 }, // and writes his review
+  whistle: { file: 'audio/sfx-boardwalk-whistle.mp3', vol: 0.4 }, // Ida Wren arrives
+  sweep: { file: 'audio/sfx-boardwalk-sweep.mp3', vol: 0.5 }, // sand swept out of a room
 };
 // Which hotel's lobby each effect belongs to, so it is loaded there.
-export const SAMPLES_OF = { larch: ['clunk', 'cableBell'], grand: ['gate', 'liftDing', 'fanfare', 'flash'] };
+export const SAMPLES_OF = { larch: ['clunk', 'cableBell'], grand: ['gate', 'liftDing', 'fanfare', 'flash'], boardwalk: ['whistle', 'sweep'] };
 
 // Synthesised fallback tracks, used only when a hotel's music file fails.
 
@@ -69,6 +72,7 @@ const TRACKS = {
   larch: { bpm: 90, root: 52, scale: [0, 2, 4, 5, 7, 9], chords: [0, 5, 3, 4], lead: 'triangle', swing: 0.08 }, // mountain air
   grand: { bpm: 100, root: 58, scale: [0, 2, 4, 7, 9, 11], chords: [0, 3, 4, 5], lead: 'sine', swing: 0.1 }, // ballroom
   gala: { bpm: 112, root: 58, scale: [0, 2, 4, 7, 9, 11], chords: [0, 5, 3, 4], lead: 'sine', swing: 0.14 }, // Gala night at the Grand
+  boardwalk: { bpm: 108, root: 57, scale: [0, 2, 4, 7, 9], chords: [0, 3, 4, 0], lead: 'triangle', swing: 0.06 }, // beach surf
 };
 // Major-scale degrees used for chord roots.
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
@@ -394,6 +398,10 @@ export function createAudio() {
       // The lobby fire: low when the lobby is quiet, up to full as it fills.
       layers.fire.gain.gain.setTargetAtTime(0.3 + 0.7 * Math.max(0, Math.min(1, sc.busy || 0)), now, 1.2);
     }
+    if (layers.fireworks) {
+      // Fireworks over the sea, only on Fireworks night.
+      layers.fireworks.gain.gain.setTargetAtTime(sc.fireworks ? 0.9 : 0, now, 1.5);
+    }
     if (layers.gondola) {
       // The cable hums all the time, a little louder while the cabin
       // crosses over the hotel.
@@ -542,6 +550,8 @@ export function createAudio() {
     liftDing: () => sample('liftDing') || tone(sfxBus, { f: 1568, dur: 0.6, vol: 0.06 }),
     fanfare: () => sample('fanfare') || [523, 659, 784, 1047].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.11, dur: i === 3 ? 0.7 : 0.16, type: 'sawtooth', vol: 0.05, filter: 2400 })),
     flash: () => sample('flash', 0.25) || noise(sfxBus, { t: ctx.currentTime + 0.25, dur: 0.3, vol: 0.2, freq: 5000, q: 0.5 }),
+    whistle: () => sample('whistle') || [0, 0.22].forEach((d) => tone(sfxBus, { f: 2700, t: ctx.currentTime + d, dur: 0.14, type: 'sine', vol: 0.06 })),
+    swept: () => sample('sweep') || [0, 0.18, 0.36].forEach((d) => noise(sfxBus, { t: ctx.currentTime + d, dur: 0.14, vol: 0.12, freq: 3800, q: 0.6 })),
   };
 
   function sfx(name, e = {}) {
@@ -556,8 +566,9 @@ export function createAudio() {
       if (n > 3) break;
       let name = null;
       if (e.kind === 'pop') name = e.tip ? 'tip' : e.chain ? 'chain' : e.fast ? 'fast' : null;
-      // A guest of honour's own entrance: Greta to a cable-car bell, Vane to a fanfare.
-      else if (e.kind === 'arrive' && e.honour) name = { larch: 'cableBell', grand: 'fanfare' }[e.honour] || 'arrive';
+      // A guest of honour's own entrance: Greta to a cable-car bell, Vane to a
+      // fanfare, Ida Wren to her lifeguard's whistle.
+      else if (e.kind === 'arrive' && e.honour) name = { larch: 'cableBell', grand: 'fanfare', boardwalk: 'whistle' }[e.honour] || 'arrive';
       // The Grand's brass lift: the gate clacks shut as it sets off, and at
       // each stop the bell dings and the gate clacks open.
       else if (e.kind === 'lift') {
