@@ -431,12 +431,52 @@ button.passport { background:transparent; color:var(--ink); box-shadow:inset 0 0
 .codebox span { font:700 15px/1.2 ui-monospace, Menlo, monospace; white-space:nowrap; -webkit-user-select:all; user-select:all; }
 .codebox button { width:auto; margin:0; min-height:44px; padding:0 14px; font-size:15px; }
 .codeinput { width:100%; margin-top:10px; min-height:48px; font:700 18px ui-monospace, Menlo, monospace; text-align:center; letter-spacing:0.06em; border:2px solid #e0d1bb; border-radius:12px; background:#fffaf1; color:var(--ink); text-transform:uppercase; -webkit-user-select:text; user-select:text; }
-/* Title card */
-#title .card { padding-top:18px; }
-.hero { display:block; width:100%; height:auto; border-radius:20px; margin:0 0 14px; }
-h1.logo { font-size:48px; line-height:0.95; margin:0 0 12px; letter-spacing:-0.02em; }
-h1.logo span { display:block; font-style:italic; font-weight:700; font-size:30px; color:var(--terra); transform:rotate(-5deg) translateX(-62px); margin-bottom:-6px; }
-#title .gear { top:26px; right:26px; background:rgba(246,239,224,0.9); }
+/* Start screen (the title): full screen, the picture behind, logo on the
+   sky, buttons at the foot. Safe areas keep clear of the notch and the
+   home indicator. */
+.screen.startscreen { display:block; padding:0; background:#2c2433; overflow:hidden; }
+.startart { position:absolute; inset:0; width:100%; height:100%; display:block; }
+.starttop { position:absolute; top:calc(env(safe-area-inset-top, 0px) + 12px); left:max(12px, env(safe-area-inset-left)); right:max(12px, env(safe-area-inset-right)); display:flex; justify-content:space-between; pointer-events:none; }
+.starttop .round { pointer-events:auto; width:44px; height:44px; min-height:44px; margin:0; padding:0; border-radius:50%; background:rgba(46,36,52,0.55); color:var(--cream); display:grid; place-items:center; box-shadow:inset 0 0 0 1.5px rgba(246,239,224,0.18); }
+.starttop .round svg { width:22px; height:22px; }
+.startlogo { position:absolute; top:calc(env(safe-area-inset-top, 0px) + 56px); left:16px; right:16px; text-align:center; color:var(--cream); pointer-events:none; }
+h1.logo { font-size:64px; line-height:0.92; margin:0; font-weight:800; letter-spacing:-0.015em; text-shadow:0 3px 0 #3c2e3f, 0 10px 30px rgba(42,32,58,0.55); }
+h1.logo span { display:block; font-style:italic; font-weight:700; font-size:40px; color:#ffb49f; text-shadow:0 2px 0 #7a3f37; transform:rotate(-6deg) translateX(-64px); margin-bottom:-2px; }
+.startlogo .tagline { margin:12px 0 0; font-size:15px; font-weight:500; opacity:0.88; text-shadow:0 1px 6px rgba(42,32,58,0.6); }
+.startfoot { position:absolute; left:0; right:0; bottom:0; display:flex; flex-direction:column; align-items:center; gap:10px;
+  padding:0 max(18px, env(safe-area-inset-left)) calc(env(safe-area-inset-bottom, 0px) + 18px); }
+.startfoot > * { width:100%; max-width:360px; }
+.startstats { display:flex; justify-content:center; flex-wrap:wrap; gap:6px; margin:0; color:var(--cream); font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; }
+.startstats:empty { display:none; }
+.startstats span { background:rgba(46,36,52,0.6); padding:4px 11px; border-radius:99px; }
+button.startplay { display:flex; align-items:center; gap:14px; min-height:66px; margin:0 0 6px; padding:0 18px; border-radius:22px; background:var(--cream); color:var(--ink); text-align:left;
+  box-shadow:0 6px 0 #c9a98a, 0 16px 30px rgba(0,0,0,0.35); }
+button.startplay:not(:disabled):active { transform:translateY(3px); box-shadow:0 3px 0 #c9a98a, 0 10px 20px rgba(0,0,0,0.3); }
+.startplay i { flex:none; width:42px; height:42px; border-radius:50%; background:var(--terra); color:var(--cream); display:grid; place-items:center; }
+.startplay i svg { width:22px; height:22px; margin-left:3px; }
+.startplay span { min-width:0; }
+.startplay b { display:block; font-size:21px; line-height:1.15; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.startplay small { display:block; font-size:13px; font-weight:500; opacity:0.7; line-height:1.3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.startrow { display:grid; grid-template-columns:repeat(auto-fit, minmax(0, 1fr)); gap:8px; }
+.startrow button { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:58px; margin:0; padding:4px 0; border-radius:18px;
+  background:rgba(62,48,42,0.8); color:var(--cream); font-size:12px; box-shadow:inset 0 0 0 1.5px rgba(246,239,224,0.2); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+.startrow button[hidden] { display:none; }
+.startrow svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.startrow button.waiting { background:var(--mustard); color:var(--ink); }
+.startrow button.waiting::after { content:''; position:absolute; top:7px; right:calc(50% - 22px); width:10px; height:10px; border-radius:50%; background:var(--terra); box-shadow:0 0 0 2px var(--mustard); }
+button.startnudge { margin:0; min-height:44px; padding:8px 14px; border-radius:16px; background:rgba(243,220,214,0.95); color:var(--ink); font-size:13px; font-weight:500; line-height:1.3; }
+html.bigtext .startrow button { font-size:14px; }
+html.bigtext .startplay small, html.bigtext .startstats { font-size:15px; }
+/* Short phones: a smaller logo, so the hotel keeps its room. */
+@media (max-height: 700px) {
+  .startlogo { top:calc(env(safe-area-inset-top, 0px) + 40px); }
+  h1.logo { font-size:50px; }
+  h1.logo span { font-size:32px; transform:rotate(-6deg) translateX(-50px); }
+  .startlogo .tagline { display:none; }
+  button.startplay { min-height:60px; }
+  .startrow button { min-height:52px; }
+}
+#howCard .how { margin-bottom:8px; }
 /* Results */
 /* The card scrolls when a prize makes it taller than the screen; confetti
    falls in its own clipped layer so it never stretches the scroll. */
@@ -498,12 +538,35 @@ html.bigtext .shelf button.trophy { font-size:14px; }
 <body>
 <canvas id="game" aria-label="Late Checkout game"></canvas>
 
-<section class="screen" id="title" hidden>
-  <div class="card">
-    <button class="gear" data-settings aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.6 5-1.7-.5a7 7 0 0 1-.6 1.5l.9 1.6a1 1 0 0 1-.2 1.2l-1.4 1.4a1 1 0 0 1-1.2.2l-1.6-.9a7 7 0 0 1-1.5.6l-.5 1.7a1 1 0 0 1-1 .7h-2a1 1 0 0 1-1-.7l-.5-1.7a7 7 0 0 1-1.5-.6l-1.6.9a1 1 0 0 1-1.2-.2L3.6 17.5a1 1 0 0 1-.2-1.2l.9-1.6a7 7 0 0 1-.6-1.5l-1.7-.5a1 1 0 0 1-.7-1v-2a1 1 0 0 1 .7-1l1.7-.5c.1-.5.4-1 .6-1.5l-.9-1.6a1 1 0 0 1 .2-1.2L5 2.5a1 1 0 0 1 1.2-.2l1.6.9a7 7 0 0 1 1.5-.6l.5-1.7a1 1 0 0 1 1-.7h2a1 1 0 0 1 1 .7l.5 1.7c.5.1 1 .4 1.5.6l1.6-.9a1 1 0 0 1 1.2.2l1.4 1.4a1 1 0 0 1 .2 1.2l-.9 1.6c.3.5.5 1 .6 1.5l1.7.5a1 1 0 0 1 .7 1v2a1 1 0 0 1-.7 1Z"/></svg></button>
-    <svg class="hero" id="titleArt" viewBox="0 0 300 190" role="img" aria-label="Maggie waving a room key outside her hotel at dusk, and Bo Berry, the hotel dog, sitting in front of the hotel"></svg>
+<section class="screen startscreen" id="title" hidden>
+  <!-- The start screen: the hotel being played fills the phone (js/start-art.js),
+       the logo sits on the sky and the buttons sit at the bottom, in thumb reach. -->
+  <svg class="startart" id="titleArt" role="img" aria-label="Maggie waving a room key outside her hotel at dusk, and Bo Berry, the hotel dog, sitting beside her"></svg>
+  <div class="starttop">
+    <button class="round" id="btnHow" aria-label="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 9a2.9 2.9 0 1 1 4.3 2.5c-.9.5-1.5 1.1-1.5 2.1v.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18" r="1.5" fill="currentColor"/></svg></button>
+    <button class="round" data-settings aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.6 5-1.7-.5a7 7 0 0 1-.6 1.5l.9 1.6a1 1 0 0 1-.2 1.2l-1.4 1.4a1 1 0 0 1-1.2.2l-1.6-.9a7 7 0 0 1-1.5.6l-.5 1.7a1 1 0 0 1-1 .7h-2a1 1 0 0 1-1-.7l-.5-1.7a7 7 0 0 1-1.5-.6l-1.6.9a1 1 0 0 1-1.2-.2L3.6 17.5a1 1 0 0 1-.2-1.2l.9-1.6a7 7 0 0 1-.6-1.5l-1.7-.5a1 1 0 0 1-.7-1v-2a1 1 0 0 1 .7-1l1.7-.5c.1-.5.4-1 .6-1.5l-.9-1.6a1 1 0 0 1 .2-1.2L5 2.5a1 1 0 0 1 1.2-.2l1.6.9a7 7 0 0 1 1.5-.6l.5-1.7a1 1 0 0 1 1-.7h2a1 1 0 0 1 1 .7l.5 1.7c.5.1 1 .4 1.5.6l1.6-.9a1 1 0 0 1 1.2.2l1.4 1.4a1 1 0 0 1 .2 1.2l-.9 1.6c.3.5.5 1 .6 1.5l1.7.5a1 1 0 0 1 .7 1v2a1 1 0 0 1-.7 1Z"/></svg></button>
+  </div>
+  <div class="startlogo" id="startLogo">
     <h1 class="logo"><span>Late</span> Checkout</h1>
-    <p class="tagline" id="tagline">You just bought a run-down roadside motel on a whim. Now run it single-handed.</p>
+    <p class="tagline" id="tagline">One innkeeper. Every room. All night.</p>
+  </div>
+  <div class="startfoot" id="startFoot">
+    <button id="titleHoliday" class="startnudge" hidden><span aria-hidden="true">❄</span> <u>Holiday Shift</u>: Christmas Eve at the Starlite</button>
+    <p class="startstats" id="titleProgress"></p>
+    <button id="btnStart" class="startplay"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5l11 6.5-11 6.5Z" fill="currentColor"/></svg></i><span><b id="startLabel">Start shift 1</b><small id="startSub">A run-down motel, bought on a whim</small></span></button>
+    <nav class="startrow" id="startRow" aria-label="More to do">
+      <button id="btnReno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z M9 4v14 M15 6v14"/></svg>Map</button>
+      <button id="titleDaily"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>Daily</button>
+      <button id="titleBook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Z M5 17a3 3 0 0 1 3-3h11"/></svg>Guests</button>
+      <button id="titleTrophies"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z M8 6H5a3 3 0 0 0 3 4 M16 6h3a3 3 0 0 1-3 4 M12 13v4 M8 20h8"/></svg>Trophies</button>
+    </nav>
+  </div>
+</section>
+
+<section class="screen" id="howCard" hidden>
+  <div class="card">
+    <h2>How to play</h2>
+    <p class="sub">You run the whole hotel on your own. Every tap is a job for the innkeeper.</p>
     <ul class="how" id="how">
       <li><span class="dot" style="background:#7fa287"></span><span><b>Drag</b> a guest from the lobby to a clean, empty room. Same colour as the door raises its tip multiplier.</span></li>
       <li><span class="dot" style="background:#9a6b4b"></span><span><b>Tap the rack</b> to grab their bag, then <b>tap the room</b> to deliver it.</span></li>
@@ -512,13 +575,8 @@ html.bigtext .shelf button.trophy { font-size:14px; }
       <li><span class="dot" style="background:#d6a441"></span><span>Every tap joins a queue of up to six jobs. Tap a numbered badge to cancel it.</span></li>
       <li><span class="dot" style="background:#4e3d31"></span><span>Repeat the same job back to back for a <b>chain</b> bonus, and deliver requests within 5 seconds for <b>fast service</b>.</span></li>
     </ul>
-    <p class="small" id="titleProgress"></p>
-    <button id="titleDaily" class="nudge" hidden>Today’s Daily Shift is waiting. <u>Play it</u></button>
-    <button id="titleHoliday" class="nudge holiday" hidden>❄ Christmas Eve at the Starlite. <u>Play the Holiday Shift</u></button>
-    <button id="btnStart">Start shift 1</button>
-    <button id="btnReno" class="alt" hidden>World map</button>
+    <button id="howClose">Got it</button>
     <button id="btnAll" class="alt">Try every guest and station</button>
-    <button id="btnHow" class="link" hidden>How to play</button>
   </div>
 </section>
 

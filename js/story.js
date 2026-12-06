@@ -496,3 +496,6 @@ export function drawMaggieBadge(svg, mood = 'happy', tint = {}) {
   }
   if (mood === 'tired') el('path', { d: 'M92 40 q4 6 0 10 q-4 -4 0 -10 Z', fill: '#8fbcc4' }, g);
 }
+
+// The start screen (js/start-art.js) draws the innkeeper too.
+export { maggie };
