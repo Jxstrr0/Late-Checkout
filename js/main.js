@@ -139,7 +139,8 @@ function sceneSound() {
     busy = waiting / RULES.lobbySlots;
   }
   const moving = hotel === 'larch' && settings().motion && !STILL.includes(state);
-  return { hotel, busy, gondola: moving ? gondolaAt(performance.now() / 1000).x : null, pylons: GONDOLA.pylons };
+  const fireworks = inShift() && shift.plan?.special === 'fireworks';
+  return { hotel, busy, fireworks, gondola: moving ? gondolaAt(performance.now() / 1000).x : null, pylons: GONDOLA.pylons };
 }
 
 const game = {

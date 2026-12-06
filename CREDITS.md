@@ -42,5 +42,20 @@ silence and set to peak at -3 dBFS.
 | `sfx-grand-fanfare.mp3` | A short trumpet fanfare (Cornelius Vane arrives) |
 | `sfx-grand-flash.mp3` | A press camera's flash bulb (Vane's review) |
 
+### The Sandpiper (December 2026)
+
+Recorded the same way, on the same plan (Eleven Music v2.5 and Eleven Sound
+Effects v3, no voices). Music matched to -16 LUFS (the first version's end
+fade trimmed), ambience to -30 LUFS, the fireworks layer to -31 LUFS; the
+short effects were trimmed of silence and set to peak at -3 dBFS.
+
+| File | What it is |
+| --- | --- |
+| `music-boardwalk.mp3` · `-2` · `-3` | Beach surf, reverb guitar, 108 BPM · tropical, ukulele and steel drum, 100 BPM · seaside jazz, vibraphone and nylon guitar, 96 BPM |
+| `amb-boardwalk.mp3` · `-2` · `-3` | Waves and gulls · busy boardwalk, footsteps on planks · evening tide, a far buoy bell |
+| `loop-boardwalk-fireworks.mp3` | Distant fireworks over the sea (Fireworks night only) |
+| `sfx-boardwalk-whistle.mp3` | Two short blasts on a lifeguard's whistle (Ida Wren arrives) |
+| `sfx-boardwalk-sweep.mp3` | A broom sweeping sand off a floor (a sandy room swept) |
+
 All other sound effects are synthesised in code (`js/audio.js`), which also
 has a synthesised stand-in for each recorded effect above.
