@@ -206,6 +206,7 @@ test('star guests: now and then, seeded, never in the goal estimate or the first
     if (h === 'starlite' && n < STARS.fromStarlite) assert.equal(stars.length, 0, `no star in Starlite shift ${n}`);
     for (const a of stars) {
       assert.ok(STARS.types.includes(a.type));
+      assert.ok(!a.honour, `the guest of honour is never the star (${h} ${n})`);
       assert.ok(a.at >= p.length * STARS.window[0] && a.at <= p.length * STARS.window[1]);
     }
     shifts++;

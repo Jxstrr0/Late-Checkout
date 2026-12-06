@@ -587,8 +587,12 @@ export function createRenderer(canvas) {
     for (let f = 1; f <= L.floors; f++) { const [a, b] = halfOf(L, f, SHAFT.x0); ctx.fillRect(a + 6, L.floorY[f] - 5, b - a - 12, 0.8); }
     if (L.split) splitSteps(L);
     if (house) houseSlabs(ctx, hotelKey, C, L);
-    if (house && look.carpet.id === 'hotel') houseFloor(ctx, hotelKey, C, bottom, H - BOTTOM_BAR);
+    if (house && (look.carpet.id === 'hotel' || L.crypt)) houseFloor(ctx, hotelKey, C, bottom, H - BOTTOM_BAR);
     else drawFloorStrip(ctx, look.carpet, x0, x1, bottom, H - BOTTOM_BAR, C.carpet);
+    // Over a crypt the lobby's floor is mid-building: a bought floor style
+    // goes there, as a band along the street-level floor line, and the
+    // crypt's foot keeps its stone.
+    if (L.crypt && look.carpet.id !== 'hotel') drawFloorStrip(ctx, look.carpet, x0, SHAFT.x0, ground, ground + 8, C.carpet);
     if (L.crypt) cryptGround(L, ground);
     // A doormat inside the entrance.
     ctx.fillStyle = shade(C.carpet, -0.28);
