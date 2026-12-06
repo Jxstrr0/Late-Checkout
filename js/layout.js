@@ -26,22 +26,55 @@ export const LARGE_TILE = 1.25;
 // (Hotel 7's canyon); links = [{ f0, f1, x, time, kind }] join two floors
 // at x besides the lift (a ladder, a spiral stair, a secret passage). The
 // sim's planPath finds the quickest way through them.
+//
+// split (Hotel 7, the split-level motor lodge) = { at: [x0, x1], step }:
+// every level is two half floors, the low half left of x0 and the high
+// half right of x1, half a level up, joined by a few steps between x0 and
+// x1. Sim floors count half levels (odd = low half, even = high half, the
+// last a roof patio), so roomsPerFloor alternates; each room is a full
+// level tall and is numbered by its level (101 low, 102 and 103 high).
+// The lift opens only onto the high halves and the patio.
+//
+// crypt (Hotel 8, the castle inn) = how many guest floors lie under the
+// lobby: the first that many of roomsPerFloor, B1 (just under the lobby)
+// first. The lobby sits on the street in the middle of the building, the
+// tower floors above it. levels[f] is each floor's height in floors from
+// the lobby (B1 = -1), which is what the lift travels by; the crypt's
+// rooms are B11, B12, ... and B21, ...
 export const UP_W = 44;
 export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}) {
   const floors = roomsPerFloor.length; // guest floors; floor 0 is the lobby
+  const split = extra.split;
+  const crypt = extra.crypt || 0;
   const guestH = (BUILDING.ground - LOBBY_H - BUILDING.top) / floors;
-  const floorY = [BUILDING.ground]; // y of the floor line each floor stands on
-  const floorTop = [BUILDING.ground - LOBBY_H];
+  const ground = BUILDING.ground - crypt * guestH; // the lobby's floor line, on the street
+  const floorY = [ground]; // y of the floor line each floor stands on
+  const floorTop = [ground - LOBBY_H];
+  const levels = [0];
   for (let f = 1; f <= floors; f++) {
-    floorY[f] = floorTop[f - 1];
-    floorTop[f] = floorY[f] - guestH;
+    if (f <= crypt) {
+      levels[f] = -f;
+      floorTop[f] = ground + (f - 1) * guestH;
+      floorY[f] = floorTop[f] + guestH;
+      continue;
+    }
+    levels[f] = f - crypt;
+    floorY[f] = f === crypt + 1 ? floorTop[0] : floorY[f - 1] - guestH;
+    // A split level's rooms are a whole level (two half floors) tall; its
+    // roof patio is open to the sky above the low half's roof line.
+    floorTop[f] = floorY[f] - (split && f < floors ? 2 * guestH : guestH);
   }
+  const roomH = split ? 2 * guestH : guestH;
+  const splitSpans = {};
+  if (split) for (let f = 1; f <= floors; f++) splitSpans[f] = f % 2 ? [BUILDING.x0, split.at[0]] : [split.at[1], SHAFT.x0];
   const rooms = [];
   roomsPerFloor.forEach((n, i) => {
     const f = i + 1;
-    const ids = Array.from({ length: n }, (_, r) => `${f}0${r + 1}`);
+    const level = split ? Math.ceil(f / 2) : f;
+    const first = split && f % 2 === 0 ? 2 : 1; // the high half's rooms follow the low half's on its level
+    const ids = Array.from({ length: n }, (_, r) => (f <= crypt ? `B${f}${r + 1}` : `${level - crypt}0${r + first}`));
     const share = ids.map((id) => (large.includes(id) ? LARGE_TILE : 1));
-    const [s0, s1] = extra.spans?.[f] || [BUILDING.x0, SHAFT.x0];
+    const [s0, s1] = extra.spans?.[f] || splitSpans[f] || [BUILDING.x0, SHAFT.x0];
     const unit = (s1 - s0) / share.reduce((a, b) => a + b, 0);
     let c0 = s0;
     ids.forEach((id, r) => {
@@ -50,19 +83,21 @@ export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}
       const big = large.includes(id);
       // Leave room beside the door for the queue badge and the room markers.
       const doorW = Math.min(big ? 74 : 64, cell - 44);
-      const doorH = Math.min(100, guestH - 50);
+      const doorH = Math.min(100, roomH - 50);
       rooms.push({
         id,
         f,
         x: cx,
         large: big,
+        ...(split && f % 2 === 0 ? { high: true } : {}), // on a split level's high half
+        ...(f <= crypt ? { low: true } : {}), // down in a crypt
         cell: { x0: c0, x1: c0 + cell, y0: floorTop[f], y1: floorY[f] },
         door: { x0: cx - doorW / 2, x1: cx + doorW / 2, y0: floorY[f] - doorH, y1: floorY[f] },
       });
       c0 += cell;
     });
   });
-  const g = BUILDING.ground;
+  const g = ground;
   const out = {
     floors,
     floorY,
@@ -90,8 +125,32 @@ export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}
     ownerStart: { f: 0, x: 283 },
     deck: extra.deck || 0,
   };
+  if (crypt) {
+    out.crypt = crypt;
+    out.levels = levels;
+  }
   if (extra.gaps) out.gaps = extra.gaps;
   if (extra.links) out.links = extra.links;
+  if (split) {
+    // Each half floor is walkable on its own side of the steps; the steps
+    // join every half floor to the ones half a level above and below.
+    const x = (split.at[0] + split.at[1]) / 2;
+    out.split = { at: split.at, x };
+    out.spans = splitSpans;
+    out.gaps = {};
+    out.links = [];
+    for (let f = 1; f <= floors; f++) {
+      out.gaps[f] = f % 2 ? [[x + 1, W + 50]] : [[-50, x - 1]];
+      if (f < floors) out.links.push({ f0: f, f1: f + 1, x, time: split.step, kind: 'steps' });
+    }
+    out.liftStops = [0];
+    for (let f = 2; f <= floors; f += 2) out.liftStops.push(f);
+    out.floorScale = 0.5; // a sim floor is half a level: the lift and back stairs take half as long
+    // VIPs take the top level: the top low half and the high half under it.
+    const roomed = rooms.map((r) => r.f);
+    const top = Math.max(...roomed);
+    out.topFloors = [top - 1, top];
+  }
   // Pick-up spots on a guest floor stand on its floor line, as tall as a
   // linen shelf. Each keeps its floor so the owner rides up for it.
   for (const [item, u] of Object.entries(extra.upstairs || {})) {
@@ -108,4 +167,22 @@ export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}
     });
   }
   return out;
+}
+
+// Every room id in a hotel (HOTELS[k]), as its layout numbers them: a split
+// level numbers rooms by level, not by half floor.
+export const roomIdsOf = (h) => buildLayout(h.roomsPerFloor, [], false, { split: h.split, crypt: h.crypt, spans: h.spans }).rooms.map((r) => r.id);
+
+// How many floors up from the lobby floor f is (below it, negative: a crypt).
+export const levelOf = (L, f) => (L.levels ? L.levels[f] : f);
+// The y of the floor line at lift position pos (in levels, fractional while
+// the car moves).
+export function levelY(L, pos) {
+  if (!L.levels) {
+    const f0 = Math.floor(pos), u = pos - f0;
+    return f0 >= L.floors ? L.floorY[L.floors] : L.floorY[f0] + (L.floorY[f0 + 1] - L.floorY[f0]) * u;
+  }
+  const at = (lv) => L.floorY[L.levels.indexOf(lv)];
+  const lo = Math.max(Math.min(...L.levels), Math.floor(pos)), hi = Math.min(Math.max(...L.levels), lo + 1);
+  return lo === hi ? at(lo) : at(lo) + (at(hi) - at(lo)) * (pos - lo);
 }
