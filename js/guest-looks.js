@@ -1,6 +1,6 @@
-// The looks of the guests who came with hotels 6 to 9 (the Sandpiper, the
-// Red Mesa, Ravenmoor and Cedar Hollow), plus three of their guests of
-// honour. Added
+// The looks of the guests who came with hotels 6 to 10 (the Sandpiper, the
+// Red Mesa, Ravenmoor, Cedar Hollow and the Snowglass), plus some of their
+// guests of honour. Added
 // December 2026, at Kelbo's request, so every guest type has a look of its
 // own instead of the plain figure.
 //
@@ -1092,11 +1092,207 @@ const hazel = {
   },
 };
 
-export const GUEST_LOOKS = { sunburnt, sandcastle, surfers, ida, roadTrippers, stargazers, prospector, ghostHunters, nightOwl, knights, percival, birdwatchers, scouts, forager, hazel };
+// ------------------------------------------------------------ The Snowglass
+
+// A knitted toque with a pompom, shared by the aurora chasers and Eli.
+function toque(ctx, P, colour, band) {
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  ctx.arc(0, P.hy - 5, 12.4, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = band;
+  rr(ctx, -13, P.hy - 8, 26, 5, 2.4);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  for (let x = -11; x <= 11; x += 3) ctx.fillRect(x, P.hy - 7.5, 1, 4);
+  dot(ctx, 0, P.hy - 18, 3.8, band);
+}
+
+// Aurora chasers: snow trousers and boots, a camera with a long lens round
+// the neck. The first wears a toque with a head torch; the second a hood
+// with a fur ruff.
+const aurora = {
+  trousers: '#3f4a5c',
+  shoes: '#5c4535',
+  front(ctx, P) {
+    const b = P.bob;
+    strap(ctx, '#2f2a26', -7, -40 + b, -2, -28 + b, 1.2);
+    strap(ctx, '#2f2a26', 7, -40 + b, 2, -28 + b, 1.2);
+    ctx.fillStyle = '#3f3a36';
+    rr(ctx, -6, -30 + b, 12, 8, 2);
+    ctx.fill();
+    ctx.fillStyle = '#2f2a26';
+    rr(ctx, -3, -24 + b, 6, 8, 2);
+    ctx.fill();
+    dot(ctx, 0, -16.5 + b, 2.4, '#7fa8c8');
+    dot(ctx, 3, -28 + b, 1, '#f2d27a');
+  },
+  head(ctx, P) {
+    if (P.role % 2 === 0) {
+      toque(ctx, P, '#5f7f99', '#e4f0f6');
+      // The head torch on its strap, glowing.
+      ctx.fillStyle = '#2f2a26';
+      ctx.fillRect(-12, P.hy - 9.5, 24, 1.6);
+      rr(ctx, -3.5, P.hy - 12.5, 7, 5, 1.5);
+      ctx.fill();
+      dot(ctx, 0, P.hy - 10, 1.8, '#fff1c4');
+      return;
+    }
+    ctx.fillStyle = '#d8c8b0';
+    ctx.beginPath();
+    ctx.arc(0, P.hy - 1, 15.5, Math.PI * 1.02, Math.PI * 1.98);
+    ctx.lineTo(13, P.hy - 3);
+    ctx.arc(0, P.hy - 1, 12, Math.PI * 1.95, Math.PI * 1.05, true);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    for (let a = 1.1; a < 1.95; a += 0.12) dot(ctx, Math.cos(a * Math.PI) * 14, P.hy - 1 + Math.sin(a * Math.PI) * 14, 1.2, 'rgba(255,255,255,0.4)');
+  },
+};
+
+// Dog sledders: heavy trousers, mukluks, big mittens, goggles pushed up on
+// a fur-trimmed hat. The first carries a coil of harness line.
+const sledders = {
+  trousers: '#5c5a4a',
+  shoes: '#c8b49a',
+  front(ctx, P) {
+    const b = P.bob;
+    for (const x of [-15, 15]) {
+      ctx.fillStyle = '#9a4f5c';
+      rr(ctx, x - 4, -24 + b, 8, 8, 3.5);
+      ctx.fill();
+      ctx.fillStyle = '#f3e6d6';
+      ctx.fillRect(x - 4, -18 + b, 8, 1.6);
+    }
+    if (P.role % 2 === 0) {
+      ctx.strokeStyle = '#d6a441';
+      ctx.lineWidth = 1.6;
+      for (const r of [6, 4.2]) {
+        ctx.beginPath();
+        ctx.arc(18, -12 + b, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  },
+  head(ctx, P) {
+    ctx.fillStyle = '#6b4a2e';
+    ctx.beginPath();
+    ctx.arc(0, P.hy - 5, 12.6, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#d8c8b0';
+    rr(ctx, -14, P.hy - 8.5, 28, 6, 3);
+    ctx.fill();
+    for (const x of [-15, 15]) {
+      ctx.beginPath();
+      ctx.ellipse(x, P.hy + 1, 3.6, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Goggles pushed up.
+    ctx.fillStyle = '#3f3a36';
+    rr(ctx, -9, P.hy - 15, 18, 6, 3);
+    ctx.fill();
+    ctx.fillStyle = '#e8a35a';
+    rr(ctx, -7.5, P.hy - 14, 6.5, 4, 2);
+    ctx.fill();
+    rr(ctx, 1, P.hy - 14, 6.5, 4, 2);
+    ctx.fill();
+  },
+};
+
+// Polar plungers: straight out of the bay. Swim shorts, bare feet, a big
+// striped towel round the shoulders, a bright swim cap, and a puff of
+// steam off the top.
+const plungers = {
+  trousers: '#3f8f94',
+  shorts: true,
+  shoes: 'skin',
+  front(ctx, P) {
+    const b = P.bob;
+    ctx.fillStyle = '#fbf6ea';
+    ctx.beginPath();
+    ctx.moveTo(-14, -42 + b);
+    ctx.quadraticCurveTo(0, -36 + b, 14, -42 + b);
+    ctx.lineTo(13, -20 + b);
+    ctx.lineTo(8, -20 + b);
+    ctx.lineTo(6, -36 + b);
+    ctx.lineTo(-6, -36 + b);
+    ctx.lineTo(-8, -20 + b);
+    ctx.lineTo(-13, -20 + b);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#c96f5a';
+    ctx.fillRect(-12.6, -27 + b, 4.6, 2);
+    ctx.fillRect(8.2, -27 + b, 4.6, 2);
+    ctx.fillStyle = '#7fa8c8';
+    ctx.fillRect(-12.8, -24 + b, 4.8, 1.4);
+    ctx.fillRect(8, -24 + b, 4.8, 1.4);
+  },
+  head(ctx, P) {
+    ctx.fillStyle = P.role % 2 ? '#e8c25a' : '#e07a8a';
+    ctx.beginPath();
+    ctx.arc(0, P.hy - 2, 12.8, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.lineTo(12, P.hy - 4);
+    ctx.lineTo(-12, P.hy - 4);
+    ctx.closePath();
+    ctx.fill();
+    dot(ctx, -5, P.hy - 10, 1.4, 'rgba(255,255,255,0.5)');
+    // Steam.
+    const t = P.motion ? P.phase : 0;
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 1.4;
+    ctx.lineCap = 'round';
+    for (const x of [-5, 4]) {
+      const o = Math.sin(t * 3 + x) * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x, P.hy - 17);
+      ctx.quadraticCurveTo(x + 3 + o, P.hy - 21, x + o, P.hy - 25);
+      ctx.stroke();
+    }
+  },
+};
+
+// Eli Northcott, the Snowglass's guest of honour: thirty winters carving
+// the hotel out of the bay. A white beard, a blue toque, a cable-knit
+// collar and his ice chisel in hand.
+const eli = {
+  trousers: '#4f5d6e',
+  shoes: '#5c4535',
+  hair: () => '#ece6dc',
+  face(ctx, P) {
+    ctx.fillStyle = '#ece6dc';
+    ctx.beginPath();
+    ctx.moveTo(-11.5, P.hy + 1);
+    ctx.quadraticCurveTo(-11, P.hy + 14, 0, P.hy + 17);
+    ctx.quadraticCurveTo(11, P.hy + 14, 11.5, P.hy + 1);
+    ctx.quadraticCurveTo(7, P.hy + 9, 0, P.hy + 9);
+    ctx.quadraticCurveTo(-7, P.hy + 9, -11.5, P.hy + 1);
+    ctx.fill();
+  },
+  front(ctx, P) {
+    const b = P.bob;
+    ctx.fillStyle = '#e4dccb';
+    rr(ctx, -9, -43 + b, 18, 5, 2.5);
+    ctx.fill();
+    line(ctx, '#8a6240', 2.4, [16, -22, 18, -8]);
+    ctx.fillStyle = '#a9aeb3';
+    ctx.beginPath();
+    ctx.moveTo(16.4, -8.5);
+    ctx.lineTo(19.6, -8.5);
+    ctx.lineTo(18.6, -1);
+    ctx.lineTo(17.4, -1);
+    ctx.closePath();
+    ctx.fill();
+  },
+  head(ctx, P) {
+    toque(ctx, P, '#7fa8c8', '#5f7f99');
+  },
+};
+
+export const GUEST_LOOKS = { sunburnt, sandcastle, surfers, ida, roadTrippers, stargazers, prospector, ghostHunters, nightOwl, knights, percival, birdwatchers, scouts, forager, hazel, aurora, sledders, plungers, eli };
 
 // Guests of honour drawn with a look of their own rather than their type's
 // (Cornelius Vane's trilby stays in render.js).
-export const HONOUR_LOOKS = { boardwalk: 'ida', castle: 'percival', treetop: 'hazel' };
+export const HONOUR_LOOKS = { boardwalk: 'ida', castle: 'percival', treetop: 'hazel', ice: 'eli' };
 
 // Types whose last members are children (drawn small).
 export const KID_TYPES = new Set(['family', 'sandcastle']);

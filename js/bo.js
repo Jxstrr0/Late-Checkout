@@ -86,7 +86,7 @@ function heart(ctx, x, y, s, colour) {
 //   larch       a thick checked lodge bed
 //   grand       a fringed pouf on little gilt feet
 // The top of every bed is at y = g - 6, which is where Bo lies.
-export const BED_OF = { starlite: 'cushion', marlow: 'velvet', stillwater: 'basket', larch: 'check', grand: 'pouf', boardwalk: 'towel', canyon: 'blanket', castle: 'chest', treetop: 'log' };
+export const BED_OF = { starlite: 'cushion', marlow: 'velvet', stillwater: 'basket', larch: 'check', grand: 'pouf', boardwalk: 'towel', canyon: 'blanket', castle: 'chest', treetop: 'log', ice: 'hide' };
 const GOLD = '#d2ad5a';
 
 function drawBed(ctx, kind, x, g, colour) {
@@ -260,6 +260,23 @@ function drawBed(ctx, kind, x, g, colour) {
     ctx.fillStyle = shade(barkC, -0.18);
     for (let i = -3; i <= 3; i++) ctx.fillRect(x + i * 5 - 0.5, g - 5.6, 1, 4.6);
     for (const s of [-1, 1]) ell(ctx, x + s * 19.4, g - 4.4, 1.8, 3.8, 0, wood);
+    return;
+  }
+  if (kind === 'hide') {
+    // The Snowglass: a low block of packed snow with a thick reindeer hide
+    // folded over it, a knitted blanket on top.
+    ctx.fillStyle = '#dfe8ef';
+    rrect(ctx, x - 20, g - 6, 40, 6.5, 2);
+    ctx.fill();
+    ctx.fillStyle = '#fbfcfd';
+    ctx.fillRect(x - 20, g - 6, 40, 1.2);
+    ell(ctx, x, g - 7.4, 20, 3.6, 0, '#c8b49a');
+    ell(ctx, x - 3, g - 8.2, 13, 2, 0, '#d8c8b0');
+    for (let i = -3; i <= 3; i++) ell(ctx, x + i * 5.5, g - 4.6, 1.6, 2.4, 0, '#c8b49a');
+    ctx.fillStyle = '#9a4f5c';
+    ctx.fillRect(x + 8, g - 9, 9, 3);
+    ctx.fillStyle = '#f3e6d6';
+    ctx.fillRect(x + 8, g - 8, 9, 0.8);
     return;
   }
   // The three cushions share a body: a darker side with a lighter top.
