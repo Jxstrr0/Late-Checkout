@@ -25,7 +25,7 @@ export function createShift(plan = {}) {
   const large = plan.large ?? HOTELS[hotel]?.large ?? [];
   // The Grand makes room on the lobby's back wall for the laundry press.
   const H = HOTELS[hotel];
-  const layout = buildLayout(roomsPerFloor, large, !!H?.press || (plan.stations || []).includes('laundry'), H ? { spans: H.spans, upstairs: H.upstairs, deck: H.deck } : {});
+  const layout = buildLayout(roomsPerFloor, large, !!H?.press || (plan.stations || []).includes('laundry'), { spans: H?.spans, upstairs: H?.upstairs, deck: H?.deck, gaps: plan.gaps ?? H?.gaps, links: plan.links ?? H?.links });
   const rules = effects(upgrades, hotel);
   // Special shifts bend the rules for one shift.
   rules.liftPerFloor *= sp.lift || 1;
@@ -255,10 +255,67 @@ export function targetPos(s, target) {
 }
 
 // The owner rides the elevator; guests take the back stairs (hidden).
-export function planPath(layout, from, to, mode = 'lift') {
+// A hotel with gaps or links (Hotels 7 and 8) is routed by routePath.
+export function planPath(layout, from, to, mode = 'lift', rates = RULES) {
+  if (layout.gaps || layout.links) return routePath(layout, from, to, mode, rates);
   if (from.f === to.f) return [{ k: 'walk', x: to.x }];
   const change = mode === 'lift' ? { k: 'lift', to: to.f } : { k: 'climb', from: from.f, to: to.f };
   return [{ k: 'walk', x: layout.shaftX }, change, { k: 'walk', x: to.x }];
+}
+
+// Can a walker get from xa to xb on floor f without crossing a gap (the
+// canyon between two cliffs, say)?
+export function canWalk(layout, f, xa, xb) {
+  const lo = Math.min(xa, xb), hi = Math.max(xa, xb);
+  return !(layout.gaps?.[f] || []).some(([g0, g1]) => lo < g1 && hi > g0);
+}
+
+// The quickest way between two spots in a hotel whose floors have gaps or
+// whose floors are joined by more than the lift: links are ladders, stairs
+// or secret passages, { f0, f1, x, time } (time = seconds for the whole
+// trip; missing = the back stairs' pace). Guests (mode 'climb') take the
+// back stairs by the lift instead of riding it. A small search over the
+// lift stops and link ends, by estimated seconds.
+function routePath(layout, from, to, mode, shiftRules) {
+  const rates = { ...RULES, ...shiftRules }; // a shift's rules hold only what upgrades change
+  const nodes = [{ f: from.f, x: from.x }, { f: to.f, x: to.x }];
+  const edges = []; // [a, b, seconds, segment that takes a walker from a to b]
+  for (let f = 0; f <= layout.floors; f++) nodes.push({ f, x: layout.shaftX, shaft: true });
+  for (const L of layout.links || []) {
+    const a = nodes.push({ f: L.f0, x: L.x }) - 1;
+    const b = nodes.push({ f: L.f1, x: L.x }) - 1;
+    const secs = L.time ?? rates.stairsTime * Math.abs(L.f1 - L.f0);
+    edges.push([a, b, secs, { k: 'climb', from: L.f0, to: L.f1, time: L.time, via: L.kind }]);
+    edges.push([b, a, secs, { k: 'climb', from: L.f1, to: L.f0, time: L.time, via: L.kind }]);
+  }
+  nodes.forEach((a, i) => nodes.forEach((b, j) => {
+    if (i === j) return;
+    if (a.f === b.f && canWalk(layout, a.f, a.x, b.x)) edges.push([i, j, Math.abs(a.x - b.x) / rates.walkSpeed, { k: 'walk', x: b.x }]);
+    else if (a.shaft && b.shaft && a.f !== b.f) {
+      const df = Math.abs(a.f - b.f);
+      if (mode === 'lift') edges.push([i, j, 2 * rates.liftDoors + df * rates.liftPerFloor, { k: 'lift', to: b.f }]);
+      else edges.push([i, j, rates.stairsTime * df, { k: 'climb', from: a.f, to: b.f }]);
+    }
+  }));
+  // Dijkstra over a few dozen nodes.
+  const best = nodes.map(() => Infinity), prev = nodes.map(() => null), done = new Set();
+  best[0] = 0;
+  while (done.size < nodes.length) {
+    let u = -1;
+    for (let i = 0; i < nodes.length; i++) if (!done.has(i) && (u < 0 || best[i] < best[u])) u = i;
+    if (best[u] === Infinity || u === 1) break;
+    done.add(u);
+    for (const e of edges) if (e[0] === u && best[u] + e[2] < best[e[1]] - 1e-9) {
+      best[e[1]] = best[u] + e[2];
+      prev[e[1]] = e;
+    }
+  }
+  if (best[1] === Infinity) return [{ k: 'walk', x: from.x }]; // no way there: stay put
+  const path = [];
+  for (let e = prev[1]; e; e = prev[e[0]]) path.unshift(e[3]);
+  if (!path.length) return [{ k: 'walk', x: to.x }];
+  // Two walks in a row on one floor are one walk to the second spot.
+  return path.filter((seg, i) => !(seg.k === 'walk' && path[i + 1]?.k === 'walk'));
 }
 
 // Is a cart item still useful to anyone?
@@ -298,7 +355,7 @@ function advance(s, m, dt, speed) {
         dt = 0;
       }
     } else if (seg.k === 'climb') {
-      const total = RULES.stairsTime * Math.abs(seg.to - seg.from);
+      const total = seg.time ?? RULES.stairsTime * Math.abs(seg.to - seg.from);
       m.climb = m.climb || { from: seg.from, to: seg.to, t: 0, total };
       m.climb.t += dt;
       if (m.climb.t >= total) {
@@ -530,7 +587,7 @@ export function undoLast(s) {
   const slotX = s.layout.lobbySlots[p.slot];
   if (climb) {
     p.climb = { from: climb.to, to: climb.from, t: climb.total - climb.t, total: climb.total };
-    p.path = [{ k: 'climb', from: climb.to, to: climb.from }, { k: 'walk', x: slotX }];
+    p.path = [{ k: 'climb', from: climb.to, to: climb.from }, ...planPath(s.layout, { f: climb.from, x: p.x }, { f: 0, x: slotX }, 'climb')];
   } else if (p.f !== 0) p.path = planPath(s.layout, p, { f: 0, x: slotX }, 'climb');
   s.events.push({ kind: 'undo', f: r.f, x: r.x });
   return true;
@@ -539,7 +596,7 @@ export function undoLast(s) {
 // Stop where she stands, but finish an elevator ride or stair climb in progress.
 function stopOwner(o) {
   const seg = o.path[0];
-  if (o.lift && o.lift.phase !== 'call') o.path = [seg];
+  if ((o.lift && o.lift.phase !== 'call') || o.climb) o.path = [seg];
   else {
     o.lift = null;
     o.path = [];
@@ -888,9 +945,10 @@ function updateOwner(s, dt) {
     o.walkingTo = job.id;
     const riding = o.lift && o.lift.phase !== 'call';
     if (!riding) o.lift = null;
-    const from = riding ? { f: o.lift.to, x: s.layout.shaftX } : o;
-    const pre = riding ? [o.path[0]] : [];
-    o.path = [...pre, ...planPath(s.layout, from, targetPos(s, job.target))];
+    // A ladder or passage trip already under way (Hotels 7 and 8) finishes first too.
+    const from = riding ? { f: o.lift.to, x: s.layout.shaftX } : o.climb ? { f: o.climb.to, x: o.x } : o;
+    const pre = riding || o.climb ? [o.path[0]] : [];
+    o.path = [...pre, ...planPath(s.layout, from, targetPos(s, job.target), 'lift', s.rules)];
   }
   if (advance(s, o, dt, s.rules.walkSpeed)) {
     o.walkingTo = null;
