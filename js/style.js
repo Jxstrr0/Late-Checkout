@@ -40,6 +40,7 @@ export const STYLES = {
       { id: 'holiday', name: 'Holiday jumper', price: 300, body: '#b8463f', seam: '#f6efe0', tee: '#b8463f', kind: 'holiday' },
       { id: 'flannel', name: 'Lodge flannel', price: 500, body: '#a8473d', seam: '#6e2f29', tee: '#faf1e0', kind: 'flannel', unlock: { hotel: 'stillwater' } },
       { id: 'blazer', name: 'Night manager blazer', price: 900, body: '#7a3443', seam: '#d6a441', tee: '#faf1e0', kind: 'blazer', unlock: { hotel: 'grand' } },
+      { id: 'cape', name: 'Velvet cape', price: 900, body: '#5c4f6e', seam: '#d6a441', tee: '#efe6d4', kind: 'cape', unlock: { hotel: 'castle' } },
     ],
   },
   hairdo: {
@@ -74,6 +75,8 @@ export const STYLES = {
       { id: 'beanie', name: 'Bobble hat', price: 300, colour: '#7890ad' },
       { id: 'santa', name: 'Santa hat', price: 250, colour: '#c2453d' },
       { id: 'sunhat', name: 'Straw sun hat', price: 400, colour: '#e3c486', unlock: { hotel: 'marlow' } },
+      { id: 'visor', name: 'Sun visor', price: 350, colour: '#df7a64', unlock: { hotel: 'boardwalk' } },
+      { id: 'cowboy', name: 'Cowboy hat', price: 500, colour: '#a87a52', unlock: { hotel: 'canyon' } },
       { id: 'crown', name: 'Paper crown', price: 600, colour: '#e3b94f', unlock: { experts: 15 } },
     ],
   },
@@ -193,6 +196,9 @@ export const STYLES = {
       { id: 'clock', name: 'Tall clock', price: 600 },
       { id: 'fishtank', name: 'Fish tank', price: 700, unlock: { hotel: 'marlow' } },
       { id: 'piano', name: 'Upright piano', price: 900, unlock: { hotel: 'stillwater' } },
+      { id: 'umbrella', name: 'Beach umbrella', price: 600, unlock: { hotel: 'boardwalk' } },
+      { id: 'cactus', name: 'Potted cactus', price: 500, unlock: { hotel: 'canyon' } },
+      { id: 'armour', name: 'Suit of armour', price: 1000, unlock: { hotel: 'castle' } },
     ],
   },
   art: {

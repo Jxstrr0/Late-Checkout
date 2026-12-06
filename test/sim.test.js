@@ -24,7 +24,7 @@ import { CAMPAIGN_SEEDS } from '../js/seeds.js';
 import { guestPreview } from '../js/preview.js';
 import { tidySave, recordStats, dailyStreak, STAT_KEYS, endlessBest, endlessTime, endlessBoard, endlessOpen } from '../js/save.js';
 import { GUEST_BOOK, BO_PAGE, guestFacts, guestScript, firstHotel } from '../js/guestbook.js';
-import { createBo, drawBoPortrait, drawBoSvg, BO_NAME, BO_SPOT } from '../js/bo.js';
+import { createBo, drawBoPortrait, drawBoSvg, BO_NAME, BO_SPOT, BED_OF } from '../js/bo.js';
 import { VERSION as GAME_VERSION } from '../js/version.js';
 import { stampFields, STAMP_KEY } from '../js/passport.js';
 import { nextStep, hintFor, STEPS, nextCoach, COACHES, handStays } from '../js/tutorial.js';
@@ -2545,6 +2545,13 @@ test('trophies: each one is complete, and a fresh save has none', () => {
     assert.ok(['plum', 'terracotta', 'sage', 'blue', 'gold'].includes(t.colour), t.id);
     assert.doesNotMatch(t.note + t.name, /\bcolor|center|traveler\b/, 'Canadian spelling');
   }
+  // Every hotel has a bed of its own for Bo, and from the Marlow on unlocks
+  // something in the renovate shop.
+  assert.equal(new Set(HOTEL_KEYS.map((k) => BED_OF[k])).size, HOTEL_KEYS.length, 'every hotel has its own bed for Bo');
+  const unlocks = new Set(Object.values(STYLES).flatMap((g) => g.options.map((o) => o.unlock?.hotel)).filter(Boolean));
+  for (const k of HOTEL_KEYS.slice(1)) assert.ok(unlocks.has(k), `${k} unlocks something in the renovate shop`);
+  // Every open hotel has its own "clear this hotel" trophy, named by its key.
+  for (const k of HOTEL_KEYS) assert.ok(TROPHY_IDS.includes(k), `${k} has a clear trophy`);
   const r = earnTrophies(freshSave(), null, '2026-12-05');
   assert.deepEqual(r.earned, []);
 });

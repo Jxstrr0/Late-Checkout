@@ -222,6 +222,41 @@ const GLYPHS = {
     c.fillStyle = bg;
     c.fillRect(-15, -1, 30, 0.01);
   },
+  // The Sandpiper's lighthouse: a striped tower, its lamp room and a beam.
+  lighthouse: (c, bg) => {
+    poly(c, [[-6, 15], [-4, -8], [4, -8], [6, 15]]);
+    c.fillRect(-7, -10, 14, 2.6);
+    c.fillRect(-3.5, -16, 7, 6);
+    poly(c, [[-4.5, -16], [0, -20], [4.5, -16]]);
+    c.fillStyle = bg;
+    poly(c, [[-5.2, 4], [-4.8, -1], [4.8, -1], [5.2, 4]]);
+    c.fillRect(-2, -15, 4, 4);
+    c.fillStyle = c.strokeStyle;
+    poly(c, [[4, -14], [16, -18], [16, -10]]);
+    poly(c, [[-4, -14], [-16, -18], [-16, -10]]);
+  },
+  // The Red Mesa: a flat-topped mesa under a big star.
+  mesa: (c, bg) => {
+    poly(c, [[-17, 13], [-11, -3], [-11, -6], [7, -6], [7, -3], [13, 13]]);
+    c.fillStyle = bg;
+    c.fillRect(-9, 1, 14, 1.6);
+    c.fillRect(-12, 7, 22, 1.6);
+    c.fillStyle = c.strokeStyle;
+    star(c, 11, -14, 5);
+  },
+  // Ravenmoor: a keep with battlements and a tall turret, its window lit.
+  castle: (c, bg) => {
+    c.fillRect(-14, -4, 18, 18);
+    for (const x of [-14, -8, -2]) c.fillRect(x, -8, 4, 4);
+    c.fillRect(5, -10, 10, 24);
+    poly(c, [[4, -10], [10, -19], [16, -10]]);
+    c.fillStyle = bg;
+    c.beginPath();
+    c.arc(-5, 14, 4, Math.PI, 0);
+    c.fill();
+    c.fillRect(-9, 14, 8, 0.01);
+    c.fillRect(8.6, -4, 2.8, 4.5);
+  },
   crown: (c) => poly(c, [[-14, 9], [-14, -8], [-7, -1], [0, -12], [7, -1], [14, -8], [14, 9]]),
   book: (c, bg) => {
     poly(c, [[-15, -10], [-1, -7], [-1, 13], [-15, 10]]);

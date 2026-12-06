@@ -570,6 +570,144 @@ export function drawLobbyPiece(ctx, id, cx, g, t = 0) {
     ctx.fill();
     fillCircle(ctx, cx + 16, g - 69, 3, '#e9a0a8');
     fillCircle(ctx, cx + 20, g - 68, 2.6, '#e3b94f');
+  } else if (id === 'umbrella') {
+    // The Sandpiper's beach umbrella, furled a little and leaning in a
+    // pail of sand, with a folded deckchair towel over the rim.
+    ctx.fillStyle = '#b9a07a';
+    rr(ctx, cx - 9, g - 13, 18, 13, 3);
+    ctx.fill();
+    ctx.fillStyle = '#e8d6ae';
+    ellipse(ctx, cx, g - 13, 9, 2.4, 0, '#e8d6ae');
+    ctx.save();
+    ctx.translate(cx, g - 12);
+    ctx.rotate(-0.12 + Math.sin(t * 0.8) * 0.02);
+    ctx.fillStyle = '#efe6d4';
+    ctx.fillRect(-1, -58, 2, 58);
+    // Canopy: alternating coral and cream panels.
+    const panels = 6, r = 30, top = -58;
+    for (let i = 0; i < panels; i++) {
+      const a0 = Math.PI + (i / panels) * Math.PI, a1 = Math.PI + ((i + 1) / panels) * Math.PI;
+      ctx.fillStyle = i % 2 ? '#f6efe0' : '#df7a64';
+      ctx.beginPath();
+      ctx.moveTo(0, top);
+      ctx.lineTo(Math.cos(a0) * r, top + 16 + Math.sin(a0) * 4);
+      ctx.quadraticCurveTo(Math.cos((a0 + a1) / 2) * r * 0.9, top + 20, Math.cos(a1) * r, top + 16 + Math.sin(a1) * 4);
+      ctx.closePath();
+      ctx.fill();
+    }
+    fillCircle(ctx, 0, top - 1.5, 2.2, '#df7a64');
+    ctx.restore();
+    ctx.fillStyle = '#4f9a96';
+    rr(ctx, cx + 4, g - 16, 9, 7, 2);
+    ctx.fill();
+    ctx.fillStyle = '#f6efe0';
+    ctx.fillRect(cx + 4, g - 13, 9, 1.4);
+  } else if (id === 'cactus') {
+    // The Red Mesa's potted saguaro in a painted terracotta pot.
+    ctx.fillStyle = '#c8714f';
+    ctx.beginPath();
+    ctx.moveTo(cx - 13, g - 20);
+    ctx.lineTo(cx + 13, g - 20);
+    ctx.lineTo(cx + 10, g);
+    ctx.lineTo(cx - 10, g);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#b5603f';
+    rr(ctx, cx - 15, g - 23, 30, 5, 2);
+    ctx.fill();
+    ctx.fillStyle = '#3f9a9a';
+    for (let i = 0; i < 4; i++) {
+      const x = cx - 8 + i * 5.4;
+      ctx.beginPath();
+      ctx.moveTo(x, g - 11);
+      ctx.lineTo(x + 2.4, g - 13.5);
+      ctx.lineTo(x + 4.8, g - 11);
+      ctx.lineTo(x + 2.4, g - 8.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    const green = '#7f9a72', dark = '#6a8560';
+    ctx.fillStyle = green;
+    rr(ctx, cx - 5, g - 66, 10, 45, 5);
+    ctx.fill();
+    rr(ctx, cx - 17, g - 50, 7, 20, 3.5);
+    ctx.fill();
+    rr(ctx, cx - 17, g - 34, 14, 6, 3);
+    ctx.fill();
+    rr(ctx, cx + 10, g - 58, 7, 22, 3.5);
+    ctx.fill();
+    rr(ctx, cx + 3, g - 40, 14, 6, 3);
+    ctx.fill();
+    ctx.fillStyle = dark;
+    for (const x of [cx - 2, cx + 1.5]) ctx.fillRect(x, g - 62, 0.9, 40);
+    fillCircle(ctx, cx, g - 67, 2.6, '#e9a0a8');
+    fillCircle(ctx, cx + 13.5, g - 59, 1.8, '#e3b94f');
+  } else if (id === 'armour') {
+    // Ravenmoor's suit of armour on a stand, a red plume, the visor down,
+    // and a little glint that slides down the breastplate now and then.
+    const steel = '#b9b6c4', dark = '#8e8a9c', light = '#dcdae4';
+    ctx.fillStyle = '#5b4a3b';
+    rr(ctx, cx - 14, g - 5, 28, 5, 2);
+    ctx.fill();
+    ctx.fillStyle = dark;
+    rr(ctx, cx - 8, g - 26, 6, 21, 2);
+    ctx.fill();
+    rr(ctx, cx + 2, g - 26, 6, 21, 2);
+    ctx.fill();
+    ctx.fillStyle = steel;
+    rr(ctx, cx - 10, g - 9, 9, 4, 2);
+    ctx.fill();
+    rr(ctx, cx + 1, g - 9, 9, 4, 2);
+    ctx.fill();
+    rr(ctx, cx - 11, g - 32, 22, 8, 3);
+    ctx.fill();
+    rr(ctx, cx - 10, g - 54, 20, 24, 5);
+    ctx.fill();
+    ctx.fillStyle = dark;
+    rr(ctx, cx - 17, g - 52, 7, 20, 3);
+    ctx.fill();
+    rr(ctx, cx + 10, g - 52, 7, 20, 3);
+    ctx.fill();
+    fillCircle(ctx, cx - 13.5, g - 53, 4.5, steel);
+    fillCircle(ctx, cx + 13.5, g - 53, 4.5, steel);
+    ctx.fillStyle = light;
+    rr(ctx, cx - 6, g - 51, 4, 16, 2);
+    ctx.fill();
+    ctx.fillStyle = steel;
+    rr(ctx, cx - 7.5, g - 70, 15, 16, 6);
+    ctx.fill();
+    ctx.fillStyle = '#4e4a5a';
+    ctx.fillRect(cx - 6, g - 64, 12, 1.6);
+    ctx.fillRect(cx - 6, g - 61, 12, 1.2);
+    ctx.fillStyle = '#b8463f';
+    ctx.beginPath();
+    ctx.moveTo(cx, g - 70);
+    ctx.quadraticCurveTo(cx + 4, g - 82, cx + 13, g - 80);
+    ctx.quadraticCurveTo(cx + 6, g - 76, cx + 3, g - 69);
+    ctx.closePath();
+    ctx.fill();
+    // A halberd held at the side.
+    ctx.fillStyle = '#7a5236';
+    ctx.fillRect(cx + 18, g - 78, 1.8, 78);
+    ctx.fillStyle = steel;
+    ctx.beginPath();
+    ctx.moveTo(cx + 19, g - 84);
+    ctx.lineTo(cx + 21.5, g - 76);
+    ctx.lineTo(cx + 16.5, g - 76);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx + 19.8, g - 74);
+    ctx.quadraticCurveTo(cx + 28, g - 70, cx + 26, g - 62);
+    ctx.lineTo(cx + 19.8, g - 66);
+    ctx.closePath();
+    ctx.fill();
+    const v = (t * 0.25) % 1;
+    if (v < 0.25) {
+      ctx.globalAlpha = 1 - v * 4;
+      fillCircle(ctx, cx + 4, g - 50 + v * 60, 1.6, '#ffffff');
+      ctx.globalAlpha = 1;
+    }
   }
 }
 
@@ -987,7 +1125,7 @@ export function drawMaggie(ctx, x, y, look, o = {}) {
   const top = look.top, legs = look.legs, shoes = look.shoes;
   const hair = look.hair.colour, hairdo = look.hairdo.id, hat = look.hat, glasses = look.glasses.id;
   const by = y - 44 - bob, hy = y - 56 - bob;
-  const fullHat = ['beanie', 'santa', 'sunhat'].includes(hat.id);
+  const fullHat = ['beanie', 'santa', 'sunhat', 'cowboy'].includes(hat.id);
 
   // Behind her: a ponytail or a bob's back hair.
   if (hairdo === 'pony') {
@@ -1002,6 +1140,18 @@ export function drawMaggie(ctx, x, y, look, o = {}) {
   } else if (hairdo === 'bob') {
     ctx.fillStyle = hair;
     rr(ctx, x - 15.5, hy - 13, 31, 25, 11);
+    ctx.fill();
+  }
+
+  // Ravenmoor's velvet cape hangs behind her, flaring a little as she walks.
+  if (top.kind === 'cape') {
+    ctx.fillStyle = shade(top.body, -0.2);
+    ctx.beginPath();
+    ctx.moveTo(x - 11, by + 2);
+    ctx.quadraticCurveTo(x - 17 - Math.abs(step) * 0.6, by + 22, x - 15 - facing * 2, y - 8);
+    ctx.lineTo(x + 15 - facing * 2, y - 8);
+    ctx.quadraticCurveTo(x + 17 + Math.abs(step) * 0.6, by + 22, x + 11, by + 2);
+    ctx.closePath();
     ctx.fill();
   }
 
@@ -1100,6 +1250,25 @@ export function drawMaggie(ctx, x, y, look, o = {}) {
         ctx.fillRect(x - 9.2, by + 13.2, 1.3, 4);
       }
     }
+  } else if (top.kind === 'cape') {
+    // A velvet tunic with a gold-trimmed collar, the cape clasped at the
+    // throat with a gold clasp.
+    ctx.fillStyle = top.tee;
+    ctx.fillRect(x - 3, by + 2, 6, 25);
+    ctx.fillStyle = top.seam;
+    ctx.fillRect(x - 11, by + 15, 22, 1.6);
+    ctx.fillStyle = shade(top.body, -0.2);
+    ctx.beginPath();
+    ctx.moveTo(x - 11, by + 1); ctx.lineTo(x - 2, by + 1); ctx.lineTo(x - 9, by + 9); ctx.closePath();
+    ctx.moveTo(x + 11, by + 1); ctx.lineTo(x + 2, by + 1); ctx.lineTo(x + 9, by + 9); ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = top.seam;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x - 6, by + 2); ctx.lineTo(x + 6, by + 2);
+    ctx.stroke();
+    fillCircle(ctx, x, by + 2.5, 2.2, top.seam);
+    fillCircle(ctx, x, by + 2.5, 0.9, '#b8463f');
   } else if (top.kind === 'stripes') {
     clipBody();
     ctx.fillStyle = top.seam;
@@ -1297,6 +1466,37 @@ function drawHat(ctx, hat, x, hy, facing, hairdo, hair) {
     ctx.fillRect(x - 10, hy - 10, 20, 3);
     ctx.fillStyle = 'rgba(120,80,30,0.18)';
     for (let i = -18; i <= 18; i += 4) ctx.fillRect(x + i, hy - 9, 1, 3);
+  } else if (hat.id === 'visor') {
+    // The Sandpiper's lifeguard sun visor: a band and a long peak, with the
+    // bun showing over it.
+    ctx.fillStyle = c;
+    rr(ctx, x - 13.5, hy - 10, 27, 5, 2.5);
+    ctx.fill();
+    ellipse(ctx, x + facing * 9, hy - 6.5, 11, 3.2, facing * 0.12, shade(c, -0.1));
+    ctx.fillStyle = '#f6efe0';
+    ctx.fillRect(x - 13.5, hy - 8.5, 27, 1);
+  } else if (hat.id === 'cowboy') {
+    // The Red Mesa's cowboy hat: a dented crown, a turned-up brim and a
+    // turquoise band.
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.moveTo(x - 24, hy - 11);
+    ctx.quadraticCurveTo(x - 20, hy - 5, x, hy - 5);
+    ctx.quadraticCurveTo(x + 20, hy - 5, x + 24, hy - 11);
+    ctx.quadraticCurveTo(x + 18, hy - 7, x, hy - 8);
+    ctx.quadraticCurveTo(x - 18, hy - 7, x - 24, hy - 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x - 11, hy - 8);
+    ctx.quadraticCurveTo(x - 12, hy - 22, x - 5, hy - 21);
+    ctx.quadraticCurveTo(x, hy - 18, x + 5, hy - 21);
+    ctx.quadraticCurveTo(x + 12, hy - 22, x + 11, hy - 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#3f9a9a';
+    ctx.fillRect(x - 11, hy - 12, 22, 3);
+    fillCircle(ctx, x + facing * 7, hy - 10.5, 1.4, '#e3b94f');
   } else if (hat.id === 'crown') {
     ctx.fillStyle = c;
     ctx.beginPath();

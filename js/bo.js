@@ -86,7 +86,7 @@ function heart(ctx, x, y, s, colour) {
 //   larch       a thick checked lodge bed
 //   grand       a fringed pouf on little gilt feet
 // The top of every bed is at y = g - 6, which is where Bo lies.
-const BED_OF = { starlite: 'cushion', marlow: 'velvet', stillwater: 'basket', larch: 'check', grand: 'pouf', boardwalk: 'towel', canyon: 'check', castle: 'velvet' };
+export const BED_OF = { starlite: 'cushion', marlow: 'velvet', stillwater: 'basket', larch: 'check', grand: 'pouf', boardwalk: 'towel', canyon: 'blanket', castle: 'chest' };
 const GOLD = '#d2ad5a';
 
 function drawBed(ctx, kind, x, g, colour) {
@@ -167,6 +167,78 @@ function drawBed(ctx, kind, x, g, colour) {
     for (let i = -9; i <= 9; i++) {
       ctx.moveTo(x + i * 2, g - 3.5);
       ctx.lineTo(x + i * 2, g - 1.2);
+    }
+    ctx.stroke();
+    return;
+  }
+  if (kind === 'chest') {
+    // Ravenmoor: a low carved oak frame, iron studs along its rail, and a
+    // velvet cushion set into it with a gold tassel at each corner.
+    const oak = '#6a4c38', oakDark = '#54392a';
+    ctx.fillStyle = oakDark;
+    for (const fx of [-19, 19]) {
+      rrect(ctx, x + fx - 2.4, g - 10, 4.8, 10, 1.6);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x + fx, g - 10.6, 2.2, 0, TAU);
+      ctx.fill();
+    }
+    ell(ctx, x, g - 7.2, 17, 3, 0, mid);
+    ell(ctx, x - 2, g - 7.8, 12, 1.5, 0, light);
+    ctx.fillStyle = oak;
+    rrect(ctx, x - 18, g - 5.4, 36, 5.4, 1.4);
+    ctx.fill();
+    ctx.fillStyle = '#3f3a42';
+    for (let i = -3; i <= 3; i++) {
+      ctx.beginPath();
+      ctx.arc(x + i * 5, g - 2.7, 0.75, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = GOLD;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(x + s * 15.6, g - 7.4);
+      ctx.lineTo(x + s * 17.4, g - 4.6);
+      ctx.lineTo(x + s * 13.8, g - 4.6);
+      ctx.closePath();
+      ctx.fill();
+    }
+    return;
+  }
+  if (kind === 'blanket') {
+    // The Red Mesa: a folded woven saddle blanket, cream with terracotta and
+    // ink stripes, a band of turquoise diamonds and a fringe at each end.
+    const cream = '#efe0c4';
+    ctx.fillStyle = shade(cream, -0.16);
+    rrect(ctx, x - 20, g - 7.5, 40, 8, 2.4);
+    ctx.fill();
+    ctx.fillStyle = cream;
+    rrect(ctx, x - 19.4, g - 9.6, 38.8, 4, 1.8);
+    ctx.fill();
+    ctx.fillStyle = '#c8714f';
+    ctx.fillRect(x - 20, g - 6.6, 40, 1.3);
+    ctx.fillRect(x - 20, g - 1.8, 40, 1.3);
+    ctx.fillStyle = '#3a3340';
+    ctx.fillRect(x - 20, g - 5.1, 40, 0.6);
+    ctx.fillStyle = '#3f9a9a';
+    for (let i = -3; i <= 3; i++) {
+      const dx = x + i * 5.2;
+      ctx.beginPath();
+      ctx.moveTo(dx - 2, g - 3.3);
+      ctx.lineTo(dx, g - 4.6);
+      ctx.lineTo(dx + 2, g - 3.3);
+      ctx.lineTo(dx, g - 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = colour;
+    for (let i = -4; i <= 4; i++) ctx.fillRect(x + i * 4.2 - 1, g - 9, 2, 1.2);
+    ctx.strokeStyle = '#d9c7a6';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) {
+      ctx.moveTo(x + sd * 20, g - 6 + i * 1.7);
+      ctx.lineTo(x + sd * 22.6, g - 6.3 + i * 1.9);
     }
     ctx.stroke();
     return;
