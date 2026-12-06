@@ -460,6 +460,30 @@ export function houseFront(ctx, key, t = 0) {
     disc(ctx, 366, TOP - 56, 1.7, on ? '#e8635a' : '#8d5d5d');
     return;
   }
+  if (key === 'larch') {
+    // The lobby fire: three flames that lick and lean, and a warm glow on
+    // the hearth and the floor in front (still, with motion off).
+    const x = LARCH_FIRE.x, g = GROUND;
+    const f = (k, a = 1) => (t ? 1 + Math.sin(t * (7 + k) + k * 2.1) * 0.18 * a + Math.sin(t * (13 + k * 3)) * 0.1 * a : 1);
+    oval(ctx, x, g + 3, 26 * f(0, 0.4), 4, 'rgba(246,195,90,0.16)');
+    disc(ctx, x, g - 10, 15 * f(1, 0.3), 'rgba(246,195,90,0.13)');
+    const flame = (fx, h, w, c, lean) => {
+      ctx.beginPath();
+      ctx.moveTo(fx - w, g - 8);
+      ctx.quadraticCurveTo(fx - w * 0.9, g - 8 - h * 0.6, fx + lean, g - 8 - h);
+      ctx.quadraticCurveTo(fx + w * 0.9, g - 8 - h * 0.6, fx + w, g - 8);
+      ctx.closePath();
+      ctx.fillStyle = c;
+      ctx.fill();
+    };
+    const lean = (k) => (t ? Math.sin(t * (3 + k) + k) * 1.2 : 0);
+    flame(x - 4.5, 9 * f(2), 3.4, '#e8894a', lean(1));
+    flame(x + 4.5, 8 * f(3), 3.2, '#e8894a', lean(2));
+    flame(x, 13 * f(4), 4.6, '#f2a347', lean(3));
+    flame(x, 8.5 * f(5), 2.8, '#f6c35a', lean(4) * 0.6);
+    flame(x, 4.5 * f(6), 1.5, '#fff3cf', 0);
+    return;
+  }
   if (key !== 'stillwater') return;
   const bob = t ? Math.sin(t * 1.3) * 0.6 : 0;
   oval(ctx, 383, GROUND + 12 + bob, 5, 2.4, '#3f4a4a');
@@ -1744,6 +1768,68 @@ export function houseEntrance(ctx, key, g) {
 // into the still picture, behind the stations. o: transom (the small window
 // over the linen closet is showing), lit (the lobby has been renovated),
 // art (a bought wall art hangs over the desk, so that spot is taken).
+// The Larch's river-stone fireplace, set into the wainscot behind the
+// lobby queue, between the second and third places in line (guests stand in
+// front of it; the desk, Bo Berry's bed and the plant are well clear). The
+// stone, mantel and logs are in the still picture; the flames and their glow
+// flicker in houseFront. Its crackle in js/audio.js grows as the lobby fills.
+export const LARCH_FIRE = { x: 89 };
+function larchFireplace(ctx, g) {
+  const x = LARCH_FIRE.x;
+  // Chimney breast of rounded river stones, in rows, on a stone hearth.
+  rr(ctx, x - 22, g - 41, 44, 41, 3, '#9d9285');
+  const greys = ['#b3a99b', '#a89d8f', '#bfb5a6', '#968b7e'];
+  let k = 0;
+  for (let row = 0; row < 6; row++) {
+    const y = g - 37 + row * 6.4;
+    for (let sx = x - 19 + (row % 2) * 3.5; sx < x + 19; sx += 7) {
+      oval(ctx, sx + 2.6, y, 3.2, 2.5, greys[k++ % greys.length]);
+      oval(ctx, sx + 1.8, y - 0.9, 1.4, 0.7, 'rgba(255,255,255,0.18)');
+    }
+  }
+  // The firebox: a dark arch with a warm back wall.
+  const fb = (fill) => {
+    ctx.beginPath();
+    ctx.moveTo(x - 12, g - 2);
+    ctx.lineTo(x - 12, g - 17);
+    ctx.arc(x, g - 17, 12, Math.PI, 0);
+    ctx.lineTo(x + 12, g - 2);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+  ctx.strokeStyle = '#7d7266';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(x, g - 17, 13.2, Math.PI, 0);
+  ctx.stroke();
+  fb('#3b302b');
+  const glow = ctx.createRadialGradient(x, g - 6, 1, x, g - 10, 14);
+  glow.addColorStop(0, 'rgba(232,137,74,0.55)');
+  glow.addColorStop(1, 'rgba(232,137,74,0)');
+  fb(glow);
+  // Two logs on the grate.
+  rr(ctx, x - 9.5, g - 6.5, 19, 3.6, 1.8, '#7a5a3e');
+  rr(ctx, x - 7, g - 9.2, 14, 3.2, 1.6, '#8a6240');
+  logEnd(ctx, x - 9.5, g - 4.7, 1.9, '#8a6240');
+  logEnd(ctx, x + 7, g - 7.6, 1.7, '#8a6240');
+  box(ctx, x - 11, g - 3, 22, 1, '#2c2420');
+  // Hearth slab and the timber mantel, with the house's painted heart.
+  box(ctx, x - 25, g - 2.6, 50, 2.6, '#8f857a');
+  box(ctx, x - 25, g - 2.6, 50, 0.8, 'rgba(255,255,255,0.2)');
+  box(ctx, x - 26, g - 46, 52, 5, TIMBER);
+  box(ctx, x - 26, g - 46, 52, 1, shade(TIMBER, 0.22));
+  poly(ctx, [[x - 22, g - 41], [x - 18, g - 41], [x - 22, g - 37]], shade(TIMBER, -0.12));
+  poly(ctx, [[x + 22, g - 41], [x + 18, g - 41], [x + 22, g - 37]], shade(TIMBER, -0.12));
+  heart(ctx, x, g - 43.4, 1.6, '#d98a80');
+  // On the mantel: a little pine bough and a candle at each end.
+  for (const [dx, a] of [[-9, -0.25], [-4, 0.1], [3, -0.1], [8, 0.25]]) oval(ctx, x + dx, g - 47.2, 3.4, 1.3, '#6f8f76', a);
+  for (const dx of [-21, 21]) {
+    box(ctx, x + dx - 1, g - 51, 2, 5, '#fbf3dc');
+    oval(ctx, x + dx, g - 52.4, 0.9, 1.6, '#f6c35a');
+  }
+}
+
 export function houseLobby(ctx, key, C, L, o = {}) {
   const top = L.floorTop[0], g = GROUND;
   if (o.transom) transomView(ctx, key, 196, top + 16, 54, 20);
@@ -1814,6 +1900,7 @@ export function houseLobby(ctx, key, C, L, o = {}) {
     for (const dx of [-11, 0, 11]) box(ctx, cx + dx - 0.6, cy - 2.6, 1.2, 2.2, '#8a4238');
     paddles(ctx, X0 + 15, g - 119);
   } else if (key === 'larch') {
+    larchFireplace(ctx, g);
     // Crossed skis and poles over the coffee bar.
     const cx = 124, cy = top + 21;
     for (const [a, c] of [[-0.42, '#b8463f'], [0.42, '#4f7d80']]) {
