@@ -51,6 +51,9 @@ export const LAYERS = {
 // Recorded short effects, by name: the file and its level against the
 // synthesised effects (the files peak at -3 dBFS).
 export const SAMPLES = {
+  neon: { file: 'audio/sfx-starlite-neon.mp3', vol: 0.5 }, // Dolores Finch arrives: the old sign flickers on
+  deskBell: { file: 'audio/sfx-marlow-bell.mp3', vol: 0.45 }, // Abel Marlow arrives: his brass desk bell
+  reel: { file: 'audio/sfx-stillwater-reel.mp3', vol: 0.5 }, // Walt Pedersen arrives: a cast and a splash
   clunk: { file: 'audio/sfx-larch-clunk.mp3', vol: 0.35 }, // the gondola's grip over a tower
   cableBell: { file: 'audio/sfx-larch-bell.mp3', vol: 0.8 }, // Greta Lindqvist arrives
   gate: { file: 'audio/sfx-grand-gate.mp3', vol: 0.4 }, // the brass lift's scissor gate
@@ -64,7 +67,7 @@ export const SAMPLES = {
   ghost: { file: 'audio/sfx-castle-ghost.mp3', vol: 0.45 }, // Sir Percival arrives
 };
 // Which hotel's lobby each effect belongs to, so it is loaded there.
-export const SAMPLES_OF = { larch: ['clunk', 'cableBell'], grand: ['gate', 'liftDing', 'fanfare', 'flash'], boardwalk: ['whistle', 'sweep'], canyon: ['star', 'nugget'], castle: ['ghost'] };
+export const SAMPLES_OF = { starlite: ['neon'], marlow: ['deskBell'], stillwater: ['reel'], larch: ['clunk', 'cableBell'], grand: ['gate', 'liftDing', 'fanfare', 'flash'], boardwalk: ['whistle', 'sweep'], canyon: ['star', 'nugget'], castle: ['ghost'] };
 
 // Synthesised fallback tracks, used only when a hotel's music file fails.
 
@@ -555,6 +558,9 @@ export function createAudio() {
     star: () => [1047, 1319, 1568, 2093, 2637].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + 0.1 + i * 0.06, dur: 0.4, vol: 0.09 })),
     // Recorded hotel effects, each with a synthesised stand-in for before
     // its file has loaded (or if it can't).
+    neon: () => sample('neon') || [0, 0.12].forEach((d) => noise(sfxBus, { t: ctx.currentTime + d, dur: 0.05, vol: 0.1, freq: 3000, q: 1 })),
+    deskBell: () => sample('deskBell') || [0, 0.3].forEach((d) => tone(sfxBus, { f: 2093, t: ctx.currentTime + d, dur: 0.6, vol: 0.07 })),
+    reel: () => sample('reel') || noise(sfxBus, { t: ctx.currentTime + 0.6, dur: 0.3, vol: 0.12, freq: 900, q: 0.7 }),
     clunk: () => sample('clunk') || tone(sfxBus, { f: 90, dur: 0.18, type: 'triangle', vol: 0.08, filter: 400 }),
     cableBell: () => sample('cableBell') || [0, 0.32].forEach((d) => { tone(sfxBus, { f: 1175, t: ctx.currentTime + d, dur: 0.7, vol: 0.12 }); tone(sfxBus, { f: 2350, t: ctx.currentTime + d, dur: 0.4, vol: 0.04 }); }),
     gate: () => sample('gate') || noise(sfxBus, { dur: 0.12, vol: 0.12, freq: 2600, q: 3 }),
@@ -563,7 +569,8 @@ export function createAudio() {
     flash: () => sample('flash', 0.25) || noise(sfxBus, { t: ctx.currentTime + 0.25, dur: 0.3, vol: 0.2, freq: 5000, q: 0.5 }),
     whistle: () => sample('whistle') || [0, 0.22].forEach((d) => tone(sfxBus, { f: 2700, t: ctx.currentTime + d, dur: 0.14, type: 'sine', vol: 0.06 })),
     swept: () => sample('sweep') || [0, 0.18, 0.36].forEach((d) => noise(sfxBus, { t: ctx.currentTime + d, dur: 0.14, vol: 0.12, freq: 3800, q: 0.6 })),
-    star: () => sample('star') || [1568, 2093, 2637, 3136].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.07, dur: 0.4, type: 'sine', vol: 0.04 })),
+    // (June's own key: 'star' is the star guest's chime above.)
+    comet: () => sample('star') || [1568, 2093, 2637, 3136].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.07, dur: 0.4, type: 'sine', vol: 0.04 })),
     nugget: () => sample('nugget') || tone(sfxBus, { f: 2349, dur: 0.3, type: 'triangle', vol: 0.08 }),
     ghost: () => sample('ghost') || tone(sfxBus, { f: 330, dur: 1.1, type: 'sine', vol: 0.06, filter: 900 }),
   };
@@ -580,9 +587,11 @@ export function createAudio() {
       if (n > 3) break;
       let name = null;
       if (e.kind === 'pop') name = e.nugget ? 'nugget' : e.tip ? 'tip' : e.chain ? 'chain' : e.fast ? 'fast' : null;
-      // A guest of honour's own entrance: Greta to a cable-car bell, Vane to a
-      // fanfare, Ida Wren to her lifeguard's whistle.
-      else if (e.kind === 'arrive' && e.honour) name = { larch: 'cableBell', grand: 'fanfare', boardwalk: 'whistle', canyon: 'star', castle: 'ghost' }[e.honour] || 'arrive';
+      // A guest of honour's own entrance: Dolores to the old sign buzzing on,
+      // Abel to his desk bell, Walt to a cast and a splash, Greta to a
+      // cable-car bell, Vane to a fanfare, Ida Wren to her lifeguard's
+      // whistle, June to a twinkle, Sir Percival to a ghostly whoo.
+      else if (e.kind === 'arrive' && e.honour) name = { starlite: 'neon', marlow: 'deskBell', stillwater: 'reel', larch: 'cableBell', grand: 'fanfare', boardwalk: 'whistle', canyon: 'comet', castle: 'ghost' }[e.honour] || 'arrive';
       // The Grand's brass lift: the gate clacks shut as it sets off, and at
       // each stop the bell dings and the gate clacks open.
       else if (e.kind === 'lift') {
