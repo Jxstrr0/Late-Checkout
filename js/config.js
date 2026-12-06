@@ -295,7 +295,7 @@ export const HOLIDAY = {
   gifts: ['hat:santa', 'top:holiday'],
 };
 
-// The five hotels (design doc, "Structure"). Rooms per guest floor are the
+// The hotels, south to north up the coast (design doc, "Structure"). Rooms per guest floor are the
 // renovated layout; boarded rooms start closed and open as an upgrade.
 // guests = index into HOTEL_GUESTS; stations = the shift each new station
 // first appears; specials = hand-placed special shifts by shift number.
@@ -378,7 +378,6 @@ export const HOTELS = {
   // spans gives the huts the right part of floor 4, and upstairs puts the
   // shack's aloe, buckets and broom on the left.
   boardwalk: {
-    hidden: true, // built in steps: hidden from players (map, saves, the next-hotel unlock) until its art and sounds are in
     pace: 2.3,
     fast: { bonus: 55, window: 7 },
     large: ['101', '201', '301'],

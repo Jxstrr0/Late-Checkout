@@ -957,9 +957,10 @@ function refreshSuite() {
   drawSuite($('suiteArt'), save.suite);
   // The keepsake shelf: one place per hotel's guest of honour.
   const ks = save.keepsakes || {};
-  drawKeepsakeShelf($('keepsakeArt'), Object.keys(KEEPSAKES), ks);
-  const n = Object.keys(ks).length;
-  $('keepsakeNote').textContent = n ? `${n} of 5 keepsakes · ${Object.keys(KEEPSAKES).filter((id) => ks[id]).map((id) => KEEPSAKES[id].name).join(' · ')}` : 'Send a guest of honour home with four hearts or more to earn their keepsake. Each hotel has one, on shift 10.';
+  const places = Object.keys(KEEPSAKES).filter((id) => HOTEL_KEYS.includes(KEEPSAKES[id].hotel)); // hotels players can reach
+  drawKeepsakeShelf($('keepsakeArt'), places, ks);
+  const n = places.filter((id) => ks[id]).length;
+  $('keepsakeNote').textContent = n ? `${n} of ${places.length} keepsakes · ${places.filter((id) => ks[id]).map((id) => KEEPSAKES[id].name).join(' · ')}` : 'Send a guest of honour home with four hearts or more to earn their keepsake. Each hotel has one, on shift 10.';
   const list = $('suiteList');
   list.innerHTML = '';
   for (const it of SUITE) {

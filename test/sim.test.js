@@ -813,7 +813,7 @@ test('endless: fifteen boards, each with a best score and a longest time', () =>
   assert.ok(ids(recordEndless(r.save, 'larch', 'peak', 900, 181).save).includes('still-standing'));
   // Night rounds: a run in every hotel.
   let all = r.save;
-  for (const k of ['starlite', 'stillwater', 'larch']) all = recordEndless(all, k, 'high', 100, 20).save;
+  for (const k of HOTEL_KEYS.filter((h) => !['marlow', 'grand'].includes(h))) all = recordEndless(all, k, 'high', 100, 20).save;
   assert.ok(!ids(r.save).includes('night-rounds'));
   assert.ok(ids(all).includes('night-rounds'));
   // A board opens when its hotel's shift 10 is cleared.
@@ -877,8 +877,8 @@ test('the Sandpiper: three room floors, two beach huts and the beach shack up on
   // Its guests come one shift at a time, after everyone from the first five hotels.
   assert.ok(unlockedGuests('boardwalk', 1).includes('sunburnt') && !unlockedGuests('boardwalk', 1).includes('sandcastle'));
   assert.ok(unlockedGuests('boardwalk', 3).includes('surfers') && unlockedGuests('boardwalk', 3).includes('novelist'));
-  // Hidden from players while it is being built, but the tools can see it.
-  if (process.env.LC_SHOW_HIDDEN !== '1') assert.ok(!HOTEL_KEYS.includes('boardwalk'));
+  // Open to players, right after the Grand.
+  assert.equal(HOTEL_KEYS[HOTEL_KEYS.indexOf('grand') + 1], 'boardwalk');
   // A save that already cleared the hotel before a new one opens it on load.
   const old = tidySave({ ...freshSave(), hotels: { starlite: { unlocked: 10, best: {}, expert: {}, cleared: true }, marlow: { unlocked: 10, best: {}, expert: {}, cleared: true } } });
   assert.ok(old.hotels.stillwater && !old.hotels.larch);
@@ -1604,8 +1604,11 @@ test('clearing a hotel opens the next one on the coast', () => {
   assert.ok(r.save.hotels.marlow && r.save.hotels.marlow.unlocked === 1);
   const again = recordShift(r.save, 'starlite', 10, { score: 300, goal: 200, expert: 900 });
   assert.equal(again.newHotel, null, 'only once');
-  const last = recordShift({ ...freshSave(), hotels: { grand: { unlocked: 10, best: {}, expert: {}, upgrades: emptyUpgrades() } } }, 'grand', 10, { score: 300, goal: 200, expert: 900 });
-  assert.equal(last.newHotel, null, 'the Grand Tamarack is the last hotel');
+  const grand = recordShift({ ...freshSave(), hotels: { grand: { unlocked: 10, best: {}, expert: {}, upgrades: emptyUpgrades() } } }, 'grand', 10, { score: 300, goal: 200, expert: 900 });
+  assert.equal(grand.newHotel, 'boardwalk', 'the Grand Tamarack opens the Sandpiper');
+  const end = HOTEL_KEYS[HOTEL_KEYS.length - 1];
+  const last = recordShift({ ...freshSave(), hotels: { [end]: { unlocked: 10, best: {}, expert: {}, upgrades: emptyUpgrades() } } }, end, 10, { score: 300, goal: 200, expert: 900 });
+  assert.equal(last.newHotel, null, 'the last open hotel opens nothing');
 });
 
 test('gold keys furnish the owner suite', () => {
@@ -1620,7 +1623,7 @@ test('gold keys furnish the owner suite', () => {
   assert.equal(buySuiteItem(r.save, 'rug').reason, 'keys');
 });
 
-test('the campaign plays 50 fixed, picked seeds', () => {
+test('the campaign plays fixed, picked seeds (ten a hotel)', () => {
   let n = 0;
   for (const h of HOTEL_KEYS) {
     for (let i = 1; i <= HOTELS[h].shifts; i++) {
@@ -1630,7 +1633,7 @@ test('the campaign plays 50 fixed, picked seeds', () => {
       n++;
     }
   }
-  assert.equal(n, 50);
+  assert.equal(n, HOTEL_KEYS.length * 10);
 });
 
 test('the tutorial coaches each first moment, then lets go', () => {
