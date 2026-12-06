@@ -124,13 +124,14 @@ function starsOn(plan) {
   return !(plan.mode === 'campaign' && plan.hotel === 'starlite' && (plan.shiftNo || 1) < STARS.fromStarlite);
 }
 
-// Maybe make one of these arrivals a star guest.
+// Maybe make one of these arrivals a star guest. Never a guest of honour:
+// they are their own person, drawn as themselves (and tip their own way).
 function placeStar(s, arrivals, length, chance = STARS.chance, t0 = 0) {
   const rng = s.starRng;
   if (rng.next() >= chance) return;
   const [a, b] = STARS.window;
   const span = length || 1;
-  const fits = arrivals.filter((x) => STARS.types.includes(x.type) && !x.star && (!length || ((x.at - t0) / span >= a && (x.at - t0) / span <= b)));
+  const fits = arrivals.filter((x) => STARS.types.includes(x.type) && !x.star && !x.honour && (!length || ((x.at - t0) / span >= a && (x.at - t0) / span <= b)));
   if (fits.length) rng.pick(fits).star = true;
 }
 
