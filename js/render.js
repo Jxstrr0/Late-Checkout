@@ -72,7 +72,7 @@ const STYLE = {
 
 // The lift cables, against each house's own shaft (brick, stone, glass, a
 // dark well, a white lighthouse).
-const CABLE = { marlow: '#6a5560', stillwater: '#8f8577', larch: '#5b6a70', grand: '#d2ad5a', boardwalk: '#9c8669' };
+const CABLE = { marlow: '#6a5560', stillwater: '#8f8577', larch: '#5b6a70', grand: '#d2ad5a', boardwalk: '#9c8669', canyon: '#7a5a44', castle: '#4f4a58' };
 
 // A split level (Hotel 7): each half floor reaches only across its own
 // half, the low halves (odd floors) left of the steps, the high halves
@@ -472,9 +472,9 @@ export function createRenderer(canvas) {
     if (house) {
       for (let f = 1; f <= L.floors; f++) {
         const [a, b] = halfOf(L, f, SHAFT.x0);
-        houseWall(ctx, hotelKey, C, a, b, L.floorTop[f], L.floorY[f], C.wall, f, paper);
+        houseWall(ctx, hotelKey, C, a, b, L.floorTop[f], L.floorY[f], C.wall, f, paper, L);
       }
-      houseWall(ctx, hotelKey, C, x0, SHAFT.x0, L.floorTop[0], ground, C.lobbyWall, 0, lobbyPaper);
+      houseWall(ctx, hotelKey, C, x0, SHAFT.x0, L.floorTop[0], ground, C.lobbyWall, 0, lobbyPaper, L);
     } else {
       for (let f = 1; f <= L.floors; f++) {
         const [a, b] = halfOf(L, f, SHAFT.x0);
@@ -1644,21 +1644,19 @@ export function createRenderer(canvas) {
     const S = s.layout.stations;
     if (!S.ice || !s.stations?.has('cooler')) return;
     const x0 = S.ice.rect.x0 - 6, x1 = S.blanket.rect.x1 + 6;
-    const y1 = S.ice.rect.y1 + 6, y0 = S.ice.rect.y0 - 16;
-    // The shade on its pole, then the chest.
-    ctx.fillStyle = '#8a6a4a';
-    ctx.fillRect((x0 + x1) / 2 - 1.5, y0, 3, y1 - y0);
-    ctx.fillStyle = '#e3a35a';
-    ctx.beginPath();
-    ctx.moveTo(x0 - 6, y0 + 10);
-    ctx.quadraticCurveTo((x0 + x1) / 2, y0 - 10, x1 + 6, y0 + 10);
-    ctx.closePath();
+    const y1 = S.ice.rect.y1 + 6, y0 = S.ice.rect.y0 + 1;
+    // A turquoise chest with a white lid (the ramada over the patio shades
+    // it, and the name board hangs just above).
+    ctx.fillStyle = 'rgba(90,50,30,0.14)';
+    rr(x0 + 2, y0 + 3, x1 - x0, y1 - y0, 6);
     ctx.fill();
     ctx.fillStyle = '#3f8f94';
-    rr(x0, y0 + 14, x1 - x0, y1 - y0 - 14, 6);
+    rr(x0, y0, x1 - x0, y1 - y0, 6);
     ctx.fill();
     ctx.fillStyle = '#f4efe6';
-    ctx.fillRect(x0, y0 + 20, x1 - x0, 3);
+    ctx.fillRect(x0 + 3, y0 + 2, x1 - x0 - 6, 3);
+    ctx.fillStyle = '#2f7479';
+    ctx.fillRect(x0, y1 - 6, x1 - x0, 2);
     for (const k of COOLER) {
       const R = S[k].rect;
       ctx.fillStyle = '#fbf5e6';
