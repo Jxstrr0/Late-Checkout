@@ -47,6 +47,8 @@ export const LAYERS = {
   boardwalk: { fireworks: 'audio/loop-boardwalk-fireworks.mp3' }, // Fireworks night only
   canyon: { rally: 'audio/loop-canyon-rally.mp3' }, // Car rally only
   castle: { joust: 'audio/loop-castle-joust.mp3' }, // Jousting tournament only
+  treetop: { windstorm: 'audio/loop-treetop-windstorm.mp3' }, // Windstorm only
+  ice: { festival: 'audio/loop-ice-festival.mp3' }, // Ice festival only
 };
 // Recorded short effects, by name: the file and its level against the
 // synthesised effects (the files peak at -3 dBFS).
@@ -65,9 +67,13 @@ export const SAMPLES = {
   star: { file: 'audio/sfx-canyon-star.mp3', vol: 0.4 }, // June Castillo arrives
   nugget: { file: 'audio/sfx-canyon-nugget.mp3', vol: 0.45 }, // the Prospector's gold nugget
   ghost: { file: 'audio/sfx-castle-ghost.mp3', vol: 0.45 }, // Sir Percival arrives
+  owl: { file: 'audio/sfx-treetop-owl.mp3', vol: 0.45 }, // Hazel Fairweather arrives
+  creak: { file: 'audio/sfx-treetop-creak.mp3', vol: 0.35 }, // Maggie steps onto the rope bridge
+  globe: { file: 'audio/sfx-ice-globe.mp3', vol: 0.45 }, // Eli Northcott arrives
+  whoosh: { file: 'audio/sfx-ice-whoosh.mp3', vol: 0.4 }, // Maggie rides an ice slide
 };
 // Which hotel's lobby each effect belongs to, so it is loaded there.
-export const SAMPLES_OF = { starlite: ['neon'], marlow: ['deskBell'], stillwater: ['reel'], larch: ['clunk', 'cableBell'], grand: ['gate', 'liftDing', 'fanfare', 'flash'], boardwalk: ['whistle', 'sweep'], canyon: ['star', 'nugget'], castle: ['ghost'] };
+export const SAMPLES_OF = { starlite: ['neon'], marlow: ['deskBell'], stillwater: ['reel'], larch: ['clunk', 'cableBell'], grand: ['gate', 'liftDing', 'fanfare', 'flash'], boardwalk: ['whistle', 'sweep'], canyon: ['star', 'nugget'], castle: ['ghost'], treetop: ['owl', 'creak'], ice: ['globe', 'whoosh'] };
 
 // Synthesised fallback tracks, used only when a hotel's music file fails.
 
@@ -83,6 +89,8 @@ const TRACKS = {
   boardwalk: { bpm: 108, root: 57, scale: [0, 2, 4, 7, 9], chords: [0, 3, 4, 0], lead: 'triangle', swing: 0.06 }, // beach surf
   canyon: { bpm: 92, root: 52, scale: [0, 3, 5, 7, 10], chords: [0, 3, 4, 0], lead: 'triangle', swing: 0.1 }, // desert twang
   castle: { bpm: 96, root: 50, scale: [0, 2, 3, 5, 7, 8, 10], chords: [0, 5, 3, 4], lead: 'square', swing: 0 }, // harpsichord minuet
+  treetop: { bpm: 92, root: 55, scale: [0, 2, 4, 7, 9], chords: [0, 3, 4, 0], lead: 'triangle', swing: 0.06 }, // woodland folk
+  ice: { bpm: 84, root: 62, scale: [0, 2, 4, 7, 9, 11], chords: [0, 5, 3, 4], lead: 'sine', swing: 0 }, // music box waltz
 };
 // Major-scale degrees used for chord roots.
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
@@ -416,6 +424,10 @@ export function createAudio() {
     // Jousting day.
     if (layers.rally) layers.rally.gain.gain.setTargetAtTime(sc.special === 'carRally' ? 0.8 : 0, now, 1.5);
     if (layers.joust) layers.joust.gain.gain.setTargetAtTime(sc.special === 'jousting' ? 0.8 : 0, now, 1.5);
+    // The wind in the treetops on Windstorm day, and the festival out on
+    // the ice on Ice festival day.
+    if (layers.windstorm) layers.windstorm.gain.gain.setTargetAtTime(sc.special === 'windstorm' ? 0.8 : 0, now, 1.5);
+    if (layers.festival) layers.festival.gain.gain.setTargetAtTime(sc.special === 'iceFestival' ? 0.8 : 0, now, 1.5);
     if (layers.gondola) {
       // The cable hums all the time, a little louder while the cabin
       // crosses over the hotel.
@@ -573,6 +585,10 @@ export function createAudio() {
     comet: () => sample('star') || [1568, 2093, 2637, 3136].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.07, dur: 0.4, type: 'sine', vol: 0.04 })),
     nugget: () => sample('nugget') || tone(sfxBus, { f: 2349, dur: 0.3, type: 'triangle', vol: 0.08 }),
     ghost: () => sample('ghost') || tone(sfxBus, { f: 330, dur: 1.1, type: 'sine', vol: 0.06, filter: 900 }),
+    owl: () => sample('owl') || [0, 0.45].forEach((d) => tone(sfxBus, { f: 392, t: ctx.currentTime + d, dur: 0.35, type: 'sine', vol: 0.06, slide: 0.85 })),
+    bridge: () => sample('creak') || tone(sfxBus, { f: 140, dur: 0.3, type: 'triangle', vol: 0.05, slide: 1.3, filter: 600 }),
+    globe: () => sample('globe') || [1568, 1976, 2349].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.12, dur: 0.5, type: 'sine', vol: 0.05 })),
+    slide: () => sample('whoosh') || noise(sfxBus, { dur: 0.6, vol: 0.12, freq: 1800, q: 0.6 }),
   };
 
   function sfx(name, e = {}) {
@@ -590,8 +606,9 @@ export function createAudio() {
       // A guest of honour's own entrance: Dolores to the old sign buzzing on,
       // Abel to his desk bell, Walt to a cast and a splash, Greta to a
       // cable-car bell, Vane to a fanfare, Ida Wren to her lifeguard's
-      // whistle, June to a twinkle, Sir Percival to a ghostly whoo.
-      else if (e.kind === 'arrive' && e.honour) name = { starlite: 'neon', marlow: 'deskBell', stillwater: 'reel', larch: 'cableBell', grand: 'fanfare', boardwalk: 'whistle', canyon: 'comet', castle: 'ghost' }[e.honour] || 'arrive';
+      // whistle, June to a twinkle, Sir Percival to a ghostly whoo, Hazel to an owl's
+      // hoot, Eli to a shaken snow globe.
+      else if (e.kind === 'arrive' && e.honour) name = { starlite: 'neon', marlow: 'deskBell', stillwater: 'reel', larch: 'cableBell', grand: 'fanfare', boardwalk: 'whistle', canyon: 'comet', castle: 'ghost', treetop: 'owl', ice: 'globe' }[e.honour] || 'arrive';
       // The Grand's brass lift: the gate clacks shut as it sets off, and at
       // each stop the bell dings and the gate clacks open.
       else if (e.kind === 'lift') {

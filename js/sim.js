@@ -386,6 +386,9 @@ function advance(s, m, dt, speed) {
       // A slow stretch (the treetop lodge's rope bridge) is walked at a
       // fraction of the pace: walk to its nearest edge, then on at its pace.
       const zone = slowAt(s.layout, m.f, m.x, Math.sign(d));
+      // Maggie stepping onto the rope bridge: a creak (sound only).
+      if (m === s.owner && zone && !m.onSlow) s.events.push({ kind: 'bridge' });
+      if (m === s.owner) m.onSlow = !!zone;
       const v = speed / (zone ? zone[2] : 1);
       let goal = seg.x;
       const edge = zone ? (d > 0 ? zone[1] : zone[0]) : nextSlowEdge(s.layout, m.f, m.x, seg.x);
@@ -401,6 +404,7 @@ function advance(s, m, dt, speed) {
       }
     } else if (seg.k === 'climb') {
       const total = seg.time ?? RULES.stairsTime * Math.abs(levelOf(s.layout, seg.to) - levelOf(s.layout, seg.from));
+      if (!m.climb && m === s.owner && seg.via === 'slide') s.events.push({ kind: 'slide' }); // whee (sound only)
       m.climb = m.climb || { from: seg.from, to: seg.to, t: 0, total, ...(seg.via ? { via: seg.via } : {}) };
       m.climb.t += dt;
       if (m.climb.t >= total) {
