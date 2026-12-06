@@ -22,6 +22,10 @@ export const LARGE_TILE = 1.25;
 // gives a floor's rooms only part of its width; upstairs = { item: { f, x0 } }
 // puts a pick-up spot (44 px wide, like the back-wall stations) on a guest
 // floor instead of in the lobby; deck = the floor that is an open-air deck.
+// gaps = { floor: [[x0, x1], ...] } are stretches nobody can walk across
+// (Hotel 7's canyon); links = [{ f0, f1, x, time, kind }] join two floors
+// at x besides the lift (a ladder, a spiral stair, a secret passage). The
+// sim's planPath finds the quickest way through them.
 export const UP_W = 44;
 export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}) {
   const floors = roomsPerFloor.length; // guest floors; floor 0 is the lobby
@@ -86,6 +90,8 @@ export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}
     ownerStart: { f: 0, x: 283 },
     deck: extra.deck || 0,
   };
+  if (extra.gaps) out.gaps = extra.gaps;
+  if (extra.links) out.links = extra.links;
   // Pick-up spots on a guest floor stand on its floor line, as tall as a
   // linen shelf. Each keeps its floor so the owner rides up for it.
   for (const [item, u] of Object.entries(extra.upstairs || {})) {
