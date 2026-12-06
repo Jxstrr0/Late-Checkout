@@ -36,6 +36,7 @@ const LOOKS = {
   canyon: { wall: '#f2dcc0', roof: '#c8714f', floors: 2, roofKind: 'adobe', back: 'mesa', hills: ['#c47a5f', '#a9604d'], ground: ['#b78a68', '#cfa27c'], sand: true },
   castle: { wall: '#a7a2b4', roof: '#5c4f6e', floors: 3, roofKind: 'castle', back: 'crags', hills: ['#5f5574', '#4d4562'], ground: ['#4f4a52', '#69636c'], stone: true, sky: ['#2f2c52', '#7a6a98', '#c79a9a'] },
   treetop: { wall: '#d9b98c', roof: '#5e8a5a', floors: 4, roofKind: 'canopy', back: 'forest', hills: ['#6f8a78', '#58735f'], ground: ['#5d4e3e', '#7a6550'], logs: true, tree: true },
+  ice: { wall: '#e4f0f6', roof: '#7fa8c8', floors: 4, roofKind: 'dome', back: 'bay', hills: ['#c7d6e2', '#e9f1f6'], ground: ['#dfe8ef', '#f4f8fb'], ice: true, sky: ['#1f2a46', '#3d4f7a', '#7f8fb8'] },
 };
 const lookOf = (k) => LOOKS[k] || LOOKS.starlite;
 // How far each roof reaches above the walls (spires, flags and turrets
@@ -49,6 +50,7 @@ const ROOFS = {
   adobe: { top: 62, board: -62 },
   castle: { top: 114, board: -66 },
   canopy: { top: 92, board: -64 },
+  dome: { top: 112, board: -64 },
 };
 // Motels get the neon VACANCY sign; the others a lamp post by the path.
 const NEON = ['starlite', 'canyon', 'boardwalk'];
@@ -209,6 +211,13 @@ function backdrop(g, L, vw, y, ox) {
       for (let x = -6; x < vw; x += 30) pine(g, x, y - 6, 1.6 + ((x * 7) % 5) / 8, far);
       for (let x = 8; x < vw; x += 44) if (Math.abs(x - vw / 2) > 120) pine(g, x, y + 2, 1.2 + ((x * 3) % 4) / 8, near);
       break;
+    case 'bay': // the frozen bay under the northern lights, snowy spruce
+      el('path', { d: `M0 ${y - 210} Q${vw * 0.3} ${y - 250} ${vw * 0.55} ${y - 220} T${vw} ${y - 236} L${vw} ${y - 200} Q${vw * 0.6} ${y - 186} ${vw * 0.3} ${y - 196} T0 ${y - 180} Z`, fill: '#7fd0a8', opacity: 0.45 }, g);
+      el('path', { d: `M0 ${y - 250} Q${vw * 0.4} ${y - 290} ${vw * 0.7} ${y - 262} T${vw} ${y - 270} L${vw} ${y - 252} Q${vw * 0.5} ${y - 240} 0 ${y - 232} Z`, fill: '#a98fd6', opacity: 0.35 }, g);
+      wave(26, 30, far);
+      for (let x = 6; x < vw; x += 32) if (Math.abs(x - vw / 2) > 150) pine(g, x, y - 4, 0.9 + ((x * 7) % 5) / 10, '#5f7f8f', true);
+      el('rect', { x: 0, y: y - 8, width: vw, height: 12, fill: near }, g);
+      break;
     case 'crags': // dark hills, a bare tree and a few bats
       wave(60, 60, far);
       wave(18, 34, near);
@@ -273,6 +282,15 @@ function building(g, L, name, h) {
     el('path', { d: `M${gx} ${gh - 6} q24 8 48 0`, fill: 'none', stroke: '#c9a27a', 'stroke-width': 3 }, g);
     el('path', { d: `M${gx} ${gh - 24} q24 10 48 0`, fill: 'none', stroke: '#c9a27a', 'stroke-width': 1.6 }, g);
     for (let i = 1; i < 6; i++) el('rect', { x: gx + i * 8 - 0.6, y: gh - 22 + Math.sin((i / 6) * Math.PI) * 5, width: 1.2, height: 16, fill: '#c9a27a' }, g);
+  }
+  // The ice hotel: courses of clear ice blocks, an ice slide curling down
+  // each side from the top floor.
+  if (L.ice) {
+    for (let y = 18, r = 0; y < h; y += 18, r++) {
+      el('rect', { x: 0, y, width: w, height: 1.4, fill: '#a9c9dc', opacity: 0.7 }, g);
+      for (let x = (r % 2) * 24 + 24; x < w; x += 48) el('rect', { x, y: y - 18, width: 1.4, height: 18, fill: '#a9c9dc', opacity: 0.6 }, g);
+    }
+    for (const [x, d] of [[-2, -1], [w + 2, 1]]) el('path', { d: `M${x} ${fh * 0.7} q${d * 14} 6 ${d * 14} 24 V${h - 18} q0 16 ${-d * 10} 18`, fill: 'none', stroke: '#cfe6f2', 'stroke-width': 9, 'stroke-linecap': 'round' }, g);
   }
   // Lobby: two big windows and the lit front door under an awning.
   const ly = (rows - 1) * fh + 12, lh = h - ly;
@@ -341,6 +359,15 @@ function roof(g, L, w) {
         el('circle', { cx: cx - 4, cy, r: r * 0.86, fill: k ? '#6c9a63' : c }, g);
       }
       el('path', { d: `M-14 4 L10 -14 L${w - 10} -14 L${w + 14} 4 Z`, fill: '#80543a' }, g);
+      break;
+    case 'dome': // a low snow dome with an ice tower and a lantern on top
+      el('path', { d: `M-10 4 Q${w / 2} -96 ${w + 10} 4 Z`, fill: '#f4f8fb' }, g);
+      for (const k of [1, 2, 3]) el('path', { d: `M${-10 + k * 18} 2 Q${w / 2} ${-96 + k * 26} ${w + 10 - k * 18} 2`, fill: 'none', stroke: '#cddbe5', 'stroke-width': 1.4 }, g);
+      el('rect', { x: w / 2 - 22, y: -84, width: 44, height: 86, fill: '#d8eaf3' }, g);
+      el('rect', { x: w / 2 - 7, y: -70, width: 14, height: 20, rx: 7, fill: '#f7dc9a' }, g);
+      el('path', { d: `M${w / 2 - 28} -82 L${w / 2} -112 L${w / 2 + 28} -82 Z`, fill: c }, g);
+      el('circle', { cx: w / 2, cy: -114, r: 4, fill: '#fff1c4' }, g);
+      el('circle', { cx: w / 2, cy: -114, r: 16, fill: 'url(#stGlow)' }, g);
       break;
     case 'castle': // battlements and two turrets with pointed roofs
       el('rect', { x: -4, y: -20, width: w + 8, height: 22, fill: L.wall }, g);

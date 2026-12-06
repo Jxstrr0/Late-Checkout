@@ -28,11 +28,13 @@ import { shade, mix } from './style-draw.js';
 import { W, BUILDING, SHAFT, BOTTOM_BAR, H } from './layout.js';
 import * as inland from './hotel-art-inland.js';
 import * as north from './hotel-art-north.js';
+import * as ice from './hotel-art-ice.js';
 
-// The file that draws a hotel past the boardwalk (inland, or up north), or
+// The file that draws a hotel past the boardwalk (inland, up north, or the
+// ice hotel), or
 // null for the hotels drawn here. (Read when called, not when this file
 // loads, because those files borrow this file's helpers.)
-const far = (key) => (inland.INLAND.has(key) ? inland : north.NORTH.has(key) ? north : null);
+const far = (key) => (inland.INLAND.has(key) ? inland : north.NORTH.has(key) ? north : ice.ICE.has(key) ? ice : null);
 
 const { x0: X0, x1: X1, top: TOP, ground: GROUND } = BUILDING;
 const CREAM = '#f6efe0';
@@ -67,6 +69,8 @@ export const HOUSES = {
   castle: { smoke: null, flag: { x: X0 + 2, y: TOP - 54 }, stain: 134 },
   // Up north (js/hotel-art-north.js).
   treetop: { smoke: null, stain: 134 },
+  // The ice hotel (js/hotel-art-ice.js).
+  ice: { smoke: null, stain: 118 },
 };
 export const houseOf = (key) => HOUSES[key] || null;
 
@@ -2218,8 +2222,11 @@ function larchFireplace(ctx, g) {
 
 export function houseLobby(ctx, key, C, L, o = {}) {
   const top = L.floorTop[0], g = GROUND;
-  if (o.transom) transomView(ctx, key, 196, top + 16, 54, 20);
-  houseClock(ctx, key, CLOCK.x, top + CLOCK.dy);
+  // A centre lift (the ice hotel) moves the linen closet and the clock to
+  // the far side of it; the layout says where.
+  const centre = L.clockX != null;
+  if (o.transom) transomView(ctx, key, centre ? L.stations.towel.rect.x0 : 196, top + 16, 54, 20);
+  houseClock(ctx, key, L.clockX ?? CLOCK.x, top + CLOCK.dy);
   if (far(key)) return far(key).lobby(ctx, key, C, L, o);
   if (key === 'marlow') {
     // A saxophone on the wall and a bar of music in neon beside it: lit once
