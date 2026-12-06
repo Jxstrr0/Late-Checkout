@@ -1035,8 +1035,8 @@ test('the Red Mesa: split-level half floors, the lift at the high halves, steps 
   assert.ok(!L.stations.aloe);
   // Its guests come one shift at a time, after everyone from the first six hotels.
   assert.ok(unlockedGuests('canyon', 1).includes('roadTrippers') && unlockedGuests('canyon', 1).includes('surfers') && !unlockedGuests('canyon', 1).includes('stargazers'));
-  // Hidden from players until it is finished; the tools can see it.
-  assert.ok(HOTELS.canyon.hidden && ALL_HOTEL_KEYS.includes('canyon'));
+  // Open to players, right after the Sandpiper.
+  assert.ok(!HOTELS.canyon.hidden && HOTEL_KEYS[HOTEL_KEYS.indexOf('boardwalk') + 1] === 'canyon');
   // Saves keep its room stars by its own room numbers.
   const sv = tidySave({ ...freshSave(), hotels: { starlite: { unlocked: 10, best: {}, expert: {}, cleared: true }, canyon: { unlocked: 1, best: {}, expert: {}, upgrades: { stars: { 103: 2, 701: 3 } } } } });
   if (sv.hotels.canyon) assert.deepEqual(sv.hotels.canyon.upgrades.stars, { 103: 2 });
@@ -1164,7 +1164,8 @@ test('Ravenmoor: the lobby on the street mid-castle, tower above, crypt below, t
   // VIPs take the top tower floor.
   assert.equal(s.topFloor, 4);
   assert.deepEqual(roomIdsOf(HOTELS.castle), s.rooms.map((r) => r.id));
-  assert.ok(HOTELS.castle.hidden && ALL_HOTEL_KEYS.at(-1) === 'castle');
+  // Open to players, the last hotel on the road (the ending follows it).
+  assert.ok(!HOTELS.castle.hidden && HOTEL_KEYS.at(-1) === 'castle' && ALL_HOTEL_KEYS.at(-1) === 'castle');
 });
 
 test('Ravenmoor: the lift travels by levels, so B1 is one floor down from the lobby', () => {

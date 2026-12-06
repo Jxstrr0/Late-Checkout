@@ -199,7 +199,7 @@ The campaign uses 50 fixed seeds, picked from the generator and play-checked, so
 
 ## Structure
 
-Six hotels of ten shifts each (the Sandpiper, a seaside boardwalk hotel, opened in December 2026), with two more being added (a desert canyon motor lodge and a haunted castle inn, each with a layout quirk of its own), set on the fictional Tamarack Coast and picked from a world map. Meeting the goal unlocks the next shift, and clearing shift 10 unlocks the next hotel.
+Eight hotels of ten shifts each (the last three opened in December 2026: the Sandpiper, a seaside boardwalk hotel; the Red Mesa, a desert canyon motor lodge; and Ravenmoor, a haunted castle inn, each with a layout quirk of its own), set on the fictional Tamarack Coast and picked from a world map. Meeting the goal unlocks the next shift, and clearing shift 10 unlocks the next hotel.
 
 | # | Hotel | Guest floors | Rooms (start to renovated) | New station | New guests | Shift length |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -209,8 +209,8 @@ Six hotels of ten shifts each (the Sandpiper, a seaside boardwalk hotel, opened 
 | 4 | Larch Ridge Resort (mountain resort) | 4 | 8 to 10 | Maintenance closet | Light sleeper, Critic, Stickler | 4 min |
 | 5 | The Grand Tamarack (grand hotel) | 4 | 8 to 12 | Laundry press | VIP, Gala couple, Novelist | 4 to 5 min |
 | 6 | The Sandpiper (boardwalk hotel) | 3 and a sun deck | 8 to 11 | Beach shack (on the sun deck) | Sunburnt tourist, Sandcastle family, Surfers | 4 to 5 min |
-| 7 | The Red Mesa Motor Lodge (canyon motor lodge, hidden while built) | 4 split levels and a roof patio | 8 to 10 | Patio cooler (on the roof patio) | Road trippers, Stargazers, Prospector | 4 to 5 min |
-| 8 | Ravenmoor Castle Inn (castle inn, hidden while built) | 2 tower floors over the lobby, a crypt of 2 under it | 8 to 11 | Crypt cupboard (on B1) | Ghost hunters, Night owl, Knight reenactors | 4 to 5 min |
+| 7 | The Red Mesa Motor Lodge (canyon motor lodge) | 4 split levels and a roof patio | 8 to 10 | Patio cooler (on the roof patio) | Road trippers, Stargazers, Prospector | 4 to 5 min |
+| 8 | Ravenmoor Castle Inn (castle inn) | 2 tower floors over the lobby, a crypt of 2 under it | 8 to 11 | Crypt cupboard (on B1) | Ghost hunters, Night owl, Knight reenactors | 4 to 5 min |
 
 A hotel still being built is hidden from players (HOTELS[k].hidden: off the map, out of saves and the next-hotel unlock) until its art and sounds are in; the balance tools play it with LC_SHOW_HIDDEN=1. The ending follows the last open hotel, its caption counting the hotels. When a new hotel opens, a save that has already cleared the hotel before it gets it at once.
 

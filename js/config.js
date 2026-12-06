@@ -441,7 +441,6 @@ export const HOTELS = {
   // cooler keeps the ice and star blankets. roomsPerFloor counts half
   // floors (low, high, low, ...; the last is the patio).
   canyon: {
-    hidden: true, // built in steps: hidden from players until its art and sounds are in
     pace: 2.3,
     fast: { bonus: 55, window: 7 },
     large: ['101', '201', '301', '401'], // the low halves' single rooms
@@ -467,7 +466,6 @@ export const HOTELS = {
   // first, B1 (just under the lobby) then B2, then the tower floors. The
   // crypt cupboard (candles, hot-water bottles) takes the right of B1.
   castle: {
-    hidden: true, // built in steps: hidden from players until its art and sounds are in
     pace: 2.4,
     fast: { bonus: 60, window: 7 },
     large: ['B11', 'B21', '101', '201'],
