@@ -323,18 +323,21 @@ const BACK = {
   },
   // A rosy dawn and little flocks of songbirds for the dawn chorus.
   dawnChorus(ctx, t) {
-    const g = ctx.createLinearGradient(0, 50, 0, 120);
+    const g = ctx.createLinearGradient(0, 50, 0, 340);
     g.addColorStop(0, 'rgba(246,196,160,0)');
-    g.addColorStop(1, 'rgba(246,196,160,0.55)');
+    g.addColorStop(0.3, 'rgba(246,196,160,0.5)');
+    g.addColorStop(1, 'rgba(246,196,160,0.15)');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 50, W, 70);
+    ctx.fillRect(0, 50, W, 290);
     ctx.strokeStyle = '#4f5961';
     ctx.lineWidth = 1.3;
     ctx.lineCap = 'round';
-    for (let i = 0; i < 9; i++) {
+    // Little flocks across the sky, some low enough to cross a treetop's
+    // gaps and the strips beside the building.
+    for (let i = 0; i < 16; i++) {
       const sp = 14 + rnd(i, 1) * 10;
       const x = ((rnd(i, 2) * (W + 60) + t * sp) % (W + 60)) - 30;
-      const y = 58 + rnd(i, 3) * 44 + Math.sin(t * 1.4 + i) * 3;
+      const y = 58 + rnd(i, 3) * (i < 8 ? 44 : 260) + Math.sin(t * 1.4 + i) * 3;
       const flap = 2.5 + 2 * Math.sin(t * 9 + i * 2);
       ctx.beginPath();
       ctx.moveTo(x - 4, y - flap);

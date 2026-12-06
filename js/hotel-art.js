@@ -27,8 +27,12 @@
 import { shade, mix } from './style-draw.js';
 import { W, BUILDING, SHAFT, BOTTOM_BAR, H } from './layout.js';
 import * as inland from './hotel-art-inland.js';
+import * as north from './hotel-art-north.js';
 
-const { INLAND } = inland;
+// The file that draws a hotel past the boardwalk (inland, or up north), or
+// null for the hotels drawn here. (Read when called, not when this file
+// loads, because those files borrow this file's helpers.)
+const far = (key) => (inland.INLAND.has(key) ? inland : north.NORTH.has(key) ? north : null);
 
 const { x0: X0, x1: X1, top: TOP, ground: GROUND } = BUILDING;
 const CREAM = '#f6efe0';
@@ -61,6 +65,8 @@ export const HOUSES = {
   // Past the boardwalk (js/hotel-art-inland.js).
   canyon: { smoke: { x: 35, y: TOP - 40 }, stain: 134 },
   castle: { smoke: null, flag: { x: X0 + 2, y: TOP - 54 }, stain: 134 },
+  // Up north (js/hotel-art-north.js).
+  treetop: { smoke: null, stain: 134 },
 };
 export const houseOf = (key) => HOUSES[key] || null;
 
@@ -259,7 +265,7 @@ function sunFan(ctx, cx, cy, r, fill, ray) {
 // the renderer's still picture, before the roof and walls. houseSky and
 // houseFront add the few things that move.
 export function houseBackdrop(ctx, key) {
-  if (INLAND.has(key)) return inland.backdrop(ctx, key);
+  if (far(key)) return far(key).backdrop(ctx, key);
   if (key === 'marlow') {
     // Downtown: pale towers over the roof and down both sides, a window
     // lit here and there.
@@ -443,7 +449,7 @@ export function gondolaAt(t = 0) {
 // with a little red gondola riding a cable across it, and the gulls that
 // wheel over the Grand. t is seconds, 0 with motion off.
 export function houseSky(ctx, key, t = 0) {
-  if (INLAND.has(key)) return inland.sky(ctx, key, t);
+  if (far(key)) return far(key).sky(ctx, key, t);
   if (key === 'marlow') {
     // An airship idling across downtown, behind the towers.
     const u = t ? (t / 90) % 1 : 0.36;
@@ -527,7 +533,7 @@ export function houseSky(ctx, key, t = 0) {
 // Drawn each frame over the still picture: a loon bobbing on the lake
 // beside the Stillwater.
 export function houseFront(ctx, key, t = 0) {
-  if (INLAND.has(key)) return inland.front(ctx, key, t);
+  if (far(key)) return far(key).front(ctx, key, t);
   if (key === 'marlow') {
     // Two pigeons on the parapet, one pecking, and the warning light on the
     // mast blinking over the lift's machine room.
@@ -606,8 +612,10 @@ export function houseFront(ctx, key, t = 0) {
 // and the mountains but behind the building.
 export function openSky(key) {
   const pts = roofLine(key);
+  const gap = far(key)?.openGap?.(); // a gap in the building open to the sky (the treetop's)
   return (x, y) => {
     if (x < X0 - 5 || x > X1 + 5) return true;
+    if (gap && x > gap.x0 && x < gap.x1 && y > gap.y0 && y < gap.y1) return true;
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
       if (x >= ax && x <= bx) return y < ay + ((by - ay) * (x - ax)) / Math.max(1, bx - ax) - 3;
@@ -621,7 +629,7 @@ export function openSky(key) {
 // The roof's top edge from eave to eave, for the season styles: snow,
 // blossom and leaves settle along it (style-draw.js drawSeasonRoof).
 export function roofLine(key) {
-  if (INLAND.has(key)) return inland.roofLine(key);
+  if (far(key)) return far(key).roofLine(key);
   if (key === 'marlow') {
     return [[X0 - 6, TOP - 22], [140, TOP - 22], [140, TOP - 34], [158, TOP - 34], [158, TOP - 42], [174, TOP - 42], [174, TOP - 49], [216, TOP - 49], [216, TOP - 42], [232, TOP - 42], [232, TOP - 34],
       [250, TOP - 34], [250, TOP - 22], [305, TOP - 22], [305, TOP - 30], [312, TOP - 30], [312, TOP - 38], [376, TOP - 38], [376, TOP - 30], [383, TOP - 30]];
@@ -647,7 +655,7 @@ function shakes(ctx, xa, xb, ya, yb, roof, rowH = 7) {
 // The whole roof, painted once into the still picture. o.snow: the chalet
 // wears its own snow unless a blossom or autumn season has been picked.
 export function houseRoof(ctx, key, C, o = {}) {
-  if (INLAND.has(key)) return inland.roof(ctx, key, C, o);
+  if (far(key)) return far(key).roof(ctx, key, C, o);
   const roof = C.roof;
   if (key === 'marlow') {
     const stone = PALE_STONE, iron = '#5a5560';
@@ -1022,7 +1030,7 @@ export function houseRoof(ctx, key, C, o = {}) {
 // from ceiling to floor. `paper` is a bought wallpaper pattern or null; it
 // covers the upper wall and the house keeps its own dado below.
 export function houseWall(ctx, key, C, x0, x1, y0, y1, base, f, paper, L) {
-  if (INLAND.has(key)) return inland.wall(ctx, key, C, x0, x1, y0, y1, base, f, paper, L);
+  if (far(key)) return far(key).wall(ctx, key, C, x0, x1, y0, y1, base, f, paper, L);
   const w = x1 - x0, h = y1 - y0;
   if (key === 'marlow') {
     box(ctx, x0, y0, w, h, base);
@@ -1354,7 +1362,7 @@ function damask(ctx, wall) {
 
 // The shaft behind the lift car, from the roof to the ground.
 export function houseShaft(ctx, key, C, L) {
-  if (INLAND.has(key)) return inland.shaft(ctx, key, C, L);
+  if (far(key)) return far(key).shaft(ctx, key, C, L);
   const x = SHAFT.x0, w = SHAFT.x1 - SHAFT.x0, y = TOP, h = GROUND - TOP;
   if (key === 'marlow') {
     // The old brick core of the building, with a stepped stone head over
@@ -1539,7 +1547,7 @@ const lampsAt = (L) => Array.from({ length: L.floors + 1 }, (_, f) => ({ x: SHAF
 
 // What a house adds along each floor once the plain slabs are down.
 export function houseSlabs(ctx, key, C, L) {
-  if (INLAND.has(key)) return inland.slabs(ctx, key, C, L);
+  if (far(key)) return far(key).slabs(ctx, key, C, L);
   const w = X1 - X0;
   for (let f = 1; f <= L.floors; f++) {
     const y = L.floorY[f];
@@ -1599,7 +1607,7 @@ export function houseSlabs(ctx, key, C, L) {
 
 // The lobby's own floor (when no floor style has been bought).
 export function houseFloor(ctx, key, C, y0, y1) {
-  if (INLAND.has(key)) return inland.floor(ctx, key, C, y0, y1);
+  if (far(key)) return far(key).floor(ctx, key, C, y0, y1);
   const w = X1 - X0, h = y1 - y0;
   if (key === 'marlow') {
     // Terrazzo between brass strips, with a sunburst set in at the door.
@@ -1687,7 +1695,7 @@ export function houseFloor(ctx, key, C, y0, y1) {
 // style, which keeps the renderer's plain frame in the house's wood (the
 // function then returns false).
 export function houseDoorFrame(ctx, key, d, flat) {
-  if (INLAND.has(key)) return inland.doorFrame(ctx, key, d, flat);
+  if (far(key)) return far(key).doorFrame(ctx, key, d, flat);
   const w = d.x1 - d.x0, h = d.y1 - d.y0;
   if (key === 'marlow') {
     if (!flat) return false;
@@ -1815,7 +1823,7 @@ export function houseDoorFrame(ctx, key, d, flat) {
 // between their rooms, gap the clear wall between the two door frames.
 // Returns false to let the renderer hang its usual lamp.
 export function houseLamp(ctx, key, x, y0, y1, gap) {
-  if (INLAND.has(key)) return inland.lamp(ctx, key, x, y0, y1, gap);
+  if (far(key)) return far(key).lamp(ctx, key, x, y0, y1, gap);
   if (key === 'marlow') {
     if (gap >= 70) return cityWindow(ctx, x, y0 + 24, 28, Math.min(50, y1 - y0 - 66));
     // A wall light: three steps of frosted glass opening upward on a brass
@@ -1986,7 +1994,7 @@ function chaletWindow(ctx, cx, y, w, h) {
 
 // The street door at the left of the lobby.
 export function houseEntrance(ctx, key, g) {
-  if (INLAND.has(key)) return inland.entrance(ctx, key, g);
+  if (far(key)) return far(key).entrance(ctx, key, g);
   const x = X0 + 2, w = 32, h = 86;
   rr(ctx, x + 2, g - h - 2, w + 2, h + 2, 4, 'rgba(60,40,28,0.12)');
   if (key === 'marlow') {
@@ -2212,7 +2220,7 @@ export function houseLobby(ctx, key, C, L, o = {}) {
   const top = L.floorTop[0], g = GROUND;
   if (o.transom) transomView(ctx, key, 196, top + 16, 54, 20);
   houseClock(ctx, key, CLOCK.x, top + CLOCK.dy);
-  if (INLAND.has(key)) return inland.lobby(ctx, key, C, L, o);
+  if (far(key)) return far(key).lobby(ctx, key, C, L, o);
   if (key === 'marlow') {
     // A saxophone on the wall and a bar of music in neon beside it: lit once
     // the lobby has been done up, dark tubes before then.
@@ -2402,7 +2410,7 @@ function paddles(ctx, cx, cy) {
 
 // The little window over the linen closet, and what each hotel sees from it.
 function transomView(ctx, key, x, y, w, h) {
-  const frame = INLAND.has(key) ? inland.transomFrame(key) : key === 'grand' ? '#dcbd68' : key === 'larch' ? TIMBER : key === 'marlow' ? LACQUER : key === 'boardwalk' ? shade(FOAM, -0.15) : '#9a7350';
+  const frame = far(key) ? far(key).transomFrame(key) : key === 'grand' ? '#dcbd68' : key === 'larch' ? TIMBER : key === 'marlow' ? LACQUER : key === 'boardwalk' ? shade(FOAM, -0.15) : '#9a7350';
   rr(ctx, x - 2.5, y - 2.5, w + 5, h + 5, 7, frame);
   ctx.save();
   rr(ctx, x, y, w, h, 5);
@@ -2443,8 +2451,8 @@ function transomView(ctx, key, x, y, w, h) {
     peak(ctx, x + 38, y + 1, g + 6, 24, '#c2cfd0', 0.36);
     oval(ctx, x + w / 2, g + 3, w * 0.7, 6, SNOW);
     for (const px of [4, 49]) poly(ctx, [[x + px, g - 12], [x + px - 3.6, g - 1], [x + px + 3.6, g - 1]], '#86a192');
-  } else if (INLAND.has(key)) {
-    inland.transomView(ctx, key, x, y, w, h);
+  } else if (far(key)) {
+    far(key).transomView(ctx, key, x, y, w, h);
   } else if (key === 'boardwalk') {
     // The beach: the sea, the sand, a striped umbrella and a sail.
     box(ctx, x, g - 11, w, 6, '#8bbfc0');
@@ -2494,7 +2502,7 @@ export function clockPendulum(ctx, key, cx, cy, t = 0) {
 }
 
 export function houseClock(ctx, key, cx, cy) {
-  if (INLAND.has(key)) return inland.clock(ctx, key, cx, cy);
+  if (far(key)) return far(key).clock(ctx, key, cx, cy);
   if (key === 'marlow') {
     // A stepped lacquer clock, a little skyscraper with brass fins.
     rr(ctx, cx - 12.4, cy - 10.6, 26.4, 23.6, 2, 'rgba(60,40,28,0.12)');
@@ -2574,7 +2582,7 @@ export function houseClock(ctx, key, cx, cy) {
 
 // The building's corners and what is fixed to them, outside the walls.
 export function houseOutside(ctx, key, C, L) {
-  if (INLAND.has(key)) return inland.outside(ctx, key, C, L);
+  if (far(key)) return far(key).outside(ctx, key, C, L);
   const h = GROUND - TOP;
   if (key === 'marlow') {
     // Brick piers at the corners, a stone band at each floor.

@@ -86,7 +86,7 @@ function heart(ctx, x, y, s, colour) {
 //   larch       a thick checked lodge bed
 //   grand       a fringed pouf on little gilt feet
 // The top of every bed is at y = g - 6, which is where Bo lies.
-export const BED_OF = { starlite: 'cushion', marlow: 'velvet', stillwater: 'basket', larch: 'check', grand: 'pouf', boardwalk: 'towel', canyon: 'blanket', castle: 'chest' };
+export const BED_OF = { starlite: 'cushion', marlow: 'velvet', stillwater: 'basket', larch: 'check', grand: 'pouf', boardwalk: 'towel', canyon: 'blanket', castle: 'chest', treetop: 'log' };
 const GOLD = '#d2ad5a';
 
 function drawBed(ctx, kind, x, g, colour) {
@@ -241,6 +241,25 @@ function drawBed(ctx, kind, x, g, colour) {
       ctx.lineTo(x + sd * 22.6, g - 6.3 + i * 1.9);
     }
     ctx.stroke();
+    return;
+  }
+  if (kind === 'log') {
+    // Cedar Hollow: half a hollow log, bark outside and pale wood at the
+    // cut ends, lined with a soft cushion of moss.
+    const barkC = '#80543a', wood = '#d9b58a';
+    ell(ctx, x, g - 8, 19, 3.4, 0, '#5e8a5a');
+    ell(ctx, x - 2, g - 8.6, 13, 1.6, 0, '#86a061');
+    ctx.fillStyle = barkC;
+    ctx.beginPath();
+    ctx.moveTo(x - 20, g - 8);
+    ctx.quadraticCurveTo(x - 20, g + 0.5, x, g + 0.5);
+    ctx.quadraticCurveTo(x + 20, g + 0.5, x + 20, g - 8);
+    ctx.quadraticCurveTo(x, g - 5, x - 20, g - 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = shade(barkC, -0.18);
+    for (let i = -3; i <= 3; i++) ctx.fillRect(x + i * 5 - 0.5, g - 5.6, 1, 4.6);
+    for (const s of [-1, 1]) ell(ctx, x + s * 19.4, g - 4.4, 1.8, 3.8, 0, wood);
     return;
   }
   // The three cushions share a body: a darker side with a lighter top.

@@ -1,5 +1,6 @@
-// The looks of the guests who came with hotels 6 to 8 (the Sandpiper, the
-// Red Mesa and Ravenmoor), plus two of their guests of honour. Added
+// The looks of the guests who came with hotels 6 to 9 (the Sandpiper, the
+// Red Mesa, Ravenmoor and Cedar Hollow), plus three of their guests of
+// honour. Added
 // December 2026, at Kelbo's request, so every guest type has a look of its
 // own instead of the plain figure.
 //
@@ -897,11 +898,205 @@ const percival = {
   },
 };
 
-export const GUEST_LOOKS = { sunburnt, sandcastle, surfers, ida, roadTrippers, stargazers, prospector, ghostHunters, nightOwl, knights, percival };
+// ------------------------------------------------------------ Cedar Hollow
+
+// Binoculars on a strap round the neck, shared by the birdwatchers and
+// Hazel Fairweather.
+function binoculars(ctx, b) {
+  strap(ctx, '#5c4535', -7, -40 + b, 0, -27 + b, 1.2);
+  strap(ctx, '#5c4535', 7, -40 + b, 0, -27 + b, 1.2);
+  ctx.fillStyle = '#3f3a36';
+  rr(ctx, -6, -29 + b, 5, 8, 2);
+  ctx.fill();
+  rr(ctx, 1, -29 + b, 5, 8, 2);
+  ctx.fill();
+  ctx.fillRect(-1, -27 + b, 2, 2.4);
+  dot(ctx, -3.5, -21.6 + b, 1.6, '#8fb3bd');
+  dot(ctx, 3.5, -21.6 + b, 1.6, '#8fb3bd');
+}
+
+// Birdwatchers: khaki, sensible boots and binoculars on a strap. The first
+// wears a sage bucket hat; the second a wide sun hat with a feather, and
+// carries a little field guide.
+const birdwatchers = {
+  trousers: '#8a7f5a',
+  shoes: '#6b4a2e',
+  front(ctx, P) {
+    binoculars(ctx, P.bob);
+    if (P.role % 2) {
+      ctx.fillStyle = '#5c7fa0';
+      rr(ctx, 10, -24, 9, 12, 1.5);
+      ctx.fill();
+      ctx.fillStyle = '#f3ead8';
+      ctx.fillRect(11.5, -21, 6, 1);
+      dot(ctx, 14.5, -16.5, 2, '#c96f5a');
+    }
+  },
+  head(ctx, P) {
+    if (P.role % 2 === 0) {
+      ctx.fillStyle = '#9aa77a';
+      ctx.beginPath();
+      ctx.moveTo(-15, P.hy - 3);
+      ctx.lineTo(-10, P.hy - 9);
+      ctx.lineTo(10, P.hy - 9);
+      ctx.lineTo(15, P.hy - 3);
+      ctx.closePath();
+      ctx.fill();
+      rr(ctx, -10, P.hy - 18, 20, 11, 5);
+      ctx.fill();
+      ctx.fillStyle = '#7f8c62';
+      ctx.fillRect(-10, P.hy - 10, 20, 2);
+      return;
+    }
+    ctx.fillStyle = '#e8d6a8';
+    ctx.beginPath();
+    ctx.ellipse(0, P.hy - 7, 18, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    rr(ctx, -9, P.hy - 18, 18, 12, 5);
+    ctx.fill();
+    ctx.fillStyle = '#5c7fa0';
+    ctx.fillRect(-9, P.hy - 10.5, 18, 2.4);
+    line(ctx, '#c96f5a', 2, [7, P.hy - 11, 15, P.hy - 22]);
+    line(ctx, '#f3ead8', 0.8, [8, P.hy - 12, 14, P.hy - 21]);
+  },
+};
+
+// Scout troop: khaki shorts, knee socks, a yellow neckerchief with a woggle,
+// a sash of badges, and a campaign hat (the first) or a green cap.
+const scouts = {
+  trousers: '#a89a6a',
+  shorts: true,
+  shoes: '#6b4a2e',
+  front(ctx, P) {
+    const b = P.bob;
+    strap(ctx, '#5e7d5a', -8, -40 + b, 8, -13 + b, 3);
+    for (const [x, y, c] of [[-3.6, -32, '#e8c25a'], [0, -26, '#c96f5a'], [3.6, -20, '#f3ead8']]) dot(ctx, x, y + b, 1.6, c);
+    ctx.fillStyle = '#e8c25a';
+    ctx.beginPath();
+    ctx.moveTo(-8, -41 + b);
+    ctx.lineTo(8, -41 + b);
+    ctx.lineTo(0, -33 + b);
+    ctx.closePath();
+    ctx.fill();
+    dot(ctx, 0, -36 + b, 1.6, '#8a6a4a');
+  },
+  head(ctx, P) {
+    if (P.role % 2 === 0) {
+      ctx.fillStyle = '#9a7a52';
+      ctx.beginPath();
+      ctx.ellipse(0, P.hy - 7, 17, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-8, P.hy - 8);
+      ctx.lineTo(-3, P.hy - 21);
+      ctx.lineTo(0, P.hy - 17);
+      ctx.lineTo(3, P.hy - 21);
+      ctx.lineTo(8, P.hy - 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#6b4a2e';
+      ctx.fillRect(-8, P.hy - 11, 16, 2.4);
+      return;
+    }
+    ctx.fillStyle = '#5e7d5a';
+    ctx.beginPath();
+    ctx.arc(0, P.hy - 4, 12, Math.PI, 0);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(4, P.hy - 4, 12, 3, 0, 0, Math.PI);
+    ctx.fill();
+    dot(ctx, 0, P.hy - 12, 2.2, '#e8c25a');
+  },
+};
+
+// Mushroom forager: a woolly cardigan look (cuffs and a scarf), a knitted
+// toque in rust, wellies, and a wicker basket of mushrooms on the arm.
+const forager = {
+  trousers: '#6a5a4a',
+  shoes: '#4f6a52',
+  front(ctx, P) {
+    const b = P.bob;
+    ctx.fillStyle = '#b5584b';
+    rr(ctx, -9, -42 + b, 18, 5, 2.5);
+    ctx.fill();
+    ctx.fillRect(4, -39 + b, 4, 12);
+    ctx.strokeStyle = '#9a6f42';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(-18, -18, 7, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.stroke();
+    ctx.fillStyle = '#b98a56';
+    ctx.beginPath();
+    ctx.moveTo(-26, -18);
+    ctx.lineTo(-10, -18);
+    ctx.lineTo(-12, -9);
+    ctx.lineTo(-24, -9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#9a6f42';
+    ctx.fillRect(-25, -15, 14, 0.9);
+    ctx.fillRect(-24.5, -12, 13, 0.9);
+    for (const [x, c] of [[-22, '#c96f5a'], [-17.5, '#e2c294'], [-13.5, '#c96f5a']]) {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.arc(x, -18, 2.6, Math.PI, 0);
+      ctx.fill();
+      dot(ctx, x - 0.8, -19.2, 0.5, '#fbf3e6');
+    }
+  },
+  head(ctx, P) {
+    ctx.fillStyle = '#b5584b';
+    ctx.beginPath();
+    ctx.arc(0, P.hy - 5, 12, Math.PI, 0);
+    ctx.fill();
+    rr(ctx, -12.5, P.hy - 8, 25, 4.6, 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    for (let x = -10; x <= 10; x += 3) ctx.fillRect(x, P.hy - 7.5, 1, 3.6);
+    dot(ctx, 0, P.hy - 17.5, 3.6, '#e2c294');
+  },
+};
+
+// Hazel Fairweather, Cedar Hollow's guest of honour: fifty years a fire
+// lookout. Silver hair, a ranger's flat-brimmed hat, a green jacket's
+// shoulder patch, binoculars, and a walking stick she doesn't need.
+const hazel = {
+  trousers: '#5e6a4a',
+  shoes: '#6b4a2e',
+  hair: () => '#dcd6cc',
+  front(ctx, P) {
+    const b = P.bob;
+    binoculars(ctx, b);
+    ctx.fillStyle = '#e8c25a';
+    rr(ctx, -12, -38 + b, 5, 6, 2);
+    ctx.fill();
+    line(ctx, '#8a6240', 2, [17, -26, 21, 0]);
+    dot(ctx, 17, -26, 2, '#8a6240');
+  },
+  head(ctx, P) {
+    ctx.fillStyle = '#8c6b52';
+    ctx.beginPath();
+    ctx.ellipse(0, P.hy - 7, 18, 3.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-8, P.hy - 8);
+    ctx.lineTo(-4, P.hy - 20);
+    ctx.lineTo(0, P.hy - 16);
+    ctx.lineTo(4, P.hy - 20);
+    ctx.lineTo(8, P.hy - 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#5e4a3a';
+    ctx.fillRect(-8, P.hy - 11, 16, 2.4);
+    dot(ctx, 5, P.hy - 10, 1.2, GOLD);
+  },
+};
+
+export const GUEST_LOOKS = { sunburnt, sandcastle, surfers, ida, roadTrippers, stargazers, prospector, ghostHunters, nightOwl, knights, percival, birdwatchers, scouts, forager, hazel };
 
 // Guests of honour drawn with a look of their own rather than their type's
 // (Cornelius Vane's trilby stays in render.js).
-export const HONOUR_LOOKS = { boardwalk: 'ida', castle: 'percival' };
+export const HONOUR_LOOKS = { boardwalk: 'ida', castle: 'percival', treetop: 'hazel' };
 
 // Types whose last members are children (drawn small).
 export const KID_TYPES = new Set(['family', 'sandcastle']);
