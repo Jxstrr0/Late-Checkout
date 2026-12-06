@@ -139,7 +139,8 @@ function sceneSound() {
     busy = waiting / RULES.lobbySlots;
   }
   const moving = hotel === 'larch' && settings().motion && !STILL.includes(state);
-  return { hotel, busy, gondola: moving ? gondolaAt(performance.now() / 1000).x : null, pylons: GONDOLA.pylons };
+  const fireworks = inShift() && shift.plan?.special === 'fireworks';
+  return { hotel, busy, fireworks, gondola: moving ? gondolaAt(performance.now() / 1000).x : null, pylons: GONDOLA.pylons };
 }
 
 const game = {
@@ -414,7 +415,9 @@ function results() {
     if (r.newHotel && hotelKey === 'starlite') note += ' So are the Daily Shift and endless mode.';
     // A first keepsake from a guest of honour: its closing panel after the results.
     if (r.newKeepsake && !save.seen?.[`story-honour-${hotelKey}`]) storyDue.push(`honour-${hotelKey}`);
-    if (hotelKey === 'grand' && r.save.hotels.grand.cleared && !save.seen?.['story-ending']) storyDue.push('ending');
+    // The ending follows the last open hotel (the Grand, until later hotels open).
+    const last = HOTEL_KEYS[HOTEL_KEYS.length - 1];
+    if (hotelKey === last && r.save.hotels[last]?.cleared && !save.seen?.['story-ending']) storyDue.push('ending');
   } else if (mode === 'daily') {
     const r = recordDaily(save, plan.day, s.score);
     save = r.save;
@@ -1453,6 +1456,8 @@ const COMICS = [
   ['honour-stillwater', 'Walt Pedersen'],
   ['honour-larch', 'Greta Lindqvist'],
   ['honour-grand', 'Cornelius Vane'],
+  ['boardwalk', 'The Sandpiper'],
+  ['honour-boardwalk', 'Ida Wren'],
   ['ending', 'Ending'],
 ];
 function refreshComics(inShift) {
