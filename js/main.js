@@ -140,7 +140,8 @@ function sceneSound() {
   }
   const moving = hotel === 'larch' && settings().motion && !STILL.includes(state);
   const fireworks = inShift() && shift.plan?.special === 'fireworks';
-  return { hotel, busy, fireworks, gondola: moving ? gondolaAt(performance.now() / 1000).x : null, pylons: GONDOLA.pylons };
+  const special = inShift() ? shift.plan?.special : null;
+  return { hotel, busy, fireworks, special, gondola: moving ? gondolaAt(performance.now() / 1000).x : null, pylons: GONDOLA.pylons };
 }
 
 const game = {

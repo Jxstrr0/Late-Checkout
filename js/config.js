@@ -547,6 +547,8 @@ export const TRACKS = {
   larch: { music: ['Mandolin folk', 'Fiddle and whistle', 'Alpine accordion'], amb: ['Fireplace', 'Wind in the pines', 'Snowy village'] },
   grand: { music: ['Hotel swing', 'Ballroom foxtrot', 'Lounge piano'], amb: ['Marble lobby', 'Fountain and chimes', 'Rainy foyer'] },
   boardwalk: { music: ['Surf guitar', 'Ukulele and steel drum', 'Boardwalk vibraphone'], amb: ['Waves and gulls', 'Busy boardwalk', 'Evening tide'] },
+  canyon: { music: ['Desert twang', 'Harmonica road trip', 'Lap steel under the stars'], amb: ['Desert breeze', 'Highway motel', 'Desert night'] },
+  castle: { music: ['Harpsichord minuet', 'Lute and recorder', 'Organ waltz'], amb: ['Great hall', 'Rain on the battlements', 'Crypt drips'] },
   // Gala night (the Grand's shift 8) has its own music and party, not a hotel.
   gala: { music: ['String quartet', 'Big band'], amb: ['Gala party'] },
 };
