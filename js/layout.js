@@ -41,6 +41,14 @@ export const LARGE_TILE = 1.25;
 // tower floors above it. levels[f] is each floor's height in floors from
 // the lobby (B1 = -1), which is what the lift travels by; the crypt's
 // rooms are B11, B12, ... and B21, ...
+//
+// spans[f] may also be a list of stretches, [[x0, x1], ...] (Hotel 9's two
+// crowns): the floor's rooms are shared out between them in order, as
+// evenly as they go. bridge (Hotel 9, the treetop lodge) = { f, at: [x0,
+// x1], slow }: a rope bridge on floor f between x0 and x1, walkable but
+// slow (walkers take `slow` times as long to cross); layout.slow keeps it
+// by floor for the sim. An upstairs pick-up spot with row 1 sits on a
+// shelf above row 0's, both on the same x (a post with two shelves).
 export const UP_W = 44;
 export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}) {
   const floors = roomsPerFloor.length; // guest floors; floor 0 is the lobby
@@ -73,12 +81,25 @@ export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}
     const level = split ? Math.ceil(f / 2) : f;
     const first = split && f % 2 === 0 ? 2 : 1; // the high half's rooms follow the low half's on its level
     const ids = Array.from({ length: n }, (_, r) => (f <= crypt ? `B${f}${r + 1}` : `${level - crypt}0${r + first}`));
-    const share = ids.map((id) => (large.includes(id) ? LARGE_TILE : 1));
-    const [s0, s1] = extra.spans?.[f] || splitSpans[f] || [BUILDING.x0, SHAFT.x0];
-    const unit = (s1 - s0) / share.reduce((a, b) => a + b, 0);
-    let c0 = s0;
+    const span = extra.spans?.[f] || splitSpans[f] || [BUILDING.x0, SHAFT.x0];
+    // One stretch, or several (shared out in order, as evenly as they go).
+    const stretches = Array.isArray(span[0]) ? span : [span];
+    const per = stretches.map((_, k) => Math.floor(n / stretches.length) + (k < n % stretches.length ? 1 : 0));
+    const cells = [];
+    let next = 0;
+    stretches.forEach(([s0, s1], k) => {
+      const mine = ids.slice(next, next + per[k]);
+      next += per[k];
+      const share = mine.map((id) => (large.includes(id) ? LARGE_TILE : 1));
+      const unit = (s1 - s0) / Math.max(1, share.reduce((a, b) => a + b, 0));
+      let c0 = s0;
+      mine.forEach((id, r) => {
+        cells.push([c0, unit * share[r]]);
+        c0 += unit * share[r];
+      });
+    });
     ids.forEach((id, r) => {
-      const cell = unit * share[r];
+      const [c0, cell] = cells[r];
       const cx = c0 + cell * 0.5;
       const big = large.includes(id);
       // Leave room beside the door for the queue badge and the room markers.
@@ -94,7 +115,6 @@ export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}
         cell: { x0: c0, x1: c0 + cell, y0: floorTop[f], y1: floorY[f] },
         door: { x0: cx - doorW / 2, x1: cx + doorW / 2, y0: floorY[f] - doorH, y1: floorY[f] },
       });
-      c0 += cell;
     });
   });
   const g = ground;
@@ -131,6 +151,11 @@ export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}
   }
   if (extra.gaps) out.gaps = extra.gaps;
   if (extra.links) out.links = extra.links;
+  if (extra.bridge) {
+    const b = extra.bridge;
+    out.bridge = { f: b.f, at: b.at };
+    out.slow = { [b.f]: [[b.at[0], b.at[1], b.slow || 1]] };
+  }
   if (split) {
     // Each half floor is walkable on its own side of the steps; the steps
     // join every half floor to the ones half a level above and below.
@@ -155,7 +180,9 @@ export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}
   // linen shelf. Each keeps its floor so the owner rides up for it.
   for (const [item, u] of Object.entries(extra.upstairs || {})) {
     const y1 = floorY[u.f];
-    out.stations[item] = { x: u.x0 + UP_W / 2, f: u.f, rect: { x0: u.x0, x1: u.x0 + UP_W, y0: y1 - 58, y1: y1 - 6 } };
+    // A post with two shelves: row 0 low, row 1 above it, each 42 px tall.
+    const rect = u.row == null ? { y0: y1 - 58, y1: y1 - 6 } : { y0: y1 - 48 - 44 * u.row, y1: y1 - 6 - 44 * u.row };
+    out.stations[item] = { x: u.x0 + UP_W / 2, f: u.f, rect: { x0: u.x0, x1: u.x0 + UP_W, ...rect } };
   }
   if (press) {
     const wall = (x0) => ({ x: x0 + 22, rect: { x0, x1: x0 + 44, y0: g - 170, y1: g - 118 } });

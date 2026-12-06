@@ -66,6 +66,16 @@ export const GUESTS = {
   nightOwl:     { patience: 14, tip: 1.3, script: [{ item: 'hotwater', alt: 'pillow' }, { item: 'coffee', alt: 'towel' }], bags: 1, stay: [18, 24], size: [1, 1], weight: 1.6, noisy: true },
   knights:      { patience: 11, tip: 1.5, script: [{ item: 'meal', alt: 'towel' }, { item: 'meal', alt: 'towel' }, 'towel'], bags: 3, stay: [20, 26], size: [3, 4], weight: 1.6 },
   prospector:   { patience: 16, tip: 1.2, script: [{ item: 'meal', alt: 'towel' }, { item: 'coffee', alt: 'pillow' }], bags: 2, stay: [24, 32], size: [1, 1], weight: 1.4, nugget: true },
+  // The treetop lodge (Hotel 9). Birdwatchers want binoculars from the
+  // canopy post, then a dawn wake-up call, and sleep lightly (lightSleeper:
+  // noisy neighbours drain them twice as fast). A Scout troop comes as four
+  // small parties at once (group), noisy like a Tour group, each wanting bug
+  // spray. The Mushroom forager stays long and, sent home at five hearts,
+  // leaves a basket of chanterelles: the next room-service order is ready at
+  // once (forager).
+  birdwatchers: { patience: 11, tip: 1.4, script: [{ item: 'binoculars', alt: 'pillow' }, { item: 'wakeup', alt: 'towel' }], bags: 1, stay: [16, 22], size: [2, 2], weight: 2, lightSleeper: true },
+  scouts:       { patience: 10, tip: 0.9, script: [{ item: 'bugspray', alt: 'towel' }], bags: 1, stay: [14, 20], size: [1, 2], weight: 0.7, group: 4, noisy: true },
+  forager:      { patience: 15, tip: 1.2, script: [{ item: 'bugspray', alt: 'towel' }, { item: 'meal', alt: 'pillow' }], bags: 1, stay: [24, 32], size: [1, 1], weight: 1.4, forager: true },
 };
 export const GUEST_KEYS = Object.keys(GUESTS);
 
@@ -79,6 +89,7 @@ export const HOTEL_GUESTS = [
   ['sunburnt', 'sandcastle', 'surfers'],
   ['roadTrippers', 'stargazers', 'prospector'],
   ['ghostHunters', 'nightOwl', 'knights'],
+  ['birdwatchers', 'scouts', 'forager'],
 ];
 
 // Star guests (added December 2026): now and then a guest turns up in a
@@ -112,6 +123,7 @@ export const HONOURS = {
   boardwalk: { name: 'Ida Wren', who: 'the lifeguard who has watched this beach for forty summers', look: 'retirees', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [22, 28], script: ['aloe', 'towel', 'late'], keepsake: 'whistle' },
   canyon: { name: 'June Castillo', who: 'the astronomer who spotted her first comet from this roof', look: 'stargazers', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [22, 28], script: ['blanket', 'meal', 'late'], high: true, keepsake: 'meteorite' },
   castle: { name: 'Sir Percival', who: 'the castle ghost, who has never once been given a room', look: 'retirees', size: [1, 1], bags: 0, patience: 34, tip: 2.0, stay: [22, 28], script: ['candle', 'meal', 'late'], keepsake: 'candlestick' },
+  treetop: { name: 'Hazel Fairweather', who: 'the fire-lookout keeper who kept watch over these trees for fifty years', look: 'birdwatchers', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [22, 28], script: ['binoculars', 'meal', 'late'], keepsake: 'owl' },
 };
 export const HONOUR = { window: [0.4, 0.5], keepsakeHearts: 4 };
 // The keepsakes, in hotel order, for the suite's shelf.
@@ -124,6 +136,7 @@ export const KEEPSAKES = {
   whistle: { name: "A lifeguard's whistle on a red cord", hotel: 'boardwalk' },
   meteorite: { name: 'A sliver of meteorite', hotel: 'canyon' },
   candlestick: { name: 'A silver candlestick', hotel: 'castle' },
+  owl: { name: 'A carved wooden owl', hotel: 'treetop' },
 };
 
 export const QUIRKS = {
@@ -162,6 +175,9 @@ export const REQUESTS = {
   // The castle inn's crypt cupboard, down in the crypt.
   candle: { station: 'cupboard', name: 'a candle' },
   hotwater: { station: 'cupboard', name: 'a hot-water bottle' },
+  // The treetop lodge's canopy post, out on the rope bridge.
+  bugspray: { station: 'canopy', name: 'bug spray' },
+  binoculars: { station: 'canopy', name: 'binoculars' },
 };
 // What the beach shack holds: aloe and buckets (requests) and the broom for
 // a sandy room. Each is picked up like linen, from its own spot.
@@ -170,6 +186,8 @@ export const SHACK = ['aloe', 'bucket', 'broom'];
 export const COOLER = ['ice', 'blanket'];
 // What the castle inn's crypt cupboard holds, each picked up like linen.
 export const CUPBOARD = ['candle', 'hotwater'];
+// What the treetop lodge's canopy post holds, each picked up like linen.
+export const CANOPY = ['bugspray', 'binoculars'];
 export const DESK_CALLS = ['wakeup', 'late'];
 
 // Breakdowns (maintenance closet, Hotel 4 on): a tap, TV or heater fails in
@@ -220,6 +238,7 @@ export const RULES = {
   railMax: 2, // finished garments the rail holds
   garmentTime: 0.35, // collecting it at the door
   pressLoad: 0.3, // putting it in the press, or taking one off the rail
+  forageCook: 0.5, // the forager's chanterelles: the next room-service order cooks this fast
   sweepTime: 1, // the beach shack's broom: a sandy room's sweep, before the usual clean
   hurry: 4, // fast finish: how much faster the end of a shift runs while nobody needs her
   closeBeat: 0.8, // seconds between the last guest leaving and the results
@@ -299,6 +318,8 @@ export const SPECIALS = {
   meteorShower: { name: 'Meteor shower', note: 'Stargazers all night, and the high half fills first', weights: { stargazers: 18 } },
   ghostTour: { name: 'Ghost tour', note: 'Ghost hunters all night, and every one wants the crypt', weights: { ghostHunters: 24 } },
   jousting: { name: 'Jousting tournament', note: 'Knight reenactors all day, and the kitchen never stops', weights: { knights: 26 } },
+  dawnChorus: { name: 'Dawn chorus', note: 'Birdwatchers all morning, and every one wants binoculars', weights: { birdwatchers: 22 } },
+  windstorm: { name: 'Windstorm', note: 'The rope bridge and the ladder sway, so crossing takes twice as long', windy: 2 },
   galaNight: { name: 'Gala night', note: 'Gala couples and VIPs dress up for the ballroom', weights: { galaCouple: 8, vip: 3 } }, // the handoff's 5 and 2 left them under a quarter of arrivals
   christmasEve: { name: 'Christmas Eve', note: 'Families and newlyweds home for the holidays, and the snow keeps everyone in a little longer', weights: { family: 4, honeymooners: 3 }, stay: 1.2 },
 };
@@ -485,6 +506,36 @@ export const HOTELS = {
     spans: { 1: [16, 222] }, // B1's two rooms sit left of the cupboard
     upstairs: { candle: { f: 1, x0: 224 }, hotwater: { f: 1, x0: 268 } },
   },
+  // Hotel 9 (December 2026): a treetop lodge in the old-growth forest north
+  // of Ravenmoor (Kelbo picked the forked tree). Floors 1 and 2 are one
+  // great trunk; above them it forks into two crowns. The lift runs up the
+  // right-hand crown; the left one is across the rope bridge on floor 3,
+  // with a ladder up to its top room. The canopy post (bug spray,
+  // binoculars) stands in the middle of the bridge. Floor 4 has no bridge:
+  // the gap between the crowns is open air.
+  treetop: {
+    hidden: true, // built in steps: hidden from players until its art and sounds are in
+    pace: 2.4,
+    fast: { bonus: 60, window: 7 },
+    large: ['301', '302', '401', '402'], // the crowns' rooms, one to a crown
+    weights: { family: 1.2, anglers: 1, birdwatchers: 3.6, scouts: 1.1, forager: 2.4 }, // its own three guests turn up often
+    name: 'Cedar Hollow Treetop Lodge',
+    kind: 'treetop lodge',
+    roomsPerFloor: [3, 3, 2, 2],
+    boarded: ['103', '401'],
+    shifts: 10,
+    length: [240, 300],
+    guests: 8,
+    stations: { canopy: 1 },
+    specials: { 5: 'dawnChorus', 8: 'windstorm' },
+    press: true,
+    porter: true,
+    spans: { 3: [[16, 128], [196, 314]], 4: [[16, 128], [196, 314]] }, // one room in each crown
+    gaps: { 4: [[128, 196]] }, // open air between the crowns at the top
+    links: [{ f0: 3, f1: 4, x: 118, time: 1.2, kind: 'ladder' }], // up the left crown
+    bridge: { f: 3, at: [128, 196], slow: 1.25 }, // the rope bridge: a little slower to cross
+    upstairs: { bugspray: { f: 3, x0: 140, row: 0 }, binoculars: { f: 3, x0: 140, row: 1 } }, // the canopy post, two shelves
+  },
 };
 // The hotels players can reach, in order. A hotel still being built is
 // hidden (HOTELS[k].hidden) and only the tests and tools see it, through
@@ -499,7 +550,7 @@ export const HOTEL_KEYS = ALL_HOTEL_KEYS.filter((k) => SHOW_HIDDEN || !HOTELS[k]
 export const EXTRA_STATIONS = ['desk', 'kitchen', 'coffee', 'maintenance', 'baskets', 'laundry'];
 // Stations that live upstairs (the boardwalk's beach shack), so only a
 // hotel with room for them opens them.
-export const UPSTAIRS_STATIONS = ['shack', 'cooler', 'cupboard'];
+export const UPSTAIRS_STATIONS = ['shack', 'cooler', 'cupboard', 'canopy'];
 
 // Upgrades bought between shifts. Prices and effect sizes are tuning; the doc
 // sets the kinds and tiers. Upgrades stay with their hotel; cash carries over.

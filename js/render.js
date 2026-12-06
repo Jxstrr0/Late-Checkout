@@ -4,7 +4,7 @@
 
 import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT, levelOf, levelY } from './layout.js';
 import { drawSpecialBack, drawSpecialFront } from './special-sky.js';
-import { COLOURS, RULES, endlessLevel, HOTELS, HONOURS, COOLER, CUPBOARD } from './config.js';
+import { COLOURS, RULES, endlessLevel, HOTELS, HONOURS, COOLER, CUPBOARD, CANOPY } from './config.js';
 import { heartsShown, roomById, partyById, itemNeeded, canRoom, bigParty, guestOf, isNoisy, deskCallers, undoOffer, hurrying } from './sim.js';
 import { lookFor } from './style.js';
 import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonSky, drawSeasonRoof, drawSeasonGround, drawMaggie, drawCartBody } from './style-draw.js';
@@ -293,6 +293,7 @@ export function createRenderer(canvas) {
     drawShack(s);
     drawCooler(s);
     drawCupboard(s);
+    drawCanopy(s);
     drawCar(s, false);
     drawParties(s, ui);
     const inCar = s.owner.lift && s.owner.lift.phase !== 'call';
@@ -1696,6 +1697,37 @@ export function createRenderer(canvas) {
     }
   }
 
+  // The canopy post (the treetop lodge): a little roofed post standing in
+  // the middle of the rope bridge, bug spray on the low shelf and binoculars
+  // on the one above, each its own tap target.
+  function drawCanopy(s) {
+    const S = s.layout.stations;
+    if (!S.bugspray || !s.stations?.has('canopy')) return;
+    const lo = S.bugspray.rect, hi = S.binoculars.rect;
+    const x0 = lo.x0 - 3, x1 = lo.x1 + 3, y0 = hi.y0 - 4, y1 = lo.y1 + 6;
+    ctx.fillStyle = 'rgba(60,40,24,0.16)';
+    rr(x0 + 2, y0 + 3, x1 - x0, y1 - y0, 4);
+    ctx.fill();
+    ctx.fillStyle = '#8a5f3e';
+    rr(x0, y0, x1 - x0, y1 - y0, 4);
+    ctx.fill();
+    ctx.fillStyle = shade('#8a5f3e', 0.14);
+    ctx.fillRect(x0 + 2, y0 + 2, 2, y1 - y0 - 4);
+    // A mossy cap board over it (the floor above is close).
+    ctx.fillStyle = '#5e7a4e';
+    rr(x0 - 4, y0 - 3, x1 - x0 + 8, 6, 3);
+    ctx.fill();
+    ctx.fillStyle = shade('#5e7a4e', 0.15);
+    ctx.fillRect(x0 - 2, y0 - 2, x1 - x0 + 4, 1.2);
+    for (const k of CANOPY) {
+      const R = S[k].rect;
+      ctx.fillStyle = '#f3e7cc';
+      rr(R.x0 + 2, R.y0 + 3, R.x1 - R.x0 - 4, R.y1 - R.y0 - 5, 5);
+      ctx.fill();
+      item(k, R.x0 + 8, R.y0 + 6, 28);
+    }
+  }
+
   function drawRoom(s, lr, ui) {
     const r = roomById(s, lr.id);
     const d = lr.door;
@@ -2057,6 +2089,12 @@ export function createRenderer(canvas) {
       const up = m.climb.to > m.climb.from;
       const lowToHigh = m.climb.from % 2 === 1; // odd half floors are the low halves, left of the steps
       return { x: m.x + (u - 0.5) * (b - a) * 0.5 * (lowToHigh ? 1 : -1), y: L.floorY[m.climb.from] + (L.floorY[m.climb.to] - L.floorY[m.climb.from]) * u, up };
+    }
+    // A ladder (the treetop lodge) or an ice slide is in sight too: straight
+    // up or down at the link's own x.
+    if (m.climb?.via === 'ladder' || m.climb?.via === 'slide') {
+      const u = Math.min(1, m.climb.t / m.climb.total);
+      return { x: m.x, y: L.floorY[m.climb.from] + (L.floorY[m.climb.to] - L.floorY[m.climb.from]) * u, up: m.climb.to > m.climb.from, onLink: m.climb.via };
     }
     if (m.climb) return null; // guests take the back stairs, out of sight
     return { x: m.x, y: L.floorY[m.f] };
@@ -2765,8 +2803,14 @@ export function createRenderer(canvas) {
   // over a cream tee, rolled jeans, white sneakers, big head on a slim body.
   function drawOwner(s) {
     const o = s.owner;
-    const { x, y } = posOf(s, o);
+    const pos = posOf(s, o) || { x: o.x, y: s.layout.floorY[o.f] };
+    const { x, y } = pos;
     const walking = o.path.length > 0 && !o.lift;
+    if (pos.onLink) {
+      // On a ladder or a slide she goes without the cart (it waits for her).
+      drawMaggie(ctx, x, y, look, { facing: o.facing, bob: 0, step: pos.onLink === 'ladder' ? Math.sin(s.t * 12) * 1.5 : 0 });
+      return;
+    }
     const bob = walking ? Math.abs(Math.sin(s.t * 10)) * 1.5 : 0;
     const step = walking ? Math.sin(s.t * 10) * 1.5 : 0;
     ctx.fillStyle = 'rgba(60,40,30,0.18)';
@@ -3687,6 +3731,45 @@ export function createRenderer(canvas) {
     ctx.fill();
     ctx.fillStyle = '#e9c98a';
     for (let i = 0; i < 3; i++) ctx.fillRect(x + z * 0.26, y + z * (0.42 + i * 0.14), z * 0.48, z * 0.04);
+  };
+  // The treetop lodge's canopy post: a can of bug spray with a leaf on its
+  // label, and a pair of binoculars on their strap.
+  EXTRA_ITEMS.bugspray = (x, y, z) => {
+    ctx.fillStyle = '#5f8f6a';
+    rr(x + z * 0.32, y + z * 0.3, z * 0.36, z * 0.6, z * 0.07);
+    ctx.fill();
+    ctx.fillStyle = '#d9d2c0';
+    rr(x + z * 0.36, y + z * 0.16, z * 0.28, z * 0.16, z * 0.04);
+    ctx.fill();
+    ctx.fillStyle = '#3f3a36';
+    ctx.fillRect(x + z * 0.44, y + z * 0.08, z * 0.12, z * 0.1);
+    ctx.fillRect(x + z * 0.56, y + z * 0.1, z * 0.12, z * 0.04);
+    ctx.fillStyle = '#f3ecd8';
+    rr(x + z * 0.36, y + z * 0.46, z * 0.28, z * 0.26, z * 0.04);
+    ctx.fill();
+    ctx.fillStyle = '#5f8f6a';
+    ctx.beginPath();
+    ctx.ellipse(x + z * 0.5, y + z * 0.59, z * 0.08, z * 0.04, -0.6, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  EXTRA_ITEMS.binoculars = (x, y, z) => {
+    ctx.strokeStyle = '#8a5f3e';
+    ctx.lineWidth = Math.max(1, z * 0.05);
+    ctx.beginPath();
+    ctx.arc(x + z * 0.5, y + z * 0.36, z * 0.3, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.stroke();
+    ctx.fillStyle = '#3f4a52';
+    for (const cx of [0.32, 0.68]) {
+      rr(x + z * (cx - 0.13), y + z * 0.34, z * 0.26, z * 0.5, z * 0.08);
+      ctx.fill();
+    }
+    ctx.fillRect(x + z * 0.42, y + z * 0.44, z * 0.16, z * 0.14);
+    ctx.fillStyle = '#9fc3d0';
+    for (const cx of [0.32, 0.68]) {
+      ctx.beginPath();
+      ctx.ellipse(x + z * cx, y + z * 0.8, z * 0.09, z * 0.04, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   };
   EXTRA_ITEMS.garment = (x, y, z, colourKey) => {
     const col = COLOURS[colourKey] || '#2d2622';

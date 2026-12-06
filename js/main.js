@@ -1544,6 +1544,8 @@ const COMICS = [
   ['honour-canyon', 'June Castillo'],
   ['castle', 'Ravenmoor'],
   ['honour-castle', 'Sir Percival'],
+  ['treetop', 'Cedar Hollow'],
+  ['honour-treetop', 'Hazel Fairweather'],
   ['ending', 'Ending'],
 ];
 function refreshComics(inShift) {

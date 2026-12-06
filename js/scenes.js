@@ -21,6 +21,8 @@ export const HOTEL_TINT = {
   boardwalk: { roof: '#df7a64', wall: '#f4ecdc' },
   canyon: { roof: '#c8714f', wall: '#e6b48a' },
   castle: { roof: '#5c4f6e', wall: '#a7a2b4' },
+  // Hotels 9 and 10: Cedar Hollow and the Snowglass.
+  treetop: { roof: '#5e8a5a', wall: '#d9b98c' },
 };
 // A small hotel: a lit facade under its roof. state: open | locked.
 // Also used on its own (the map list's row icons).
@@ -91,6 +93,20 @@ export function hotelIcon(g, key, x, y, s = 1, locked = false) {
     el('path', { d: 'M-1.8 0 L-1.8 -6 A1.8 1.8 0 0 1 1.8 -6 L1.8 0 Z', fill: locked ? '#c8c1b4' : '#7a8f9a' }, h);
     el('rect', { x: -19, y: -28, width: 1, height: 28, fill: locked ? '#b9b2a4' : '#8c6b52' }, h);
     el('path', { d: 'M-24 -30 L-14 -30 L-11 -27 L-14 -24 L-24 -24 Z', fill: roof }, h);
+  } else if (key === 'treetop') {
+    // A treetop lodge: a cedar's trunk with two little cabins up in it, a
+    // rope bridge between, and a green crown over the top.
+    const bark = locked ? '#bdb5a6' : '#8a5f3e', leaf = locked ? '#c9c2b4' : '#5e8a5a';
+    el('rect', { x: -3, y: -20, width: 6, height: 20, fill: bark }, h);
+    el('path', { d: 'M-12 -22 Q-14 -33 0 -36 Q14 -33 12 -22 Z', fill: leaf }, h);
+    el('rect', { x: -14, y: -16, width: 10, height: 8, rx: 1, fill: wall }, h);
+    el('rect', { x: 4, y: -21, width: 10, height: 8, rx: 1, fill: wall }, h);
+    el('path', { d: 'M-15 -16 L-9 -20 L-3 -16 Z', fill: roof }, h);
+    el('path', { d: 'M3 -21 L9 -25 L15 -21 Z', fill: roof }, h);
+    el('rect', { x: -11, y: -14, width: 3, height: 3, rx: 0.6, fill: lit }, h);
+    el('rect', { x: 9, y: -19, width: 3, height: 3, rx: 0.6, fill: lit }, h);
+    el('path', { d: 'M-4 -9 Q0 -7 4 -13', fill: 'none', stroke: locked ? '#bdb5a6' : '#6b4a2e', 'stroke-width': 0.9 }, h);
+    el('path', { d: 'M-3 0 Q0 -3 3 0 Z', fill: bark }, h);
   } else if (key === 'castle') {
     // A haunted castle inn: two turrets with pointed roofs, one window aglow.
     const dim = locked ? '#cfc8ba' : '#6c6680', ghost = locked ? '#cfc8ba' : '#e8f0c8';

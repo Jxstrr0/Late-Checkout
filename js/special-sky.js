@@ -321,6 +321,28 @@ const BACK = {
     const colours = ['#b8463f', '#e3b94f', '#5c6fa0', '#f6efe0'];
     bunting(ctx, -4, 58, W + 4, 62, 10, 14, (i) => colours[i % 4], t);
   },
+  // A rosy dawn and little flocks of songbirds for the dawn chorus.
+  dawnChorus(ctx, t) {
+    const g = ctx.createLinearGradient(0, 50, 0, 120);
+    g.addColorStop(0, 'rgba(246,196,160,0)');
+    g.addColorStop(1, 'rgba(246,196,160,0.55)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 50, W, 70);
+    ctx.strokeStyle = '#4f5961';
+    ctx.lineWidth = 1.3;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 9; i++) {
+      const sp = 14 + rnd(i, 1) * 10;
+      const x = ((rnd(i, 2) * (W + 60) + t * sp) % (W + 60)) - 30;
+      const y = 58 + rnd(i, 3) * 44 + Math.sin(t * 1.4 + i) * 3;
+      const flap = 2.5 + 2 * Math.sin(t * 9 + i * 2);
+      ctx.beginPath();
+      ctx.moveTo(x - 4, y - flap);
+      ctx.quadraticCurveTo(x - 2, y - 1, x, y);
+      ctx.quadraticCurveTo(x + 2, y - 1, x + 4, y - flap);
+      ctx.stroke();
+    }
+  },
   // Searchlights sweeping the sky for the gala, and a few sparkles.
   galaNight(ctx, t) {
     for (const [i, x] of [[0, 110], [1, 280]]) {
@@ -365,6 +387,23 @@ const FRONT = {
       ctx.fillRect(x, y, 3.2, 2.2);
     }
     ctx.globalAlpha = 1;
+  },
+  // Cedar needles and leaves blown sideways in the windstorm.
+  windstorm(ctx, t, open) {
+    for (let i = 0; i < 70; i++) {
+      const sp = 90 + rnd(i, 1) * 80;
+      const x = ((rnd(i, 2) * (W + 120) + t * sp) % (W + 120)) - 60;
+      const y = (rnd(i, 3) * 844 + Math.sin(t * 2 + i) * 14 + t * 12) % 844;
+      if (!open(x, y)) continue;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(t * 5 + i);
+      ctx.fillStyle = i % 3 ? '#6f8f5c' : '#c99a5a';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, i % 3 ? 3.4 : 2.6, 1.2, 0, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
   },
   // Rose and cream petals drifting down for the wedding party.
   wedding(ctx, t, open) {
