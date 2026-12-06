@@ -36,7 +36,9 @@ export function stampFields(save) {
     keys += Object.values(h.expert || {}).filter((v) => v === true).length;
     for (const v of Object.values(h.best || {})) best = Math.max(best, whole(v));
   }
-  const done = !!save.hotels.grand?.cleared;
+  // The career is complete once the last hotel on the coast is cleared.
+  const last = HOTEL_KEYS[HOTEL_KEYS.length - 1];
+  const done = !!save.hotels[last]?.cleared;
   const here = HOTELS[HOTEL_KEYS.includes(save.hotel) ? save.hotel : open[open.length - 1]];
   const stats = [{ id: 'shifts_cleared', label: 'Shifts cleared', value: cleared }];
   const more = [
@@ -44,10 +46,10 @@ export function stampFields(save) {
     ['gold_keys', 'Gold keys earned', keys],
     ['best_shift', 'Best shift', best, '$'],
     ['suite_items', 'Suite items', save.suite?.length],
-    ['endless_best', 'Endless best', endlessBest(save), '$'], // the best across all fifteen boards
+    ['endless_best', 'Endless best', endlessBest(save), '$'], // the best across every board
   ];
   for (const [id, label, v, unit] of more) if (whole(v)) stats.push(unit ? { id, label, value: whole(v), unit } : { id, label, value: whole(v) });
-  const headline = done ? 'Owner of The Grand Tamarack' : `Now at ${here.name}`;
+  const headline = done ? `Owner of ${HOTELS[last].name}` : `Now at ${here.name}`;
   return { game: 'latecheckout', ver: VERSION, headline, stats: stats.slice(0, 6), flags: done ? ['career_complete'] : [] };
 }
 

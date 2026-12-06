@@ -166,7 +166,7 @@ if (import.meta.url === `file://${process.argv[1]}`) for (const skill of skills.
     console.log(`${k.padEnd(16)} ${r.curve.padEnd(11)} ${(r.special || '').padEnd(16)} ${tries.toFixed(1).padStart(5)}  ${(Math.round(ratio * 100) + '%').padStart(9)}  ${(rs.filter((x) => x.score >= x.expert).length + '/' + rs.length).padStart(7)}  ${(r.walk + '/' + r.arrivals).padStart(7)}  ${Math.round(r.t)}/${r.length}s  $${r.cash}${failed ? `  STUCK in ${failed}` : ''}`);
   }
   const stuck = all.filter((c) => c.stuck).map((c) => c.stuck);
-  console.log(stuck.length ? `Stuck: ${stuck.join(', ')}` : 'Every career cleared all 50 shifts.');
+  console.log(stuck.length ? `Stuck: ${stuck.join(', ')}` : `Every career cleared all ${HOTEL_KEYS.reduce((n, k) => n + HOTELS[k].shifts, 0)} shifts.`);
   const save = last.save;
   console.log(`Gold keys ${save.keys}, trophies ${Object.keys(save.trophies || {}).length} of ${TROPHIES.length}: ${Object.keys(save.trophies || {}).join(' ')}`);
   console.log(`Upgrades at the end: ${HOTEL_KEYS.map((k) => `${k} ${JSON.stringify(save.hotels[k]?.upgrades)}`).join('\n  ')}`);
