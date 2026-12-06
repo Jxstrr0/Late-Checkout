@@ -16,6 +16,7 @@ import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad, saveFingerprin
 import { drawCoast, drawSuite, hotelIcon } from './scenes.js';
 import { STORY, drawPanel, drawTitleArt, drawMaggieBadge } from './story.js';
 import { createAudio } from './audio.js';
+import { gondolaAt, GONDOLA } from './hotel-art.js';
 import { nextStep, hintFor, STEPS, nextCoach, handStays } from './tutorial.js';
 import { campaignPlan, dailyPlan, endlessPlan, holidayPlan, holidaySeason, unlockedStations } from './generator.js';
 import { startPwa } from './pwa.js';
@@ -122,10 +123,22 @@ window.addEventListener('pagehide', () => { writeSave(save); cloudFlush(true); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && !demo) { writeSave(save); cloudFlush(true); } });
 const BACKUP_NUDGE_DAYS = 14;
 const backupDue = () => !isFresh() && (!save.lastBackup || Date.now() - save.lastBackup > BACKUP_NUDGE_DAYS * 864e5);
-const musicFor = () => {
-  if (shift && ['brief', 'countdown', 'playing', 'coach', 'paused', 'results'].includes(state)) return shift.plan?.hotel || 'grand';
-  return hotelKey;
-};
+const inShift = () => shift && ['brief', 'countdown', 'playing', 'coach', 'paused', 'results'].includes(state);
+// The hotel on screen, and its music: Gala night at the Grand has its own.
+const sceneFor = () => (inShift() ? shift.plan?.hotel || 'grand' : hotelKey);
+const musicFor = () => (inShift() && shift.plan?.special === 'galaNight' ? 'gala' : sceneFor());
+// What the hotel's extra sounds follow: how full the lobby is (the Larch
+// fire), and where the gondola is while the picture moves.
+function sceneSound() {
+  const hotel = sceneFor();
+  let busy = 0;
+  if (inShift() && shift.parties) {
+    const waiting = shift.parties.filter((p) => p.state === 'lobby' || p.state === 'arriving').length + (shift.waitingOutside?.length || 0);
+    busy = waiting / RULES.lobbySlots;
+  }
+  const moving = hotel === 'larch' && settings().motion && !STILL.includes(state);
+  return { hotel, busy, gondola: moving ? gondolaAt(performance.now() / 1000).x : null, pylons: GONDOLA.pylons };
+}
 
 const game = {
   shift: () => shift,
@@ -1189,7 +1202,8 @@ applyComfort();
 // hotel keeps at least one of each on. Only hotels already open are listed.
 let tracksHotel = null;
 function refreshTracks() {
-  const open = HOTEL_KEYS.filter((k) => save.hotels[k]);
+  // Gala night's music sits after the Grand once the Grand is open.
+  const open = [...HOTEL_KEYS, 'gala'].filter((k) => save.hotels[k === 'gala' ? 'grand' : k]);
   const playing = audio.nowPlaying();
   if (!open.includes(tracksHotel)) tracksHotel = open.includes(playing.hotel) ? playing.hotel : open.includes(hotelKey) ? hotelKey : open[0];
   const chips = $('trackHotels');
@@ -1197,7 +1211,7 @@ function refreshTracks() {
   for (const k of open) {
     const b = document.createElement('button');
     b.className = 'chip';
-    b.textContent = HOTELS[k].name;
+    b.textContent = HOTELS[k]?.name || 'Gala night';
     b.setAttribute('aria-pressed', String(k === tracksHotel));
     b.onclick = () => { tracksHotel = k; refreshTracks(); };
     chips.appendChild(b);
@@ -1581,6 +1595,7 @@ function paint(dt) {
 
 function frame(now) {
   audio.setMusic(musicFor());
+  audio.setScene(sceneSound());
   const dt = evenPace(Math.min(0.1, (now - last) / 1000)) * speed;
   last = now;
   if (state === 'countdown') tickCount(dt / speed);

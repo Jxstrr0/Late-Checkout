@@ -357,6 +357,21 @@ export function houseBackdrop(ctx, key) {
   }
 }
 
+// The Larch gondola: one cabin crossing every 46 seconds on a cable that
+// sags from the left (y 79) to the right (y 62), over a tower at each end.
+// gondolaAt gives the cabin's grip for a time in seconds (0 parks it, for
+// motion off); js/main.js uses it too, so the sounds keep time with it.
+export const GONDOLA = { period: 46, pylons: [12, 366] };
+const cableY = (x) => {
+  const v = (x + 4) / (W + 8);
+  return (1 - v) * (1 - v) * 79 + 2 * v * (1 - v) * 73 + v * v * 62;
+};
+export function gondolaAt(t = 0) {
+  const u = t ? (t / GONDOLA.period) % 1 : 0.31;
+  const x = -12 + (W + 24) * u;
+  return { x, y: cableY(x), u };
+}
+
 // Drawn each frame in the sky, behind the still picture: the Larch range
 // with a little red gondola riding a cable across it, and the gulls that
 // wheel over the Grand. t is seconds, 0 with motion off.
@@ -383,10 +398,19 @@ export function houseSky(ctx, key, t = 0) {
     ctx.moveTo(-4, 79);
     ctx.quadraticCurveTo(W / 2, 73, W + 4, 62);
     ctx.stroke();
-    const u = t ? (t / 46) % 1 : 0.31;
-    const gx = -12 + (W + 24) * u;
-    const v = (gx + 4) / (W + 8);
-    const gy = (1 - v) * (1 - v) * 79 + 2 * v * (1 - v) * 73 + v * v * 62;
+    // Two slim towers carry the cable, one at each end where it clears the
+    // roof; their feet hide behind it. The cabin's grip rolls over each one
+    // with a soft clunk (js/audio.js, timed from gondolaAt).
+    for (const px of GONDOLA.pylons) {
+      const py = cableY(px);
+      line(ctx, [[px - 1.2, py], [px - 4.2, py + 34]], '#6d5a4c', 1.3);
+      line(ctx, [[px + 1.2, py], [px + 4.2, py + 34]], '#6d5a4c', 1.3);
+      for (const k of [8, 17, 26]) line(ctx, [[px - 1.2 - k * 0.088, py + k - 6], [px + 1.2 + k * 0.088, py + k]], 'rgba(109,90,76,0.7)', 0.7, 'butt');
+      box(ctx, px - 4.5, py - 1.2, 9, 1.4, '#4e3d31');
+      disc(ctx, px - 2.6, py - 0.2, 1.1, '#4e3d31');
+      disc(ctx, px + 2.6, py - 0.2, 1.1, '#4e3d31');
+    }
+    const { x: gx, y: gy } = gondolaAt(t);
     box(ctx, gx - 2.5, gy - 1, 5, 1.6, '#4e3d31');
     box(ctx, gx - 0.6, gy, 1.2, 5, '#4e3d31');
     rr(ctx, gx - 7, gy + 4.5, 14, 10.5, 3, '#b8463f');

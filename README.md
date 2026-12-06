@@ -36,7 +36,7 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 | `js/scenes.js` | SVG for the world map and the owner's suite |
 | `js/story.js`, `js/tutorial.js` | Comic panels; first-shift coaching |
 | `js/keepsakes.js` | The guests of honour's keepsakes, drawn for the suite's shelf and the closing panels |
-| `js/audio.js` | Three music and three ambience versions per hotel (files in `audio/`), taking turns; synthesised sound effects |
+| `js/audio.js` | Three music and three ambience versions per hotel (files in `audio/`), taking turns; Gala night's own music; the Larch's gondola and lobby fire layers; recorded lift and guest-of-honour effects; the rest synthesised |
 | `js/main.js` | Screens and the frame loop |
 
 ## Status
@@ -72,6 +72,6 @@ Settings > Backup code makes the whole save into one line of text, to copy into 
 
 Cloud backup is opt-in since 1.30: it stays off until the player switches on "Back up automatically" in Settings. Saves that already had a cloud code before 1.30 keep backing up as before. Once it is on and a shift is banked, the game makes a private 16-character cloud code and keeps a copy of the save online a few seconds after each change. Settings shows the code, and Restore on any device brings the copy back.
 
-The game only sends a copy when the progress changed since the last one that went through (`saveFingerprint` in `js/cloud.js`, kept as `save.cloud.sent`); "Back up now" always sends. The copy holds the progress and settings only: the save's cloud section, which holds the cloud code itself, never leaves the device (`cloudBody`, since 1.30.2), and what comes back is checked before it is shown (`cloudCopy`, then the save check).
+The game only sends a copy when the progress changed since the last one that went through (`saveFingerprint` in `js/cloud.js`, kept as `save.cloud.sent`); "Back up now" always sends. The copy holds the progress and settings only: the save's cloud section, which holds the cloud code itself, never leaves the device (`cloudBody`, since 1.31.1), and what comes back is checked before it is shown (`cloudCopy`, then the save check).
 
 The server is `cloud/worker.js`, a Cloudflare Worker named `late-checkout-saves`, served at `https://late-checkout-saves.jxstrr0.workers.dev`. Since 1.30.1 it keeps saves in the D1 database `late-checkout-saves` (bound as `DB`, free tier, about 100,000 writes a day), with the tables in `cloud/schema.sql`: `saves` (the latest copy per player), `snapshots` (one per player per day, 30 days) and `labels` (private notes added by hand in the Cloudflare dashboard, never read by the Worker and never put in this repo). Rows are filed under a SHA-256 hash of the code, and a save identical to the stored one is not written again. Before 1.30.1 saves lived in the KV namespace `late-checkout-saves` (bound as `SAVES`); they were copied into D1, and while that binding stays the Worker still looks there for a code D1 doesn't have. To change the Worker, edit `cloud/worker.js` and upload it again with the Cloudflare API (`PUT /accounts/{id}/workers/scripts/late-checkout-saves`, keeping the bindings).

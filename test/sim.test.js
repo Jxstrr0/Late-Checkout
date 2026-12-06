@@ -1597,6 +1597,57 @@ test('switched-off songs and sounds survive the save check, and nothing else doe
   for (const k of HOTEL_KEYS) for (const kind of ['music', 'amb']) assert.equal(TRACKS[k][kind].length, 3, `${k} has three ${kind} versions`);
 });
 
+test('Gala night has its own songs: switches for them survive the save check, old saves are untouched', () => {
+  assert.deepEqual(TRACKS.gala, { music: ['String quartet', 'Big band'], amb: ['Gala party'] });
+  const kept = tidySave({ settings: { mute: ['music-gala-2', 'music-gala-3', 'amb-gala-2', 'music-grand-1'] } });
+  assert.deepEqual(kept.settings.mute, ['music-gala-2', 'music-grand-1']);
+  // A save from before the gala songs keeps exactly what it had switched off.
+  assert.deepEqual(tidySave({ settings: { mute: ['amb-grand-3'] } }).settings.mute, ['amb-grand-3']);
+});
+
+test('every recorded song, hotel sound, layer and effect the game asks for is in audio/', async () => {
+  const { existsSync } = await import('node:fs');
+  const { LAYERS, SAMPLES, SAMPLES_OF } = await import('../js/audio.js');
+  const root = new URL('../', import.meta.url);
+  const want = [];
+  for (const [key, t] of Object.entries(TRACKS)) for (const kind of ['music', 'amb']) t[kind].forEach((_, i) => want.push(`audio/${kind}-${key}${i ? `-${i + 1}` : ''}.mp3`));
+  for (const l of Object.values(LAYERS)) want.push(...Object.values(l));
+  for (const x of Object.values(SAMPLES)) want.push(x.file);
+  for (const f of want) assert.ok(existsSync(new URL(f, root)), f);
+  for (const names of Object.values(SAMPLES_OF)) for (const n of names) assert.ok(SAMPLES[n], n);
+});
+
+test('sounds the sim reports: a guest of honour arriving, the owner riding the lift, Vane\'s verdict', () => {
+  // Greta Lindqvist comes in with her name on the arrival.
+  const s = createShift(campaignPlan('larch', 10, undefined));
+  const greta = s.schedule.find((a) => a.honour);
+  const arrivals = [];
+  for (let i = 0; i < (greta.at + 2) / DT && s.phase === 'running'; i++) {
+    step(s, DT);
+    for (const e of s.events) if (e.kind === 'arrive') arrivals.push(e.honour || null);
+    s.events.length = 0;
+  }
+  assert.ok(arrivals.includes('larch'), 'her arrival says so');
+  assert.ok(arrivals.filter((h) => !h).length >= 1, 'everyone else arrives plainly');
+  // A ride up: the car sets off with her in it (go), and pulls up (stop).
+  const r = station({ roomsPerFloor: [2, 2] });
+  occupy(r, '201', { state: 'checkout', hearts: 5 });
+  const lift = [];
+  queueJob(r, { kind: 'room', id: '201' });
+  for (let t = 0; t < 12; t += DT) { step(r, DT); for (const e of r.events) if (e.kind === 'lift') lift.push(e.stop ? 'stop' : 'go'); r.events.length = 0; }
+  assert.ok(lift.includes('go') && lift.includes('stop'), lift.join(','));
+  assert.equal(lift[lift.indexOf('go') + 1], 'stop', 'every ride that sets off pulls up');
+  // Cornelius Vane's review carries his name; a plain Critic's doesn't.
+  const c = station({ roomsPerFloor: [2, 2] });
+  const cv = occupy(c, '201', { type: 'critic', honour: 'grand', state: 'checkout', hearts: 5 });
+  const plain = occupy(c, '202', { type: 'critic', state: 'checkout', hearts: 5 });
+  const verdicts = [];
+  queueJob(c, { kind: 'room', id: '201' });
+  queueJob(c, { kind: 'room', id: '202' });
+  for (let t = 0; t < 30 && (cv.state === 'checkout' || plain.state === 'checkout'); t += DT) { step(c, DT); for (const e of c.events) if (e.kind === 'critic') verdicts.push(e.honour); c.events.length = 0; }
+  assert.deepEqual(verdicts, ['grand', null]);
+});
+
 test('cloud codes are 16 unambiguous characters, and typed codes are cleaned', () => {
   const seen = new Set();
   for (let i = 0; i < 200; i++) {
