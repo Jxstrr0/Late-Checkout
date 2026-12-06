@@ -13,7 +13,7 @@ import { campaignPlan, dailyPlan, endlessPlan, unlockedGuests, unlockedStations,
 import { forSale } from '../js/upgrades.js';
 import { makeRng } from '../js/rng.js';
 import { estimateBest, botScore, goalShare } from '../js/shift.js';
-import { modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, backupCode, readBackup, settingsOf } from '../js/save.js';
+import { modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, backupCode, readBackup, readBackupCode, checkLetters, saveFromData, settingsOf } from '../js/save.js';
 import { CAMPAIGN_SEEDS } from '../js/seeds.js';
 import { guestPreview } from '../js/preview.js';
 import { tidySave, recordStats, dailyStreak, STAT_KEYS, endlessBest, endlessTime, endlessBoard, endlessOpen } from '../js/save.js';
@@ -54,7 +54,14 @@ const guest = (s, over = {}) => {
 };
 
 let passed = 0;
-const test = (name, fn) => { fn(); passed++; console.log('ok -', name); };
+// A test can be async (it returns a promise): it is waited for at the end.
+const pending = [];
+const test = (name, fn) => {
+  const done = () => { passed++; console.log('ok -', name); };
+  const r = fn();
+  if (r && typeof r.then === 'function') pending.push(r.then(done));
+  else done();
+};
 
 test('same seed replays the same shift', () => {
   const a = createShift({ seed: 'x' }), b = createShift({ seed: 'x' });
@@ -1518,21 +1525,56 @@ test('a coach hand lets go once the thing is done, even if the moment comes back
   assert.equal(hintFor(handStays(h, t), t), null);
 });
 
-test('a backup code round-trips the whole save, and junk is refused', () => {
+test('a backup code round-trips the whole save, and junk is refused', async () => {
   const s = freshSave();
   s.cash = 4321;
   s.keys = 3;
   s.suite = ['rug'];
   s.hotels.marlow = { unlocked: 2, best: { 1: 900 }, expert: {}, upgrades: emptyUpgrades() };
   s.note = 'Café ♥'; // not a save field: the save check leaves it behind
-  const code = backupCode(s);
-  assert.ok(code.startsWith('LC1:'));
+  const code = await backupCode(s);
+  assert.match(code, /^LC2:z[A-Za-z0-9_-]+\.[0-9a-z]{7}$/, 'squashed, URL-safe, 7 check letters');
   const { note, ...kept } = s;
-  assert.deepEqual(readBackup(code), kept);
-  assert.deepEqual(readBackup(`  ${code.slice(0, 20)}\n${code.slice(20)}  `), kept, 'spaces and line breaks from a pasted code are ignored');
-  assert.equal(readBackup('hello'), null);
-  assert.equal(readBackup('LC1:bm90IGpzb24='), null);
-  assert.equal(readBackup('LC1:' + btoa('{"cash":"lots"}')), null);
+  assert.deepEqual(await readBackup(code), kept);
+  assert.deepEqual(await readBackup(`  ${code.slice(0, 20)}\n${code.slice(20)}  `), kept, 'spaces and line breaks from a pasted code are ignored');
+  assert.deepEqual(await readBackup(`My backup:\u200B${code}`.slice('My backup:'.length)), kept, 'invisible characters are ignored');
+  // Squashed is much shorter than the old plain code for a real career.
+  const big = freshSave();
+  for (const h of HOTEL_KEYS) big.hotels[h] = { unlocked: 10, best: Object.fromEntries([...Array(10)].map((_, i) => [i + 1, 1000 + i])), expert: {}, upgrades: emptyUpgrades() };
+  const plainLength = 4 + Math.ceil(new TextEncoder().encode(JSON.stringify(big)).length / 3) * 4;
+  assert.ok((await backupCode(big)).length < plainLength * 0.6, 'the new code is well under the old length');
+  // The typo check: a cut-off, changed or re-cased code is turned away.
+  const problem = async (text) => (await readBackupCode(text)).problem;
+  assert.equal(await problem(code.slice(0, -1)), 'damaged', 'a code missing its last letter');
+  assert.equal(await problem(code.slice(0, 30) + code.slice(31)), 'damaged', 'a code missing a letter in the middle');
+  const swapped = code.slice(0, 12) + (code[12] === 'A' ? 'B' : 'A') + code.slice(13);
+  assert.equal(await problem(swapped), 'damaged', 'a code with one letter changed');
+  assert.equal(await problem(code.slice(0, code.lastIndexOf('.'))), 'damaged', 'a code with no check letters');
+  assert.equal(await problem('hello'), 'not-ours');
+  assert.equal(await problem('BMP1:zabc.1234567'), 'not-ours', 'another game\'s code');
+  assert.equal(await problem('   '), 'empty');
+  // The plain form ("p"), written where the browser can't squash, loads too.
+  const body = 'LC2:p' + Buffer.from(JSON.stringify(s)).toString('base64url');
+  assert.deepEqual(await readBackup(`${body}.${checkLetters(body)}`), kept);
+  // A code whose check letters are right but holds no save is still refused.
+  const junk = 'LC2:p' + Buffer.from('{"cash":"lots"}').toString('base64url');
+  assert.equal(await problem(`${junk}.${checkLetters(junk)}`), 'not-a-save');
+});
+
+test('old LC1 backup codes still load', async () => {
+  const s = freshSave();
+  s.cash = 777;
+  s.hotels.marlow = { unlocked: 3, best: { 1: 900, 2: 1200 }, expert: { 1: true }, upgrades: emptyUpgrades() };
+  // Exactly how versions up to 1.29 wrote a code: "LC1:" + base64 of the JSON.
+  const bytes = new TextEncoder().encode(JSON.stringify(s));
+  const old = 'LC1:' + btoa(String.fromCharCode(...bytes));
+  assert.deepEqual(await readBackup(old), s);
+  assert.deepEqual(await readBackup(`  ${old.slice(0, 20)}\n${old.slice(20)}  `), s, 'spaces and line breaks still ignored');
+  assert.equal(await readBackup('LC1:bm90IGpzb24='), null);
+  assert.equal(await readBackup('LC1:' + btoa('{"cash":"lots"}')), null);
+  // A cloud copy goes through the same save check.
+  assert.deepEqual(saveFromData(JSON.parse(JSON.stringify(s))), s);
+  assert.equal(saveFromData({ cash: 'lots', hotels: {} }), null);
 });
 
 test('old music and sound switches become volumes', () => {
@@ -1828,16 +1870,24 @@ test('the save check drops what the game does not have', () => {
   const odd = tidySave({ cash: 1, hotels: {}, lastBackup: 'soon', cloud: { code: '<script>', on: 'yes', last: 1e99 } });
   assert.equal(odd.lastBackup, undefined);
   assert.equal(odd.cloud.code, null);
-  assert.equal(odd.cloud.on, true);
+  assert.equal(odd.cloud.on, false, 'no valid cloud code and not switched on: off');
+  // Cloud backup is opt-in: a save that already has a code keeps backing up.
+  const code = 'K7QF2MXP9WCDHT4R';
+  assert.equal(tidySave({ cash: 1, hotels: {}, cloud: { code, on: true, last: 5 } }).cloud.on, true, 'an existing cloud save keeps syncing');
+  assert.equal(tidySave({ cash: 1, hotels: {}, cloud: { code, last: 5 } }).cloud.on, true, 'an existing code with no switch stays on');
+  assert.equal(tidySave({ cash: 1, hotels: {}, cloud: { code, on: false, last: 5 } }).cloud.on, false, 'switched off stays off');
+  assert.equal(tidySave({ cash: 1, hotels: {}, cloud: { code: null, on: true, last: 0 } }).cloud.on, true, 'switched on before the first shift stays on');
+  assert.equal(tidySave({ cash: 1, hotels: {}, cloud: { code: null, last: 0 } }).cloud.on, false, 'no code and never switched on: off');
+  assert.equal(tidySave({ cash: 1, hotels: {} }).cloud, undefined, 'a new save has no cloud backup');
   assert.ok(odd.cloud.last <= Date.now() + 864e5);
   assert.deepEqual(tidySave(null), freshSave());
   assert.deepEqual(tidySave([1, 2]), freshSave());
 });
 
-test('the version has four numbers and a restored code goes through the save check', () => {
+test('the version has four numbers and a restored code goes through the save check', async () => {
   assert.match(GAME_VERSION, /^\d+\.\d+\.\d+\.\d+$/);
-  const evil = backupCode({ cash: 5, hotels: { starlite: { unlocked: 2, best: { 1: '<img>' } } }, extra: 'x', settings: { musicVol: 7 } });
-  const back = readBackup(evil);
+  const evil = await backupCode({ cash: 5, hotels: { starlite: { unlocked: 2, best: { 1: '<img>' } } }, extra: 'x', settings: { musicVol: 7 } });
+  const back = await readBackup(evil);
   assert.equal(back.extra, undefined);
   assert.deepEqual(back.hotels.starlite.best, {});
   assert.equal(back.settings.musicVol, 1);
@@ -1938,7 +1988,7 @@ test('styles come back from the save check, and junk styles are dropped', () => 
   save = useStyle(save, 'glasses', 'round', 'starlite').save;
   const clean = JSON.parse(JSON.stringify(save));
   assert.deepEqual(tidySave(clean), clean);
-  assert.deepEqual(readBackup(backupCode(save)).style, save.style, 'a backup keeps the styles');
+  pending.push(backupCode(save).then(readBackup).then((back) => assert.deepEqual(back.style, save.style, 'a backup keeps the styles')));
   const evil = tidySave({ ...clean, style: {
     owned: ['hat:santa', 'hat:santa', 'top:nope', '__proto__:x', 'hat:none', 42, 'season:winter', 'lobbyPiece:cat'],
     maggie: { hat: 'santa', top: 'holiday', glasses: '<img>', __proto__: { polluted: 1 } },
@@ -2027,4 +2077,5 @@ test('trophies come back from the save check, and junk is dropped', () => {
   assert.equal(tidySave({ ...save, trophies: [1] }).trophies, undefined);
 });
 
+await Promise.all(pending);
 console.log(`${passed} tests passed`);

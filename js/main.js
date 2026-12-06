@@ -7,7 +7,7 @@ import { attachInput } from './input.js';
 import { botTick } from './bot.js';
 import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, endlessLevel } from './config.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
-import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackup, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest } from './save.js';
+import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackupCode, saveFromData, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest } from './save.js';
 import { GUEST_BOOK, STAR_PAGE, BO_PAGE, firstHotel, guestFacts, guestScript, honourScript } from './guestbook.js';
 import { drawKeepsakeShelf } from './keepsakes.js';
 import { guestPreview } from './preview.js';
@@ -1282,20 +1282,23 @@ function refreshSettings() {
 }
 
 const today = () => new Date().toLocaleDateString('en-CA');
-$('btnBackup').onclick = () => {
+$('btnBackup').onclick = async () => {
   $('backupBox').hidden = false;
-  $('backupText').value = backupCode(save);
+  $('backupText').value = '';
   $('backupText').readOnly = true;
+  $('backupCopy').hidden = true; // shown once the code is ready (squashing takes a moment)
+  $('backupSaveFile').hidden = true;
+  $('backupLoad').hidden = true;
+  $('backupText').value = await backupCode(save);
   $('backupHelp').textContent = 'Copy this code into a note, or save it as a file. Restore it here on any device.';
   $('backupCopy').hidden = false;
   $('backupSaveFile').hidden = false;
-  $('backupLoad').hidden = true;
 };
 $('btnRestore').onclick = () => {
   $('backupBox').hidden = false;
   $('backupText').value = '';
   $('backupText').readOnly = false;
-  $('backupHelp').textContent = 'Paste a backup code (it starts with LC1:). It replaces the progress on this device.';
+  $('backupHelp').textContent = 'Paste a backup code (it starts with LC2: or LC1:). It replaces the progress on this device.';
   $('backupCopy').hidden = true;
   $('backupSaveFile').hidden = true;
   $('backupLoad').hidden = false;
@@ -1331,11 +1334,22 @@ function markBackedUp() {
   persist();
   $('mapBackup').hidden = true;
 }
-$('backupLoad').onclick = () => {
+// What to say when a pasted code doesn't load (readBackupCode's problems).
+const CODE_PROBLEMS = {
+  empty: 'Paste a backup code first.',
+  'not-ours': 'That isn’t a Late Checkout backup code. Ours start with LC2: or LC1:.',
+  damaged: 'That code is cut off or was changed somewhere. Copy it again, all of it, and paste it here.',
+  'cant-open': 'This browser can’t open that code. Update the phone, or restore it on another device.',
+  'not-a-save': 'That code doesn’t look like a Late Checkout backup. Check it was copied whole.',
+};
+$('backupLoad').onclick = async () => {
   const b = $('backupLoad');
-  const data = readBackup($('backupText').value);
+  const read = await readBackupCode($('backupText').value);
+  const data = read.save;
   if (!data) {
-    $('backupHelp').textContent = 'That code doesn’t look like a Late Checkout backup. Check it was copied whole.';
+    $('backupHelp').textContent = CODE_PROBLEMS[read.problem] || CODE_PROBLEMS['not-a-save'];
+    b.dataset.armed = '';
+    b.textContent = 'Load this save';
     return;
   }
   if (!b.dataset.armed) {
@@ -1409,10 +1423,12 @@ $('btnTutorialAgain').onclick = () => {
 
 // ------------------------------------------------------------ cloud backup
 
-// Once there is progress worth keeping, the game makes a private cloud code
-// and keeps a copy of the save online under it, a few seconds after each
-// change. Typing the code into Restore on any device brings the copy back.
-const cloud = () => (save.cloud ||= { code: null, on: true, last: 0 });
+// Opt-in (since 1.30): once the player switches it on in Settings and there
+// is progress worth keeping, the game makes a private cloud code and keeps a
+// copy of the save online under it, a few seconds after each change. Typing
+// the code into Restore on any device brings the copy back. A save that
+// already had a cloud code before 1.30 keeps backing up as it did.
+const cloud = () => (save.cloud ||= { code: null, on: false, last: 0 });
 let cloudTimer = null;
 let cloudDirty = false;
 let cloudBusy = false;
@@ -1461,13 +1477,13 @@ function refreshCloud() {
   if (code) $('cloudCode').textContent = showCode(code);
   $('cloudOn').checked = c.on;
   $('cloudNow').hidden = isFresh() || !c.on;
-  const status = !c.on ? 'Automatic backup is off.'
+  const status = !c.on ? (code ? 'Automatic backup is off.' : 'It’s off until you switch it on.')
     : cloudError === 'offline' ? 'Offline: it will back up when you’re connected again.'
     : cloudError ? 'The last backup didn’t go through. It will try again.'
     : c.last ? `Last backed up ${ago(c.last)}.` : isFresh() ? 'It starts once you’ve played a shift.' : 'Backing up…';
   $('cloudInfo').textContent = code
     ? `Your cloud code is below. Keep it somewhere safe, like a note or a screenshot: it’s the only way to bring this save back on a new phone. ${status}`
-    : `Keeps a copy of your progress online, so it survives a lost phone or a deleted icon. ${status}`;
+    : `Keeps a copy of your progress online, so it survives a lost phone or a deleted icon. Only the game's progress and settings are sent, under a private code, with nothing about you. ${status}`;
 }
 $('cloudOn').onchange = () => {
   cloud().on = $('cloudOn').checked;
@@ -1519,7 +1535,7 @@ $('cloudLoad').onclick = async () => {
   b.textContent = 'Looking…';
   try {
     const found = await cloudLoad(code);
-    const data = found && readBackup(backupCode(found.save));
+    const data = found && saveFromData(found.save);
     if (!data) {
       $('cloudHelp').textContent = 'No save was found for that code. Check each character.';
       b.textContent = 'Find my save';
