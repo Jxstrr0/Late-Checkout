@@ -76,6 +76,26 @@ short effects were trimmed of silence and set to peak at -3 dBFS.
 | `loop-castle-joust.mp3` | A distant jousting tournament: crowd, hoofbeats, a herald's trumpet (Jousting tournament only) |
 | `sfx-castle-ghost.mp3` | A friendly ghost's wooo and a chime (Sir Percival arrives) |
 
+### Cedar Hollow Treetop Lodge and The Snowglass Ice Hotel (December 2026)
+
+Recorded the same way, on the same plan (Eleven Music v2.5 and Eleven Sound
+Effects v3, no voices). Music matched to -16 LUFS, ambience to -30 LUFS, the
+special-shift layers to -31 LUFS; the short effects were trimmed of silence,
+made mono and set to peak at -3 dBFS.
+
+| File | What it is |
+| --- | --- |
+| `music-treetop.mp3` · `-2` · `-3` | Woodland folk, fingerpicked guitar, recorder and kalimba, 92 BPM · marimba and kalimba with pizzicato strings and flute, 100 BPM · campfire banjo and fiddle, 84 BPM |
+| `amb-treetop.mp3` · `-2` · `-3` | Songbirds in the canopy, a far woodpecker · wind in the cedars, creaking branches · soft rain on the leaves, a tree frog |
+| `loop-treetop-windstorm.mp3` | Gusts roaring through the treetops (Windstorm only) |
+| `sfx-treetop-owl.mp3` | Two soft owl hoots (Hazel Fairweather arrives) |
+| `sfx-treetop-creak.mp3` | A rope bridge creaking underfoot (Maggie steps onto the bridge) |
+| `music-ice.mp3` · `-2` · `-3` | Music box and celesta waltz, 84 BPM · sleigh bells, pizzicato strings and woodwinds, 104 BPM · northern fiddle and harp, 90 BPM |
+| `amb-ice.mp3` · `-2` · `-3` | Wind over the frozen bay · a warming hut's wood stove and kettle · arctic night, far sled dogs |
+| `loop-ice-festival.mp3` | A winter festival out on the ice: crowd, chisels, sleigh bells, a far fiddle (Ice festival only) |
+| `sfx-ice-globe.mp3` | A snow globe shaken, and a music box chime (Eli Northcott arrives) |
+| `sfx-ice-whoosh.mp3` | A whoosh down an ice slide (Maggie rides a slide) |
+
 ### Entrances for the first three guests of honour (December 2026)
 
 Eleven Sound Effects v3 on the same plan, 1.5 seconds each, mono, set to peak
