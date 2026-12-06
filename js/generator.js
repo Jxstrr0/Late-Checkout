@@ -6,7 +6,7 @@
 // running shift, and buildSchedule() lays its arrivals.
 import { makeRng } from './rng.js';
 import { CAMPAIGN_SEEDS } from './seeds.js';
-import { COLOUR_KEYS, GUESTS, SHIFT, CURVES, CURVE_KEYS, SPECIALS, HOTELS, HOTEL_KEYS, HOTEL_GUESTS, ENDLESS, endlessLevel, DAILY, HOLIDAY, REQUESTS, RULES, BREAKDOWNS, HONOURS, HONOUR } from './config.js';
+import { COLOUR_KEYS, GUESTS, SHIFT, CURVES, CURVE_KEYS, SPECIALS, HOTELS, ALL_HOTEL_KEYS, HOTEL_GUESTS, ENDLESS, endlessLevel, DAILY, HOLIDAY, REQUESTS, RULES, BREAKDOWNS, HONOURS, HONOUR } from './config.js';
 
 // The campaign plays fixed seeds, so a failed shift replays exactly the same.
 // tools/pick-seeds.js picks them from the generator and play-checks them.
@@ -26,7 +26,7 @@ export function unlockedGuests(hotelKey, n) {
 // plus this hotel's from the shift it first appears.
 export function unlockedStations(hotelKey, n) {
   const out = [];
-  for (const k of HOTEL_KEYS) {
+  for (const k of ALL_HOTEL_KEYS) {
     const h = HOTELS[k];
     for (const [st, from] of Object.entries(h.stations || {})) if (k !== hotelKey || n >= from) out.push(st);
     if (k === hotelKey) break;
@@ -181,7 +181,7 @@ export const scriptSteps = (type) =>
 // open is left out. extraMeal (the Wedding party) adds a meal at the end.
 // A repair (the Stickler's) is not a bubble but a breakdown, so it stays
 // out of the list; makeArrival schedules it.
-export function scriptFor(type, kinds, rng, extraMeal = false) {
+export function scriptFor(type, kinds, rng, extraMeal = false, extraLate = false) {
   const out = [];
   for (const st of scriptSteps(type)) {
     if (REQUESTS[st.item]?.breakdown) continue;
@@ -190,6 +190,8 @@ export function scriptFor(type, kinds, rng, extraMeal = false) {
     if (item) out.push(item);
   }
   if (extraMeal && kinds.includes('meal')) out.push('meal');
+  // Fireworks night: everyone stays up, so every party ends on a late checkout.
+  if (extraLate && kinds.includes('late') && !out.includes('late')) out.push('late');
   return out;
 }
 
@@ -201,7 +203,7 @@ export function makeArrival(rng, type, at, opts = {}) {
     type,
     colour: rng.pick(COLOUR_KEYS),
     size: rng.int(g.size[0], g.size[1]),
-    requests: scriptFor(type, kinds, rng, opts.extraMeal),
+    requests: scriptFor(type, kinds, rng, opts.extraMeal, opts.extraLate),
     stay: rng.range(g.stay[0], g.stay[1]) * (opts.stayMul || 1),
   };
   // With a maintenance closet, some stays have a breakdown partway through.
@@ -254,7 +256,7 @@ export function buildSchedule(rng, plan) {
   const len = plan.length ?? SHIFT.arrivalWindow;
   const curve = CURVES[plan.curve] || CURVES.steady;
   const sp = SPECIALS[plan.special] || {};
-  const opts = { mix: plan.mix, weights: plan.weights, stayMul: sp.stay || 1, kinds: requestKinds(plan.stations), extraMeal: !!sp.extraMeal, breakdowns: !!plan.stations?.includes('maintenance') };
+  const opts = { mix: plan.mix, weights: plan.weights, stayMul: sp.stay || 1, kinds: requestKinds(plan.stations), extraMeal: !!sp.extraMeal, extraLate: !!sp.extraLate, breakdowns: !!plan.stations?.includes('maintenance') };
   const start = SHIFT.firstArrival + (sp.fullHouse ? 12 : 0); // a full house checks out first
   const k = (sp.parties || 1) / (plan.pace || 1); // bigger hotels space arrivals out
   const { arrivals } = layArrivals(rng, opts, start, len - SHIFT.lastCall, (t) => curve.intensity(t / len) * k);

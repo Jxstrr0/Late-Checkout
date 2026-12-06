@@ -2,7 +2,7 @@
 // Each tick it keeps two jobs queued, picking the most urgent one (fewest
 // hearts left) and preferring jobs on the floor it will already be on.
 import { assignParty, queueJob, itemNeeded, targetPos, canRoom, bigParty, guestOf, isNoisy, partyById, deskCallers } from './sim.js';
-import { RULES, DESK_CALLS } from './config.js';
+import { RULES, DESK_CALLS, SHACK } from './config.js';
 
 // Habits: how much a floor of travel is worth in hearts of urgency, and how
 // many jobs to keep queued. Goal estimates try a few and keep the best.
@@ -77,6 +77,8 @@ function bestJob(s, floorCost) {
       else if (p.state === 'checkout') add({ kind: 'room', id: r.id }, pri(p) - 0.5);
     } else if (r.broken && has('toolbox')) {
       add({ kind: 'room', id: r.id }, 4);
+    } else if (r.state === 'dirty' && r.sandy && !broomFor(s)) {
+      continue; // the broom first (sweepJobs)
     } else if (r.state === 'dirty') {
       const waiting = s.parties.some((p) => p.state === 'lobby');
       const freeRooms = s.rooms.some((x) => x.state === 'free');
@@ -127,12 +129,13 @@ function bestJob(s, floorCost) {
     // sees, so it can't fetch a towel before anyone has asked for one; the
     // goals it sets stay within reach of someone playing from the screen.
     const onCart = (k) => o.carry.filter((i) => i.kind === k).length + q.filter((j) => j.target.kind === 'linen' && j.target.item === k).length;
-    for (const k of ['towel', 'pillow']) {
+    for (const k of pickups(s)) {
       const askers = s.parties.filter((p) => p.state === 'request' && p.want === k);
       if (askers.length > onCart(k)) add({ kind: 'linen', item: k }, Math.min(...askers.map(pri)) - 0.5);
     }
   }
   laundryAndDoorCoffee(s, add, free, pri);
+  sweepJobs(s, add, free);
   out.sort((a, b) => a.score - b.score);
   return out[0]?.target || idleBasket(s) || null;
 }
@@ -163,6 +166,32 @@ export function laundryAndDoorCoffee(s, add, free, pri = (p) => p.hearts) {
   const waiting = L.rail.map((g) => ((p) => (p ? pri(p) : 5))(s.parties.find((q) => q.id === g.partyId)));
   if (toLoad && !L.pressing) add({ kind: 'press' }, 2.5);
   else if (waiting.length && free > 0) add({ kind: 'press' }, Math.min(...waiting) - 0.5);
+}
+
+// What can be picked up like linen on this shift: towels and pillows, and
+// the beach shack's aloe and buckets where it is open (the broom is
+// fetched by sweepJobs).
+export const pickups = (s) => (s.stations.has('shack') ? ['towel', 'pillow', ...SHACK.filter((k) => k !== 'broom')] : ['towel', 'pillow']);
+
+// Is there a broom on the cart, or on its way, for every sandy room queued?
+export function broomFor(s) {
+  const o = s.owner;
+  const brooms = o.carry.filter((i) => i.kind === 'broom').length + s.queue.filter((j) => j.target.kind === 'linen' && j.target.item === 'broom').length;
+  const sweeps = s.queue.filter((j) => j.target.kind === 'room' && s.rooms.find((r) => r.id === j.target.id)?.sandy).length;
+  return brooms > sweeps;
+}
+
+// The boardwalk's sandy rooms (left by Surfers): fetch the broom from the
+// beach shack when a sandy room waits and no broom is on hand, a little
+// ahead of an ordinary clean when rooms run short. Shared with the
+// play-check bot.
+export function sweepJobs(s, add, free) {
+  if (!s.stations.has('shack') || free <= 0 || broomFor(s)) return;
+  const sandy = s.rooms.filter((r) => r.state === 'dirty' && r.sandy);
+  if (!sandy.length) return;
+  const waiting = s.parties.some((p) => p.state === 'lobby');
+  const freeRooms = s.rooms.some((x) => x.state === 'free');
+  add({ kind: 'linen', item: 'broom' }, waiting && !freeRooms ? 2.2 : 5.2);
 }
 
 // Welcome baskets: only in a quiet moment, with nothing else to do, while

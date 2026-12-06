@@ -198,6 +198,12 @@ export function createRenderer(canvas) {
         shakes.set(e.roomId, performance.now());
         pops.push({ ...e, pts: 0, label: `${RULES.bigParty}+`, colour: C.ink, y: s.layout.floorY[e.f] - 128, age: 0, big: true });
       }
+      if (e.kind === 'needBroom') {
+        // A sandy room tapped with no broom on the way: the door shakes and
+        // a broom flashes over it.
+        shakes.set(e.roomId, performance.now());
+        pops.push({ ...e, pts: 0, label: '', icon: 'broom', colour: C.ink, y: s.layout.floorY[e.f] - 128, age: 0, big: true });
+      }
       if (e.kind === 'delight') pops.push({ ...e, pts: 0, label: '+1 \u2665 floor', colour: C.heart, y: s.layout.floorY[e.f] - 140, age: 0 });
     }
   }
@@ -253,6 +259,7 @@ export function createRenderer(canvas) {
       ctx.restore();
     }
     drawLobby(s);
+    drawShack(s);
     drawCar(s, false);
     drawParties(s, ui);
     const inCar = s.owner.lift && s.owner.lift.phase !== 'call';
@@ -1491,6 +1498,56 @@ export function createRenderer(canvas) {
     if (P.bag) bag(x + P.facing * 8 - 6, y - 26, P.bag.colour, 14);
   }
 
+  // Sand tracked in by Surfers: a low drift in front of the door, with a
+  // few grains and footprints. Drawn in the door's lower third so the
+  // number, bubble and hearts stay clear.
+  function drawSand(d) {
+    const w = d.x1 - d.x0;
+    ctx.fillStyle = 'rgba(222,190,128,0.92)';
+    ctx.beginPath();
+    ctx.moveTo(d.x0 - 10, d.y1);
+    ctx.quadraticCurveTo(d.x0 + w * 0.2, d.y1 - 12, d.x0 + w * 0.5, d.y1 - 8);
+    ctx.quadraticCurveTo(d.x0 + w * 0.8, d.y1 - 14, d.x1 + 12, d.y1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(178,140,82,0.85)';
+    for (const [u, v, rad] of [[0.1, 5, 1.6], [0.3, 7, 1.2], [0.55, 4, 1.5], [0.75, 8, 1.1], [0.95, 3, 1.4]]) {
+      circle(d.x0 + w * u, d.y1 - v, rad);
+      ctx.fill();
+    }
+  }
+
+  // The beach shack on the sun deck (the boardwalk): a striped awning over
+  // three hooks, aloe, buckets and the broom, each its own tap target.
+  function drawShack(s) {
+    const S = s.layout.stations;
+    if (!S.aloe || !s.stations?.has('shack')) return;
+    const x0 = S.aloe.rect.x0 - 6, x1 = S.broom.rect.x1 + 6;
+    const y1 = S.aloe.rect.y1 + 6, y0 = S.aloe.rect.y0 - 22;
+    // The counter and its awning.
+    ctx.fillStyle = '#e9c98a';
+    rr(x0, y0 + 12, x1 - x0, y1 - y0 - 12, 5);
+    ctx.fill();
+    const n = 8, sw = (x1 - x0 + 8) / n;
+    for (let i = 0; i < n; i++) {
+      ctx.fillStyle = i % 2 ? '#fbf5e6' : '#df7a64';
+      ctx.beginPath();
+      ctx.moveTo(x0 - 4 + i * sw, y0);
+      ctx.lineTo(x0 - 4 + (i + 1) * sw, y0);
+      ctx.lineTo(x0 - 4 + (i + 1) * sw, y0 + 12);
+      ctx.quadraticCurveTo(x0 - 4 + (i + 0.5) * sw, y0 + 18, x0 - 4 + i * sw, y0 + 12);
+      ctx.closePath();
+      ctx.fill();
+    }
+    for (const k of ['aloe', 'bucket', 'broom']) {
+      const R = S[k].rect;
+      ctx.fillStyle = '#fbf5e6';
+      rr(R.x0 + 2, R.y0 + 8, R.x1 - R.x0 - 4, R.y1 - R.y0 - 10, 6);
+      ctx.fill();
+      item(k, R.x0 + 8, R.y0 + 12, 28);
+    }
+  }
+
   function drawRoom(s, lr, ui) {
     const r = roomById(s, lr.id);
     const d = lr.door;
@@ -1584,6 +1641,9 @@ export function createRenderer(canvas) {
     // A welcome basket waiting by the door of a free room.
     if (r.basket) item('basket', d.x0 - 19, d.y1 - 17, 17);
 
+    // Sand left by Surfers: a drift of it across the floor at the door.
+    if (r.sandy) drawSand(d);
+
     // Dirty room: dusty overlay.
     if (r.state === 'dirty') {
       ctx.fillStyle = 'rgba(92,74,59,0.35)';
@@ -1655,8 +1715,9 @@ export function createRenderer(canvas) {
     const acting = s.owner.action;
     if (r.state === 'dirty') {
       bubble(bx, by);
-      if (acting?.kind === 'clean' && acting.targetId === r.id) ring(bx, by, 12, acting.t / acting.total, C.money);
-      else sparkle(bx, by, C.barSoft);
+      if ((acting?.kind === 'clean' || acting?.kind === 'sweep') && acting.targetId === r.id) ring(bx, by, 12, acting.t / acting.total, C.money);
+      if (r.sandy) item('broom', bx - 11, by - 11, 22); // sweep it first
+      else if (!(acting?.kind === 'clean' && acting.targetId === r.id)) sparkle(bx, by, C.barSoft);
     } else if (p) {
       if (p.state === 'awaitBags' || (p.state === 'toRoom' && p.bagsLeft > 0)) {
         bubble(bx, by);
@@ -3090,7 +3151,13 @@ export function createRenderer(canvas) {
       const pop = motion() && p.age < 0.15 ? 0.7 + 2 * p.age : 1;
       ctx.translate(p.x, p.y - lift);
       ctx.scale(pop, pop);
-      text(label, 0, 0, size, colour, 'center', '800', C.cream);
+      if (p.icon) {
+        // An item sign (the broom a sandy room needs) on a cream disc.
+        ctx.fillStyle = C.cream;
+        circle(0, -8, 17);
+        ctx.fill();
+        item(p.icon, -12, -20, 24);
+      } else text(label, 0, 0, size, colour, 'center', '800', C.cream);
       ctx.restore();
     }
   }
@@ -3305,6 +3372,70 @@ export function createRenderer(canvas) {
   };
   // A garment on a hanger, in its party's colour (cart items pass the
   // colour on, like bags).
+  // The boardwalk's beach shack: aloe for a sunburn, a sand bucket with
+  // its spade, and the broom for a sandy room.
+  EXTRA_ITEMS.aloe = (x, y, z) => {
+    ctx.fillStyle = '#6f9a76';
+    rr(x + z * 0.28, y + z * 0.3, z * 0.44, z * 0.64, z * 0.12);
+    ctx.fill();
+    ctx.fillStyle = '#f6efe0';
+    rr(x + z * 0.36, y + z * 0.12, z * 0.28, z * 0.2, z * 0.05);
+    ctx.fill();
+    ctx.fillStyle = '#e9f1e4';
+    rr(x + z * 0.33, y + z * 0.5, z * 0.34, z * 0.26, z * 0.06);
+    ctx.fill();
+    // A little aloe leaf on the label.
+    ctx.fillStyle = '#4f7d5f';
+    ctx.beginPath();
+    ctx.moveTo(x + z * 0.5, y + z * 0.74);
+    ctx.quadraticCurveTo(x + z * 0.4, y + z * 0.6, x + z * 0.5, y + z * 0.52);
+    ctx.quadraticCurveTo(x + z * 0.6, y + z * 0.6, x + z * 0.5, y + z * 0.74);
+    ctx.fill();
+  };
+  EXTRA_ITEMS.bucket = (x, y, z) => {
+    ctx.strokeStyle = '#4e3d31';
+    ctx.lineWidth = z * 0.06;
+    ctx.beginPath();
+    ctx.arc(x + z * 0.46, y + z * 0.42, z * 0.3, Math.PI, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#df7a64';
+    ctx.beginPath();
+    ctx.moveTo(x + z * 0.12, y + z * 0.4);
+    ctx.lineTo(x + z * 0.8, y + z * 0.4);
+    ctx.lineTo(x + z * 0.7, y + z * 0.95);
+    ctx.lineTo(x + z * 0.22, y + z * 0.95);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f6efe0';
+    ctx.fillRect(x + z * 0.15, y + z * 0.55, z * 0.62, z * 0.08);
+    // The spade, leaning in.
+    ctx.fillStyle = '#d6a441';
+    ctx.save();
+    ctx.translate(x + z * 0.82, y + z * 0.5);
+    ctx.rotate(0.35);
+    ctx.fillRect(-z * 0.03, -z * 0.45, z * 0.06, z * 0.45);
+    rr(-z * 0.09, 0, z * 0.18, z * 0.2, z * 0.05);
+    ctx.fill();
+    ctx.restore();
+  };
+  EXTRA_ITEMS.broom = (x, y, z) => {
+    ctx.save();
+    ctx.translate(x + z * 0.5, y + z * 0.5);
+    ctx.rotate(-0.5);
+    ctx.fillStyle = '#9a6b4b';
+    ctx.fillRect(-z * 0.04, -z * 0.5, z * 0.08, z * 0.62);
+    ctx.fillStyle = '#d9b26a';
+    ctx.beginPath();
+    ctx.moveTo(-z * 0.12, z * 0.1);
+    ctx.lineTo(z * 0.12, z * 0.1);
+    ctx.lineTo(z * 0.22, z * 0.5);
+    ctx.lineTo(-z * 0.22, z * 0.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#b5893f';
+    ctx.fillRect(-z * 0.13, z * 0.14, z * 0.26, z * 0.06);
+    ctx.restore();
+  };
   EXTRA_ITEMS.garment = (x, y, z, colourKey) => {
     const col = COLOURS[colourKey] || '#2d2622';
     ctx.strokeStyle = '#8a6a4a';

@@ -17,7 +17,13 @@ export const LARGE_TILE = 1.25;
 // press (the Grand): the back wall makes room for the laundry press by
 // moving the desk and coffee bar left over the street door, every station
 // 44 px wide.
-export function buildLayout(roomsPerFloor, large = [], press = false) {
+//
+// extra (Hotel 6 on, a layout of its own): spans = { floor: [x0, x1] }
+// gives a floor's rooms only part of its width; upstairs = { item: { f, x0 } }
+// puts a pick-up spot (44 px wide, like the back-wall stations) on a guest
+// floor instead of in the lobby; deck = the floor that is an open-air deck.
+export const UP_W = 44;
+export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}) {
   const floors = roomsPerFloor.length; // guest floors; floor 0 is the lobby
   const guestH = (BUILDING.ground - LOBBY_H - BUILDING.top) / floors;
   const floorY = [BUILDING.ground]; // y of the floor line each floor stands on
@@ -27,13 +33,13 @@ export function buildLayout(roomsPerFloor, large = [], press = false) {
     floorTop[f] = floorY[f] - guestH;
   }
   const rooms = [];
-  const span = SHAFT.x0 - BUILDING.x0;
   roomsPerFloor.forEach((n, i) => {
     const f = i + 1;
     const ids = Array.from({ length: n }, (_, r) => `${f}0${r + 1}`);
     const share = ids.map((id) => (large.includes(id) ? LARGE_TILE : 1));
-    const unit = span / share.reduce((a, b) => a + b, 0);
-    let c0 = BUILDING.x0;
+    const [s0, s1] = extra.spans?.[f] || [BUILDING.x0, SHAFT.x0];
+    const unit = (s1 - s0) / share.reduce((a, b) => a + b, 0);
+    let c0 = s0;
     ids.forEach((id, r) => {
       const cell = unit * share[r];
       const cx = c0 + cell * 0.5;
@@ -78,7 +84,14 @@ export function buildLayout(roomsPerFloor, large = [], press = false) {
       baskets: { x: 283, rect: { x0: 260, x1: 306, y0: g - 110, y1: g - 66 } },
     },
     ownerStart: { f: 0, x: 283 },
+    deck: extra.deck || 0,
   };
+  // Pick-up spots on a guest floor stand on its floor line, as tall as a
+  // linen shelf. Each keeps its floor so the owner rides up for it.
+  for (const [item, u] of Object.entries(extra.upstairs || {})) {
+    const y1 = floorY[u.f];
+    out.stations[item] = { x: u.x0 + UP_W / 2, f: u.f, rect: { x0: u.x0, x1: u.x0 + UP_W, y0: y1 - 58, y1: y1 - 6 } };
+  }
   if (press) {
     const wall = (x0) => ({ x: x0 + 22, rect: { x0, x1: x0 + 44, y0: g - 170, y1: g - 118 } });
     Object.assign(out.stations, {

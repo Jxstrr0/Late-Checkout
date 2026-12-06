@@ -96,6 +96,12 @@ export function tidySave(data) {
   if (Array.isArray(data.suite)) out.suite = [...new Set(data.suite.filter((id) => SUITE.some((it) => it.id === id)))];
   if (isObj(data.hotels)) for (const k of HOTEL_KEYS) if (own(data.hotels, k)) out.hotels[k] = tidyHotel(data.hotels[k], k);
   if (!out.hotels.starlite) out.hotels.starlite = hotelEntry();
+  // A hotel added to the coast after this save cleared the one before it
+  // (hotels 6 to 8, December 2026) opens straight away, as it would have.
+  HOTEL_KEYS.forEach((k, i) => {
+    const after = HOTEL_KEYS[i + 1];
+    if (after && out.hotels[k]?.cleared && !out.hotels[after]) out.hotels[after] = hotelEntry();
+  });
   out.hotel = typeof data.hotel === 'string' && own(out.hotels, data.hotel) ? data.hotel : 'starlite';
   if (isObj(data.seen)) {
     for (const k of Object.keys(data.seen)) if (SEEN_KEY.test(k) && data.seen[k] === true) out.seen[k] = true;

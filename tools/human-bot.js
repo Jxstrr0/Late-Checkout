@@ -14,7 +14,7 @@
 // Each skill level is a set of these numbers. Not shipped with the game.
 import { assignParty, queueJob, itemNeeded, targetPos, canRoom, bigParty, guestOf, isNoisy, partyById, deskCallers } from '../js/sim.js';
 import { RULES } from '../js/config.js';
-import { idleBasket, laundryAndDoorCoffee, HONOUR_PRIORITY } from '../js/bot.js';
+import { idleBasket, laundryAndDoorCoffee, sweepJobs, broomFor, pickups, HONOUR_PRIORITY } from '../js/bot.js';
 import { makeRng } from '../js/rng.js';
 
 export const SKILLS = {
@@ -111,6 +111,8 @@ function candidates(s, k, rng) {
       else if (p.state === 'checkout') add({ kind: 'room', id: r.id }, pri(p) - 0.5);
     } else if (r.broken && has('toolbox')) {
       add({ kind: 'room', id: r.id }, 4);
+    } else if (r.state === 'dirty' && r.sandy && !broomFor(s)) {
+      continue; // the broom first (sweepJobs)
     } else if (r.state === 'dirty') {
       const waiting = s.parties.some((p) => p.state === 'lobby');
       const freeRooms = s.rooms.some((x) => x.state === 'free');
@@ -148,7 +150,7 @@ function candidates(s, k, rng) {
     const bag = s.rack[rackQueued];
     if (bag) add({ kind: 'rack' }, ((q0) => (q0 ? pri(q0) : 5))(s.parties.find((p) => p.id === bag.partyId)) - 0.5);
     const onCart = (it) => o.carry.filter((i) => i.kind === it).length + q.filter((j) => j.target.kind === 'linen' && j.target.item === it).length;
-    for (const it of ['towel', 'pillow']) {
+    for (const it of pickups(s)) {
       const askers = s.parties.filter((p) => p.state === 'request' && p.want === it);
       const soon = foresee ? s.parties.filter((p) => p.state === 'resting' && p.requestsLeft[0] === it).length : 0;
       if (askers.length > onCart(it)) add({ kind: 'linen', item: it }, Math.min(...askers.map(pri)) - 0.5);
@@ -156,5 +158,6 @@ function candidates(s, k, rng) {
     }
   }
   laundryAndDoorCoffee(s, add, free, pri);
+  sweepJobs(s, add, free);
   return out;
 }
