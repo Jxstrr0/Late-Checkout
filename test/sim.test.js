@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { newCloudCode, showCode, cleanCode, saveFingerprint } from '../js/cloud.js';
+import { newCloudCode, showCode, cleanCode, saveFingerprint, cloudBody, cloudCopy } from '../js/cloud.js';
 import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying } from '../js/sim.js';
 import { STORY } from '../js/story.js';
 import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS } from '../js/config.js';
@@ -1660,6 +1660,32 @@ test('cloud codes are 16 unambiguous characters, and typed codes are cleaned', (
   assert.equal(cleanCode(' k7qf-2mxp 9wcd-ht4r '), 'K7QF2MXP9WCDHT4R');
   assert.equal(cleanCode('K7QF-2MXP-9WCD-HT4'), null);
   assert.equal(cleanCode('O7QF-2MXP-9WCD-HT4R'), null, 'O is never used, so it is a typo');
+});
+
+test('the cloud code never leaves the device inside a cloud copy', () => {
+  const save = { ...freshSave(), cash: 120, cloud: { code: 'K7QF2MXP9WCDHT4R', on: true, last: 5, sent: 'a'.repeat(32) } };
+  const sent = cloudBody(save, 1234);
+  assert.ok(!sent.includes('K7QF2MXP9WCDHT4R'), 'the code is not in what is sent');
+  assert.deepEqual(JSON.parse(sent), { savedAt: 1234, save: { ...freshSave(), cash: 120 } });
+  assert.equal(save.cloud.code, 'K7QF2MXP9WCDHT4R', 'the save on the device keeps it');
+  // What comes back is checked too: an odd "saved at" becomes 0 (shown as no time).
+  assert.deepEqual(cloudCopy({ savedAt: 99, save: { cash: 1 } }), { savedAt: 99, save: { cash: 1 } });
+  for (const t of ['<img src=x>', [5], { a: 1 }, null, -1, 1e308, NaN]) assert.equal(cloudCopy({ savedAt: t, save: {} }).savedAt, 0);
+  for (const junk of [null, 'x', 5, [1]]) assert.equal(cloudCopy(junk), null);
+});
+
+test('a cloud section of the wrong shape cannot stop a save loading', () => {
+  // An object where the code belongs used to throw, and a save that throws
+  // on the way in is opened as a new game.
+  for (const code of [{ toString: 1 }, [{ toString: 1 }], { valueOf: 'x', toString: 'y' }, 5, null, true]) {
+    const t = tidySave(JSON.parse(JSON.stringify({ cash: 777, hotels: { starlite: { unlocked: 4 } }, cloud: { code, last: 1 } })));
+    assert.equal(t.cash, 777);
+    assert.equal(t.cloud.code, null);
+    assert.equal(t.cloud.on, false);
+  }
+  const store = { getItem: () => '{"cash":777,"hotels":{"starlite":{"unlocked":4}},"cloud":{"code":{"toString":1},"on":true}}' };
+  assert.equal(loadSave(store).cash, 777, 'the progress is still there');
+  assert.equal(loadSave(store).cloud.on, true, 'switched on stays on');
 });
 
 test('an unchanged save has the same fingerprint, so it is not sent to the cloud again', () => {

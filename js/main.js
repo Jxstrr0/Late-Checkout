@@ -1566,7 +1566,7 @@ $('cloudLoad').onclick = async () => {
     cloudFound = { code, save: data, savedAt: found.savedAt };
     b.dataset.armed = '1';
     b.textContent = 'Tap to load this save';
-    $('cloudHelp').textContent = `Found a save from ${ago(found.savedAt)}: ${money(data.cash)} cash, ${Object.keys(data.hotels).length} hotels open. Loading it replaces the progress on this device.`;
+    $('cloudHelp').textContent = `Found a save${found.savedAt ? ` from ${ago(found.savedAt)}` : ''}: ${money(data.cash)} cash, ${Object.keys(data.hotels).length} hotels open. Loading it replaces the progress on this device.`;
   } catch {
     $('cloudHelp').textContent = 'Couldn’t reach the cloud. Check the connection and try again.';
     b.textContent = 'Find my save';

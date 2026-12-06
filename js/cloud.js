@@ -48,12 +48,20 @@ export function saveFingerprint(save) {
   return [h1, h2, h3, h4].map((h) => (h >>> 0).toString(16).padStart(8, '0')).join('');
 }
 
+// What goes to the server: the progress and settings, never the cloud
+// section. That section holds the cloud code itself, which is the only key to
+// the copy, so it stays on the device (the server files copies under a hash).
+export function cloudBody(save, savedAt) {
+  const { cloud, ...progress } = save || {};
+  return JSON.stringify({ savedAt, save: progress });
+}
+
 export async function cloudSave(code, save, { keepalive = false } = {}) {
   const savedAt = Date.now();
   const r = await fetch(CLOUD_URL + code, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ savedAt, save }),
+    body: cloudBody(save, savedAt),
     keepalive,
     cache: 'no-store',
   });
@@ -61,10 +69,18 @@ export async function cloudSave(code, save, { keepalive = false } = {}) {
   return savedAt;
 }
 
-// Resolves to { savedAt, save } or null when the code has no copy.
+// Resolves to { savedAt, save } or null when the code has no copy. The copy
+// is someone else's data until it checks out: savedAt comes back as a real
+// time or 0, and the save still has to pass saveFromData (js/save.js).
 export async function cloudLoad(code) {
   const r = await fetch(CLOUD_URL + code, { cache: 'no-store' });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`cloud ${r.status}`);
-  return r.json();
+  return cloudCopy(await r.json());
+}
+export function cloudCopy(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const t = data.savedAt;
+  const savedAt = typeof t === 'number' && Number.isFinite(t) && t > 0 && t <= 8.64e15 ? t : 0;
+  return { savedAt, save: data.save };
 }

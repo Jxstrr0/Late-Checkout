@@ -177,12 +177,13 @@ export function tidySave(data) {
   const NOW_PLUS = Date.now() + 864e5;
   if (typeof data.lastBackup === 'number' && Number.isFinite(data.lastBackup)) out.lastBackup = num(data.lastBackup, 0, NOW_PLUS, 0);
   if (isObj(data.cloud)) {
+    const code = typeof data.cloud.code === 'string' && /^[2-9A-HJKMNP-Z]{16}$/.test(data.cloud.code) ? data.cloud.code : null;
     out.cloud = {
-      code: typeof data.cloud.code === 'string' && /^[2-9A-HJKMNP-Z]{16}$/.test(data.cloud.code) ? data.cloud.code : null,
+      code,
       // Cloud backup is opt-in since 1.30: a save that already has a cloud
       // code keeps backing up (unless it was switched off); one without a
       // code backs up only if the player switched it on.
-      on: data.cloud.on === true || (/^[2-9A-HJKMNP-Z]{16}$/.test(data.cloud.code) && data.cloud.on !== false),
+      on: data.cloud.on === true || (code !== null && data.cloud.on !== false),
       last: typeof data.cloud.last === 'number' && Number.isFinite(data.cloud.last) ? num(data.cloud.last, 0, NOW_PLUS, 0) : 0,
     };
     // Fingerprint of the last copy sent, so an unchanged save isn't sent again.
