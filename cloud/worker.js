@@ -23,8 +23,10 @@
 //     for this);
 //   - only HTTPS, and every answer says it is data, not a page.
 //
-// Until 1.30.1 the saves lived in a KV namespace. They were all copied into
-// D1 and checked, and the Worker no longer looks there. Deployed with the
+// Until 1.30.1 the saves lived in the KV namespace bound as SAVES. They were
+// all copied into D1 and checked. While that binding is still there, a code
+// with nothing in D1 is looked up in KV, so a copy made before the move can
+// still be restored; nothing is ever written to KV. Deployed with the
 // Cloudflare API (see README).
 
 const ORIGINS = ['https://latecheckout.longlight.games', 'http://localhost:8124'];
@@ -119,6 +121,8 @@ export default {
       if (req.method === 'GET') {
         const row = await env.DB.prepare('SELECT body FROM saves WHERE id = ?1').bind(id).first();
         if (row) return new Response(row.body, { headers });
+        const old = env.SAVES ? await env.SAVES.get('save:' + id) : null;
+        if (old) return new Response(old, { headers });
         return reply({ error: 'no save for this code' }, 404);
       }
 
