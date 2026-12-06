@@ -24,7 +24,8 @@ import { campaignPlan, dailyPlan, endlessPlan, holidayPlan, holidaySeason, unloc
 import { startPwa } from './pwa.js';
 import { makeStamp, syncStamp, openStamp, passportSupported } from './passport.js';
 import { createShop } from './shop.js';
-import { lookFor, optionOf } from './style.js';
+import { lookFor, optionOf, emptyStyle } from './style.js';
+import { HEROES, HERO_IDS, heroOf, heroText } from './hero.js';
 import { TROPHIES, earnTrophies, trophiesEarned } from './trophies.js';
 import { drawTrophy } from './trophy-art.js';
 
@@ -189,7 +190,7 @@ function setState(next) {
   redraw();
   document.documentElement.classList.toggle('inshift', ['countdown', 'playing', 'coach', 'paused'].includes(next));
   ui.renovate = next === 'renovate' ? renovateView() : null;
-  show({ title: 'title', map: 'map', endless: 'endlessPick', suite: 'suiteScreen', book: 'book', trophies: 'trophies', story: 'story', coach: 'coach', brief: 'brief', countdown: 'countdown', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
+  show({ title: 'title', map: 'map', endless: 'endlessPick', suite: 'suiteScreen', book: 'book', trophies: 'trophies', story: 'story', hero: 'heroScreen', coach: 'coach', brief: 'brief', countdown: 'countdown', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
   if (next === 'paused') refreshPause();
   if (next === 'settings') refreshSettings();
   if (next === 'title') refreshTitle();
@@ -242,7 +243,7 @@ function begin(n, m = mode, quick = false) {
   const sp = SPECIALS[plan.special];
   $('briefSpecial').hidden = !sp;
   const H = HONOURS[plan.honour];
-  if (sp) $('briefSpecial').innerHTML = H ? `<b>Special shift: ${sp.name}</b>${H.name}, ${H.who}, checks in partway through. Four hearts or more at checkout earns a keepsake.` : `<b>Special shift: ${sp.name}</b>${sp.note}.`;
+  if (sp) $('briefSpecial').innerHTML = H ? `<b>Special shift: ${sp.name}</b>${H.name}, ${heroText(H.who, heroOf(save))}, checks in partway through. Four hearts or more at checkout earns a keepsake.` : `<b>Special shift: ${sp.name}</b>${sp.note}.`;
   $('briefNote').textContent = mode === 'endless'
     ? `Guests keep coming, a little faster every minute. The shift ends at the ${WALKOUT_NTH[endlessLevel(plan.level).walkouts]} walkout.`
     : `${CURVES[plan.curve || 'steady'].name} arrivals · ${clockText(shift.clock)} on the clock`;
@@ -327,7 +328,7 @@ function pickBriefGuest(type) {
     const key = briefPick.slice(7);
     const H = HONOURS[key];
     const rule = H.size[0] >= RULES.bigParty ? ' A party of three, so a large room.' : H.lightSleeper ? ' A light sleeper, so a quiet room.' : H.topFloor ? ' Top floor only, and their review counts double.' : H.high ? ' A room on the high half only, for the view.' : H.low ? ' A room in the crypt only.' : '';
-    el.innerHTML = `<h3>${H.name}</h3>${scriptRow(briefPick)}<p class="small">Guest of honour: ${H.who}. Tips double.${rule} Four hearts or more earns ${KEEPSAKES[H.keepsake].name.toLowerCase()}.</p>`;
+    el.innerHTML = `<h3>${H.name}</h3>${scriptRow(briefPick)}<p class="small">Guest of honour: ${heroText(H.who, heroOf(save))}. Tips double.${rule} Four hearts or more earns ${KEEPSAKES[H.keepsake].name.toLowerCase()}.</p>`;
     fillIcons(el);
     return;
   }
@@ -376,7 +377,7 @@ function bestLine() {
   if (mode === 'holiday') {
     const h = save.holiday;
     if (h?.best != null) return `Your best: ${money(h.best)}${h.gift ? ' · gift given' : ''}`;
-    return 'Meet the goal for a little gift for Maggie.';
+    return `Meet the goal for a little gift for ${heroOf(save).name}.`;
   }
   if (mode === 'endless') {
     const e = endlessBoard(save, plan.hotel, plan.level);
@@ -492,7 +493,7 @@ function results() {
   setState('results');
   // The prize card: a gold key, or the holiday gift.
   const prize = $('resKey');
-  prize.querySelector('b').textContent = gift ? 'A gift for Maggie' : 'Gold key earned';
+  prize.querySelector('b').textContent = gift ? `A gift for ${heroOf(save).name}` : 'Gold key earned';
   prize.querySelector('span').textContent = gift ? 'A Santa hat and a holiday jumper, in the shop' : 'Spend it in the owner’s suite';
   showResultTrophies(trophies);
   playResults(s, { met, expert, newKey: newKey || gift, party: gift });
@@ -629,8 +630,12 @@ function holidayLook(l) {
   return { ...l, season: optionOf('season', 'winter'), lights: or('lights', 'merry'), doorDecor: or('doorDecor', 'wreath'), lobbyPiece: optionOf('lobbyPiece', 'tree'), hat: or('hat', 'santa'), top: or('top', 'holiday') };
 }
 const STYLE_DEFAULTS = { lights: 'none', doorDecor: 'none', hat: 'none', top: 'mustard' };
-// Maggie's picked colours, for her pictures on the title and results.
-const maggieTint = () => { const l = lookFor(save, hotelKey); return { top: l.top?.body, tee: l.top?.tee, hair: l.hair?.colour }; };
+// The innkeeper's picked look, for the pictures on the title and results
+// (js/story.js maggie()). `hero` says who it is.
+const tintOf = (l, hero) => ({ hero, top: l.top?.body, tee: l.top?.tee, hair: l.hair?.colour, hairdo: l.hairdo?.id, beard: l.beard?.id, glasses: l.glasses?.id, skin: l.skin });
+const maggieTint = () => tintOf(lookFor(save, hotelKey), heroOf(save).id);
+// An innkeeper's starting look (no shop picks), for the comic panels and the picker.
+const heroTint = (id) => tintOf(lookFor({ hero: id, hotels: {}, style: emptyStyle() }, 'starlite'), id);
 const shop = createShop({
   renderer,
   lookFn,
@@ -724,8 +729,8 @@ function playStory(key, then, again = false) {
 }
 function showPanel() {
   const p = story.panels[story.i];
-  drawPanel($('storyArt'), p);
-  $('storyText').textContent = p.text;
+  drawPanel($('storyArt'), p, heroTint(heroOf(save).id));
+  $('storyText').textContent = heroText(p.text, heroOf(save));
   $('storyNext').textContent = story.i < story.panels.length - 1 ? 'Next' : story.key === 'ending' ? 'The end' : 'Let’s go';
 }
 function endStory() {
@@ -754,6 +759,53 @@ const afterResults = (go) => () => {
   playStory(key, afterResults(go));
 };
 
+// ------------------------------------------------------------ innkeeper
+
+// Maggie or Milo (js/hero.js). A new game asks before the opening story;
+// Settings can switch any time. Cosmetic only: every look, caption and
+// picture follows the choice, the rules don't.
+function setHero(id) {
+  if (!HERO_IDS.includes(id) || save.hero === id) return;
+  save.hero = id;
+  persist();
+  redraw();
+}
+// One card per innkeeper, as radio buttons. own = draw each in their own
+// picked look (Settings) rather than the starting one (a new game).
+function fillHeroPick(box, current, onPick, own = false) {
+  box.innerHTML = '';
+  for (const id of HERO_IDS) {
+    const h = HEROES[id];
+    const b = document.createElement('button');
+    b.className = 'heroopt';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(id === current));
+    b.innerHTML = `<svg viewBox="0 0 120 120" aria-hidden="true"></svg><b></b><small></small>`;
+    b.querySelector('b').textContent = h.name;
+    b.querySelector('small').textContent = h.blurb;
+    const tint = own ? tintOf(lookFor({ ...save, hero: id }, hotelKey), id) : heroTint(id);
+    drawMaggieBadge(b.querySelector('svg'), id === current ? 'happy' : 'calm', tint);
+    b.onclick = () => onPick(id);
+    box.appendChild(b);
+  }
+}
+// Before the opening story: pick, then go. A save that already picked skips it.
+let heroThen = null, heroChoice = 'maggie';
+function pickHero(then) {
+  if (demo || save.hero) return then();
+  heroThen = then;
+  heroChoice = 'maggie';
+  setState('hero');
+  const choose = (id) => { heroChoice = id; fillHeroPick($('heroPick'), heroChoice, choose); };
+  choose(heroChoice);
+}
+$('heroGo').onclick = () => {
+  setHero(heroChoice);
+  const then = heroThen;
+  heroThen = null;
+  then?.();
+};
+
 // ------------------------------------------------------------ tutorial
 
 // Coach cards on the Starlite's first shift: one short card per new thing,
@@ -772,7 +824,7 @@ function coachTick() {
       persist();
       coachStep = c;
       $('coachTitle').textContent = c.title;
-      $('coachText').textContent = c.text;
+      $('coachText').textContent = heroText(c.text, heroOf(save));
       $('coachSkip').hidden = true;
       ui.hint = hintFor(c, shift);
       setState('coach');
@@ -790,7 +842,7 @@ function coachTick() {
     persist();
     coachStep = st;
     $('coachTitle').textContent = st.title;
-    $('coachText').textContent = st.text;
+    $('coachText').textContent = heroText(st.text, heroOf(save));
     ui.hint = hintFor(st, shift);
     setState('coach');
     return;
@@ -1083,7 +1135,7 @@ function showToast() {
   if (!toasts.length || !el.hidden || ['countdown', 'playing', 'coach', 'paused', 'results', 'story'].includes(state)) return;
   const t = toasts.shift();
   drawTrophy(el.querySelector('canvas'), t, 'earned');
-  $('toastName').textContent = t.name;
+  $('toastName').textContent = heroText(t.name, heroOf(save));
   el.hidden = false;
   el.classList.remove('pop');
   void el.offsetWidth;
@@ -1108,7 +1160,7 @@ function showResultTrophies(list) {
   if (!list.length) return;
   drawTrophy(el.querySelector('canvas'), list[0], 'earned');
   $('resTrophyHead').textContent = list.length > 1 ? `${list.length} trophies earned` : 'Trophy earned';
-  $('resTrophyName').textContent = list.map((t) => t.name).join(' · ');
+  $('resTrophyName').textContent = list.map((t) => heroText(t.name, heroOf(save))).join(' · ');
   el.classList.remove('pop');
   void el.offsetWidth;
   if (settings().motion) el.classList.add('pop');
@@ -1129,13 +1181,13 @@ function refreshTrophies() {
     const hidden = t.secret && !earned;
     const b = document.createElement('button');
     b.className = 'trophy' + (earned ? '' : ' locked') + (trophyOpen === t.id ? ' open' : '');
-    b.setAttribute('aria-label', hidden ? 'A secret trophy' : `${t.name}${earned ? ', earned' : ', not earned yet'}`);
+    b.setAttribute('aria-label', hidden ? 'A secret trophy' : `${heroText(t.name, heroOf(save))}${earned ? ', earned' : ', not earned yet'}`);
     const c = document.createElement('canvas');
     c.width = c.height = 116;
     drawTrophy(c, t, earned ? 'earned' : hidden ? 'secret' : 'locked');
     b.appendChild(c);
     const label = document.createElement('span');
-    label.textContent = hidden ? '?' : t.name;
+    label.textContent = hidden ? '?' : heroText(t.name, heroOf(save));
     b.appendChild(label);
     b.onclick = () => {
       trophyOpen = trophyOpen === t.id ? null : t.id;
@@ -1155,7 +1207,7 @@ function refreshTrophies() {
   }
   const p = !earned && t.progress?.(save, day);
   const bar = p && p[1] > 1 ? `<div class="progress" aria-hidden="true"><i style="width:${Math.round((100 * p[0]) / p[1])}%"></i></div><p class="small">${p[0].toLocaleString('en-CA')} of ${p[1].toLocaleString('en-CA')}</p>` : '';
-  page.innerHTML = `<h3>${t.name}</h3><p>${t.note}</p>${earned ? `<p class="small trophydate">Earned ${dayText(earned)}</p>` : bar || '<p class="small">Not earned yet</p>'}`;
+  page.innerHTML = `<h3>${heroText(t.name, heroOf(save))}</h3><p>${t.note}</p>${earned ? `<p class="small trophydate">Earned ${dayText(earned)}</p>` : bar || '<p class="small">Not earned yet</p>'}`;
 }
 $('mapTrophies').onclick = () => { trophiesFrom = 'map'; trophyOpen = null; setState('trophies'); };
 $('trophyBack').onclick = () => setState(trophiesFrom);
@@ -1297,6 +1349,7 @@ function refreshTracks() {
 
 function refreshSettings() {
   refreshTracks();
+  fillHeroPick($('heroPickSettings'), heroOf(save).id, (id) => { setHero(id); refreshSettings(); }, true);
   for (const input of document.querySelectorAll('[data-vol]')) {
     input.value = Math.round((settings()[input.dataset.vol] ?? 0) * 100);
     paintSlider(input);
@@ -1684,7 +1737,7 @@ const attract = createShift({ seed: 'title', roomsPerFloor: HOTELS[hotelKey].roo
 for (let i = 0; i < 60 * 9; i++) step(attract, STEP);
 attract.events.length = 0;
 
-$('btnStart').onclick = () => (isFresh() ? playStory('intro', () => begin(1, 'campaign')) : enterRenovate());
+$('btnStart').onclick = () => (isFresh() ? pickHero(() => playStory('intro', () => begin(1, 'campaign'))) : enterRenovate());
 $('btnReno').onclick = () => setState('map');
 $('btnAll').onclick = () => begin(1, 'allGuests');
 $('mapDaily').onclick = () => begin(1, 'daily');

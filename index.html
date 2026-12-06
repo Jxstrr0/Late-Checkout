@@ -169,6 +169,15 @@ button.link { background:transparent; color:var(--ink); font-size:14px; min-heig
 .panel { width:100%; height:auto; display:block; border-radius:16px; background:#e9dcc6; }
 .caption { font-size:17px; margin:14px 0 4px; min-height:3em; text-wrap:pretty; }
 .story .row2 { align-items:center; }
+/* The innkeeper picker (new game and Settings): two cards side by side. */
+.heropick { display:flex; gap:10px; margin:14px 0 16px; }
+.heropick .heroopt { flex:1 1 0; min-width:0; width:auto; margin:0; padding:8px 6px 10px; border-radius:18px; background:#efe3cf; color:var(--ink);
+  display:flex; flex-direction:column; align-items:center; gap:2px; border:3px solid transparent; }
+.heropick .heroopt svg { width:100%; max-width:110px; height:auto; aspect-ratio:1; display:block; }
+.heropick .heroopt b { font-size:18px; }
+.heropick .heroopt small { font-size:12px; font-weight:400; opacity:.75; line-height:1.25; text-align:center; }
+.heropick .heroopt[aria-checked="true"] { border-color:var(--mustard); background:#f9eccb; }
+.settings .heropick { margin:8px 0 4px; }
 .story #storySkip { flex:0 0 auto; width:auto; padding:0 12px; }
 /* World map and owner's suite */
 .hotels { list-style:none; margin:0; padding:0; text-align:left; }
@@ -629,6 +638,15 @@ html.bigtext .shelf button.trophy { font-size:14px; }
   </div>
 </section>
 
+<section class="screen" id="heroScreen" hidden>
+  <div class="card">
+    <h2>Who runs the hotels?</h2>
+    <p class="sub">Pick your innkeeper. Same hotels, same guests. You can switch any time in Settings.</p>
+    <div class="heropick" id="heroPick" role="radiogroup" aria-label="Innkeeper"></div>
+    <button id="heroGo">Let’s go</button>
+  </div>
+</section>
+
 <section class="screen story" id="story" hidden>
   <div class="card">
     <svg class="panel" id="storyArt" viewBox="0 0 300 220" aria-hidden="true"></svg>
@@ -671,6 +689,10 @@ html.bigtext .shelf button.trophy { font-size:14px; }
       <label class="switch"><span>Motion<small>Score pops, bounces and pulsing hints</small></span><input type="checkbox" data-set="motion"><i></i></label>
       <label class="switch"><span>Larger text<small>Bigger labels in the hotel and on the cards</small></span><input type="checkbox" data-set="bigText"><i></i></label>
       <label class="switch"><span>Colour shapes<small>Each guest colour gets a shape too: ◆ ▲ ● ■</small></span><input type="checkbox" data-set="shapes"><i></i></label>
+    </div>
+    <div class="group" id="heroGroup">
+      <h3>Innkeeper</h3>
+      <div class="heropick" id="heroPickSettings" role="radiogroup" aria-label="Innkeeper"></div>
     </div>
     <details class="group fold" id="tracksGroup">
       <summary><span><b>Songs and sounds</b><small>Pick which songs and hotel sounds play</small></span><i class="chev" aria-hidden="true"></i></summary>

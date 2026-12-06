@@ -6,6 +6,7 @@
 
 import { HOTELS, UPGRADES } from './config.js';
 import { nextPrice, tierOf, buy, forSale } from './upgrades.js';
+import { heroOf, heroText } from './hero.js';
 import { STYLES, STYLE_TABS, groupsOf, shopState, buyStyle, useStyle, picked, lookFor, lockText, optionOf } from './style.js';
 import { LOOKS } from './render.js';
 import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonRoof, drawSeasonSky, drawMaggie, drawCartBody, shade } from './style-draw.js';
@@ -150,7 +151,7 @@ export function createShop(app) {
   function render() {
     const sv = save();
     $('sheetKicker').textContent = HOTELS[hotel()].name;
-    $('sheetTitle').textContent = tab === 'upgrades' ? (target.kind === 'star' ? `Room ${target.id}` : target.kind === 'room' ? `Room ${target.id}` : TITLE[target.kind] || 'Shop') : TAB_TITLE[tab];
+    $('sheetTitle').textContent = tab === 'upgrades' ? (target.kind === 'star' ? `Room ${target.id}` : target.kind === 'room' ? `Room ${target.id}` : heroText(TITLE[target.kind] || 'Shop', heroOf(save()))) : heroText(TAB_TITLE[tab], heroOf(save()));
     $('sheetCash').textContent = money(sv.cash);
     $('sheetKeys').textContent = String(sv.keys);
     renderTabs();
@@ -171,7 +172,7 @@ export function createShop(app) {
       b.className = 'chip' + (t.id === tab ? ' on' : '');
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', t.id === tab ? 'true' : 'false');
-      b.textContent = t.name;
+      b.textContent = heroText(t.name, heroOf(save())); // the Maggie tab is Milo's when he runs the hotels
       b.onclick = () => {
         if (tab === t.id) return;
         tab = t.id;
@@ -199,7 +200,7 @@ export function createShop(app) {
     row.className = 'uprow' + (featured ? ' featured' : '') + (flash === `u:${r.kind}:${r.id || ''}` ? ' pop' : '');
     const pips = r.kind === 'room' ? '' : `<span class="pips" aria-label="${tier} of ${def.tiers}">${'<i class="on"></i>'.repeat(tier)}${'<i></i>'.repeat(def.tiers - tier)}</span>`;
     const tx = UPGRADE_TEXT[r.kind];
-    row.innerHTML = `<span class="uicon">${icon(r.kind)}</span><div class="utext"><b>${tx.label(r.id)}</b>${pips}<span class="small">${tx.note}</span></div>`;
+    row.innerHTML = `<span class="uicon">${icon(r.kind)}</span><div class="utext"><b>${tx.label(r.id)}</b>${pips}<span class="small">${heroText(tx.note, heroOf(save()))}</span></div>`;
     const btn = document.createElement('button');
     btn.className = 'buy';
     if (price == null) {
@@ -232,7 +233,7 @@ export function createShop(app) {
       for (const r of featured) body.appendChild(upgradeRow(r, true));
       const hint = document.createElement('p');
       hint.className = 'small sheetHint';
-      hint.innerHTML = target.kind === 'gear' ? 'New outfits are on the <b>Maggie</b> tab.' : target.kind === 'star' || target.kind === 'room' ? 'Door styles and decor are on the <b>Rooms</b> tab.' : target.kind === 'lobby' ? 'Lobby furniture and art are on the <b>Lobby</b> tab.' : '';
+      hint.innerHTML = target.kind === 'gear' ? `New outfits are on the <b>${heroOf(save()).name}</b> tab.` : target.kind === 'star' || target.kind === 'room' ? 'Door styles and decor are on the <b>Rooms</b> tab.' : target.kind === 'lobby' ? 'Lobby furniture and art are on the <b>Lobby</b> tab.' : '';
       if (hint.innerHTML) body.appendChild(hint);
     }
     // Everything else in this hotel.
@@ -268,10 +269,10 @@ export function createShop(app) {
 
   function renderStyles(body) {
     const sv = save();
-    const groups = groupsOf(tab);
+    const groups = groupsOf(tab, sv);
     const note = document.createElement('p');
     note.className = 'small sheetHint';
-    note.textContent = tab === 'maggie' ? 'Maggie wears her look in every hotel. Tap anything to try it on.' : `Styles bought once can be used in every hotel. This look is for the ${HOTELS[hotel()].name}.`;
+    note.textContent = tab === 'maggie' ? heroText('Maggie wears {her} look in every hotel. Tap anything to try it on.', heroOf(sv)) : `Styles bought once can be used in every hotel. This look is for the ${HOTELS[hotel()].name}.`;
     body.appendChild(note);
     for (const g of groups) {
       const def = STYLES[g];
@@ -387,7 +388,7 @@ export function createShop(app) {
     const at = (x, y, k, fn) => { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); fn(); ctx.restore(); };
     const maggieAt = (cy, k) => at(32, 32, k, () => drawMaggie(ctx, 0, -cy, look, { facing: 1 }));
 
-    if (['hat', 'hair', 'hairdo', 'glasses'].includes(g)) maggieAt(-57, 1.3);
+    if (['hat', 'hair', 'hairdo', 'glasses', 'beard'].includes(g)) maggieAt(-57, 1.3);
     else if (g === 'top') maggieAt(-45, 1.02);
     else if (g === 'legs' || g === 'shoes') maggieAt(-15, 1.55);
     else if (g === 'cart') {

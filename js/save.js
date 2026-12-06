@@ -4,6 +4,7 @@ import { emptyUpgrades } from './upgrades.js';
 import { roomIdsOf } from './layout.js';
 import { HOTEL_KEYS, HOTELS, SUITE, UPGRADES, GUEST_KEYS, TRACKS, KEEPSAKES, HONOURS, ENDLESS_LEVELS } from './config.js';
 import { tidyStyle } from './style.js';
+import { HERO_IDS } from './hero.js';
 import { TROPHY_IDS } from './trophies.js';
 
 const KEY = 'late-checkout-save-v1';
@@ -20,7 +21,8 @@ export function freshSave() {
     daily: {}, // best Daily Shift score by date
     endless: {}, // best score and longest time per board: { starlite: { high: { best, time } } }
     hotels: { starlite: hotelEntry() }, // an entry appears when a hotel opens
-    // style: { owned, maggie, hotels } appears with the first style bought (js/style.js)
+    // hero: 'maggie' or 'milo' appears once the player picks an innkeeper (js/hero.js); none means Maggie
+    // style: { owned, maggie, milo, hotels } appears with the first style bought (js/style.js)
     // keepsakes: { vacancy: true, ... } appears with the first guest of honour sent home happy
   };
 }
@@ -103,6 +105,8 @@ export function tidySave(data) {
     if (after && out.hotels[k]?.cleared && !out.hotels[after]) out.hotels[after] = hotelEntry();
   });
   out.hotel = typeof data.hotel === 'string' && own(out.hotels, data.hotel) ? data.hotel : 'starlite';
+  // The innkeeper (js/hero.js). Before the styles: their look depends on it.
+  if (typeof data.hero === 'string' && HERO_IDS.includes(data.hero)) out.hero = data.hero;
   if (isObj(data.seen)) {
     for (const k of Object.keys(data.seen)) if (SEEN_KEY.test(k) && data.seen[k] === true) out.seen[k] = true;
     if (Array.isArray(data.seen.tutorial)) out.seen.tutorial = [...new Set(data.seen.tutorial.filter((id) => typeof id === 'string' && STEP_ID.test(id)))];

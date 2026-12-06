@@ -1,11 +1,14 @@
 // Story: a few comic panels open the game and each hotel, following Maggie
-// from the Starlite Motel up the coast to the last open hotel (design doc,
-// "Structure").
-// Each panel is a small SVG scene plus one caption.
+// (or Milo, js/hero.js) from the Starlite Motel up the coast to the last open
+// hotel (design doc, "Structure").
+// Each panel is a small SVG scene plus one caption. Captions are written for
+// Maggie, with {she} and {her} for her words; heroText (js/hero.js) swaps in
+// the picked innkeeper's name and words before they are shown.
 
 import { drawBoSvg } from './bo.js';
 import { drawKeepsake } from './keepsakes.js';
 import { HOTEL_KEYS } from './config.js';
+import { shade } from './style-draw.js';
 
 const COUNT = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 
@@ -20,8 +23,13 @@ const P = { ink: '#4e3d31', cream: '#f6efe0', terra: '#c96f5a', sage: '#7fa287',
 
 // Maggie (sketch M1): auburn top bun, big round glasses, mustard cardigan over
 // a cream tee, rolled jeans, white sneakers, a big head on a slim body.
-// tint = { top, tee, hair }: her picked outfit from the shop, if any.
+// tint = { top, tee, hair, hairdo, beard, glasses, skin }: the innkeeper's
+// picked look (js/hero.js, the shop), if any. Milo is the same figure with
+// his short hair and stubble. The comic panels pass no tint and get
+// `panelTint`, the picked innkeeper's starting look (set by drawPanel).
+let panelTint = {};
 function maggie(g, x, y, s = 1, mood = 'calm', tint = {}) {
+  tint = { ...panelTint, ...tint };
   const m = el('g', { transform: `translate(${x} ${y}) scale(${s})` }, g);
   el('rect', { x: -9, y: -34, width: 7, height: 30, rx: 3, fill: P.jeans }, m);
   el('rect', { x: 2, y: -34, width: 7, height: 30, rx: 3, fill: P.jeans }, m);
@@ -31,15 +39,40 @@ function maggie(g, x, y, s = 1, mood = 'calm', tint = {}) {
   el('rect', { x: 1, y: -4, width: 11, height: 5, rx: 2, fill: '#fff' }, m);
   el('rect', { x: -13, y: -70, width: 26, height: 40, rx: 9, fill: tint.top || P.mustard }, m);
   el('rect', { x: -5, y: -70, width: 10, height: 34, rx: 3, fill: tint.tee || P.cream }, m);
-  el('circle', { cx: 0, cy: -92, r: 21, fill: P.skin }, m);
-  el('path', { d: 'M-21 -92 Q-22 -116 0 -116 Q22 -116 21 -92 Q14 -106 0 -106 Q-14 -106 -21 -92 Z', fill: tint.hair || P.hair }, m);
-  el('circle', { cx: 0, cy: -120, r: 9, fill: tint.hair || P.hair }, m);
-  for (const gx of [-8, 8]) el('circle', { cx: gx, cy: -92, r: 7, fill: 'none', stroke: P.ink, 'stroke-width': 2 }, m);
-  el('line', { x1: -1, y1: -92, x2: 1, y2: -92, stroke: P.ink, 'stroke-width': 2 }, m);
+  const hair = tint.hair || P.hair, hairdo = tint.hairdo || 'bun', beard = tint.beard || 'none';
+  el('circle', { cx: 0, cy: -92, r: 21, fill: tint.skin || P.skin }, m);
+  el('path', { d: 'M-21 -92 Q-22 -116 0 -116 Q22 -116 21 -92 Q14 -106 0 -106 Q-14 -106 -21 -92 Z', fill: hair }, m);
+  shortHairSvg(m, hairdo, hair);
+  if (beard === 'stubble') el('path', { d: 'M-18 -88 Q-17 -70 0 -69.5 Q17 -70 18 -88 Q10 -77 0 -77 Q-10 -77 -18 -88 Z', fill: P.ink, opacity: 0.16 }, m);
+  if (beard === 'beard') el('path', { d: 'M-20.2 -87 Q-19 -67 0 -66.5 Q19 -67 20.2 -87 Q12 -79 0 -80 Q-12 -79 -20.2 -87 Z', fill: shade(hair, -0.12) }, m);
+  if (beard === 'beard' || beard === 'moustache') el('path', { d: 'M0 -84 Q-6 -86.5 -10 -81 Q-5 -81.6 0 -81.2 Q5 -81.6 10 -81 Q6 -86.5 0 -84 Z', fill: shade(hair, -0.25) }, m);
+  const glasses = tint.glasses || 'round';
+  if (glasses !== 'square' && glasses !== 'none') for (const gx of [-8, 8]) el('circle', { cx: gx, cy: -92, r: 7, fill: 'none', stroke: P.ink, 'stroke-width': 2 }, m);
+  if (glasses === 'square') for (const gx of [-8, 8]) el('rect', { x: gx - 7, y: -98, width: 14, height: 11.5, rx: 2.5, fill: 'none', stroke: P.ink, 'stroke-width': 2 }, m);
+  if (glasses !== 'none') el('line', { x1: -1, y1: -92, x2: 1, y2: -92, stroke: P.ink, 'stroke-width': 2 }, m);
   for (const gx of [-8, 8]) el('circle', { cx: gx, cy: -92, r: 1.8, fill: P.ink }, m);
-  const mouth = { calm: 'M-5 -80 Q0 -77 5 -80', happy: 'M-6 -81 Q0 -74 6 -81', tired: 'M-5 -78 Q0 -81 5 -78', wow: 'M-3 -79 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0' }[mood];
-  el('path', { d: mouth, fill: mood === 'wow' ? P.ink : 'none', stroke: P.ink, 'stroke-width': 2, 'stroke-linecap': 'round' }, m);
+  const low = beard === 'beard' || beard === 'moustache' ? 2 : 0;
+  const mouth = { calm: `M-5 ${-80 + low} Q0 ${-77 + low} 5 ${-80 + low}`, happy: `M-6 ${-81 + low} Q0 ${-74 + low} 6 ${-81 + low}`, tired: `M-5 ${-78 + low} Q0 ${-81 + low} 5 ${-78 + low}`, wow: `M-3 ${-79 + low} a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0` }[mood];
+  el('path', { d: mouth, fill: mood === 'wow' ? P.ink : 'none', stroke: beard === 'beard' ? P.cream : P.ink, 'stroke-width': 2, 'stroke-linecap': 'round' }, m);
   return m;
+}
+
+// The top of the head: Maggie's bun, or the innkeeper's short hair (a
+// tousled crop, a mop of curls or a swept-up quiff), as in js/style-draw.js.
+function shortHairSvg(m, hairdo, hair) {
+  if (hairdo === 'crop') {
+    for (const [cx, cy, r] of [[-11, -110, 8.5], [0, -113, 9.5], [11, -110, 8]]) el('circle', { cx, cy, r, fill: hair }, m);
+  } else if (hairdo === 'curls') {
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * (1.08 + i * 0.14);
+      el('circle', { cx: Math.cos(a) * 20, cy: -95 + Math.sin(a) * 20, r: 7.5, fill: i % 2 ? shade(hair, -0.08) : hair }, m);
+    }
+    for (const cx of [-7, 7]) el('circle', { cx, cy: -116, r: 7.5, fill: hair }, m);
+  } else if (hairdo === 'swoop') {
+    el('path', { d: 'M-17 -106 Q-9 -123 7 -123 Q22 -121 18 -108 Q6 -114 -17 -106 Z', fill: hair }, m);
+  } else {
+    el('circle', { cx: 0, cy: -120, r: 9, fill: hair }, m);
+  }
 }
 
 function sky(g, colour = P.sky) {
@@ -370,7 +403,7 @@ const SCENES = {
 export const STORY = {
   intro: [
     { scene: 'office', text: 'Maggie Hale, 28. Seven years of spreadsheets, and not one of them ever said thank you.' },
-    { scene: 'forSale', text: 'One rainy Tuesday she cashes out her savings and buys a roadside motel she has seen exactly once.' },
+    { scene: 'forSale', text: 'One rainy Tuesday {she} cashes out {her} savings and buys a roadside motel {she} has seen exactly once.' },
     { scene: 'arrive', text: 'The Starlite Motel. Two floors, a wheezing elevator and nobody else on staff. How hard can it be?' },
   ],
   marlow: [{ scene: 'city', text: 'Word travels down the coast. The owner of the Hotel Marlow is retiring and wants someone who actually likes guests.' }],
@@ -392,10 +425,12 @@ export const STORY = {
   'honour-castle': [{ scene: 'honour-castle', text: 'For three hundred years Sir Percival haunted every room in the castle. Tonight he finally got one of his own. He leaves a silver candlestick on the desk: Leave a light on, Maggie.' }],
   // The last open hotel's count leads the caption (Five while the Grand is
   // the last; it grows as more hotels open).
-  ending: [{ scene: 'ending', text: `${COUNT[HOTEL_KEYS.length] || HOTEL_KEYS.length} hotels later, Maggie finally has a room of her own. Checkout is whenever she says it is.` }],
+  ending: [{ scene: 'ending', text: `${COUNT[HOTEL_KEYS.length] || HOTEL_KEYS.length} hotels later, Maggie finally has a room of {her} own. Checkout is whenever {she} says it is.` }],
 };
 
-export function drawPanel(svg, panel) {
+// tint: the innkeeper in the panels (see maggie() above).
+export function drawPanel(svg, panel, tint = {}) {
+  panelTint = tint;
   svg.innerHTML = '';
   const g = el('g', {}, svg);
   SCENES[panel.scene](g);
@@ -477,7 +512,7 @@ export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {
   const m = maggie(g, 50, 182, 0.74, 'happy', tint);
   const arm = el('g', { transform: 'translate(13 -66) rotate(28)' }, m);
   el('rect', { x: -3, y: -26, width: 7, height: 28, rx: 3.5, fill: '#c99a3c' }, arm);
-  el('circle', { cx: 0.5, cy: -28, r: 5, fill: P.skin }, arm);
+  el('circle', { cx: 0.5, cy: -28, r: 5, fill: tint.skin || P.skin }, arm);
   el('circle', { cx: 4, cy: -38, r: 4.5, fill: 'none', stroke: '#d6a441', 'stroke-width': 2 }, arm);
   el('rect', { x: 6, y: -40, width: 13, height: 4, rx: 2, fill: '#d6a441' }, arm);
   el('rect', { x: 12, y: -37, width: 9, height: 13, rx: 2.5, fill: '#c96f5a' }, arm);
