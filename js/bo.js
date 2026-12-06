@@ -86,7 +86,7 @@ function heart(ctx, x, y, s, colour) {
 //   larch       a thick checked lodge bed
 //   grand       a fringed pouf on little gilt feet
 // The top of every bed is at y = g - 6, which is where Bo lies.
-const BED_OF = { starlite: 'cushion', marlow: 'velvet', stillwater: 'basket', larch: 'check', grand: 'pouf' };
+const BED_OF = { starlite: 'cushion', marlow: 'velvet', stillwater: 'basket', larch: 'check', grand: 'pouf', boardwalk: 'towel' };
 const GOLD = '#d2ad5a';
 
 function drawBed(ctx, kind, x, g, colour) {
@@ -176,6 +176,22 @@ function drawBed(ctx, kind, x, g, colour) {
   rrect(ctx, x - 20, g - 7.5, 40, 8, 4);
   ctx.fill();
   ell(ctx, x, g - 7, 18.5, 3.3, 0, mid);
+  if (kind === 'towel') {
+    // A folded beach towel: cream stripes across it, a fringe at each end.
+    ctx.fillStyle = '#fbf3e6';
+    for (const sx of [-12, -4, 4, 12]) ctx.fillRect(x + sx - 1.4, g - 7.4, 2.8, 7.2);
+    ctx.fillStyle = light;
+    for (const sx of [-12, -4, 4, 12]) ctx.fillRect(x + sx - 1.4, g - 9.6, 2.8, 2.4);
+    ctx.strokeStyle = '#fbf3e6';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+      ctx.moveTo(x + s * 19.6, g - 6 + i * 1.6);
+      ctx.lineTo(x + s * 22.4, g - 6.4 + i * 1.8);
+    }
+    ctx.stroke();
+    return;
+  }
   if (kind === 'check') {
     // Lodge check: lighter squares along the side and across the top.
     ctx.fillStyle = shade(colour, 0.3);

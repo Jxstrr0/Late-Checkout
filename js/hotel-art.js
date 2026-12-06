@@ -11,13 +11,17 @@
 //                       wood, a glass lift looking out on the peaks
 //   The Grand Tamarack  a grand hotel: a mansard roof and a domed tower,
 //                       marble and gilt, a brass lift cage, a chandelier
+//   The Sandpiper       a boardwalk hotel on the beach: a sun deck on top
+//                       with two striped beach huts, a lighthouse that
+//                       carries the lift, shiplap and seafoam inside
 //
 // Everything is cosmetic and nothing here moves a door, a station or a
 // guest. Bought styles (js/style.js) still go on top: wall colours tint the
 // logs and plaster, wallpaper covers the upper wall, roof colours repaint
 // the house roof, and so on. Almost all of it is painted once into the
 // renderer's still picture (render.js paintStill); only the few things that
-// move (the airship, the gondola, the gulls, the lift lamps and dial) are
+// move (the airship, the gondola, the gulls, the sea and its sailboat, the
+// lighthouse beam, the lift lamps and dial) are
 // drawn each frame.
 
 import { shade, mix } from './style-draw.js';
@@ -34,6 +38,13 @@ const LACQUER = '#4f4154'; // the Marlow's black lacquer trim
 const BRICK = '#b98271'; // and its dusty brick
 const NEON = '#f4a3b5';
 const PALE_STONE = '#efe3d6';
+const CORAL = '#df7a64'; // the Sandpiper's beach colours
+const FOAM = '#8fc7bb';
+const TRIM = '#fbf7ee';
+const ROPE = '#c8a878';
+const IRON = '#4f5961'; // the lighthouse's gallery and lantern frame
+const HORIZON = TOP + 16; // the sea's far edge behind the Sandpiper's deck
+const LANTERN = { x: SHAFT.cx, y: TOP - 24 }; // the lamp in its lighthouse
 
 // Which hotels have house art, and the few numbers the renderer needs from
 // each: where the chimney smokes, where the pennant flies, where the lobby's
@@ -43,6 +54,7 @@ export const HOUSES = {
   stillwater: { smoke: { x: 344, y: TOP - 56 }, stain: 282 },
   larch: { smoke: { x: 37, y: TOP - 50 }, stain: 282 },
   grand: { smoke: null, flag: { x: 34, y: TOP - 52 }, stain: 70 },
+  boardwalk: { smoke: null, flag: { x: 22, y: TOP - 34 }, stain: 134 },
 };
 export const houseOf = (key) => HOUSES[key] || null;
 
@@ -103,6 +115,19 @@ function clipRect(ctx, x, y, w, h) {
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
+}
+
+// A gull in flight, two soft arcs.
+function gull(ctx, x, y, s, colour = '#8c8f8a') {
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = 1.1;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x - 5 * s, y - 1.5 * s);
+  ctx.quadraticCurveTo(x - 2.4 * s, y - 3.4 * s, x, y);
+  ctx.quadraticCurveTo(x + 2.4 * s, y - 3.4 * s, x + 5 * s, y - 1.5 * s);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
 }
 
 // A warm halo behind a lamp.
@@ -354,6 +379,41 @@ export function houseBackdrop(ctx, key) {
     box(ctx, 383, GROUND - 26, 1.4, 14, '#7a5a3e');
     disc(ctx, 383.6, GROUND - 31, 7.2, '#7f9d83');
     disc(ctx, 381.6, GROUND - 33, 3, '#93ad95');
+  } else if (key === 'boardwalk') {
+    // The sea runs down both sides (houseSky paints it, so it can move).
+    // At the foot, dunes with sea grass, and the boardwalk's planks out
+    // past the corners; a surfboard leans by the door and a striped beach
+    // umbrella stands in the sand on the far side.
+    const sand = '#ead6ad';
+    for (const x of [0, X1]) {
+      oval(ctx, x + 8, GROUND - 4, 20, 26, sand);
+      oval(ctx, x + 8, GROUND - 22, 13, 4, shade(sand, 0.08));
+      for (let i = 0; i < 4; i++) {
+        const gx = x + 2 + i * 4 + rnd(i, x) * 2, gh = 9 + rnd(i, x + 1) * 7;
+        line(ctx, [[gx, GROUND - 18 + i], [gx - 2 + rnd(i, 3) * 4, GROUND - 18 + i - gh]], '#a3b48a', 1);
+      }
+      const plank = '#c4a57c';
+      box(ctx, x, GROUND - 2, 16, H - BOTTOM_BAR - GROUND + 2, plank);
+      box(ctx, x, GROUND - 2, 16, 1.2, shade(plank, 0.16));
+      ctx.fillStyle = shade(plank, -0.16);
+      for (let y = GROUND + 4; y < H - BOTTOM_BAR; y += 5.5) ctx.fillRect(x, y, 16, 0.9);
+      ctx.fillRect(x + 7, GROUND - 1, 0.9, 5);
+    }
+    ctx.save();
+    ctx.translate(7, GROUND - 2);
+    ctx.rotate(-0.12);
+    oval(ctx, 0, -29, 4.4, 29, '#e58a73');
+    box(ctx, -0.5, -56, 1, 54, TRIM);
+    ctx.restore();
+    box(ctx, 384, GROUND - 52, 1.3, 52, '#9a7350');
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(384.6, GROUND - 51, 19, 11, 0, Math.PI, 0);
+    ctx.closePath();
+    ctx.clip();
+    for (let i = 0; i < 8; i++) box(ctx, 365 + i * 5, GROUND - 64, 5, 14, i % 2 ? TRIM : CORAL);
+    ctx.restore();
+    disc(ctx, 384.6, GROUND - 62.5, 1.4, '#9a7350');
   }
 }
 
@@ -418,21 +478,41 @@ export function houseSky(ctx, key, t = 0) {
     box(ctx, gx - 0.5, gy + 6.6, 1, 3.6, '#b8463f');
     box(ctx, gx - 7, gy + 12, 14, 1, '#96382f');
   } else if (key === 'grand') {
-    const gull = (x, y, s) => {
-      ctx.strokeStyle = '#8c8f8a';
-      ctx.lineWidth = 1.1;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(x - 5 * s, y - 1.5 * s);
-      ctx.quadraticCurveTo(x - 2.4 * s, y - 3.4 * s, x, y);
-      ctx.quadraticCurveTo(x + 2.4 * s, y - 3.4 * s, x + 5 * s, y - 1.5 * s);
-      ctx.stroke();
-      ctx.lineCap = 'butt';
-    };
     const d = (k) => (t ? Math.sin(t * 0.45 + k) : 0);
-    gull(110 + d(0) * 9, 67 + d(1.6) * 2.5, 1);
-    gull(134 + d(2.1) * 7, 61 + d(0.4) * 2, 0.75);
-    gull(268 + d(4) * 8, 64 + d(3) * 2.5, 0.85);
+    gull(ctx, 110 + d(0) * 9, 67 + d(1.6) * 2.5, 1);
+    gull(ctx, 134 + d(2.1) * 7, 61 + d(0.4) * 2, 0.75);
+    gull(ctx, 268 + d(4) * 8, 64 + d(3) * 2.5, 0.85);
+  } else if (key === 'boardwalk') {
+    // The sea behind the Sandpiper, seen through its open sun deck and down
+    // both sides: a far island, glints drifting on the swell, a sailboat
+    // crossing on the horizon every two minutes, and gulls over the roof
+    // (one wheels low over the deck).
+    oval(ctx, 82, HORIZON, 30, 5, '#b2c8b8');
+    oval(ctx, 104, HORIZON, 14, 7.5, '#a5bfae');
+    const sea = ctx.createLinearGradient(0, HORIZON, 0, GROUND);
+    sea.addColorStop(0, '#a3cdcb');
+    sea.addColorStop(0.3, '#8bbfc0');
+    sea.addColorStop(1, '#6fa5ad');
+    box(ctx, 0, HORIZON, W, GROUND - HORIZON, sea);
+    box(ctx, 0, HORIZON, W, 1.3, 'rgba(255,255,255,0.6)');
+    ctx.fillStyle = 'rgba(240,250,248,0.62)';
+    for (let i = 0; i < 70; i++) {
+      const drift = t ? t * (2 + rnd(i, 2) * 3) : 0;
+      const x = (rnd(i, 1) * (W + 20) + drift) % (W + 20) - 10;
+      const y = HORIZON + 5 + rnd(i, 3) * (GROUND - HORIZON - 40);
+      ctx.fillRect(x, y, 2.5 + rnd(i, 4) * 5 * (0.4 + (y - HORIZON) / 500), 0.9);
+    }
+    const u = t ? (t / 120) % 1 : 0.42;
+    const bx = -20 + (W + 40) * u, by = HORIZON + 0.5 + (t ? Math.sin(t * 1.4) * 0.4 : 0);
+    poly(ctx, [[bx - 7, by - 2.4], [bx + 7.5, by - 2.4], [bx + 5, by + 0.8], [bx - 5, by + 0.8]], '#7a5a46');
+    poly(ctx, [[bx + 0.6, by - 3.2], [bx + 0.6, by - 16], [bx + 7, by - 3.2]], '#fbf5e8');
+    poly(ctx, [[bx - 0.6, by - 3.2], [bx - 0.6, by - 12.5], [bx - 6, by - 3.2]], '#e58a73');
+    box(ctx, bx - 0.4, by - 17, 0.8, 14, '#7a5a46');
+    const d = (k) => (t ? Math.sin(t * 0.45 + k) : 0);
+    gull(ctx, 92 + d(0) * 10, 64 + d(1.6) * 2.5, 1);
+    gull(ctx, 118 + d(2.1) * 7, 57 + d(0.4) * 2, 0.75);
+    gull(ctx, 262 + d(4) * 9, 70 + d(3) * 2.5, 0.85);
+    gull(ctx, 236 + d(5) * 22, 119 + d(2.4) * 2, 0.8, '#7d8582');
   }
 }
 
@@ -484,6 +564,24 @@ export function houseFront(ctx, key, t = 0) {
     flame(x, 4.5 * f(6), 1.5, '#fff3cf', 0);
     return;
   }
+  if (key === 'boardwalk') {
+    // The lighthouse lamp turns: its beam sweeps out across the sky and
+    // back, and the lamp flares as it faces the street (pointing left and
+    // still, with motion off).
+    const lx = LANTERN.x, ly = LANTERN.y;
+    const a = t ? t * 0.9 : 2.6;
+    const c = Math.cos(a), face = Math.max(0, Math.sin(a));
+    const len = 160 * Math.abs(c), dir = c < 0 ? -1 : 1;
+    if (len > 8) {
+      const g = ctx.createLinearGradient(lx, 0, lx + dir * len, 0);
+      g.addColorStop(0, 'rgba(255,240,190,0.5)');
+      g.addColorStop(1, 'rgba(255,240,190,0)');
+      poly(ctx, [[lx, ly - 3], [lx + dir * len, ly - 4 - len * 0.13], [lx + dir * len, ly + 4 + len * 0.13], [lx, ly + 3]], g);
+    }
+    disc(ctx, lx, ly, 8 + face * 9, `rgba(255,236,170,${(0.22 + face * 0.4).toFixed(3)})`);
+    disc(ctx, lx, ly, 3.8, '#fff6d2');
+    return;
+  }
   if (key !== 'stillwater') return;
   const bob = t ? Math.sin(t * 1.3) * 0.6 : 0;
   oval(ctx, 383, GROUND + 12 + bob, 5, 2.4, '#3f4a4a');
@@ -521,6 +619,7 @@ export function roofLine(key) {
   if (key === 'stillwater') return [[X0 - 12, TOP], [X0 + 12, TOP - 22], [134, TOP - 22], [195, TOP - 54], [256, TOP - 22], [X1 - 12, TOP - 22], [X1 + 12, TOP]];
   if (key === 'larch') return [[X0 - 16, TOP - 3], [X0 + 26, TOP - 30], [X1 - 26, TOP - 30], [X1 + 16, TOP - 3]];
   if (key === 'grand') return [[X0 - 6, TOP], [X0 + 5, TOP - 30], [306, TOP - 30], [310, TOP - 43], [326, TOP - 54], [344, TOP - 57], [362, TOP - 54], [378, TOP - 43]];
+  if (key === 'boardwalk') return [[X0 - 7, TOP - 5], [308, TOP - 5], [308, TOP - 9], [380, TOP - 9]];
   return null;
 }
 
@@ -850,6 +949,59 @@ export function houseRoof(ctx, key, C, o = {}) {
     // The flagpole's foot.
     box(ctx, 33.2, TOP - 52, 1.6, 22, '#e9e1d2');
     disc(ctx, 34, TOP - 52.6, 1.7, '#d6b45c');
+  } else if (key === 'boardwalk') {
+    // No roof over the sun deck: a white pergola beam carries the name
+    // board, with bunting strung under it. The lighthouse rises at the
+    // lift's end: an iron gallery, a glass lantern (houseFront turns its
+    // lamp) and a dome in the roof colour, a pennant on the spike.
+    const bunting = ['#e58a73', '#f3d58a', '#7fbcae', TRIM];
+    ctx.strokeStyle = 'rgba(110,90,70,0.55)';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(X0 + 2, TOP + 1);
+    ctx.quadraticCurveTo(162, TOP + 13, 310, TOP + 1);
+    ctx.stroke();
+    for (let i = 0, x = X0 + 12; x < 302; x += 15, i++) {
+      const v = (x - X0 - 2) / (310 - X0 - 2), y = TOP + 1 + 2 * v * (1 - v) * 12;
+      poly(ctx, [[x - 3.6, y], [x + 3.6, y], [x, y + 6.5]], bunting[i % 4]);
+    }
+    box(ctx, 21.2, TOP - 40, 1.6, 36, shade(TRIM, -0.1));
+    disc(ctx, 22, TOP - 40.4, 1.6, '#d6b45c');
+    rr(ctx, X0 - 7, TOP - 6, 316 - X0, 6.5, 1.5, TRIM);
+    box(ctx, X0 - 7, TOP + 0.5, 316 - X0, 1, 'rgba(60,40,28,0.16)');
+    box(ctx, X0 - 6, TOP - 5.5, 314 - X0, 1, '#ffffff');
+    for (let x = X0 + 4; x < 306; x += 22) {
+      if (x > 108 && x < 282) continue;
+      rr(ctx, x - 1.6, TOP - 10, 3.2, 5, 1, shade(TRIM, -0.06));
+    }
+    // The lighthouse head.
+    const cx = SHAFT.cx;
+    box(ctx, SHAFT.x0 - 1, TOP - 4, SHAFT.x1 - SHAFT.x0 + 5, 4, shade(TRIM, -0.05));
+    box(ctx, SHAFT.x0 - 1, TOP - 4, SHAFT.x1 - SHAFT.x0 + 5, 1, '#ffffff');
+    rr(ctx, cx - 19, TOP - 40, 38, 32, 2.5, IRON);
+    box(ctx, cx - 16, TOP - 37, 32, 27, '#fbeec2');
+    box(ctx, cx - 16, TOP - 37, 32, 6, 'rgba(255,255,255,0.4)');
+    for (const dx of [-5.3, 5.3]) box(ctx, cx + dx - 0.6, TOP - 37, 1.2, 27, IRON);
+    rr(ctx, cx - 7, TOP - 30, 14, 12, 2, '#e8c873');
+    poly(ctx, [[cx - 14, TOP - 12], [cx - 9, TOP - 35], [cx - 6.5, TOP - 35], [cx - 11.5, TOP - 12]], 'rgba(255,255,255,0.35)');
+    ctx.fillStyle = C.roof;
+    ctx.beginPath();
+    ctx.ellipse(cx, TOP - 40, 23, 15, 0, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = shade(C.roof, 0.18);
+    ctx.beginPath();
+    ctx.ellipse(cx - 7, TOP - 46, 6, 6.5, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    box(ctx, cx - 24, TOP - 41.4, 48, 2.4, shade(C.roof, -0.22));
+    box(ctx, cx - 0.6, TOP - 68, 1.2, 14, IRON);
+    disc(ctx, cx, TOP - 55.6, 3.1, IRON);
+    // The gallery and its railing, in front of the lantern's foot.
+    rr(ctx, SHAFT.x0 - 6, TOP - 10, SHAFT.x1 - SHAFT.x0 + 12, 6, 2, IRON);
+    box(ctx, SHAFT.x0 - 5, TOP - 10, SHAFT.x1 - SHAFT.x0 + 10, 1, shade(IRON, 0.25));
+    rr(ctx, SHAFT.x0 - 5, TOP - 22, SHAFT.x1 - SHAFT.x0 + 10, 2, 1, IRON);
+    for (let x = SHAFT.x0 - 3; x <= SHAFT.x1 + 3; x += 6.5) box(ctx, x, TOP - 21, 1.2, 11, IRON);
+    box(ctx, SHAFT.x0 - 5, TOP - 15.6, SHAFT.x1 - SHAFT.x0 + 10, 0.8, IRON);
   }
 }
 
@@ -1048,6 +1200,65 @@ export function houseWall(ctx, key, C, x0, x1, y0, y1, base, f, paper) {
     for (let x = x0 + 2; x < x1 - 2; x += 6) ctx.fillRect(x, y0 + 7.6, 3, 3.2);
     box(ctx, x0, y0 + 11.4, w, 1.1, 'rgba(201,162,39,0.75)');
     ceilingShade(ctx, x0, w, y0 + 12.5);
+    return;
+  }
+  if (key === 'boardwalk') {
+    if (f > 0 && y0 === TOP) {
+      // The sun deck is open to the sky (the sea behind it is houseSky's):
+      // only a white railing runs along its back edge, a life ring hung on
+      // it between the huts.
+      const rt = y1 - 34;
+      for (let x = x0 + 3; x < x1 - 2; x += 8) {
+        box(ctx, x, rt + 2, 2.2, y1 - rt - 4, TRIM);
+        box(ctx, x + 1.6, rt + 2, 0.6, y1 - rt - 4, 'rgba(90,110,110,0.2)');
+      }
+      rr(ctx, x0, rt - 1, w, 4, 1.5, TRIM);
+      box(ctx, x0, rt + 2.4, w, 1, 'rgba(90,110,110,0.22)');
+      box(ctx, x0, y1 - 12, w, 2.4, TRIM);
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 4; i++) {
+        ctx.strokeStyle = i % 2 ? TRIM : CORAL;
+        ctx.beginPath();
+        ctx.arc(241, y1 - 21, 6.5, (i * Math.PI) / 2 + 0.2, ((i + 1) * Math.PI) / 2 + 0.2);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = ROPE;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.arc(241, y1 - 21, 8.6, 0, Math.PI * 2);
+      ctx.stroke();
+      return;
+    }
+    // A beach house inside: sandy shiplap boards above, seafoam beadboard
+    // below under a white rail with a rope laid along it, a white crown
+    // with a coral pinstripe.
+    box(ctx, x0, y0, w, h, base);
+    const wh = Math.min(48, Math.round(h * (f === 0 ? 0.24 : 0.3)));
+    const wy = y1 - wh;
+    if (paper) box(ctx, x0, y0, w, wy - y0, paper);
+    else {
+      ctx.fillStyle = shade(base, -0.065);
+      for (let y = y0 + 17; y < wy - 3; y += 9) ctx.fillRect(x0, y, w, 1);
+      ctx.fillStyle = shade(base, 0.05);
+      for (let y = y0 + 18; y < wy - 3; y += 9) ctx.fillRect(x0, y, w, 1);
+    }
+    const foam = mix(base, FOAM, 0.55);
+    box(ctx, x0, wy, w, wh, foam);
+    ctx.fillStyle = shade(foam, -0.11);
+    for (let x = x0 + 4; x < x1; x += 6) ctx.fillRect(x, wy + 3, 1, wh - 3);
+    ctx.fillStyle = shade(foam, 0.1);
+    for (let x = x0 + 5; x < x1; x += 6) ctx.fillRect(x, wy + 3, 0.7, wh - 3);
+    box(ctx, x0, wy - 3, w, 5.5, TRIM);
+    box(ctx, x0, wy + 2.5, w, 1, shade(foam, -0.22));
+    box(ctx, x0, wy - 2, w, 2.4, ROPE);
+    ctx.fillStyle = shade(ROPE, -0.2);
+    for (let x = x0 + 1; x < x1; x += 3) ctx.fillRect(x, wy - 2, 1, 2.4);
+    box(ctx, x0, y1 - (f === 0 ? 6 : 11), w, 6, shade(TRIM, -0.04));
+    box(ctx, x0, y1 - (f === 0 ? 6 : 11), w, 1, '#ffffff');
+    box(ctx, x0, y0, w, 6.5, TRIM);
+    box(ctx, x0, y0 + 6.5, w, 1.2, 'rgba(223,122,100,0.8)');
+    box(ctx, x0, y0 + 7.7, w, 1.6, shade(base, -0.08));
+    ceilingShade(ctx, x0, w, y0 + 9.3);
   }
 }
 
@@ -1276,6 +1487,33 @@ export function houseShaft(ctx, key, C, L) {
       const a = Math.PI + (Math.PI * (f + 0.5)) / (L.floors + 1);
       disc(ctx, d.x + Math.cos(a) * (d.r - 3.2), d.y + Math.sin(a) * (d.r - 3.2), 1.1, '#8a6d2c');
     }
+  } else if (key === 'boardwalk') {
+    // The lighthouse: a round white tower, shaded at its edges, with a
+    // band in the roof's coral at every landing (behind its call light)
+    // and a seafoam arch round each landing door.
+    box(ctx, x, y, w + 4, h, '#f6f0e4');
+    const round = ctx.createLinearGradient(x, 0, x + w + 4, 0);
+    round.addColorStop(0, 'rgba(80,90,96,0.16)');
+    round.addColorStop(0.3, 'rgba(80,90,96,0)');
+    round.addColorStop(0.7, 'rgba(255,255,255,0.18)');
+    round.addColorStop(1, 'rgba(80,90,96,0.12)');
+    box(ctx, x, y, w + 4, h, round);
+    ctx.fillStyle = 'rgba(120,110,100,0.06)';
+    for (let yy = y + 11; yy < y + h; yy += 11) ctx.fillRect(x, yy, w + 4, 1);
+    for (let f = 0; f <= L.floors; f++) {
+      const fy = L.floorY[f], band = L.floorTop[f] + 4;
+      box(ctx, x, band, w + 4, 20, C.roof);
+      box(ctx, x, band, w + 4, 1.2, shade(C.roof, 0.2));
+      box(ctx, x, band + 18.8, w + 4, 1.2, shade(C.roof, -0.2));
+      ctx.strokeStyle = shade(FOAM, -0.12);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(x + 5, fy);
+      ctx.lineTo(x + 5, fy - 48);
+      ctx.arc(SHAFT.cx, fy - 48, SHAFT.cx - x - 5, Math.PI, 0);
+      ctx.lineTo(x + w - 5, fy);
+      ctx.stroke();
+    }
   }
 }
 
@@ -1325,6 +1563,22 @@ export function houseSlabs(ctx, key, C, L) {
       box(ctx, X0 + 6, y - 2.9, SHAFT.x0 - X0 - 12, 0.9, '#d6b45c');
       ctx.fillStyle = shade(C.slab, -0.2);
       for (let x = X0 + 3; x < X1 - 2; x += 6) ctx.fillRect(x, y + 7, 3, 2.2);
+    } else if (key === 'boardwalk') {
+      if (f === L.deck) {
+        // The sun deck's sun-bleached boards, over the runner.
+        const wood = '#dcc6a0';
+        box(ctx, X0, y - 6, SHAFT.x0 - X0, 5, wood);
+        box(ctx, X0, y - 6, SHAFT.x0 - X0, 1, shade(wood, 0.18));
+        ctx.fillStyle = shade(wood, -0.18);
+        for (let x = X0 + 9; x < SHAFT.x0; x += 17) ctx.fillRect(x, y - 5, 0.9, 4);
+        continue;
+      }
+      // A rope along the slab's edge, and a towel stripe on the runner.
+      box(ctx, X0 + 6, y - 4.3, SHAFT.x0 - X0 - 12, 0.7, 'rgba(251,245,230,0.85)');
+      box(ctx, X0 + 6, y - 3, SHAFT.x0 - X0 - 12, 0.7, 'rgba(251,245,230,0.85)');
+      box(ctx, X0, y + 2.2, w, 1.8, ROPE);
+      ctx.fillStyle = shade(ROPE, -0.2);
+      for (let x = X0 + 1; x < X1; x += 3) ctx.fillRect(x, y + 2.2, 1, 1.8);
     }
   }
 }
@@ -1398,6 +1652,17 @@ export function houseFloor(ctx, key, C, y0, y1) {
     box(ctx, X0, y0, 58, 1.5, '#d6b45c');
     box(ctx, X0, y1 - 3, 58, 1.5, '#d6b45c');
     box(ctx, X0 + 56.5, y0, 1.5, h, '#d6b45c');
+  } else if (key === 'boardwalk') {
+    // Wide driftwood boards, and sand tracked in at the door.
+    const wood = '#ccb594';
+    box(ctx, X0, y0, w, h, wood);
+    ctx.fillStyle = shade(wood, -0.15);
+    for (let y = y0 + 6.5; y < y1; y += 6.8) ctx.fillRect(X0, y, w, 1);
+    let i = 0;
+    for (let x = X0 + 30; x < X1; x += 58, i++) for (let r = 0; r < 3; r++) ctx.fillRect(x + ((r + i) % 3) * 17, y0 + r * 6.8, 1, 6.8);
+    box(ctx, X0, y0, w, 2, 'rgba(255,248,230,0.2)');
+    oval(ctx, X0 + 22, y0 + 4, 24, 3.4, 'rgba(234,214,173,0.85)');
+    oval(ctx, X0 + 48, y0 + 6, 10, 2, 'rgba(234,214,173,0.6)');
   }
 }
 
@@ -1488,6 +1753,43 @@ export function houseDoorFrame(ctx, key, d, flat) {
     box(ctx, cx - 4.5, d.y0 - 8.5, 9, 1, pale);
     return true;
   }
+  if (key === 'boardwalk') {
+    if (d.y1 < TOP + 110) {
+      // On the sun deck each room is a striped beach hut, in either door
+      // style: the left one coral, the right one sea green, each under a
+      // roof in the other's colour, a plain gable board for the number.
+      const cx = (d.x0 + d.x1) / 2, hx0 = d.x0 - 11, hx1 = d.x1 + 11, eave = d.y0 - 18, apex = d.y0 - 36;
+      const left = d.x0 < 240, stripe = left ? '#e58a73' : '#7fbcae', roof = left ? '#4f8f8c' : '#d46f5a';
+      rr(ctx, hx0 + 3, eave + 2, hx1 - hx0, d.y1 - eave - 2, 2, 'rgba(60,40,28,0.13)');
+      box(ctx, hx0, eave, hx1 - hx0, d.y1 - eave, '#fbf4e4');
+      for (let x = hx0, i = 0; x < hx1; x += 6.4, i++) if (i % 2 === 0) box(ctx, x, d.y0 - 3, Math.min(6.4, hx1 - x), d.y1 - d.y0 + 3, stripe);
+      box(ctx, hx0, d.y0 - 4, hx1 - hx0, 1.6, TRIM);
+      box(ctx, hx0, eave, 1.4, d.y1 - eave, 'rgba(255,255,255,0.5)');
+      box(ctx, hx1 - 1.6, eave, 1.6, d.y1 - eave, 'rgba(60,40,28,0.12)');
+      rr(ctx, d.x0 - 3, d.y0 - 3, w + 6, h + 3, 2, TRIM);
+      box(ctx, d.x0 - 1, d.y0 - 1, w + 2, h + 1, 'rgba(60,40,28,0.25)');
+      poly(ctx, [[hx0 - 5, eave + 1.5], [cx, apex], [hx1 + 5, eave + 1.5]], roof);
+      poly(ctx, [[hx0 - 5, eave + 1.5], [cx, apex], [cx, apex + 3.5], [hx0 - 1, eave + 1.5]], shade(roof, 0.14));
+      box(ctx, hx0 - 1, eave + 1.5, hx1 - hx0 + 2, 1.4, 'rgba(60,40,28,0.16)');
+      box(ctx, cx - 0.5, apex - 10, 1, 10, '#7a5a46');
+      poly(ctx, [[cx + 0.5, apex - 10], [cx + 7, apex - 8], [cx + 0.5, apex - 6]], left ? '#7fbcae' : '#e58a73');
+      rr(ctx, hx0 - 2, d.y1 - 3, hx1 - hx0 + 4, 3, 1, '#b99b74');
+      return true;
+    }
+    if (!flat) return false;
+    // White cottage trim with a little scallop shell over the door.
+    rr(ctx, d.x0 - 4, d.y0 - 3, w + 11, h + 3, 3, 'rgba(60,40,28,0.12)');
+    box(ctx, d.x0 - 6, d.y0 - 4, w + 12, h + 4, TRIM);
+    box(ctx, d.x0 - 6, d.y0 - 4, 1, h + 4, '#ffffff');
+    box(ctx, d.x0 - 1.4, d.y0 - 1.4, w + 2.8, h + 1.4, 'rgba(60,40,28,0.2)');
+    box(ctx, d.x0 - 9.5, d.y0 - 9.5, w + 19, 5.5, TRIM);
+    box(ctx, d.x0 - 9.5, d.y0 - 4.6, w + 19, 1, 'rgba(60,40,28,0.14)');
+    box(ctx, d.x0 - 9.5, d.y0 - 8, w + 19, 0.9, 'rgba(223,122,100,0.75)');
+    box(ctx, d.x0 - 8, d.y1 - 9, 8, 9, shade(TRIM, -0.06));
+    box(ctx, d.x1, d.y1 - 9, 8, 9, shade(TRIM, -0.06));
+    sunFan(ctx, (d.x0 + d.x1) / 2 + 13, d.y0 - 9.5, 5.4, '#f0b8a2', '#d98b73');
+    return true;
+  }
   return false;
 }
 
@@ -1558,6 +1860,27 @@ export function houseLamp(ctx, key, x, y0, y1, gap) {
       box(ctx, x + dx - 2.2, sy - 1.6, 4.4, 1.4, '#c9a85a');
       rr(ctx, x + dx - 1.5, sy - 8, 3, 6.6, 1.5, '#fff6dc');
     }
+    return true;
+  }
+  if (key === 'boardwalk') {
+    // Nothing hangs over the open sun deck; indoors, a brass porthole
+    // looks out on the sea.
+    if (y0 === TOP) return true;
+    const py = y0 + 28;
+    disc(ctx, x + 1.2, py + 1.6, 11, 'rgba(60,40,28,0.12)');
+    disc(ctx, x, py, 11, '#c9a85a');
+    disc(ctx, x, py, 9.4, '#e3c987');
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, py, 8.2, 0, Math.PI * 2);
+    ctx.clip();
+    box(ctx, x - 9, py - 9, 18, 18, '#cfe3e4');
+    box(ctx, x - 9, py + 1, 18, 8, '#86b8bb');
+    box(ctx, x - 9, py + 1, 18, 0.9, 'rgba(255,255,255,0.7)');
+    box(ctx, x - 5, py + 4.5, 5, 0.7, 'rgba(240,250,248,0.7)');
+    poly(ctx, [[x - 6, py + 8], [x + 1, py - 9], [x + 4, py - 9], [x - 3, py + 8]], 'rgba(255,255,255,0.3)');
+    ctx.restore();
+    for (const a of [0.8, 2.4, 3.9, 5.5]) disc(ctx, x + Math.cos(a) * 10.2, py + Math.sin(a) * 10.2, 0.9, '#a88a48');
     return true;
   }
   return false;
@@ -1761,6 +2084,43 @@ export function houseEntrance(ctx, key, g) {
     poly(ctx, [[x + 5, g - h + 44], [x + 10, g - h + 24], [x + 12, g - h + 24], [x + 7, g - h + 44]], 'rgba(255,255,255,0.45)');
     box(ctx, x + 2.5, g - 12, w - 5, 9, shade(brass, -0.1));
     box(ctx, x + 2.5, g - 12, w - 5, 1, '#ecd596');
+  } else if (key === 'boardwalk') {
+    // A white screen door onto the boardwalk, the beach through its mesh,
+    // under a striped awning.
+    rr(ctx, x - 1, g - h - 3, w + 2, h + 3, 2, TRIM);
+    const view = (vy, vh) => {
+      clipRect(ctx, x + 3.5, vy, w - 7, vh);
+      box(ctx, x + 3.5, vy, w - 7, vh, '#cfe3e4');
+      box(ctx, x + 3.5, g - h + 30, w - 7, 30, '#8bbfc0');
+      box(ctx, x + 3.5, g - h + 30, w - 7, 1, 'rgba(255,255,255,0.7)');
+      box(ctx, x + 3.5, g - h + 60, w - 7, 30, '#ead6ad');
+      ctx.fillStyle = 'rgba(70,80,84,0.16)';
+      for (let yy = vy; yy < vy + vh; yy += 2) ctx.fillRect(x + 3.5, yy, w - 7, 0.6);
+      for (let xx = x + 3.5; xx < x + w - 3.5; xx += 2) ctx.fillRect(xx, vy, 0.6, vh);
+      ctx.restore();
+    };
+    view(g - h + 1, 41);
+    view(g - h + 47, h - 61);
+    box(ctx, x + 2, g - h + 42, w - 4, 5, TRIM);
+    for (const [cx, cy, sx, sy] of [[x + 3.5, g - h + 1, 1, 1], [x + w - 3.5, g - h + 1, -1, 1], [x + 3.5, g - h + 42, 1, -1], [x + w - 3.5, g - h + 42, -1, -1]]) {
+      poly(ctx, [[cx, cy], [cx + sx * 6, cy], [cx, cy + sy * 6]], TRIM);
+    }
+    box(ctx, x + 2, g - 14, w - 4, 11, TRIM);
+    box(ctx, x + 2, g - 14, w - 4, 1, 'rgba(60,40,28,0.14)');
+    disc(ctx, x + w - 6.5, g - h + 44.5, 1.8, CORAL);
+    const ay = g - h - 15;
+    for (let i = 0; i < 5; i++) {
+      const sx = x - 5 + i * ((w + 10) / 5), sw = (w + 10) / 5;
+      ctx.fillStyle = i % 2 ? TRIM : CORAL;
+      ctx.beginPath();
+      ctx.moveTo(sx, ay);
+      ctx.lineTo(sx + sw, ay);
+      ctx.lineTo(sx + sw, ay + 9);
+      ctx.quadraticCurveTo(sx + sw / 2, ay + 14, sx, ay + 9);
+      ctx.closePath();
+      ctx.fill();
+    }
+    box(ctx, x - 5, ay - 1.5, w + 10, 2, shade(CORAL, -0.2));
   }
 }
 
@@ -1961,6 +2321,50 @@ export function houseLobby(ctx, key, C, L, o = {}) {
     disc(ctx, px, py - 0.5, 3.2, '#f0cfb0');
     oval(ctx, px, py - 3, 3.6, 2.6, '#e6e1d8');
     ctx.restore();
+  } else if (key === 'boardwalk') {
+    // A surfboard on two pegs along the back wall, strung with warm bulbs
+    // once the lobby has been done up, and a life ring by the kitchen pass.
+    const sx = 67, sy = top + 23;
+    for (const dx of [-24, 24]) rr(ctx, sx + dx - 2, sy + 2.5, 4, 5, 1.2, '#9a7350');
+    oval(ctx, sx + 1.5, sy + 2, 42, 5.2, 'rgba(60,40,28,0.12)');
+    oval(ctx, sx, sy, 42, 5.2, '#f3e4c4');
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, 42, 5.2, 0, 0, Math.PI * 2);
+    ctx.clip();
+    box(ctx, sx - 42, sy - 1, 84, 2, CORAL);
+    box(ctx, sx - 42, sy - 5.2, 84, 2.2, 'rgba(255,255,255,0.35)');
+    box(ctx, sx + 26, sy - 6, 3, 12, '#4f8f8c');
+    ctx.restore();
+    poly(ctx, [[sx - 38, sy + 3], [sx - 33, sy + 3], [sx - 37, sy + 8]], '#4f8f8c');
+    if (o.lit) {
+      ctx.strokeStyle = 'rgba(110,90,70,0.6)';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(sx - 46, top + 11);
+      ctx.quadraticCurveTo(sx, top + 22, sx + 46, top + 11);
+      ctx.stroke();
+      for (let i = 0; i < 7; i++) {
+        const v = (i + 0.5) / 7, bx = sx - 46 + 92 * v, by = top + 11 + 2 * v * (1 - v) * 11 + 2;
+        disc(ctx, bx, by, 3.4, 'rgba(255,228,160,0.35)');
+        disc(ctx, bx, by, 1.6, '#fff0c2');
+      }
+    }
+    const rx = 283, ry = top + 19;
+    disc(ctx, rx + 1, ry + 1.5, 10.5, 'rgba(60,40,28,0.12)');
+    ctx.lineWidth = 5;
+    for (let i = 0; i < 4; i++) {
+      ctx.strokeStyle = i % 2 ? TRIM : CORAL;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 7.6, (i * Math.PI) / 2 + 0.3, ((i + 1) * Math.PI) / 2 + 0.3);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = ROPE;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.arc(rx, ry, 10.3, 0, Math.PI * 2);
+    ctx.stroke();
+    box(ctx, rx - 0.5, ry - 14, 1, 4, '#9a7350');
   }
 }
 
@@ -1979,7 +2383,7 @@ function paddles(ctx, cx, cy) {
 
 // The little window over the linen closet, and what each hotel sees from it.
 function transomView(ctx, key, x, y, w, h) {
-  const frame = key === 'grand' ? '#dcbd68' : key === 'larch' ? TIMBER : key === 'marlow' ? LACQUER : '#9a7350';
+  const frame = key === 'grand' ? '#dcbd68' : key === 'larch' ? TIMBER : key === 'marlow' ? LACQUER : key === 'boardwalk' ? shade(FOAM, -0.15) : '#9a7350';
   rr(ctx, x - 2.5, y - 2.5, w + 5, h + 5, 7, frame);
   ctx.save();
   rr(ctx, x, y, w, h, 5);
@@ -2020,6 +2424,21 @@ function transomView(ctx, key, x, y, w, h) {
     peak(ctx, x + 38, y + 1, g + 6, 24, '#c2cfd0', 0.36);
     oval(ctx, x + w / 2, g + 3, w * 0.7, 6, SNOW);
     for (const px of [4, 49]) poly(ctx, [[x + px, g - 12], [x + px - 3.6, g - 1], [x + px + 3.6, g - 1]], '#86a192');
+  } else if (key === 'boardwalk') {
+    // The beach: the sea, the sand, a striped umbrella and a sail.
+    box(ctx, x, g - 11, w, 6, '#8bbfc0');
+    box(ctx, x, g - 11, w, 0.8, 'rgba(255,255,255,0.7)');
+    box(ctx, x, g - 5, w, 5, '#ead6ad');
+    box(ctx, x + 10, g - 8, 7, 0.8, '#d7e6e6');
+    poly(ctx, [[x + 40, g - 11], [x + 40, g - 19], [x + 45, g - 11]], '#fbf5e8');
+    box(ctx, x + 17.4, g - 15, 0.9, 12, '#9a7350');
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(x + 17.8, g - 14.5, 9, 5, 0, Math.PI, 0);
+    ctx.closePath();
+    ctx.clip();
+    for (let i = 0; i < 6; i++) box(ctx, x + 8.8 + i * 3, g - 20, 3, 6, i % 2 ? TRIM : CORAL);
+    ctx.restore();
   } else {
     // The sea: a lighthouse on its point and a sail.
     box(ctx, x, g - 8, w, 8, '#8fb3bd');
@@ -2096,6 +2515,27 @@ export function houseClock(ctx, key, cx, cy) {
     for (const dx of [-8.2, 8.2]) oval(ctx, cx + dx, cy + 9.4, 2.4, 1.5, '#6f8f76', dx > 0 ? 0.5 : -0.5);
     disc(ctx, cx, cy + 1.5, 7.3, TIMBER);
     disc(ctx, cx, cy + 1.5, 6.1, '#fbf6ea');
+    return;
+  }
+  if (key === 'boardwalk') {
+    // A ship's clock: a brass porthole in a ring of rope.
+    disc(ctx, cx + 1, cy + 1.5, 13, 'rgba(60,40,28,0.12)');
+    disc(ctx, cx, cy, 13, ROPE);
+    ctx.strokeStyle = shade(ROPE, -0.22);
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      ctx.moveTo(cx + Math.cos(a) * 10.6, cy + Math.sin(a) * 10.6);
+      ctx.lineTo(cx + Math.cos(a + 0.18) * 12.8, cy + Math.sin(a + 0.18) * 12.8);
+    }
+    ctx.stroke();
+    disc(ctx, cx, cy, 10.4, '#c9a85a');
+    disc(ctx, cx, cy, 8.8, '#fbf6ea');
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      disc(ctx, cx + Math.cos(a) * 7.2, cy + Math.sin(a) * 7.2, 0.8, '#7a8f8c');
+    }
     return;
   }
   // The Grand: a gilt sunburst.
@@ -2189,6 +2629,14 @@ export function houseOutside(ctx, key, C, L) {
     for (let y = TOP + 3; y < GROUND - 6; y += 13, i++) {
       rr(ctx, X1 + 1, y, i % 2 ? 4 : 7, 11, 1.5, shade(stone, -0.07));
     }
+  } else if (key === 'boardwalk') {
+    // White corner boards (up past the deck as the pergola's post), a
+    // coral band at each floor, and the lighthouse's round far side.
+    box(ctx, X0 - 5, TOP - 1, 5, h + 1, TRIM);
+    box(ctx, X0 - 5, TOP - 1, 1, h + 1, '#ffffff');
+    box(ctx, X0 - 1, TOP - 1, 1, h + 1, 'rgba(60,40,28,0.12)');
+    for (let f = 1; f <= L.floors; f++) box(ctx, X0 - 6.5, L.floorY[f] - 2, 6.5, 5, CORAL);
+    box(ctx, X1, TOP, 4, h, '#e6ddce');
   }
 }
 

@@ -44,13 +44,15 @@ const FONT = '"Fraunces", Georgia, "Times New Roman", serif';
 // the plain building; from the Marlow on, each hotel also has its own
 // architecture (js/hotel-art.js): rose walls, brick and brass with plum,
 // honey logs and forest green, white plaster and dark timber with alpine
-// red, cream stone and gilt with wine red.
+// red, cream stone and gilt with wine red, sandy shiplap with coral and sea
+// teal.
 export const LOOKS = {
   starlite: { wall: '#efdfc2', wallBand: '#f4e9d6', lobbyWall: '#e9d3af', roof: '#c96f5a', slab: '#8c6b52', carpet: '#b5584b' },
   marlow: { wall: '#ecd9d0', wallBand: '#f4e7e1', lobbyWall: '#e2c7ba', roof: '#7d5f8f', slab: '#6f5a66', carpet: '#7a5f8a' },
   stillwater: { wall: '#ecd8b0', wallBand: '#f2e4cc', lobbyWall: '#e3c898', roof: '#86563a', slab: '#7a5a3e', carpet: '#567a66' },
   larch: { wall: '#f2ecdf', wallBand: '#f8f4ea', lobbyWall: '#ece4d2', roof: '#587868', slab: '#6b4f3a', carpet: '#a8473d' },
   grand: { wall: '#f4ead8', wallBand: '#f8f0e2', lobbyWall: '#efe0c6', roof: '#4f86a0', slab: '#7a6045', carpet: '#8a3f45' },
+  boardwalk: { wall: '#f4ecdc', wallBand: '#f9f3e8', lobbyWall: '#efe3cc', roof: '#df7a64', slab: '#a08c74', carpet: '#4f9a96' },
 };
 
 // Each hotel's interior: wallpaper, wainscot, picture frames and the
@@ -61,10 +63,12 @@ const STYLE = {
   stillwater: { pattern: 'planks', wains: 'boards', frame: '#8a6240', art: ['lake', 'pine', 'canoe', 'sun'], lamp: 'lantern', prop: 'vane' },
   larch: { pattern: 'planks', wains: 'panels', frame: '#4e3a2c', art: ['peak', 'pine', 'lake', 'moon'], lamp: 'lantern', prop: 'cupola' },
   grand: { pattern: 'diamonds', wains: 'panels', frame: '#c9a227', art: ['sea', 'lighthouse', 'portrait', 'vase'], lamp: 'bell', prop: 'flag', inlay: true },
+  boardwalk: { pattern: 'planks', wains: 'boards', frame: '#7fa9a0', art: ['sea', 'sun', 'lighthouse', 'canoe'], lamp: 'lantern', prop: 'flag' },
 };
 
-// The lift cables, against each house's own shaft (brick, stone, glass, a dark well).
-const CABLE = { marlow: '#6a5560', stillwater: '#8f8577', larch: '#5b6a70', grand: '#d2ad5a' };
+// The lift cables, against each house's own shaft (brick, stone, glass, a
+// dark well, a white lighthouse).
+const CABLE = { marlow: '#6a5560', stillwater: '#8f8577', larch: '#5b6a70', grand: '#d2ad5a', boardwalk: '#9c8669' };
 
 // Mix a colour toward white (k > 0) or toward black (k < 0).
 function shade(hex, k) {
