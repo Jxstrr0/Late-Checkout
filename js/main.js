@@ -28,6 +28,7 @@ import { lookFor, optionOf, emptyStyle } from './style.js';
 import { HEROES, HERO_IDS, heroOf, heroText } from './hero.js';
 import { TROPHIES, earnTrophies, trophiesEarned } from './trophies.js';
 import { drawTrophy } from './trophy-art.js';
+import { drawStartArt } from './start-art.js';
 
 // Open with #demo to watch the bot play (#demo-all for the all-guests hotel).
 // #all-modes opens the Daily Shift and endless mode without clearing the Starlite.
@@ -677,17 +678,42 @@ const isFresh = () => !save.hotels.starlite.best[1] && save.cash === 0;
 
 function refreshTitle() {
   const h = hotelSave();
-  drawTitleArt($('titleArt'), hotelKey, settings().motion, maggieTint());
+  drawStart();
   const fresh = isFresh();
-  $('btnStart').textContent = fresh ? 'Start shift 1' : `Continue: ${HOTELS[hotelKey].name}`;
-  $('btnReno').hidden = fresh;
-  $('titleProgress').textContent = fresh ? '' : `Cash ${money(save.cash)} · ${keysText(save.keys)} · shift ${h.unlocked} of ${HOTELS[hotelKey].shifts}`;
-  $('how').hidden = !howOpen;
-  $('tagline').hidden = howOpen;
-  $('btnHow').hidden = false;
-  $('btnHow').textContent = howOpen ? 'Hide how to play' : 'How to play';
-  $('titleDaily').hidden = !dailyWaiting();
+  const name = HOTELS[hotelKey].name;
+  $('startLabel').textContent = fresh ? 'Start shift 1' : 'Continue';
+  $('startSub').textContent = fresh ? 'A run-down motel, bought on a whim' : `${name} · shift ${h.unlocked} of ${HOTELS[hotelKey].shifts}`;
+  // Read aloud by screen readers: who is out front, and where.
+  $('titleArt').setAttribute('aria-label', `${heroOf(save).name} waving a room key outside the ${name} at dusk, with Bo Berry, the hotel dog`);
+  $('btnStart').setAttribute('aria-label', fresh ? 'Start shift 1' : `Continue at the ${name}, shift ${h.unlocked}`);
+  // Cash, gold keys and trophies as little chips over the ground.
+  const stats = $('titleProgress');
+  stats.innerHTML = '';
+  if (!fresh) {
+    for (const t of [money(save.cash), `🔑 ${save.keys}`, `★ ${trophiesEarned(save)} of ${TROPHIES.length}`]) {
+      const c = document.createElement('span');
+      c.textContent = t;
+      stats.appendChild(c);
+    }
+    stats.setAttribute('aria-label', `Cash ${money(save.cash)}, ${keysText(save.keys)}, ${trophiesEarned(save)} trophies`);
+  }
+  // The shortcut row: hidden on a brand-new game (the story comes first);
+  // the Daily button shows once the Daily Shift opens and glows while
+  // today's is waiting.
+  $('startRow').hidden = fresh;
+  $('titleDaily').hidden = !(allModes || modesUnlocked(save));
+  $('titleDaily').classList.toggle('waiting', dailyWaiting());
+  $('titleDaily').setAttribute('aria-label', dailyWaiting() ? 'Daily Shift, today’s is waiting' : 'Daily Shift');
   $('titleHoliday').hidden = !holidayOpen();
+}
+
+// The start screen's picture fits the screen, so it is drawn again when the
+// screen changes size. The logo's foot tells it where the hotel may start.
+function drawStart() {
+  const logo = $('startLogo').getBoundingClientRect();
+  const foot = $('startFoot').getBoundingClientRect();
+  drawStartArt($('titleArt'), hotelKey, { motion: settings().motion, tint: maggieTint(), w: innerWidth, h: innerHeight, top: logo.bottom || 210, bottom: foot.top || innerHeight - 200 });
+  try { $('titleArt').setCurrentTime(0); } catch {} // restart the twinkles (SMIL clocks run from page load)
 }
 
 // ------------------------------------------------------------ Daily Shift reminder
@@ -710,9 +736,10 @@ function updateBadge() {
   } catch {}
 }
 $('titleDaily').onclick = () => begin(1, 'daily');
+$('titleBook').onclick = () => { bookFrom = 'title'; setState('book'); };
+$('titleTrophies').onclick = () => { trophiesFrom = 'title'; trophyOpen = null; setState('trophies'); };
 $('titleHoliday').onclick = () => begin(1, 'holiday');
 $('btnPassport').onclick = () => openStamp(save);
-let howOpen = false;
 const keysText = (n) => `${n} gold key${n === 1 ? '' : 's'}`;
 
 // ------------------------------------------------------------ story
@@ -1745,11 +1772,13 @@ $('mapHoliday').onclick = () => begin(1, 'holiday');
 $('mapEndless').onclick = () => setState('endless');
 $('endlessBack').onclick = () => setState('map');
 $('mapSuite').onclick = () => { suiteFrom = 'map'; setState('suite'); };
-$('mapBook').onclick = () => setState('book');
-$('bookBack').onclick = () => setState('map');
+let bookFrom = 'map'; // the guest book opens from the map or the start screen
+$('mapBook').onclick = () => { bookFrom = 'map'; setState('book'); };
+$('bookBack').onclick = () => setState(bookFrom);
 $('mapTitle').onclick = () => setState('title');
 $('suiteBack').onclick = () => setState(suiteFrom);
-$('btnHow').onclick = () => { howOpen = !howOpen; refreshTitle(); };
+$('btnHow').onclick = () => { $('howCard').hidden = false; };
+$('howClose').onclick = () => { $('howCard').hidden = true; };
 $('btnGo').onclick = () => setState('playing');
 $('btnBriefBack').onclick = () => (mode === 'campaign' ? enterRenovate(shiftNo) : ((shift = null), setState(homeState())));
 $('btnResume').onclick = () => countIn();
@@ -1814,6 +1843,7 @@ window.addEventListener('keydown', (e) => {
 // next frame) and the screen never flashes empty.
 const onResize = () => {
   renderer.resize();
+  if (state === 'title') drawStart();
   placeRenoBar();
   shop.place();
   paint(0);

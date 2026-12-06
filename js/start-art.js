@@ -1,0 +1,335 @@
+// The start screen's picture: the hotel being played, at dusk, filling the
+// whole phone. Its windows are lit, the neon VACANCY sign hums, and the
+// innkeeper waves a room key out front with Bo Berry sitting beside them.
+//
+// The picture is one SVG sized to the screen (drawStartArt is called again
+// when the screen changes size). Everything is laid out from the bottom up,
+// so the people always stand just above the buttons and the hotel shrinks
+// to fit under the logo on short phones. On a wide screen (a computer) the
+// sky and ground stretch sideways and the scene stays in the middle.
+
+import { maggie } from './story.js';
+import { drawBoSvg } from './bo.js';
+import { HOTELS } from './config.js';
+
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  parent.appendChild(e);
+  return e;
+};
+const FONT = 'Fraunces, Georgia, serif';
+const INK = '#4e3d31';
+
+// Each hotel's look from the outside. sky: top and horizon colours;
+// hills: far and near; ground: the forecourt and its path; roof: the shape
+// on top of the building (see roofs below); floors: how many rows of windows.
+// back: the scenery behind (see backdrops below).
+const LOOKS = {
+  starlite: { wall: '#efdfc2', roof: '#c96f5a', floors: 2, roofKind: 'gable', back: 'desert', hills: ['#b98d82', '#a77c78'], ground: ['#6d5a52', '#8a7466'] },
+  marlow: { wall: '#ecd9d0', roof: '#7d5f8f', floors: 3, roofKind: 'deco', back: 'city', hills: ['#8f7d9c', '#7f6e8e'], ground: ['#5f5560', '#7b7079'] },
+  stillwater: { wall: '#ead7b8', roof: '#7d5439', floors: 3, roofKind: 'lodge', back: 'lake', hills: ['#7f8a8e', '#6a787a'], ground: ['#5d5a4c', '#7c7560'], logs: true },
+  larch: { wall: '#e4ddcc', roof: '#5f7d6b', floors: 3, roofKind: 'chalet', back: 'peaks', hills: ['#a9a4c0', '#9890b0'], ground: ['#d9dbe6', '#eceef4'], snow: true },
+  grand: { wall: '#f1e6d2', roof: '#4f86a0', floors: 4, roofKind: 'mansard', back: 'hills', hills: ['#a28aa3', '#8f7a95'], ground: ['#6a5c5a', '#857470'] },
+  boardwalk: { wall: '#f4ecdc', roof: '#df7a64', floors: 3, roofKind: 'gable', back: 'sea', hills: ['#7f93ad', '#6f86a3'], ground: ['#d8bf98', '#e8d3ad'], sand: true },
+  canyon: { wall: '#f2dcc0', roof: '#c8714f', floors: 2, roofKind: 'adobe', back: 'mesa', hills: ['#c47a5f', '#a9604d'], ground: ['#b78a68', '#cfa27c'], sand: true },
+  castle: { wall: '#a7a2b4', roof: '#5c4f6e', floors: 3, roofKind: 'castle', back: 'crags', hills: ['#5f5574', '#4d4562'], ground: ['#4f4a52', '#69636c'], stone: true, sky: ['#2f2c52', '#7a6a98', '#c79a9a'] },
+};
+const lookOf = (k) => LOOKS[k] || LOOKS.starlite;
+// How far each roof reaches above the walls (spires, flags and turrets
+// included), and where its name board sits, in building units.
+const ROOFS = {
+  gable: { top: 66, board: -64 },
+  deco: { top: 98, board: -80 },
+  lodge: { top: 80, board: -62 },
+  chalet: { top: 64, board: -60 },
+  mansard: { top: 112, board: -88 },
+  adobe: { top: 62, board: -62 },
+  castle: { top: 114, board: -66 },
+};
+// Motels get the neon VACANCY sign; the others a lamp post by the path.
+const NEON = ['starlite', 'canyon', 'boardwalk'];
+
+// Screen size -> picture size in scene units: always 390 wide on a phone,
+// as tall as the screen allows; never shorter than 700 (a wide window gets
+// a wider scene instead).
+export function sceneSize(w, h) {
+  let vw = 390, vh = (390 * h) / Math.max(1, w);
+  if (vh < 700) { vh = 700; vw = (700 * w) / Math.max(1, h); }
+  return { vw, vh };
+}
+
+// opts: motion (twinkles and waves), tint (the innkeeper's look, as the
+// title picture takes it), w and h (the screen in CSS pixels), top (how far
+// down the logo reaches, in CSS pixels, so the hotel stays below it), bottom
+// (where the buttons start, in CSS pixels, so the people stand just above).
+export function drawStartArt(svg, hotelKey = 'starlite', { motion = true, tint = {}, w = 390, h = 844, top = 210, bottom = h - 200 } = {}) {
+  const L = lookOf(hotelKey);
+  const { vw, vh } = sceneSize(w, h);
+  const unit = vh / h; // scene units per CSS pixel
+  svg.innerHTML = '';
+  svg.setAttribute('viewBox', `0 0 ${vw.toFixed(1)} ${vh.toFixed(1)}`);
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  const ox = (vw - 390) / 2; // where the 390-wide phone scene starts
+  // The picture is centred on the screen, so a CSS pixel y is at
+  // (y - h / 2) * unit + vh / 2 in the scene (the same when nothing is cut).
+  const toScene = (y) => (y - h / 2) * unit + vh / 2;
+  const feet = Math.min(vh - 110, toScene(bottom) - 6); // the people stand just above the buttons
+  const ground = feet - 96; // the hotel's front step
+  const defs = el('defs', {}, svg);
+  const g = el('g', {}, svg);
+
+  // Sky: dusk, deepening upward.
+  const sky = L.sky || ['#4d4a78', '#8a76a0', '#dba38c'];
+  const sg = el('linearGradient', { id: 'stSky', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  [[0, sky[0]], [0.5, sky[1]], [0.86, sky[2]], [1, '#f3cda4']].forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, sg));
+  const glow = el('radialGradient', { id: 'stGlow' }, defs);
+  el('stop', { offset: 0, 'stop-color': '#fbe3a6', 'stop-opacity': 0.85 }, glow);
+  el('stop', { offset: 1, 'stop-color': '#fbe3a6', 'stop-opacity': 0 }, glow);
+  el('rect', { x: 0, y: 0, width: vw, height: ground + 10, fill: 'url(#stSky)' }, g);
+  // Stars scattered over the whole sky (a fixed pattern, so it never jumps).
+  for (let i = 0; i < Math.round(vw / 18); i++) {
+    const x = (i * 97.3) % vw, y = 18 + ((i * 53.7) % Math.max(60, ground * 0.55));
+    const st = el('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: 0.8 + (i % 3) * 0.35, fill: '#fbf6ea' }, g);
+    if (motion) el('animate', { attributeName: 'opacity', values: '1;0.25;1', dur: `${2.3 + (i % 5) * 0.45}s`, repeatCount: 'indefinite' }, st);
+  }
+
+  // The hotel's size: as big as fits between the logo and the ground.
+  const bodyH = { 2: 196, 3: 236, 4: 270 }[L.floors];
+  const tall = bodyH + ROOFS[L.roofKind].top + 6; // roof and name board on top
+  const room = ground - toScene(top) - 18;
+  const s = Math.max(0.55, Math.min(1.12, room / tall)); // a little bigger when there is room
+  const bw = 286 * s, bh = bodyH * s;
+  const bx = vw / 2 - bw / 2, by = ground - bh;
+
+  // A crescent moon in the upper right of the sky, clear of the roof.
+  const my = Math.max(toScene(top) + 10, by - 70 * s - 40);
+  el('path', { d: `M${ox + 330} ${my} a22 22 0 1 0 18 36 a18 18 0 1 1 -18 -36 Z`, fill: '#f6e7c4' }, g);
+
+  backdrop(g, L, vw, ground, ox);
+  // Ground: the forecourt and a lit path to the door.
+  el('rect', { x: 0, y: ground - 6, width: vw, height: vh - ground + 6, fill: L.ground[0] }, g);
+  el('path', { d: `M${vw / 2 - 26 * s} ${ground} L${vw / 2 + 26 * s} ${ground} L${vw / 2 + 130} ${vh} L${vw / 2 - 130} ${vh} Z`, fill: L.ground[1] }, g);
+  el('rect', { x: 0, y: ground - 6, width: vw, height: 7, fill: '#00000022' }, g);
+
+  // The building.
+  const gb = el('g', { transform: `translate(${bx.toFixed(1)} ${by.toFixed(1)}) scale(${s.toFixed(3)})` }, g);
+  building(gb, L, HOTELS[hotelKey]?.name || 'Starlite Motel', bodyH);
+
+  // The neon VACANCY sign on its pole, or a lamp post, left of the door.
+  if (NEON.includes(hotelKey)) {
+    const vx = ox + 56, vy = ground - 112;
+    el('rect', { x: vx - 2.5, y: vy, width: 5, height: 118, fill: '#4a3a33' }, g);
+    el('rect', { x: vx - 48, y: vy - 30, width: 96, height: 32, rx: 9, fill: '#3e302a' }, g);
+    const neon = el('text', { x: vx, y: vy - 8, 'text-anchor': 'middle', 'font-family': FONT, 'font-weight': 800, 'font-size': 15, 'letter-spacing': 1.8, fill: '#ff9b8a', style: 'filter:drop-shadow(0 0 4px #ff7d6a)' }, g);
+    neon.textContent = 'VACANCY';
+    if (motion) el('animate', { attributeName: 'opacity', values: '1;1;0.35;1;1;0.5;1', keyTimes: '0;0.7;0.72;0.75;0.9;0.92;1', dur: '4s', repeatCount: 'indefinite' }, neon);
+  } else {
+    const lx = ox + 30, ly = ground - 96;
+    el('circle', { cx: lx, cy: ly, r: 34, fill: 'url(#stGlow)' }, g);
+    el('rect', { x: lx - 2.5, y: ly, width: 5, height: 104, fill: '#3e302a' }, g);
+    el('rect', { x: lx - 7, y: ly + 98, width: 14, height: 6, rx: 2, fill: '#3e302a' }, g);
+    el('path', { d: `M${lx - 9} ${ly - 4} L${lx + 9} ${ly - 4} L${lx + 6} ${ly - 22} L${lx - 6} ${ly - 22} Z`, fill: '#f7dc9a' }, g);
+    el('path', { d: `M${lx - 11} ${ly - 22} L${lx + 11} ${ly - 22} L${lx} ${ly - 32} Z`, fill: '#3e302a' }, g);
+    el('rect', { x: lx - 10, y: ly - 5, width: 20, height: 4, rx: 1.5, fill: '#3e302a' }, g);
+  }
+
+  // The innkeeper waving a room key, and Bo.
+  const m = maggie(g, ox + 100, feet, 1.18, 'happy', tint);
+  const arm = el('g', { transform: 'translate(13 -66) rotate(28)' }, m);
+  el('rect', { x: -3, y: -26, width: 7, height: 28, rx: 3.5, fill: tint.top || '#c99a3c' }, arm);
+  el('circle', { cx: 0.5, cy: -28, r: 5, fill: tint.skin || '#f0cfb0' }, arm);
+  el('circle', { cx: 4, cy: -38, r: 4.5, fill: 'none', stroke: '#d6a441', 'stroke-width': 2 }, arm);
+  el('rect', { x: 6, y: -40, width: 13, height: 4, rx: 2, fill: '#d6a441' }, arm);
+  el('rect', { x: 12, y: -37, width: 9, height: 13, rx: 2.5, fill: '#c96f5a' }, arm);
+  if (motion) el('animateTransform', { attributeName: 'transform', type: 'rotate', values: '-10;16;-10', dur: '1.4s', repeatCount: 'indefinite', additive: 'sum' }, arm);
+  drawBoSvg(el, g, ox + 292, feet - 2, 1.9, { motion, dir: -1 });
+
+  // A dark fade at the foot so the buttons read clearly.
+  const fade = el('linearGradient', { id: 'stFade', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  el('stop', { offset: 0, 'stop-color': '#2c2433', 'stop-opacity': 0 }, fade);
+  el('stop', { offset: 1, 'stop-color': '#2c2433', 'stop-opacity': 0.88 }, fade);
+  el('rect', { x: 0, y: feet - 50, width: vw, height: vh - feet + 50, fill: 'url(#stFade)' }, g);
+  // And a soft one at the top, under the logo.
+  const tf = el('linearGradient', { id: 'stTop', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  el('stop', { offset: 0, 'stop-color': '#231d33', 'stop-opacity': 0.45 }, tf);
+  el('stop', { offset: 1, 'stop-color': '#231d33', 'stop-opacity': 0 }, tf);
+  el('rect', { x: 0, y: 0, width: vw, height: toScene(top) + 30, fill: 'url(#stTop)' }, g);
+}
+
+// The scenery between the sky and the ground.
+function backdrop(g, L, vw, y, ox) {
+  const [far, near] = L.hills;
+  const wave = (dy, amp, fill) => el('path', { d: `M0 ${y - dy} Q${vw * 0.22} ${y - dy - amp} ${vw * 0.48} ${y - dy - amp * 0.35} T${vw} ${y - dy - amp * 0.5} V${y + 4} H0 Z`, fill }, g);
+  switch (L.back) {
+    case 'city': // a downtown skyline
+      for (let i = 0, x = -10; x < vw; i++) {
+        const w = 24 + ((i * 37) % 26), h = 40 + ((i * 53) % 90);
+        el('rect', { x, y: y - h, width: w, height: h + 4, fill: i % 2 ? far : near }, g);
+        for (let r = 0; r < h / 16 - 1; r++) if ((i + r) % 3 === 0) el('rect', { x: x + 6, y: y - h + 8 + r * 16, width: 4, height: 6, fill: '#f7dc9a', opacity: 0.7 }, g);
+        x += w + 2;
+      }
+      break;
+    case 'lake': // dark pines over still water
+      wave(46, 30, far);
+      el('rect', { x: 0, y: y - 30, width: vw, height: 34, fill: '#8ea3b0' }, g);
+      for (let i = 0; i < 6; i++) el('rect', { x: (i * 71) % vw, y: y - 24 + (i % 3) * 7, width: 30, height: 2, rx: 1, fill: '#d9e3e6', opacity: 0.6 }, g);
+      for (let x = 4; x < vw; x += 26) if ((x / 26) % 5 !== 2) pine(g, x, y - 30, 0.8 + ((x * 7) % 5) / 10, near);
+      break;
+    case 'peaks': // snowy mountains
+      for (const [cx, h, c] of [[0.15, 190, far], [0.55, 240, far], [0.9, 170, far], [0.32, 130, near], [0.75, 140, near]]) {
+        const x = vw * cx;
+        el('path', { d: `M${x - h * 0.9} ${y + 2} L${x} ${y - h} L${x + h * 0.9} ${y + 2} Z`, fill: c }, g);
+        el('path', { d: `M${x - h * 0.28} ${y - h * 0.69} L${x} ${y - h} L${x + h * 0.28} ${y - h * 0.69} L${x + h * 0.12} ${y - h * 0.74} L${x} ${y - h * 0.66} L${x - h * 0.12} ${y - h * 0.74} Z`, fill: '#f4f3f8' }, g);
+      }
+      for (let x = 6; x < vw; x += 34) pine(g, x, y - 2, 0.75, '#5f7d6b', true);
+      break;
+    case 'sea': // the ocean, with the lighthouse on the point
+      el('rect', { x: 0, y: y - 44, width: vw, height: 48, fill: far }, g);
+      for (let i = 0; i < 9; i++) el('rect', { x: (i * 53) % vw, y: y - 36 + (i % 4) * 8, width: 22, height: 2, rx: 1, fill: '#e8eef4', opacity: 0.55 }, g);
+      el('path', { d: `M${ox + 300} ${y - 44} q30 -12 90 -6 V${y - 40} H${ox + 300} Z`, fill: '#6b7a73' }, g);
+      el('path', { d: `M${ox + 344} ${y - 48} L${ox + 348} ${y - 110} L${ox + 360} ${y - 110} L${ox + 364} ${y - 48} Z`, fill: '#f4ecdc' }, g);
+      el('rect', { x: ox + 345, y: y - 90, width: 18, height: 8, fill: '#df7a64' }, g);
+      el('rect', { x: ox + 344, y: y - 70, width: 20, height: 8, fill: '#df7a64' }, g);
+      el('circle', { cx: ox + 354, cy: y - 116, r: 7, fill: '#fbe3a6' }, g);
+      el('circle', { cx: ox + 354, cy: y - 116, r: 30, fill: 'url(#stGlow)' }, g);
+      break;
+    case 'mesa': // flat-topped red rock
+      el('path', { d: `M0 ${y} L0 ${y - 70} L${vw * 0.18} ${y - 74} L${vw * 0.24} ${y - 40} L${vw * 0.5} ${y - 36} L${vw * 0.56} ${y - 110} L${vw * 0.82} ${y - 112} L${vw * 0.88} ${y - 50} L${vw} ${y - 48} V${y + 4} Z`, fill: far }, g);
+      el('path', { d: `M${vw * 0.56} ${y - 110} L${vw * 0.82} ${y - 112} L${vw * 0.83} ${y - 102} L${vw * 0.57} ${y - 100} Z`, fill: '#00000018' }, g);
+      wave(10, 18, near);
+      cactus(g, ox + 40, y - 4, 1);
+      cactus(g, ox + 360, y - 4, 0.8);
+      break;
+    case 'crags': // dark hills, a bare tree and a few bats
+      wave(60, 60, far);
+      wave(18, 34, near);
+      el('path', { d: `M${ox + 340} ${y - 18} l2 -46 m-1 18 l-14 -12 m14 4 l12 -14 m-12 -6 l-8 -10`, stroke: '#3a3348', 'stroke-width': 3, 'stroke-linecap': 'round', fill: 'none' }, g);
+      for (const [bx, by] of [[ox + 60, y - 230], [ox + 92, y - 252], [ox + 260, y - 270]]) el('path', { d: `M${bx - 7} ${by} q3.5 -4 7 0 q3.5 -4 7 0 q-3.5 2 -7 4 q-3.5 -2 -7 -4 Z`, fill: '#2a2440' }, g);
+      break;
+    case 'desert': // rolling hills and a cactus or two (the Starlite's lobby window)
+      wave(40, 50, far);
+      wave(12, 34, near);
+      cactus(g, ox + 26, y - 6, 0.9);
+      cactus(g, ox + 372, y - 8, 0.7);
+      break;
+    default:
+      wave(40, 50, far);
+      wave(12, 34, near);
+  }
+}
+
+function pine(g, x, base, k, fill, snow = false) {
+  el('rect', { x: x - 1.5 * k, y: base - 8 * k, width: 3 * k, height: 8 * k, fill: '#4a3a33' }, g);
+  el('path', { d: `M${x - 13 * k} ${base - 6 * k} L${x} ${base - 46 * k} L${x + 13 * k} ${base - 6 * k} Z`, fill }, g);
+  if (snow) el('path', { d: `M${x - 5 * k} ${base - 32 * k} L${x} ${base - 46 * k} L${x + 5 * k} ${base - 32 * k} Z`, fill: '#f4f3f8' }, g);
+}
+
+function cactus(g, x, base, k) {
+  const c = '#6f8f6a';
+  el('rect', { x: x - 4 * k, y: base - 34 * k, width: 8 * k, height: 34 * k, rx: 4 * k, fill: c }, g);
+  el('path', { d: `M${x - 4 * k} ${base - 16 * k} h-6 a3 3 0 0 1 -3 -3 v-8`, stroke: c, 'stroke-width': 5 * k, fill: 'none', 'stroke-linecap': 'round' }, g);
+  el('path', { d: `M${x + 4 * k} ${base - 20 * k} h6 a3 3 0 0 0 3 -3 v-6`, stroke: c, 'stroke-width': 5 * k, fill: 'none', 'stroke-linecap': 'round' }, g);
+}
+
+// The building, drawn 286 wide with its front step at y = h (local units).
+function building(g, L, name, h) {
+  const w = 286;
+  el('ellipse', { cx: w / 2, cy: h / 2, rx: w * 0.78, ry: h * 0.8, fill: 'url(#stGlow)', opacity: 0.32 }, g);
+  roof(g, L, w);
+  el('rect', { x: 0, y: 0, width: w, height: h, fill: L.wall }, g);
+  if (L.logs) for (let y = 12; y < h; y += 12) el('rect', { x: 0, y, width: w, height: 2, fill: '#b08a63', opacity: 0.45 }, g);
+  if (L.stone) for (let y = 14, r = 0; y < h; y += 14, r++) for (let x = (r % 2) * 18; x < w; x += 36) el('rect', { x: x + 1, y: y - 13, width: 34, height: 12, rx: 2, fill: '#00000010' }, g);
+  el('rect', { x: 0, y: 0, width: w, height: 10, fill: '#00000016' }, g);
+  const rows = L.floors, fh = (h - 6) / rows;
+  for (let r = 1; r < rows; r++) el('rect', { x: 0, y: fh * r - 2, width: w, height: 5, fill: '#8c6b52', opacity: 0.5 }, g);
+  // Windows on every floor but the lobby, which gets the door.
+  for (let r = 0; r < rows - 1; r++) {
+    for (let i = 0; i < 5; i++) {
+      const wx = 22 + i * 52, wy = 14 + r * fh;
+      const lit = (i + r * 2) % 4 !== 2;
+      const wh = Math.min(38, fh - 26);
+      if (lit) el('circle', { cx: wx + 13, cy: wy + wh / 2, r: 30, fill: 'url(#stGlow)' }, g);
+      el('rect', { x: wx, y: wy, width: 26, height: wh, rx: L.roofKind === 'castle' ? 13 : 6, fill: lit ? '#f7dc9a' : '#9eaab4' }, g);
+      el('rect', { x: wx + 11.75, y: wy, width: 2.5, height: wh, fill: L.wall, opacity: 0.85 }, g);
+      if (lit && (i + r) % 3 === 0) el('rect', { x: wx, y: wy, width: 26, height: 12, rx: 5, fill: '#e3b46e' }, g);
+    }
+  }
+  // Lobby: two big windows and the lit front door under an awning.
+  const ly = (rows - 1) * fh + 12, lh = h - ly;
+  for (const wx of [22, w - 82]) {
+    el('circle', { cx: wx + 30, cy: ly + lh / 2, r: 40, fill: 'url(#stGlow)' }, g);
+    el('rect', { x: wx, y: ly + 4, width: 60, height: lh - 22, rx: 7, fill: '#f7dc9a' }, g);
+    el('rect', { x: wx + 28.75, y: ly + 4, width: 2.5, height: lh - 22, fill: L.wall, opacity: 0.85 }, g);
+  }
+  const dw = 52, dh = Math.min(64, lh - 4), dx = w / 2 - dw / 2, dy = h - dh;
+  el('circle', { cx: w / 2, cy: dy + dh / 2, r: 50, fill: 'url(#stGlow)' }, g);
+  el('rect', { x: dx, y: dy, width: dw, height: dh, rx: 6, fill: '#f9e0a0' }, g);
+  el('rect', { x: dx + dw / 2 - 1.5, y: dy, width: 3, height: dh, fill: '#c9a46b' }, g);
+  el('path', { d: `M${dx - 16} ${dy - 4} L${dx + dw + 16} ${dy - 4} L${dx + dw + 8} ${dy - 22} L${dx - 8} ${dy - 22} Z`, fill: L.roof }, g);
+  for (let i = 0; i < 6; i++) el('rect', { x: dx - 12 + i * 14, y: dy - 6, width: 7, height: 6, fill: L.wall, opacity: 0.6 }, g);
+  if (L.snow) el('path', { d: `M${dx - 17} ${dy - 22} q${(dw + 34) / 2} -8 ${dw + 34} 0 v3 h-${dw + 34} Z`, fill: '#f4f3f8' }, g);
+  // The name board on the roof. A long name makes the board wider, then
+  // the letters shrink to fit (as on the title picture).
+  const bwid = Math.min(w - 20, Math.max(150, name.length * 9.6 + 24));
+  const fs = Math.min(18, (18 * (bwid - 20)) / (name.length * 9.6));
+  const by = ROOFS[L.roofKind].board;
+  el('rect', { x: w / 2 - bwid / 2 + 30, y: by + 30, width: 4, height: 22, fill: '#8c6b52' }, g);
+  el('rect', { x: w / 2 + bwid / 2 - 34, y: by + 30, width: 4, height: 22, fill: '#8c6b52' }, g);
+  el('rect', { x: w / 2 - bwid / 2, y: by, width: bwid, height: 36, rx: 12, fill: '#f6efe0' }, g);
+  const t = el('text', { x: w / 2, y: by + 23.5, 'text-anchor': 'middle', 'font-family': FONT, 'font-style': 'italic', 'font-weight': 700, 'font-size': fs.toFixed(1), fill: INK }, g);
+  t.textContent = name;
+}
+
+// The roof: a different shape for each kind of building.
+function roof(g, L, w) {
+  const c = L.roof;
+  switch (L.roofKind) {
+    case 'deco': // Art Deco: a stepped crown with a spire
+      el('rect', { x: -6, y: -14, width: w + 12, height: 16, fill: c }, g);
+      el('rect', { x: 40, y: -34, width: w - 80, height: 22, fill: c }, g);
+      el('rect', { x: 100, y: -52, width: w - 200, height: 20, fill: c }, g);
+      el('rect', { x: w / 2 - 3, y: -96, width: 6, height: 46, fill: '#d6a441' }, g);
+      for (let x = 8; x < w; x += 22) el('rect', { x, y: -11, width: 10, height: 4, fill: '#d6a441', opacity: 0.8 }, g);
+      break;
+    case 'lodge': // a steep log-lodge roof with a stone chimney
+      el('rect', { x: w - 70, y: -78, width: 24, height: 60, fill: '#8f8a83' }, g);
+      el('path', { d: `M-14 2 L${w / 2} -64 L${w + 14} 2 Z`, fill: c }, g);
+      el('path', { d: `M-14 2 L${w / 2} -64 L${w + 14} 2`, fill: 'none', stroke: '#5a3a26', 'stroke-width': 4 }, g);
+      break;
+    case 'chalet': // an alpine chalet roof, deep eaves and a snow cap
+      el('path', { d: `M-22 6 L${w / 2} -60 L${w + 22} 6 Z`, fill: c }, g);
+      el('path', { d: `M-22 6 L${w / 2} -60 L${w + 22} 6 L${w + 10} 6 L${w / 2} -50 L-10 6 Z`, fill: '#f4f3f8' }, g);
+      for (const x of [w * 0.18, w * 0.4, w * 0.62, w * 0.84]) el('path', { d: `M${x} 6 l2 10 l2 -10 Z`, fill: '#e8eef4' }, g);
+      break;
+    case 'mansard': // a grand mansard with dormers and a flag
+      el('path', { d: `M-10 2 L14 -46 L${w - 14} -46 L${w + 10} 2 Z`, fill: c }, g);
+      for (let x = 40; x < w - 40; x += 52) {
+        el('rect', { x, y: -36, width: 22, height: 26, rx: 11, fill: '#f7dc9a' }, g);
+        el('circle', { cx: x + 11, cy: -24, r: 24, fill: 'url(#stGlow)' }, g);
+      }
+      el('rect', { x: 10, y: -50, width: w - 20, height: 6, fill: '#d6a441' }, g);
+      el('rect', { x: w / 2 - 1.5, y: -110, width: 3, height: 50, fill: INK }, g);
+      el('path', { d: `M${w / 2 + 1.5} -110 l26 7 l-26 7 Z`, fill: '#c96f5a' }, g);
+      break;
+    case 'adobe': // a flat roof with a stepped parapet and roof beams
+      el('path', { d: `M-4 2 V-18 H40 V-28 H${w - 40} V-18 H${w + 4} V2 Z`, fill: c }, g);
+      for (let x = 20; x < w; x += 36) el('rect', { x, y: 4, width: 8, height: 5, rx: 2, fill: '#7d4a32' }, g);
+      break;
+    case 'castle': // battlements and two turrets with pointed roofs
+      el('rect', { x: -4, y: -20, width: w + 8, height: 22, fill: L.wall }, g);
+      for (let x = -4; x < w; x += 24) el('rect', { x, y: -32, width: 14, height: 14, fill: L.wall }, g);
+      for (const tx of [-18, w - 26]) {
+        el('rect', { x: tx, y: -56, width: 44, height: 70, fill: '#9893a7' }, g);
+        el('path', { d: `M${tx - 6} -56 L${tx + 22} -112 L${tx + 50} -56 Z`, fill: c }, g);
+        el('rect', { x: tx + 16, y: -40, width: 12, height: 18, rx: 6, fill: '#f7dc9a' }, g);
+      }
+      break;
+    default: { // gable: the motel's tiled roof with a chimney
+      el('rect', { x: w - 66, y: -62, width: 20, height: 34, fill: '#a5503f' }, g);
+      el('path', { d: `M-12 0 L30 -40 L${w - 30} -40 L${w + 12} 0 Z`, fill: c }, g);
+      for (let i = 0; i < 9; i++) el('path', { d: `M${10 + i * 31} -8 q15 -9 30 0`, fill: 'none', stroke: '#00000022', 'stroke-width': 2 }, g);
+    }
+  }
+}
