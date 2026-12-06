@@ -1423,10 +1423,12 @@ $('btnTutorialAgain').onclick = () => {
 
 // ------------------------------------------------------------ cloud backup
 
-// Once there is progress worth keeping, the game makes a private cloud code
-// and keeps a copy of the save online under it, a few seconds after each
-// change. Typing the code into Restore on any device brings the copy back.
-const cloud = () => (save.cloud ||= { code: null, on: true, last: 0 });
+// Opt-in (since 1.30): once the player switches it on in Settings and there
+// is progress worth keeping, the game makes a private cloud code and keeps a
+// copy of the save online under it, a few seconds after each change. Typing
+// the code into Restore on any device brings the copy back. A save that
+// already had a cloud code before 1.30 keeps backing up as it did.
+const cloud = () => (save.cloud ||= { code: null, on: false, last: 0 });
 let cloudTimer = null;
 let cloudDirty = false;
 let cloudBusy = false;
@@ -1475,13 +1477,13 @@ function refreshCloud() {
   if (code) $('cloudCode').textContent = showCode(code);
   $('cloudOn').checked = c.on;
   $('cloudNow').hidden = isFresh() || !c.on;
-  const status = !c.on ? 'Automatic backup is off.'
+  const status = !c.on ? (code ? 'Automatic backup is off.' : 'It’s off until you switch it on.')
     : cloudError === 'offline' ? 'Offline: it will back up when you’re connected again.'
     : cloudError ? 'The last backup didn’t go through. It will try again.'
     : c.last ? `Last backed up ${ago(c.last)}.` : isFresh() ? 'It starts once you’ve played a shift.' : 'Backing up…';
   $('cloudInfo').textContent = code
     ? `Your cloud code is below. Keep it somewhere safe, like a note or a screenshot: it’s the only way to bring this save back on a new phone. ${status}`
-    : `Keeps a copy of your progress online, so it survives a lost phone or a deleted icon. ${status}`;
+    : `Keeps a copy of your progress online, so it survives a lost phone or a deleted icon. Only the game's progress and settings are sent, under a private code, with nothing about you. ${status}`;
 }
 $('cloudOn').onchange = () => {
   cloud().on = $('cloudOn').checked;

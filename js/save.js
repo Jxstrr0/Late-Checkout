@@ -179,7 +179,10 @@ export function tidySave(data) {
   if (isObj(data.cloud)) {
     out.cloud = {
       code: typeof data.cloud.code === 'string' && /^[2-9A-HJKMNP-Z]{16}$/.test(data.cloud.code) ? data.cloud.code : null,
-      on: data.cloud.on !== false,
+      // Cloud backup is opt-in since 1.30: a save that already has a cloud
+      // code keeps backing up (unless it was switched off); one without a
+      // code backs up only if the player switched it on.
+      on: data.cloud.on === true || (/^[2-9A-HJKMNP-Z]{16}$/.test(data.cloud.code) && data.cloud.on !== false),
       last: typeof data.cloud.last === 'number' && Number.isFinite(data.cloud.last) ? num(data.cloud.last, 0, NOW_PLUS, 0) : 0,
     };
   }

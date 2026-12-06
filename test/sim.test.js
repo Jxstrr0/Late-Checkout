@@ -1870,7 +1870,15 @@ test('the save check drops what the game does not have', () => {
   const odd = tidySave({ cash: 1, hotels: {}, lastBackup: 'soon', cloud: { code: '<script>', on: 'yes', last: 1e99 } });
   assert.equal(odd.lastBackup, undefined);
   assert.equal(odd.cloud.code, null);
-  assert.equal(odd.cloud.on, true);
+  assert.equal(odd.cloud.on, false, 'no valid cloud code and not switched on: off');
+  // Cloud backup is opt-in: a save that already has a code keeps backing up.
+  const code = 'K7QF2MXP9WCDHT4R';
+  assert.equal(tidySave({ cash: 1, hotels: {}, cloud: { code, on: true, last: 5 } }).cloud.on, true, 'an existing cloud save keeps syncing');
+  assert.equal(tidySave({ cash: 1, hotels: {}, cloud: { code, last: 5 } }).cloud.on, true, 'an existing code with no switch stays on');
+  assert.equal(tidySave({ cash: 1, hotels: {}, cloud: { code, on: false, last: 5 } }).cloud.on, false, 'switched off stays off');
+  assert.equal(tidySave({ cash: 1, hotels: {}, cloud: { code: null, on: true, last: 0 } }).cloud.on, true, 'switched on before the first shift stays on');
+  assert.equal(tidySave({ cash: 1, hotels: {}, cloud: { code: null, last: 0 } }).cloud.on, false, 'no code and never switched on: off');
+  assert.equal(tidySave({ cash: 1, hotels: {} }).cloud, undefined, 'a new save has no cloud backup');
   assert.ok(odd.cloud.last <= Date.now() + 864e5);
   assert.deepEqual(tidySave(null), freshSave());
   assert.deepEqual(tidySave([1, 2]), freshSave());

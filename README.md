@@ -70,6 +70,6 @@ Settings > Backup code makes the whole save into one line of text, to copy into 
 
 ## Cloud backup
 
-Once a shift is banked, the game makes a private 16-character cloud code and keeps a copy of the save online a few seconds after each change. Settings shows the code, and Restore on any device brings the copy back.
+Cloud backup is opt-in since 1.30: it stays off until the player switches on "Back up automatically" in Settings. Saves that already had a cloud code before 1.30 keep backing up as before. Once it is on and a shift is banked, the game makes a private 16-character cloud code and keeps a copy of the save online a few seconds after each change. Settings shows the code, and Restore on any device brings the copy back.
 
 The server is `cloud/worker.js`, a Cloudflare Worker named `late-checkout-saves` with one KV namespace (`late-checkout-saves`, bound as `SAVES`), served at `https://late-checkout-saves.jxstrr0.workers.dev`. Keys are a SHA-256 hash of the code. Each save also keeps one snapshot per day for 30 days. To change it, edit `cloud/worker.js` and upload it again with the Cloudflare API (`PUT /accounts/{id}/workers/scripts/late-checkout-saves`, keeping the KV binding).
