@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { newCloudCode, showCode, cleanCode } from '../js/cloud.js';
+import { newCloudCode, showCode, cleanCode, saveFingerprint } from '../js/cloud.js';
 import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying } from '../js/sim.js';
 import { STORY } from '../js/story.js';
 import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS } from '../js/config.js';
@@ -1611,6 +1611,15 @@ test('cloud codes are 16 unambiguous characters, and typed codes are cleaned', (
   assert.equal(cleanCode('O7QF-2MXP-9WCD-HT4R'), null, 'O is never used, so it is a typo');
 });
 
+test('an unchanged save has the same fingerprint, so it is not sent to the cloud again', () => {
+  const a = { cash: 120, hotels: { starlite: { best: [0, 3] } }, cloud: { code: 'K7QF2MXP9WCDHT4R', on: true, last: 1 } };
+  const fp = saveFingerprint(a);
+  assert.match(fp, /^[0-9a-f]{32}$/);
+  assert.equal(saveFingerprint({ ...a, cloud: { ...a.cloud, last: 999, sent: fp } }), fp, 'the cloud settings are left out');
+  assert.notEqual(saveFingerprint({ ...a, cash: 121 }), fp, 'any progress changes it');
+  assert.notEqual(saveFingerprint({ ...a, hotels: { starlite: { best: [0, 4] } } }), fp);
+});
+
 test('undo takes a guest back out of the wrong room', () => {
   const s = quiet('undo-room');
   const r = s.rooms.find((x) => x.f === 2);
@@ -1871,6 +1880,9 @@ test('the save check drops what the game does not have', () => {
   assert.equal(odd.lastBackup, undefined);
   assert.equal(odd.cloud.code, null);
   assert.equal(odd.cloud.on, false, 'no valid cloud code and not switched on: off');
+  assert.equal(odd.cloud.sent, undefined);
+  assert.equal(tidySave({ cash: 1, hotels: {}, cloud: { code: null, sent: '<b>' } }).cloud.sent, undefined, 'a fingerprint must be 32 hex digits');
+  assert.equal(tidySave({ cash: 1, hotels: {}, cloud: { code: null, sent: 'a'.repeat(32) } }).cloud.sent, 'a'.repeat(32));
   // Cloud backup is opt-in: a save that already has a code keeps backing up.
   const code = 'K7QF2MXP9WCDHT4R';
   assert.equal(tidySave({ cash: 1, hotels: {}, cloud: { code, on: true, last: 5 } }).cloud.on, true, 'an existing cloud save keeps syncing');
