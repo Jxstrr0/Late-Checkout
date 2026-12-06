@@ -6,10 +6,10 @@ import { createHash } from 'node:crypto';
 import cloudWorker from '../cloud/worker.js';
 const { MAX_BYTES, NEW_CODES_PER_DAY, RATE } = cloudWorker.limits;
 import { newCloudCode, showCode, cleanCode, saveFingerprint, cloudBody, cloudCopy } from '../js/cloud.js';
-import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying, planPath, canWalk, canRoom } from '../js/sim.js';
+import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying, planPath, canWalk, canRoom, drainRate } from '../js/sim.js';
 import { buildLayout, roomIdsOf } from '../js/layout.js';
 import { STORY } from '../js/story.js';
-import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, COOLER, CUPBOARD, CANOPY } from '../js/config.js';
+import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, COOLER, CUPBOARD, CANOPY, HUT } from '../js/config.js';
 import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
 import { freshSave, loadSave, writeSave, recordShift } from '../js/save.js';
@@ -1370,8 +1370,141 @@ test('the bot plays Cedar Hollow: crosses the bridge and serves the canopy post'
   assert.ok(served > walkouts * 3, `${served} served, ${walkouts} walkouts`);
 });
 
+// Hotel 10, the Snowglass Ice Hotel: the lift up the middle, a wing either
+// side, and an ice slide down each outer wall from the top floor.
+const ice = (over = {}) => { const s = createShift({ ...campaignPlan('ice', 3), upgrades: undefined, ...over }); s.schedule = []; s.stats.arrivals = 0; return s; };
+const overlaps = (a, b) => a.x0 < b.x1 - 1e-9 && b.x0 < a.x1 - 1e-9 && a.y0 < b.y1 - 1e-9 && b.y0 < a.y1 - 1e-9;
+
+test('Snowglass: the lift runs up the middle, one large room to a wing', () => {
+  const s = ice();
+  const L = s.layout;
+  assert.deepEqual(s.rooms.map((r) => r.id), ['101', '102', '201', '202', '301', '302', '401', '402']);
+  assert.deepEqual(L.shaft, { x0: 165, x1: 225, cx: 195 });
+  assert.equal(L.shaftX, 195);
+  for (const r of L.rooms) {
+    assert.ok(roomById(s, r.id).large, `${r.id} is large`);
+    assert.ok(r.cell.x1 <= 165 + 1e-9 || r.cell.x0 >= 225 - 1e-9, `${r.id} clear of the lift`);
+    assert.ok(r.door.x1 - r.door.x0 >= 56, `${r.id} door wide enough`);
+  }
+  // The lobby: desk, coffee and press over the street door on the left;
+  // everything else on the right, nothing overlapping, nothing in the lift.
+  const S = L.stations;
+  for (const k of ['desk', 'coffee', 'press']) assert.ok(S[k].rect.x0 >= 16 && S[k].rect.x1 <= 165, k);
+  const right = ['maintenance' in S ? 'maintenance' : 'tools', 'towel', 'pillow', 'kitchen', 'baskets', 'rack', 'bin'];
+  for (const k of right) assert.ok(S[k].rect.x0 >= 225 && S[k].rect.x1 <= 374, k);
+  const lobby = ['desk', 'coffee', 'press', ...right];
+  for (const a of lobby) for (const b of lobby) if (a < b) assert.ok(!overlaps(S[a].rect, S[b].rect), `${a} and ${b} overlap`);
+  for (const k of lobby) assert.ok(S[k].rect.x1 - S[k].rect.x0 >= 28, `${k} wide enough to tap`);
+  assert.ok(L.lobbySlots.every((x) => x + 16 < 165), 'the queue stands left of the lift');
+  // Bo Berry's bed under the linen closet, clear of the bin and the rack.
+  assert.ok(L.boX - 22 >= S.bin.rect.x1 && L.boX + 22 <= S.rack.rect.x0 && L.boX > S.towel.rect.x0 && L.boX < S.towel.rect.x1);
+  // The warming hut: two shelves on the top floor, beside the lift.
+  const [lo, hi] = HUT.map((k) => L.stations[k]);
+  for (const st of [lo, hi]) assert.ok(st.f === 4 && st.rect.x0 >= 121 && st.rect.x1 <= 165);
+  assert.ok(hi.rect.y1 <= lo.rect.y0);
+  assert.ok(L.rooms.find((r) => r.id === '401').cell.x1 <= 121 + 1e-9);
+  assert.deepEqual(unlockedStations('ice', 1), ['desk', 'kitchen', 'baskets', 'coffee', 'maintenance', 'laundry', 'hut']);
+  assert.ok(unlockedGuests('ice', 1).includes('aurora') && unlockedGuests('ice', 1).includes('forager'));
+  assert.deepEqual(roomIdsOf(HOTELS.ice), s.rooms.map((r) => r.id));
+  assert.ok(HOTELS.ice.hidden && !HOTEL_KEYS.includes('ice') && ALL_HOTEL_KEYS.includes('ice'));
+  // Every other hotel keeps its lift on the right.
+  assert.deepEqual(tree().layout.shaft, { x0: 314, x1: 374, cx: 344 });
+});
+
+test('Snowglass: the ice slides go down from the top floor, never up', () => {
+  const s = ice();
+  const down = planPath(s.layout, { f: 4, x: 60 }, { f: 0, x: 100 }, 'lift', s.rules);
+  assert.ok(down.some((seg) => seg.via === 'slide' && seg.from === 4 && seg.to === 0), JSON.stringify(down));
+  const up = planPath(s.layout, { f: 0, x: 100 }, { f: 4, x: 60 }, 'lift', s.rules);
+  assert.ok(!up.some((seg) => seg.via === 'slide'), 'no sliding up');
+  // From floor 2 it's still the lift down.
+  assert.ok(!planPath(s.layout, { f: 2, x: 60 }, { f: 0, x: 100 }, 'lift', s.rules).some((seg) => seg.via));
+  // Maggie cleans 401, then slides back down for the luggage rack.
+  roomById(s, '401').state = 'dirty';
+  queueJob(s, { kind: 'room', id: '401' });
+  runUntil(s, () => s.queue.length === 0, 40);
+  assert.equal(roomById(s, '401').state, 'free');
+  s.rack.push({ partyId: 'x', colour: 'sage', roomId: '402' });
+  let slid = false;
+  queueJob(s, { kind: 'rack' });
+  runUntil(s, () => {
+    if (s.owner.climb?.via === 'slide') slid = true;
+    return s.owner.f === 0 && !s.owner.path.length;
+  }, 30);
+  assert.ok(slid, 'down the slide');
+});
+
+test('Polar plungers lose hearts twice as fast until their towel comes', () => {
+  const s = ice();
+  const p = occupy(s, '101', { type: 'plungers', size: 2, state: 'request', want: 'towel', wantSince: s.t });
+  const q = occupy(s, '102', { type: 'sledders', size: 1, state: 'request', want: 'cocoa', wantSince: s.t });
+  const cold = drainRate(s, p) * p.patience, plain = drainRate(s, q) * q.patience;
+  assert.ok(Math.abs(cold / plain - QUIRKS.plungeDrain) < 1e-9, `${cold} vs ${plain}`);
+  queueJob(s, { kind: 'linen', item: 'towel' });
+  queueJob(s, { kind: 'room', id: '101' });
+  runUntil(s, () => p.state !== 'request', 30);
+  assert.ok(p.warm);
+  assert.ok(Math.abs(drainRate(s, p) * p.patience - plain) < 1e-9, 'warm now');
+  assert.ok(GUESTS.aurora.topFloor && GUESTS.sledders.bags === 3);
+});
+
+test('Aurora chasers take only a top-floor room', () => {
+  const s = ice();
+  const p = { id: 'a', type: 'aurora', size: 2 };
+  assert.ok(!canRoom(s, p, roomById(s, '101')) && !canRoom(s, p, roomById(s, '302')));
+  assert.ok(canRoom(s, p, roomById(s, '401')) && canRoom(s, p, roomById(s, '402')));
+});
+
+test('Northern lights: halfway through, every resting party wants a wake-up call', () => {
+  assert.equal(campaignPlan('ice', 8).special, 'northernLights');
+  const s = ice({ ...campaignPlan('ice', 8) });
+  s.schedule = [];
+  const a = occupy(s, '101', { type: 'sledders', state: 'resting', timer: 0, rest: 9999 });
+  const b = occupy(s, '302', { type: 'plungers', state: 'request', want: 'towel', wantSince: 0, patience: 1e6 });
+  const half = s.plan.length * SPECIALS.northernLights.aurora;
+  while (s.t < half - 0.5) step(s, DT);
+  assert.equal(a.state, 'resting');
+  let lights = false;
+  for (let i = 0; i < 30; i++) { step(s, DT); if (s.events.some((e) => e.kind === 'aurora')) lights = true; s.events.length = 0; }
+  assert.ok(lights);
+  assert.equal(a.state, 'request');
+  assert.equal(a.want, 'wakeup');
+  assert.equal(b.want, 'towel', 'a party already asking keeps its ask');
+});
+
+test('Ice festival: a coachload of tour groups', () => {
+  assert.equal(campaignPlan('ice', 5).special, 'iceFestival');
+  let mine = 0, all = 0;
+  for (let i = 0; i < 10; i++) {
+    const h = createShift(campaignPlan('ice', 5, undefined, `sp-${i}`)).schedule;
+    mine += h.filter((a) => a.type === 'tourGroup').length;
+    all += h.length;
+  }
+  assert.ok(mine / all > 0.3, `${mine} of ${all}`);
+});
+
+test('the bot plays the Snowglass: both wings, the slides and the warming hut', () => {
+  let served = 0, walkouts = 0, plungers = 0, slid = false;
+  for (const n of [3, 6, 9]) {
+    const s = createShift({ ...campaignPlan('ice', n), upgrades: undefined });
+    for (let i = 0; i < 900 / DT && s.phase === 'running'; i++) {
+      botTick(s);
+      step(s, DT);
+      if (s.owner.climb?.via === 'slide') slid = true;
+      s.events.length = 0;
+    }
+    assert.equal(s.phase, 'ended', `shift ${n} ends`);
+    served += s.stats.served;
+    walkouts += s.stats.walkouts;
+    plungers += s.stats.guests.plungers?.served || 0;
+  }
+  assert.ok(plungers > 0, 'Polar plungers get their towels');
+  assert.ok(slid, 'the bot takes a slide down');
+  assert.ok(served > walkouts * 3, `${served} served, ${walkouts} walkouts`);
+});
+
 test('guest scripts: a guest type asks for the same things in the same order on every stay', () => {
-  const all = requestKinds(['desk', 'kitchen', 'coffee', 'maintenance', 'laundry', 'shack', 'cooler', 'cupboard', 'canopy']);
+  const all = requestKinds(['desk', 'kitchen', 'coffee', 'maintenance', 'laundry', 'shack', 'cooler', 'cupboard', 'canopy', 'hut']);
   for (const type of GUEST_KEYS) {
     // A repair comes as a breakdown, not a bubble (tested on its own).
     const steps = scriptSteps(type).filter((st) => st.item !== 'repair');

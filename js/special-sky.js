@@ -346,6 +346,46 @@ const BACK = {
       ctx.stroke();
     }
   },
+  // Blue and white festival pennants, and snowflake sparkles, for the ice
+  // festival.
+  iceFestival(ctx, t) {
+    const colours = ['#7fa8c8', '#f6f8fa', '#b9a6d8', '#f6f8fa'];
+    bunting(ctx, -4, 60, W + 4, 58, 9, 15, (i) => colours[i % 4], t);
+    ctx.strokeStyle = 'rgba(250,252,255,0.9)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 8; i++) {
+      const tw = 0.5 + 0.5 * Math.sin(t * 2.4 + i * 1.3);
+      const x = rnd(i, 21) * W, y = 76 + rnd(i, 22) * 34, r = 2 + tw * 1.6;
+      ctx.globalAlpha = 0.4 + 0.6 * tw;
+      ctx.beginPath();
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI;
+        ctx.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r);
+        ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  },
+  // The northern lights: a dark sky, and green and violet curtains of
+  // light rippling across it.
+  northernLights(ctx, t) {
+    ctx.fillStyle = 'rgba(36,44,78,0.6)';
+    ctx.fillRect(0, 0, W, 844);
+    for (let i = 0; i < 16; i++) disc(ctx, rnd(i, 31) * W, 54 + rnd(i, 32) * 60, rnd(i, 33) > 0.7 ? 1 : 0.6, 'rgba(255,250,235,0.8)');
+    for (const [k, c, y0, amp] of [[0, '120,214,170', 60, 10], [1, '170,150,220', 78, 8], [2, '120,214,170', 96, 6]]) {
+      for (let x = -10; x < W + 10; x += 4) {
+        const y = y0 + Math.sin(x / 46 + t * 0.6 + k * 1.7) * amp + Math.sin(x / 19 + t * 0.9 + k) * 3;
+        const h = 22 + Math.sin(x / 31 + t * 0.8 + k * 2.3) * 10;
+        const g = ctx.createLinearGradient(0, y - h, 0, y + 4);
+        g.addColorStop(0, `rgba(${c},0)`);
+        g.addColorStop(0.75, `rgba(${c},0.55)`);
+        g.addColorStop(1, `rgba(${c},0)`);
+        ctx.fillStyle = g;
+        ctx.fillRect(x, y - h, 4.5, h + 4);
+      }
+    }
+  },
   // Searchlights sweeping the sky for the gala, and a few sparkles.
   galaNight(ctx, t) {
     for (const [i, x] of [[0, 110], [1, 280]]) {

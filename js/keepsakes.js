@@ -112,6 +112,21 @@ const ART = {
     for (const y of [4, 9, 14]) el('path', { d: `M-3 ${y} q3 2 6 0`, fill: 'none', stroke: '#7d5638', 'stroke-width': 1.2 }, g);
     el('ellipse', { cx: 0, cy: 27, rx: 16, ry: 2.5, fill: 'rgba(78,61,49,0.15)' }, g);
   },
+  // Eli Northcott's snow globe of the Starlite, on a wooden base.
+  globe: (g) => {
+    el('path', { d: 'M-14 26 L-11 14 L11 14 L14 26 Z', fill: WOOD }, g);
+    el('rect', { x: -12, y: 12, width: 24, height: 4, rx: 1.5, fill: '#7d5439' }, g);
+    el('circle', { cx: 0, cy: -4, r: 17, fill: '#dcecf4' }, g);
+    // The little Starlite inside: two floors, a red roof, a lit sign.
+    el('rect', { x: -8, y: -6, width: 16, height: 14, fill: '#efdfc2' }, g);
+    el('path', { d: 'M-10 -6 L0 -13 L10 -6 Z', fill: '#c96f5a' }, g);
+    for (const [x, y] of [[-6, -3], [2, -3], [-6, 2], [2, 2]]) el('rect', { x, y, width: 4, height: 3, fill: '#f2d27a' }, g);
+    el('rect', { x: 8, y: -9, width: 4, height: 7, rx: 1, fill: '#e07a8a' }, g);
+    el('path', { d: 'M-16 8 Q0 12 16 8 L14 12 L-14 12 Z', fill: '#ffffff' }, g); // snow inside
+    for (const [cx, cy] of [[-9, -14], [6, -16], [11, -6], [-12, -4], [-2, -18], [4, -9]]) el('circle', { cx, cy, r: 1.1, fill: '#ffffff' }, g);
+    el('path', { d: 'M-11 -14 Q-6 -19 0 -19', fill: 'none', stroke: '#ffffff', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: 0.8 }, g); // glint
+    el('ellipse', { cx: 0, cy: 27, rx: 16, ry: 2.5, fill: 'rgba(78,61,49,0.15)' }, g);
+  },
 };
 
 // Draw keepsake id at (x, y), scaled by s.

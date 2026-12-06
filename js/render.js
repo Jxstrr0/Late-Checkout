@@ -2,9 +2,9 @@
 // storybook palette, soft rounded shapes with no outlines, crisp edges and a
 // faint paper grain, all drawn in code. Draws from sim state only.
 
-import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT, levelOf, levelY } from './layout.js';
+import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT as RIGHT_SHAFT, levelOf, levelY } from './layout.js';
 import { drawSpecialBack, drawSpecialFront } from './special-sky.js';
-import { COLOURS, RULES, endlessLevel, HOTELS, HONOURS, COOLER, CUPBOARD, CANOPY } from './config.js';
+import { COLOURS, RULES, endlessLevel, HOTELS, HONOURS, COOLER, CUPBOARD, CANOPY, HUT } from './config.js';
 import { heartsShown, roomById, partyById, itemNeeded, canRoom, bigParty, guestOf, isNoisy, deskCallers, undoOffer, hurrying } from './sim.js';
 import { lookFor } from './style.js';
 import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonSky, drawSeasonRoof, drawSeasonGround, drawMaggie, drawCartBody } from './style-draw.js';
@@ -82,6 +82,13 @@ const CABLE = { marlow: '#6a5560', stillwater: '#8f8577', larch: '#5b6a70', gran
 // half, the low halves (odd floors) left of the steps, the high halves
 // right of them. Elsewhere a floor reaches from the building's left wall to
 // x1.
+// The stretches of a floor's back wall and runner: one, or a wing either
+// side of a centre lift (the ice hotel).
+function wingsOf(L, f, x1) {
+  const sh = L.shaft;
+  if (sh && sh.x1 < BUILDING.x1 - 1) return [[BUILDING.x0, sh.x0], [sh.x1, BUILDING.x1]];
+  return [halfOf(L, f, x1)];
+}
 function halfOf(L, f, x1) {
   if (!L.split || f === 0) return [BUILDING.x0, x1];
   return f % 2 ? [BUILDING.x0, L.split.at[0]] : [L.split.at[1], x1];
@@ -158,6 +165,9 @@ export function createRenderer(canvas) {
   // every hotel after the Starlite has its own building).
   let hotelKey = 'starlite';
   let house = null;
+  // The lift shaft being drawn: down the right-hand side, or up the middle
+  // of the ice hotel (its layout's shaft). Set with the hotel each frame.
+  let SHAFT = RIGHT_SHAFT;
 
   // The camera: `base` fits the whole 390 x 844 screen; while the shop sheet
   // is open, focus() eases the view onto one part of the hotel (a logical
@@ -268,6 +278,7 @@ export function createRenderer(canvas) {
 
     hotelKey = s.plan?.hotel || 'starlite';
     house = houseOf(hotelKey);
+    SHAFT = s.layout.shaft || RIGHT_SHAFT;
     Object.assign(C, LOOKS[hotelKey] || LOOKS.starlite);
     look = lookOf(hotelKey) || DEFAULT_LOOK;
     tt = motion() ? performance.now() / 1000 : 0;
@@ -296,6 +307,7 @@ export function createRenderer(canvas) {
     drawCooler(s);
     drawCupboard(s);
     drawCanopy(s);
+    drawHut(s);
     drawCar(s, false);
     drawParties(s, ui);
     const inCar = s.owner.lift && s.owner.lift.phase !== 'call';
@@ -478,24 +490,24 @@ export function createRenderer(canvas) {
     }
     if (house) {
       for (let f = 1; f <= L.floors; f++) {
-        const [a, b] = halfOf(L, f, SHAFT.x0);
-        houseWall(ctx, hotelKey, C, a, b, L.floorTop[f], L.floorY[f], C.wall, f, paper, L);
+        for (const [a, b] of wingsOf(L, f, SHAFT.x0)) houseWall(ctx, hotelKey, C, a, b, L.floorTop[f], L.floorY[f], C.wall, f, paper, L);
       }
-      houseWall(ctx, hotelKey, C, x0, SHAFT.x0, L.floorTop[0], ground, C.lobbyWall, 0, lobbyPaper, L);
+      for (const [a, b] of wingsOf(L, 0, SHAFT.x0)) houseWall(ctx, hotelKey, C, a, b, L.floorTop[0], ground, C.lobbyWall, 0, lobbyPaper, L);
     } else {
       for (let f = 1; f <= L.floors; f++) {
-        const [a, b] = halfOf(L, f, SHAFT.x0);
-        const below = levelOf(L, f) < 0; // a crypt floor: darker, and no wallpaper
-        drawWall(a, b, L.floorTop[f], L.floorY[f], below ? shade(C.wall, -0.16) : C.wall, st, f, below ? null : paper, 40, 14);
+        for (const [a, b] of wingsOf(L, f, SHAFT.x0)) {
+          const below = levelOf(L, f) < 0; // a crypt floor: darker, and no wallpaper
+          drawWall(a, b, L.floorTop[f], L.floorY[f], below ? shade(C.wall, -0.16) : C.wall, st, f, below ? null : paper, 40, 14);
+        }
       }
-      drawWall(x0, SHAFT.x0, L.floorTop[0], ground, C.lobbyWall, st, 0, lobbyPaper, 110, 18);
+      for (const [a, b] of wingsOf(L, 0, SHAFT.x0)) drawWall(a, b, L.floorTop[0], ground, C.lobbyWall, st, 0, lobbyPaper, 110, 18);
     }
     // Lobby window (the desk and coffee bar take that wall in later hotels).
     const backWall = s.stations?.has('desk') || s.stations?.has('coffee');
     if (house) houseLobby(ctx, hotelKey, C, L, { transom: backWall, lit: (s.upgrades?.lobby || 0) >= 1 || !s.upgrades });
     else if (backWall) {
       ctx.fillStyle = '#c7d8d6';
-      rr(196, L.floorTop[0] + 16, 54, 20, 6);
+      rr(L.stations.towel.rect.x0, L.floorTop[0] + 16, 54, 20, 6); // over the linen closet
       ctx.fill();
     }
     if (!backWall) {
@@ -587,10 +599,10 @@ export function createRenderer(canvas) {
       ctx.fillRect(a, y + 6, b - a, 1);
     }
     ctx.fillStyle = shade(C.carpet, 0.05);
-    for (let f = 1; f <= L.floors; f++) { const [a, b] = halfOf(L, f, SHAFT.x0); ctx.fillRect(a + 6, L.floorY[f] - 5, b - a - 12, 3); }
+    for (let f = 1; f <= L.floors; f++) for (const [a, b] of wingsOf(L, f, SHAFT.x0)) ctx.fillRect(a + 6, L.floorY[f] - 5, b - a - 12, 3);
     // The runner's woven edge.
     ctx.fillStyle = shade(C.carpet, 0.3);
-    for (let f = 1; f <= L.floors; f++) { const [a, b] = halfOf(L, f, SHAFT.x0); ctx.fillRect(a + 6, L.floorY[f] - 5, b - a - 12, 0.8); }
+    for (let f = 1; f <= L.floors; f++) for (const [a, b] of wingsOf(L, f, SHAFT.x0)) ctx.fillRect(a + 6, L.floorY[f] - 5, b - a - 12, 0.8);
     if (L.split) splitSteps(L);
     if (house) houseSlabs(ctx, hotelKey, C, L);
     if (house && (look.carpet.id === 'hotel' || L.crypt)) houseFloor(ctx, hotelKey, C, bottom, H - BOTTOM_BAR);
@@ -1376,7 +1388,8 @@ export function createRenderer(canvas) {
   // through the lobby.
   const bo = createBo();
   const boFloor = (s) => s.layout.floorY[0] + BO_SPOT.dy;
-  const boAt = (s) => ({ x: BO_SPOT.x, g: boFloor(s), scale: BO_SPOT.scale, now: performance.now(), motion: motion(), font: FONT });
+  const boX = (s) => s.layout.boX ?? BO_SPOT.x; // under the linen closet
+  const boAt = (s) => ({ x: boX(s), g: boFloor(s), scale: BO_SPOT.scale, now: performance.now(), motion: motion(), font: FONT });
   function drawBo(s) {
     const comer = s.parties.find((p) => p.state === 'arriving' || (p.state === 'leaving' && p.f === 0 && !p.climb));
     bo.draw(ctx, {
@@ -1385,13 +1398,13 @@ export function createRenderer(canvas) {
       carpet: C.carpet,
       festive,
       watch: !!comer,
-      watchSide: comer ? Math.sign(comer.x - BO_SPOT.x) : 0,
+      watchSide: comer ? Math.sign(comer.x - boX(s)) : 0,
     });
   }
 
   function eggAt(s, p) {
     if (!s?.layout) return null;
-    if (bo.hit(p, boFloor(s))) return 'bo';
+    if (bo.hit(p, boFloor(s), boX(s))) return 'bo';
     const r = rosePos(s);
     if (Math.abs(p.x - r.x) < 10 && p.y > r.y - 26 && p.y < r.y + 4) return 'rose';
     const c = cherryPos(s);
@@ -1408,7 +1421,7 @@ export function createRenderer(canvas) {
       const y0 = boFloor(s) - (act === 'belly' ? 22 : 36);
       for (let i = 0; i < 6; i++) {
         const a = -Math.PI / 2 + (i - 2.5) * 0.42;
-        floaters.push({ kind: 'rose', x: BO_SPOT.x - 4, y: y0, vx: Math.cos(a) * (34 + (i % 3) * 10), vy: Math.sin(a) * (50 + (i % 2) * 22), age: -0.12 - i * 0.05, spin: (i - 2.5) * 0.2 });
+        floaters.push({ kind: 'rose', x: boX(s) - 4, y: y0, vx: Math.cos(a) * (34 + (i % 3) * 10), vy: Math.sin(a) * (50 + (i % 2) * 22), age: -0.12 - i * 0.05, spin: (i - 2.5) * 0.2 });
       }
       return;
     }
@@ -1730,6 +1743,38 @@ export function createRenderer(canvas) {
     }
   }
 
+  // The warming hut (the ice hotel): a little timber hut on the top floor
+  // beside the lift, a wool throw on the low shelf and a mug of cocoa on the
+  // one above, each its own tap target, snow on its roof.
+  function drawHut(s) {
+    const S = s.layout.stations;
+    if (!S.throw || !s.stations?.has('hut')) return;
+    const lo = S.throw.rect, hi = S.cocoa.rect;
+    const x0 = lo.x0 - 3, x1 = lo.x1 + 3, y0 = hi.y0 - 2, y1 = lo.y1 + 6;
+    ctx.fillStyle = 'rgba(40,50,70,0.16)';
+    rr(x0 + 2, y0 + 3, x1 - x0, y1 - y0, 4);
+    ctx.fill();
+    ctx.fillStyle = '#9a6a48';
+    rr(x0, y0, x1 - x0, y1 - y0, 4);
+    ctx.fill();
+    ctx.fillStyle = shade('#9a6a48', -0.14);
+    for (let y = y0 + 9; y < y1 - 2; y += 9) ctx.fillRect(x0 + 1, y, x1 - x0 - 2, 1);
+    // Its roof board, and the snow on it.
+    ctx.fillStyle = '#6b4a34';
+    rr(x0 - 4, y0 - 5, x1 - x0 + 8, 6, 3);
+    ctx.fill();
+    ctx.fillStyle = '#fbfbf8';
+    rr(x0 - 3, y0 - 8, x1 - x0 + 6, 4.4, 2.2);
+    ctx.fill();
+    for (const k of HUT) {
+      const R = S[k].rect;
+      ctx.fillStyle = '#f6ecd8';
+      rr(R.x0 + 2, R.y0 + 3, R.x1 - R.x0 - 4, R.y1 - R.y0 - 5, 5);
+      ctx.fill();
+      item(k, R.x0 + 8, R.y0 + 6, 28);
+    }
+  }
+
   function drawRoom(s, lr, ui) {
     const r = roomById(s, lr.id);
     const d = lr.door;
@@ -2013,7 +2058,7 @@ export function createRenderer(canvas) {
     // A wall clock that keeps the shift's own time (in a case of the
     // house's own from Hotel 2 on).
     if (!s.stations?.has('tools')) {
-      let cx = 172, cy = top + 22, long = 6, short = 4;
+      let cx = L.clockX ?? 172, cy = top + 22, long = 6, short = 4; // over the toolbox
       if (house) {
         clockPendulum(ctx, hotelKey, cx, cy, tt);
         ({ x: cx, y: cy, long, short } = houseClockFace(hotelKey, cx, cy));
@@ -2066,16 +2111,17 @@ export function createRenderer(canvas) {
     else drawWallArt(ctx, look.art.id, 168, top + 54, 30, 36, tt);
     // The corner piece stands a little right of centre, leaving the front
     // of the corner to Bo Berry's bed (js/bo.js).
-    drawLobbyPiece(ctx, look.lobbyPiece.id, 229, g, tt);
+    const lx = L.stations.towel.x; // the linen closet's middle (223 in most lobbies)
+    drawLobbyPiece(ctx, look.lobbyPiece.id, lx + 6, g, tt);
     if (tier >= 3) {
       ctx.fillStyle = C.slab;
-      ctx.fillRect(196 + 26, top, 2, 14);
+      ctx.fillRect(lx - 1, top, 2, 14);
       ctx.fillStyle = '#fbe9b7';
       ctx.beginPath();
-      ctx.moveTo(213, top + 22);
-      ctx.lineTo(237, top + 22);
-      ctx.lineTo(231, top + 12);
-      ctx.lineTo(219, top + 12);
+      ctx.moveTo(lx - 10, top + 22);
+      ctx.lineTo(lx + 14, top + 22);
+      ctx.lineTo(lx + 8, top + 12);
+      ctx.lineTo(lx - 4, top + 12);
       ctx.fill();
     }
   }
@@ -3772,6 +3818,46 @@ export function createRenderer(canvas) {
       ctx.ellipse(x + z * cx, y + z * 0.8, z * 0.09, z * 0.04, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+  };
+  // The ice hotel's warming hut: a folded wool throw in plaid, and a mug of
+  // hot cocoa with a marshmallow and steam.
+  EXTRA_ITEMS.throw = (x, y, z) => {
+    ctx.fillStyle = '#b5584b';
+    rr(x + z * 0.12, y + z * 0.34, z * 0.76, z * 0.48, z * 0.1);
+    ctx.fill();
+    ctx.fillStyle = '#d98a6e';
+    rr(x + z * 0.12, y + z * 0.34, z * 0.76, z * 0.16, z * 0.08);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(246,236,216,0.7)';
+    for (const fx of [0.32, 0.6]) ctx.fillRect(x + z * fx, y + z * 0.34, z * 0.05, z * 0.48);
+    ctx.fillRect(x + z * 0.12, y + z * 0.64, z * 0.76, z * 0.04);
+    ctx.fillStyle = '#f6ecd8';
+    for (let i = 0; i < 5; i++) ctx.fillRect(x + z * (0.16 + i * 0.14), y + z * 0.82, z * 0.04, z * 0.08);
+  };
+  EXTRA_ITEMS.cocoa = (x, y, z) => {
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.lineWidth = Math.max(1, z * 0.04);
+    ctx.beginPath();
+    for (const sx of [0.4, 0.56]) {
+      ctx.moveTo(x + z * sx, y + z * 0.3);
+      ctx.quadraticCurveTo(x + z * (sx - 0.06), y + z * 0.2, x + z * sx, y + z * 0.1);
+    }
+    ctx.stroke();
+    ctx.fillStyle = '#5c7fa0';
+    rr(x + z * 0.24, y + z * 0.36, z * 0.46, z * 0.5, z * 0.08);
+    ctx.fill();
+    ctx.strokeStyle = '#5c7fa0';
+    ctx.lineWidth = Math.max(1.2, z * 0.07);
+    ctx.beginPath();
+    ctx.arc(x + z * 0.72, y + z * 0.58, z * 0.1, -Math.PI / 2, Math.PI / 2);
+    ctx.stroke();
+    ctx.fillStyle = '#7a4e34';
+    ctx.fillRect(x + z * 0.28, y + z * 0.38, z * 0.38, z * 0.07);
+    ctx.fillStyle = '#fbf6ea';
+    rr(x + z * 0.4, y + z * 0.32, z * 0.14, z * 0.1, z * 0.03);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.fillRect(x + z * 0.3, y + z * 0.5, z * 0.05, z * 0.28);
   };
   EXTRA_ITEMS.garment = (x, y, z, colourKey) => {
     const col = COLOURS[colourKey] || '#2d2622';

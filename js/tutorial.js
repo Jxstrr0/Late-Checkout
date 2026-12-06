@@ -299,3 +299,38 @@ COACHES.push({
   hint: () => null,
   done: (s) => s.parties.some((p) => p.type === 'scouts' && p.roomId) || s.t > 200,
 });
+
+// The ice hotel: the lift up the middle and the slides, the warming hut's
+// first throw or cocoa, and the first Polar plungers.
+const centreLift = (s) => !!s.layout.shaft && s.layout.shaft.x1 < 370;
+COACHES.push({
+  id: 'centre-lift',
+  when: (s) => centreLift(s) && s.t > 3,
+  title: 'A lift up the middle',
+  text: 'Here the lift runs up the middle, with a big room in each wing on every floor. The ice slides down the outer walls are the quickest way down from the top floor, and they only go down.',
+  hint: () => null,
+  done: (s) => s.owner.climb?.via === 'slide' || s.t > 40,
+});
+const hutAsker = (s) => s.parties.find((p) => p.state === 'request' && (p.want === 'throw' || p.want === 'cocoa'));
+COACHES.push({
+  id: 'hut',
+  when: (s) => !!s.stations?.has('hut') && !!hutAsker(s),
+  title: 'The warming hut',
+  text: 'Wool throws and hot cocoa wait in the warming hut on the top floor, beside the lift. Fetch one and carry it to the door, like linen.',
+  hint: (s) => {
+    const p = hutAsker(s);
+    if (!p) return null;
+    if (!s.owner.carry.some((i) => i.kind === p.want)) return { kind: 'tap', at: stationPos(s, p.want) };
+    return { kind: 'tap', at: roomPos(s, p.roomId) };
+  },
+  done: (s) => s.owner.carry.some((i) => i.kind === 'throw' || i.kind === 'cocoa') || s.t > 240,
+});
+const plunger = (s) => s.parties.find((p) => p.type === 'plungers' && (p.state === 'lobby' || p.state === 'request'));
+COACHES.push({
+  id: 'plungers',
+  when: (s) => centreLift(s) && !!plunger(s),
+  title: 'Polar plungers',
+  text: 'Straight out of the frozen bay. They lose hearts twice as fast until their towel comes, and they ask for it almost at once.',
+  hint: () => null,
+  done: (s) => s.parties.some((p) => p.type === 'plungers' && p.warm) || s.t > 240,
+});
