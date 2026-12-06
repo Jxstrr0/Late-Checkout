@@ -440,9 +440,20 @@ export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {
     }
   }
   // Name board on the roof, with the year it all began in small letters.
-  el('rect', { x: hx + 26, y: hy - 33, width: hw - 52, height: 25, rx: 8, fill: '#f6efe0' }, g);
+  // A long name widens the board, up to the roof's ridge, and past that the
+  // letters shrink to fit (Red Mesa Motor Lodge, Ravenmoor Castle Inn).
+  const board = el('rect', { x: hx + 26, y: hy - 33, width: hw - 52, height: 25, rx: 8, fill: '#f6efe0' }, g);
   const t = el('text', { x: hx + hw / 2, y: hy - 20.5, 'text-anchor': 'middle', 'font-family': 'Fraunces, Georgia, serif', 'font-style': 'italic', 'font-weight': 700, 'font-size': 11, fill: P.ink }, g);
   t.textContent = f.name;
+  // The text's real width when the picture is on screen; an estimate when
+  // it isn't laid out yet (about 0.55 of the size per letter, in italics).
+  let len = 0;
+  try { len = t.getComputedTextLength(); } catch { len = 0; }
+  if (!len) len = f.name.length * 11 * 0.55;
+  const boardW = Math.min(hw - 40, Math.max(hw - 52, len + 14));
+  board.setAttribute('x', hx + (hw - boardW) / 2);
+  board.setAttribute('width', boardW);
+  if (len > boardW - 10) t.setAttribute('font-size', (11 * (boardW - 10) / len).toFixed(2));
   const est = el('text', { x: hx + hw / 2, y: hy - 12, 'text-anchor': 'middle', 'font-family': 'Fraunces, Georgia, serif', 'font-weight': 700, 'font-size': 6.5, 'letter-spacing': 0.6, fill: '#b5584b' }, g);
   est.textContent = '❤ est. 2019';
   // Neon VACANCY sign on a pole, flickering now and then.
