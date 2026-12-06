@@ -5,7 +5,7 @@
 // given at logical scale, so the shop's thumbnails use the same art as the
 // hotel. `t` is seconds for the little animations; pass 0 to hold still.
 
-const SKIN = '#f0cfb0';
+const SKIN_DEFAULT = '#f0cfb0';
 const INK = '#4e3d31';
 const CREAM = '#f6efe0';
 const WOOD = '#9a6b4b';
@@ -1124,6 +1124,8 @@ export function drawMaggie(ctx, x, y, look, o = {}) {
   const facing = o.facing || 1, bob = o.bob || 0, step = o.step || 0;
   const top = look.top, legs = look.legs, shoes = look.shoes;
   const hair = look.hair.colour, hairdo = look.hairdo.id, hat = look.hat, glasses = look.glasses.id;
+  // The innkeeper's skin and face hair (js/hero.js); Maggie has neither set.
+  const SKIN = look.skin || SKIN_DEFAULT, beard = look.beard?.id || 'none';
   const by = y - 44 - bob, hy = y - 56 - bob;
   const fullHat = ['beanie', 'santa', 'sunhat', 'cowboy'].includes(hat.id);
 
@@ -1342,8 +1344,10 @@ export function drawMaggie(ctx, x, y, look, o = {}) {
     for (let i = 0; i < 5; i++) fillCircle(ctx, sx + facing * (i < 2 ? i : 2 - (i - 2) * 0.3), hy + 6 + i * 4.2, 2.9 - i * 0.18, i % 2 ? shade(hair, -0.1) : hair);
     fillCircle(ctx, sx + facing * 1.4, hy + 27, 1.5, '#e9a0a8');
   }
+  if (!fullHat) drawShortHair(ctx, hairdo, x, hy, hair, facing);
   fillCircle(ctx, x - 7.5, hy + 5.5, 2.8, 'rgba(217,120,110,0.45)');
   fillCircle(ctx, x + 7.5, hy + 5.5, 2.8, 'rgba(217,120,110,0.45)');
+  drawBeard(ctx, beard, x, hy, hair);
   const gx = facing * 0.8;
   const frame = '#7a5f50';
   if (glasses === 'round') {
@@ -1390,13 +1394,78 @@ export function drawMaggie(ctx, x, y, look, o = {}) {
     fillCircle(ctx, x - 5 + gx * 1.5, hy + 1.3, 1.3, INK);
     fillCircle(ctx, x + 5 + gx * 1.5, hy + 1.3, 1.3, INK);
   }
-  ctx.strokeStyle = frame;
+  // The smile (under a moustache it sits a little lower).
+  ctx.strokeStyle = beard === 'beard' ? CREAM : beard === 'moustache' ? shade(hair, -0.35) : frame;
   ctx.lineWidth = 1.3;
   ctx.beginPath();
-  ctx.arc(x + gx, hy + 6, 2.6, 0.2 * Math.PI, 0.8 * Math.PI);
+  ctx.arc(x + gx, hy + (beard === 'moustache' || beard === 'beard' ? 7 : 6), 2.6, 0.2 * Math.PI, 0.8 * Math.PI);
   ctx.stroke();
 
   drawHat(ctx, hat, x, hy, facing, hairdo, hair);
+}
+
+// Short hairstyles on top of the head (the innkeeper's, js/hero.js): a
+// tousled crop, a mop of curls, or a swept-up quiff. Drawn over the hair cap.
+function drawShortHair(ctx, hairdo, x, hy, hair, facing) {
+  if (hairdo === 'crop') {
+    // Three soft tufts along the top, leaning the way he faces.
+    for (const [dx, r] of [[-7, 5.2], [0, 5.8], [7, 5]]) fillCircle(ctx, x + dx + facing * 0.8, hy - 11.5 + Math.abs(dx) * 0.12, r, hair);
+    ctx.fillStyle = shade(hair, 0.12);
+    ctx.fillRect(x - 3 + facing * 2, hy - 15, 5, 1.3);
+  } else if (hairdo === 'curls') {
+    // A ring of curls round the crown, darker ones tucked behind.
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * (1.08 + i * 0.14);
+      fillCircle(ctx, x + Math.cos(a) * 12, hy - 2 + Math.sin(a) * 12, 4.6, i % 2 ? shade(hair, -0.08) : hair);
+    }
+    fillCircle(ctx, x - 4, hy - 14, 4.4, hair);
+    fillCircle(ctx, x + 4, hy - 14, 4.4, shade(hair, -0.08));
+  } else if (hairdo === 'swoop') {
+    // Short sides and a quiff swept up at the front.
+    ctx.fillStyle = hair;
+    ctx.beginPath();
+    ctx.moveTo(x - facing * 11, hy - 6);
+    ctx.quadraticCurveTo(x - facing * 6, hy - 19, x + facing * 5, hy - 19);
+    ctx.quadraticCurveTo(x + facing * 15, hy - 18, x + facing * 11, hy - 8);
+    ctx.quadraticCurveTo(x + facing * 4, hy - 13, x - facing * 11, hy - 6);
+    ctx.fill();
+    ctx.fillStyle = shade(hair, 0.15);
+    ctx.fillRect(x + facing * 1 - 2, hy - 17, 6, 1.2);
+  }
+}
+
+// Face hair: a shadow of stubble, a short full beard or a moustache, in a
+// shade of the hair colour.
+function drawBeard(ctx, beard, x, hy, hair) {
+  if (beard === 'stubble') {
+    ctx.fillStyle = 'rgba(78,61,49,0.16)';
+    ctx.beginPath();
+    ctx.moveTo(x - 11, hy + 2);
+    ctx.quadraticCurveTo(x - 10, hy + 13, x, hy + 13.2);
+    ctx.quadraticCurveTo(x + 10, hy + 13, x + 11, hy + 2);
+    ctx.quadraticCurveTo(x + 6, hy + 9, x, hy + 9);
+    ctx.quadraticCurveTo(x - 6, hy + 9, x - 11, hy + 2);
+    ctx.fill();
+  } else if (beard === 'beard') {
+    ctx.fillStyle = shade(hair, -0.1);
+    ctx.beginPath();
+    ctx.moveTo(x - 12.4, hy + 3);
+    ctx.quadraticCurveTo(x - 11.5, hy + 15, x, hy + 15.5);
+    ctx.quadraticCurveTo(x + 11.5, hy + 15, x + 12.4, hy + 3);
+    ctx.quadraticCurveTo(x + 7, hy + 8, x, hy + 7.5);
+    ctx.quadraticCurveTo(x - 7, hy + 8, x - 12.4, hy + 3);
+    ctx.fill();
+  }
+  if (beard === 'moustache' || beard === 'beard') {
+    ctx.fillStyle = shade(hair, -0.18);
+    ctx.beginPath();
+    ctx.moveTo(x, hy + 5);
+    ctx.quadraticCurveTo(x - 4, hy + 3.6, x - 6.2, hy + 6.6);
+    ctx.quadraticCurveTo(x - 3, hy + 6.4, x, hy + 6.6);
+    ctx.quadraticCurveTo(x + 3, hy + 6.4, x + 6.2, hy + 6.6);
+    ctx.quadraticCurveTo(x + 4, hy + 3.6, x, hy + 5);
+    ctx.fill();
+  }
 }
 
 function drawHat(ctx, hat, x, hy, facing, hairdo, hair) {

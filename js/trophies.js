@@ -33,7 +33,7 @@ export const TROPHIES = [
     test: (c) => !!c.shift && shiftStat(c, 'served') >= 6 && shiftStat(c, 'perfect') === shiftStat(c, 'served') && shiftStat(c, 'walkouts') === 0 },
   { id: 'chain', name: 'Chain reaction', note: 'Do the same job five times in a row for a chain of five.', icon: 'chain', colour: 'plum', ...count((s) => stat(s, 'bestChain'), 5) },
   { id: 'perfect-match', name: 'Perfect match', note: 'Raise a room’s tip multiplier all the way to ×4.', icon: 'match', colour: 'plum', test: (c) => shiftStat(c, 'bestMult') >= 4 },
-  { id: 'quick', name: 'Quick on her feet', note: 'Make 100 fast deliveries.', icon: 'bolt', colour: 'blue', ...count((s) => stat(s, 'fast'), 100) },
+  { id: 'quick', name: 'Quick on {her} feet', note: 'Make 100 fast deliveries.', icon: 'bolt', colour: 'blue', ...count((s) => stat(s, 'fast'), 100) },
   { id: 'gold-key', name: 'Gold key', note: 'Beat a shift’s expert score.', icon: 'key', colour: 'gold', ...count(keysEarned, 1) },
   { id: 'key-ring', name: 'Key ring', note: 'Earn ten gold keys.', icon: 'keys', colour: 'gold', ...count(keysEarned, 10) },
   { id: 'starlite', name: 'Roadside rescue', note: 'Clear the Starlite Motel.', icon: 'motel', colour: 'terracotta', ...cleared('starlite') },

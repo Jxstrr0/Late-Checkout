@@ -11,8 +11,11 @@
 //   style: {
 //     owned: ['top:holiday', 'paper:stripes', ...],   // bought, any hotel
 //     maggie: { top: 'holiday', hat: 'santa', ... },  // only groups changed
+//     milo: { hairdo: 'swoop', ... },                 // Milo's own look (js/hero.js)
 //     hotels: { starlite: { paper: 'stripes', ... } } // only groups changed
 //   }
+// Each innkeeper keeps a look of their own (the "maggie" scope groups), so
+// switching between them never mixes outfits; bought styles are shared.
 
 // The shop sheet's style tabs, in order.
 export const STYLE_TABS = [
@@ -51,6 +54,9 @@ export const STYLES = {
       { id: 'bob', name: 'Bob', price: 200 },
       { id: 'buns', name: 'Space buns', price: 300 },
       { id: 'braid', name: 'Side braid', price: 300, unlock: { hotel: 'marlow' } },
+      { id: 'crop', name: 'Short crop', price: 200 },
+      { id: 'curls', name: 'Curls', price: 200 },
+      { id: 'swoop', name: 'Quiff', price: 250 },
     ],
   },
   hair: {
@@ -88,6 +94,16 @@ export const STYLES = {
       { id: 'square', name: 'Square', price: 200 },
       { id: 'sunnies', name: 'Sunnies', price: 250 },
       { id: 'none', name: 'Contacts', price: 100 },
+    ],
+  },
+  // Face hair, on Milo's tab only (hero: the innkeepers it shows for).
+  beard: {
+    name: 'Face', tab: 'maggie', scope: 'maggie', hero: ['milo'],
+    options: [
+      { id: 'none', name: 'Clean-shaven', price: 0 },
+      { id: 'stubble', name: 'Stubble', price: 100 },
+      { id: 'beard', name: 'Short beard', price: 200 },
+      { id: 'moustache', name: 'Moustache', price: 200 },
     ],
   },
   legs: {
@@ -268,10 +284,22 @@ export const STYLES = {
   },
 };
 export const STYLE_KEYS = Object.keys(STYLES);
-export const groupsOf = (tab) => STYLE_KEYS.filter((g) => STYLES[g].tab === tab);
+// A tab's groups; with a save, only the ones the picked innkeeper can wear.
+export const groupsOf = (tab, save = null) =>
+  STYLE_KEYS.filter((g) => STYLES[g].tab === tab && (!save || !STYLES[g].hero || STYLES[g].hero.includes(heroIdOf(save))));
 
 export const optionOf = (group, id) => STYLES[group]?.options.find((o) => o.id === id) || null;
 export const defaultOf = (group) => STYLES[group].options[0];
+// The free starting pick of a group for one innkeeper (Milo starts with a
+// short crop, not Maggie's bun). Hotel groups have the same one for both.
+export function heroDefault(heroId, group) {
+  const id = STYLES[group].scope === 'maggie' ? HEROES[heroId]?.look[group] : null;
+  return id && optionOf(group, id) ? id : defaultOf(group).id;
+}
+// Where an innkeeper's picks live in the save's style (style.maggie for Maggie).
+const bagKey = (heroId) => (HEROES[heroId] ? heroId : 'maggie');
+import { HEROES, HERO_IDS, heroIdOf } from './hero.js';
+
 const keyOf = (group, id) => `${group}:${id}`;
 
 // Gold keys earned in all, spent or not.
@@ -299,11 +327,13 @@ export function lockText(opt, hotelNames = {}) {
 export const emptyStyle = () => ({ owned: [], maggie: {}, hotels: {} });
 const styleOf = (save) => save.style || emptyStyle();
 
-// Owned: bought, or free and unlocked (the defaults always are).
+// Owned: bought, or free and unlocked (the defaults always are, and so is
+// the innkeeper's own starting look).
 export function owns(save, group, id) {
   const opt = optionOf(group, id);
   if (!opt) return false;
   if (opt.price === 0) return unlocked(save, opt);
+  if (heroDefault(heroIdOf(save), group) === id) return true;
   return styleOf(save).owned.includes(keyOf(group, id));
 }
 
@@ -311,8 +341,10 @@ export function owns(save, group, id) {
 export function picked(save, group, hotelKey) {
   const st = styleOf(save);
   const g = STYLES[group];
-  const id = g.scope === 'maggie' ? st.maggie[group] : st.hotels[hotelKey]?.[group];
-  return id && optionOf(group, id) && owns(save, group, id) ? id : defaultOf(group).id;
+  const hero = heroIdOf(save);
+  if (g.hero && !g.hero.includes(hero)) return defaultOf(group).id;
+  const id = g.scope === 'maggie' ? st[bagKey(hero)]?.[group] : st.hotels[hotelKey]?.[group];
+  return id && optionOf(group, id) && owns(save, group, id) ? id : heroDefault(hero, group);
 }
 
 // What a group's next pick would cost and whether it can be had.
@@ -342,9 +374,10 @@ export function useStyle(save, group, id, hotelKey, fresh = false) {
   const next = fresh ? save : structuredClone(save);
   next.style ||= emptyStyle();
   const g = STYLES[group];
-  const isDefault = id === defaultOf(group).id;
+  const hero = heroIdOf(save);
+  const isDefault = id === heroDefault(hero, group);
   let bag;
-  if (g.scope === 'maggie') bag = next.style.maggie;
+  if (g.scope === 'maggie') bag = next.style[bagKey(hero)] ||= {};
   else bag = next.style.hotels[hotelKey] ||= {};
   if (isDefault) delete bag[group];
   else bag[group] = id;
@@ -358,6 +391,8 @@ export function lookFor(save, hotelKey, trial = null) {
   const look = {};
   for (const g of STYLE_KEYS) look[g] = optionOf(g, picked(save, g, hotelKey));
   if (trial && optionOf(trial.group, trial.id)) look[trial.group] = optionOf(trial.group, trial.id);
+  const skin = HEROES[heroIdOf(save)].skin;
+  if (skin) look.skin = skin;
   return look;
 }
 
@@ -377,18 +412,26 @@ export function tidyStyle(data, save) {
       if (opt && opt.price > 0) { seen.add(k); out.owned.push(k); }
     }
   }
-  const probe = { ...save, style: out };
-  const pick = (bag, scope) => {
+  // heroId: whose look this bag is (hotel bags use Maggie's defaults, the
+  // same as everyone's).
+  const pick = (bag, scope, heroId = 'maggie') => {
     const res = {};
     if (!isObj(bag)) return res;
+    const probe = { ...save, hero: heroId, style: out };
     for (const g of STYLE_KEYS) {
       if (STYLES[g].scope !== scope || !own(bag, g) || typeof bag[g] !== 'string') continue;
+      if (STYLES[g].hero && !STYLES[g].hero.includes(heroId)) continue;
       const id = bag[g];
-      if (id !== defaultOf(g).id && optionOf(g, id) && owns(probe, g, id)) res[g] = id;
+      if (id !== heroDefault(heroId, g) && optionOf(g, id) && owns(probe, g, id)) res[g] = id;
     }
     return res;
   };
   out.maggie = pick(data.maggie, 'maggie');
+  for (const h of HERO_IDS) {
+    if (h === 'maggie' || !own(data, h)) continue;
+    const b = pick(data[h], 'maggie', h);
+    if (Object.keys(b).length) out[h] = b;
+  }
   if (isObj(data.hotels)) {
     for (const k of Object.keys(save.hotels || {})) {
       if (!own(data.hotels, k)) continue;
