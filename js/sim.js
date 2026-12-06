@@ -335,15 +335,25 @@ function rideLift(s, m, seg, dt) {
     dt = 0;
     return false;
   };
+  // Lift events are for sound only (the Grand's brass cage): stop when the
+  // car pulls up at a floor, go when it sets off with her inside.
   while (dt > 0 && m.lift) {
     if (L.phase === 'call') {
-      if (moveCar(m.f)) L.phase = 'board';
+      const away = car.pos !== m.f;
+      if (moveCar(m.f)) {
+        L.phase = 'board';
+        if (away) s.events.push({ kind: 'lift', stop: true });
+      }
     } else if (L.phase === 'board') {
-      if (wait(RULES.liftDoors)) L.phase = 'ride';
+      if (wait(RULES.liftDoors)) {
+        L.phase = 'ride';
+        s.events.push({ kind: 'lift', go: true });
+      }
     } else if (L.phase === 'ride') {
       if (moveCar(L.to)) {
         m.f = L.to;
         L.phase = 'exit';
+        s.events.push({ kind: 'lift', stop: true });
       }
     } else if (wait(RULES.liftDoors)) {
       m.lift = null;
@@ -555,7 +565,7 @@ function arrivals(s) {
     const p = newParty(s, s.waitingOutside.shift());
     s.parties.push(p);
     reflowLobby(s);
-    s.events.push({ kind: 'arrive' });
+    s.events.push({ kind: 'arrive', honour: p.honour });
   }
 }
 
@@ -955,12 +965,12 @@ function vipDelight(s, p, r) {
 }
 
 // The critic's final hearts set a swing of up to +/-10% on the closing score.
-function criticVerdict(s, hearts, at, mul = 1) {
+function criticVerdict(s, hearts, at, mul = 1, honour = null) {
   const swing = s.rules.criticSwing * (mul || 1) * ((hearts - 2.5) / 2.5);
   s.criticSwing += swing;
   s.stats.critics++;
   if (hearts >= RULES.hearts) s.stats.raves++;
-  s.events.push({ kind: 'critic', swing, hearts, ...at });
+  s.events.push({ kind: 'critic', swing, hearts, honour, ...at });
 }
 
 function finishAction(s, a) {
@@ -1090,7 +1100,7 @@ function finishAction(s, a) {
     const honey = g.honeymoon && p.minHearts > QUIRKS.honeymoonFloor - 1 ? 2 : 1;
     const starry = p.star ? STARS.tip : 1;
     const base = POINTS.tipBase * g.tip * honey * starry * (hearts / 5);
-    if (g.critic) criticVerdict(s, hearts, at, g.criticMul);
+    if (g.critic) criticVerdict(s, hearts, at, g.criticMul, p.honour);
     const tip = Math.round(base * p.multAtRooming);
     s.score += tip;
     s.breakdown.tips += Math.round(base);
