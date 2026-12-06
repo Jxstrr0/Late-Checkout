@@ -7,7 +7,7 @@ import { attachInput } from './input.js';
 import { botTick } from './bot.js';
 import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, endlessLevel } from './config.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
-import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackup, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest } from './save.js';
+import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackupCode, saveFromData, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest } from './save.js';
 import { GUEST_BOOK, STAR_PAGE, BO_PAGE, firstHotel, guestFacts, guestScript, honourScript } from './guestbook.js';
 import { drawKeepsakeShelf } from './keepsakes.js';
 import { guestPreview } from './preview.js';
@@ -1282,20 +1282,23 @@ function refreshSettings() {
 }
 
 const today = () => new Date().toLocaleDateString('en-CA');
-$('btnBackup').onclick = () => {
+$('btnBackup').onclick = async () => {
   $('backupBox').hidden = false;
-  $('backupText').value = backupCode(save);
+  $('backupText').value = '';
   $('backupText').readOnly = true;
+  $('backupCopy').hidden = true; // shown once the code is ready (squashing takes a moment)
+  $('backupSaveFile').hidden = true;
+  $('backupLoad').hidden = true;
+  $('backupText').value = await backupCode(save);
   $('backupHelp').textContent = 'Copy this code into a note, or save it as a file. Restore it here on any device.';
   $('backupCopy').hidden = false;
   $('backupSaveFile').hidden = false;
-  $('backupLoad').hidden = true;
 };
 $('btnRestore').onclick = () => {
   $('backupBox').hidden = false;
   $('backupText').value = '';
   $('backupText').readOnly = false;
-  $('backupHelp').textContent = 'Paste a backup code (it starts with LC1:). It replaces the progress on this device.';
+  $('backupHelp').textContent = 'Paste a backup code (it starts with LC2: or LC1:). It replaces the progress on this device.';
   $('backupCopy').hidden = true;
   $('backupSaveFile').hidden = true;
   $('backupLoad').hidden = false;
@@ -1331,11 +1334,22 @@ function markBackedUp() {
   persist();
   $('mapBackup').hidden = true;
 }
-$('backupLoad').onclick = () => {
+// What to say when a pasted code doesn't load (readBackupCode's problems).
+const CODE_PROBLEMS = {
+  empty: 'Paste a backup code first.',
+  'not-ours': 'That isn’t a Late Checkout backup code. Ours start with LC2: or LC1:.',
+  damaged: 'That code is cut off or was changed somewhere. Copy it again, all of it, and paste it here.',
+  'cant-open': 'This browser can’t open that code. Update the phone, or restore it on another device.',
+  'not-a-save': 'That code doesn’t look like a Late Checkout backup. Check it was copied whole.',
+};
+$('backupLoad').onclick = async () => {
   const b = $('backupLoad');
-  const data = readBackup($('backupText').value);
+  const read = await readBackupCode($('backupText').value);
+  const data = read.save;
   if (!data) {
-    $('backupHelp').textContent = 'That code doesn’t look like a Late Checkout backup. Check it was copied whole.';
+    $('backupHelp').textContent = CODE_PROBLEMS[read.problem] || CODE_PROBLEMS['not-a-save'];
+    b.dataset.armed = '';
+    b.textContent = 'Load this save';
     return;
   }
   if (!b.dataset.armed) {
@@ -1519,7 +1533,7 @@ $('cloudLoad').onclick = async () => {
   b.textContent = 'Looking…';
   try {
     const found = await cloudLoad(code);
-    const data = found && readBackup(backupCode(found.save));
+    const data = found && saveFromData(found.save);
     if (!data) {
       $('cloudHelp').textContent = 'No save was found for that code. Check each character.';
       b.textContent = 'Find my save';

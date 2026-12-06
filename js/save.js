@@ -362,27 +362,147 @@ export function settingsOf(save) {
   return s;
 }
 
-// Back up and restore: the whole save as one line of text, "LC1:" then
-// base64 of its JSON, so it can be copied into a note or kept as a file.
-const CODE = 'LC1:';
+// Back up and restore: the whole save as one line of text, so it can be
+// copied into a note or kept as a file. The shape follows the other Longlight
+// games (Bump Stop's and Lombard's codes):
+//
+//   LC2:z<squashed save>.<7 check letters>
+//
+// - "z" + the save's JSON squashed with the browser's own deflate, written in
+//   URL-safe letters. A browser without the squasher writes "p" + the plain
+//   JSON instead (longer, but it loads everywhere).
+// - The 7 check letters are a checksum of everything before them, so a code
+//   that was cut off or changed in a message is turned away with a clear
+//   message instead of loading the wrong progress.
+//
+// Old "LC1:" codes (plain base64 of the JSON, no check letters, made up to
+// version 1.29) still load, so every backup a player already has keeps
+// working. Codes are only ever read here, on the player's own phone.
+const CODE = 'LC2:';
+const OLD_CODE = 'LC1:';
+const CHECK_LEN = 7;
+const MAX_UNSQUASHED = 4 * 1024 * 1024; // far past any real save; stops a "zip bomb" code
 
-export function backupCode(save) {
-  const bytes = new TextEncoder().encode(JSON.stringify(save));
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return CODE + btoa(bin);
+// base64url by hand, so it works the same in Node (the tests) and browsers.
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const B64_INDEX = Object.fromEntries([...B64].map((c, i) => [c, i]));
+function toB64(bytes) {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const n = (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
+    out += B64[(n >> 18) & 63] + B64[(n >> 12) & 63];
+    if (i + 1 < bytes.length) out += B64[(n >> 6) & 63];
+    if (i + 2 < bytes.length) out += B64[n & 63];
+  }
+  return out;
+}
+function fromB64(text) {
+  if (text.length % 4 === 1) throw new Error('bad length');
+  const out = [];
+  for (let i = 0; i < text.length; i += 4) {
+    const chunk = text.slice(i, i + 4);
+    let n = 0;
+    for (let j = 0; j < 4; j++) {
+      const v = j < chunk.length ? B64_INDEX[chunk[j]] : 0;
+      if (v === undefined) throw new Error('bad character');
+      n = (n << 6) | v;
+    }
+    out.push((n >> 16) & 255);
+    if (chunk.length > 2) out.push((n >> 8) & 255);
+    if (chunk.length > 3) out.push(n & 255);
+  }
+  return Uint8Array.from(out);
 }
 
-// Returns the save in a code, or null if the code is not a Late Checkout save.
-export function readBackup(code) {
-  try {
-    const s = String(code).trim().replace(/\s+/g, '');
-    if (!s.startsWith(CODE)) return null;
-    const bin = atob(s.slice(CODE.length));
-    const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
-    if (!data || typeof data !== 'object' || typeof data.cash !== 'number' || !data.hotels || typeof data.hotels !== 'object') return null;
-    return tidySave(data);
-  } catch {
-    return null;
+// FNV-1a (32 bit) of the text, in base36, always 7 characters.
+export function checkLetters(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
   }
+  return h.toString(36).padStart(CHECK_LEN, '0');
+}
+
+// Squash and unsquash with the browser's own deflate (no download needed).
+const canSquash = () => typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+async function squash(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function unsquash(bytes) {
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const parts = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > MAX_UNSQUASHED) {
+      await reader.cancel();
+      throw new Error('too large');
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+
+// Undo what notes and chat apps do to a pasted code: spaces, line breaks,
+// invisible characters and smart dashes.
+const tidyCode = (text) => String(text).replace(/[\s​-‍⁠﻿]+/g, '').replace(/[‐-―−]/g, '-');
+
+// The save inside a code (or a cloud copy) is someone else's data until it
+// checks out: it must look like a Late Checkout save, then tidySave rebuilds it.
+export function saveFromData(data) {
+  if (!data || typeof data !== 'object' || typeof data.cash !== 'number' || !data.hotels || typeof data.hotels !== 'object') return null;
+  return tidySave(data);
+}
+
+// The save as a code. Resolves to a string like "LC2:z....abc1234".
+export async function backupCode(save) {
+  const bytes = new TextEncoder().encode(JSON.stringify(save));
+  let payload = `p${toB64(bytes)}`;
+  if (canSquash()) {
+    try { payload = `z${toB64(await squash(bytes))}`; } catch { /* keep the plain one */ }
+  }
+  return `${CODE}${payload}.${checkLetters(CODE + payload)}`;
+}
+
+// Reads a pasted code. Resolves to { save } when it loads, or { problem } with
+// one of: 'empty', 'not-ours' (not a Late Checkout code), 'damaged' (cut off
+// or changed: the check letters don't match), 'cant-open' (squashed on a
+// phone whose browser can't unsquash), 'not-a-save'.
+export async function readBackupCode(text) {
+  const s = tidyCode(text);
+  if (!s) return { problem: 'empty' };
+  try {
+    if (s.startsWith(OLD_CODE)) {
+      const bytes = Uint8Array.from(atob(s.slice(OLD_CODE.length)), (c) => c.charCodeAt(0));
+      const save = saveFromData(JSON.parse(new TextDecoder().decode(bytes)));
+      return save ? { save } : { problem: 'not-a-save' };
+    }
+    if (!s.startsWith(CODE)) return { problem: 'not-ours' };
+    const dot = s.lastIndexOf('.');
+    if (dot < 0 || s.length - dot - 1 !== CHECK_LEN) return { problem: 'damaged' };
+    const body = s.slice(0, dot);
+    if (checkLetters(body) !== s.slice(dot + 1).toLowerCase()) return { problem: 'damaged' };
+    const kind = body[CODE.length];
+    let bytes = fromB64(body.slice(CODE.length + 1));
+    if (kind === 'z') {
+      if (!canSquash()) return { problem: 'cant-open' };
+      bytes = await unsquash(bytes);
+    } else if (kind !== 'p') return { problem: 'damaged' };
+    const save = saveFromData(JSON.parse(new TextDecoder().decode(bytes)));
+    return save ? { save } : { problem: 'not-a-save' };
+  } catch {
+    return { problem: 'not-a-save' };
+  }
+}
+
+// The save in a code, or null if it doesn't load (the simple form).
+export async function readBackup(text) {
+  return (await readBackupCode(text)).save || null;
 }

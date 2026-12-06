@@ -64,6 +64,10 @@ All seven stages are built. The 50 campaign seeds are bot-checked; they still wa
 - Hotel Dash comparison (1.21 to 1.28): every guest type asks for the same things in the same order, a "Checking in" row on the brief card, fast service that pays more in Hotels 2 to 5, room size and the Anglers in Hotels 3 to 5, welcome baskets in Hotels 2 to 5, the Stickler at Larch Ridge, and at the Grand the laundry press (collect a jacket, press it, bring it back), the Gala couple, the Novelist and Gala night (1.27); a guest of honour on every hotel's shift 10, with five keepsakes for the suite (1.28).
 - Quality of life (1.4 to 1.7): auto-pause on app switches, Control Centre and phone calls, with a 3-2-1 count-in on Resume; quick Retry and Restart; tap a comic to turn the page, read any seen comic again, and replay the tutorial from Settings. Comfort settings: Motion (off follows the phone's reduced-motion setting), Larger text and Colour shapes (◆ ▲ ● ■ on doors, guests and bags). Undo for a guest dropped in the wrong room or an item binned by mistake (4 seconds). A Guest book on the map with lifetime stats and a page per guest type, a Daily Shift nudge with a streak, and an optional app icon badge while today's Daily Shift waits.
 
+## Backup codes
+
+Settings > Backup code makes the whole save into one line of text, to copy into a note or keep as a file (`late-checkout-backup-YYYY-MM-DD.txt`). Since 1.30 a code looks like `LC2:z<squashed save>.<7 check letters>` (`js/save.js`): the save is squashed with the browser's own deflate, so codes are much shorter (a full five-hotel career went from about 1,900 characters to about 350), and the check letters turn away a code that was cut off or changed instead of loading the wrong progress. Older `LC1:` codes still load. Codes are only ever read on the player's own phone, and every restored code goes through the save check (`tidySave`).
+
 ## Cloud backup
 
 Once a shift is banked, the game makes a private 16-character cloud code and keeps a copy of the save online a few seconds after each change. Settings shows the code, and Restore on any device brings the copy back.
