@@ -9,7 +9,11 @@ import { heartsShown, roomById, partyById, itemNeeded, canRoom, bigParty, guestO
 import { lookFor } from './style.js';
 import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonSky, drawSeasonRoof, drawSeasonGround, drawMaggie, drawCartBody } from './style-draw.js';
 import { createBo, drawBoPortrait, BO_SPOT } from './bo.js';
-import { GUEST_LOOKS, HONOUR_LOOKS, KID_TYPES } from './guest-looks.js';
+import { GUEST_LOOKS as LOOKS_1, HONOUR_LOOKS as HONOURS_1, KID_TYPES } from './guest-looks.js';
+import { RIVER_LOOKS, RIVER_HONOUR_LOOKS } from './guest-looks-river.js';
+// Chapter 1 and Chapter 2 guest looks in one table.
+const GUEST_LOOKS = { ...LOOKS_1, ...RIVER_LOOKS };
+const HONOUR_LOOKS = { ...HONOURS_1, ...RIVER_HONOUR_LOOKS };
 import { slideX } from './hotel-art-ice.js';
 import { fixupColours, fixupOverlay, fadedSign } from './hotel-art-river.js';
 import { houseOf, houseBackdrop, houseSky, houseFront, openSky, houseRoof, roofLine, houseWall, houseShaft, houseSlabs, houseFloor, houseDoorFrame, houseLamp, houseEntrance, houseLobby, houseClockFace, clockPendulum, houseOutside, liftDial } from './hotel-art.js';

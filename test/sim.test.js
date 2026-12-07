@@ -31,6 +31,7 @@ import { nextStep, hintFor, STEPS, nextCoach, COACHES, handStays } from '../js/t
 import { SUITE, HOTEL_KEYS, TRACKS, FIXUPS, FIXUP_STEPS } from '../js/config.js';
 import { fixupOf, emptyStyle } from '../js/style.js';
 import { themeColours } from '../js/hotel-art-river.js';
+import { RIVER_LOOKS, RIVER_HONOUR_LOOKS } from '../js/guest-looks-river.js';
 import { ALL_HOTEL_KEYS } from '../js/config.js';
 import { mapPins, mapHeight, hasRegion, MAP_W } from '../js/coastmap.js';
 import { TROPHIES, TROPHY_IDS, earnTrophies, trophiesEarned } from '../js/trophies.js';
@@ -3476,6 +3477,25 @@ test('the coast road map: every hotel has a patch, in order up the map', () => {
 
 await Promise.all(pending);
 console.log(`${passed} tests passed`);
+
+test('Chapter 2 guest looks: every River Road guest and guest of honour has one, and each draws cleanly', () => {
+  // A stand-in canvas that accepts any drawing call.
+  const calls = [];
+  const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : (...a) => { calls.push(k); for (const v of a) assert.ok(typeof v !== 'number' || Number.isFinite(v), `${String(k)} got a bad number`); }), set: (o, k, v) => { o[k] = v; return true; } });
+  const shade = (c) => c;
+  for (const k of ALL_HOTEL_KEYS.filter((h) => HOTELS[h].chapter === 2)) {
+    for (const t of Object.keys(HOTELS[k].weights)) if (!['family', 'anglers'].includes(t)) assert.ok(RIVER_LOOKS[t], `${t} (at ${k}) has a look`);
+    assert.ok(RIVER_LOOKS[RIVER_HONOUR_LOOKS[k]], `${k}'s guest of honour has a look`);
+  }
+  for (const [id, lk] of Object.entries(RIVER_LOOKS)) {
+    for (const role of [0, 1, 2, 3]) for (const kid of [false, true]) {
+      const P = { hy: -52, bob: 0, col: '#8d6a9f', role, kid, phase: 1.3, motion: true, skin: lk.skin ? lk.skin('#e8b994') : '#e8b994', ownSkin: '#e8b994', hair: lk.hair ? lk.hair('#3f2f26', 99) : '#3f2f26', C: {}, shade };
+      for (const hook of ['back', 'front', 'face', 'head']) lk[hook]?.(ctx, P);
+    }
+    assert.ok(lk.trousers, `${id} sets trouser colour`);
+  }
+  assert.ok(calls.length > 500);
+});
 
 test('Chapter 2 fix-up: a theme for every pick, restored a step at shifts 3, 6 and 10', () => {
   assert.deepEqual(FIXUP_STEPS, [3, 6, 10]);
