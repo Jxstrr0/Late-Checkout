@@ -128,9 +128,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && !de
 const BACKUP_NUDGE_DAYS = 14;
 const backupDue = () => !isFresh() && (!save.lastBackup || Date.now() - save.lastBackup > BACKUP_NUDGE_DAYS * 864e5);
 const inShift = () => shift && ['brief', 'countdown', 'playing', 'coach', 'paused', 'results'].includes(state);
-// The hotel on screen, and its music: Gala night at the Grand has its own.
+// The hotel on screen, and its music: Gala night at the Grand and the Cup
+// Final at the Bellwether have their own.
 const sceneFor = () => (inShift() ? shift.plan?.hotel || 'grand' : hotelKey);
-const musicFor = () => (inShift() && shift.plan?.special === 'galaNight' ? 'gala' : sceneFor());
+const OWN_MUSIC = { galaNight: 'gala', cupFinal: 'rook' };
+const musicFor = () => (inShift() && OWN_MUSIC[shift.plan?.special]) || sceneFor();
 // What the hotel's extra sounds follow: how full the lobby is (the Larch
 // fire), and where the gondola is while the picture moves.
 function sceneSound() {
@@ -1327,8 +1329,10 @@ applyComfort();
 // hotel keeps at least one of each on. Only hotels already open are listed.
 let tracksHotel = null;
 function refreshTracks() {
-  // Gala night's music sits after the Grand once the Grand is open.
-  const open = [...HOTEL_KEYS, 'gala'].filter((k) => save.hotels[k === 'gala' ? 'grand' : k]);
+  // Gala night's music is listed once the Grand is open, and the Cup
+  // Final's once the Bellwether is.
+  const ownOf = { gala: 'grand', rook: 'railway' };
+  const open = [...HOTEL_KEYS, 'gala', 'rook'].filter((k) => save.hotels[ownOf[k] || k]);
   const playing = audio.nowPlaying();
   if (!open.includes(tracksHotel)) tracksHotel = open.includes(playing.hotel) ? playing.hotel : open.includes(hotelKey) ? hotelKey : open[0];
   const chips = $('trackHotels');
@@ -1336,7 +1340,7 @@ function refreshTracks() {
   for (const k of open) {
     const b = document.createElement('button');
     b.className = 'chip';
-    b.textContent = HOTELS[k]?.name || 'Gala night';
+    b.textContent = HOTELS[k]?.name || (k === 'rook' ? 'Cup Final' : 'Gala night');
     b.setAttribute('aria-pressed', String(k === tracksHotel));
     b.onclick = () => { tracksHotel = k; refreshTracks(); };
     chips.appendChild(b);

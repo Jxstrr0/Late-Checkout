@@ -21,6 +21,9 @@
 // recorded effects (audio/sfx-<hotel>-<name>.mp3) for the Grand's brass lift
 // and the guests of honour, each with a synthesised stand-in until it loads,
 // and Gala night's own music and party ("gala" in TRACKS, config.js).
+// Chapter 2 (the River Road) adds the same for its five hotels, plus
+// Delphine Rook's theme and the Cup Final crowd ("rook" in TRACKS) on the
+// Cup Final, and her coach horn and trick sting.
 
 import { TRACKS as NAMES } from './config.js';
 
@@ -49,6 +52,10 @@ export const LAYERS = {
   castle: { joust: 'audio/loop-castle-joust.mp3' }, // Jousting tournament only
   treetop: { windstorm: 'audio/loop-treetop-windstorm.mp3' }, // Windstorm only
   ice: { festival: 'audio/loop-ice-festival.mp3' }, // Ice festival only
+  riverboat: { regatta: 'audio/loop-riverboat-regatta.mp3' }, // Paddle regatta only
+  grain: { harvest: 'audio/loop-grain-harvest.mp3' }, // Harvest only
+  springs: { mud: 'audio/loop-springs-mud.mp3' }, // Mud bath day only
+  roundhouse: { fair: 'audio/loop-roundhouse-fair.mp3' }, // Railway fair only
 };
 // Recorded short effects, by name: the file and its level against the
 // synthesised effects (the files peak at -3 dBFS).
@@ -71,9 +78,21 @@ export const SAMPLES = {
   creak: { file: 'audio/sfx-treetop-creak.mp3', vol: 0.35 }, // Maggie steps onto the rope bridge
   globe: { file: 'audio/sfx-ice-globe.mp3', vol: 0.45 }, // Eli Northcott arrives
   whoosh: { file: 'audio/sfx-ice-whoosh.mp3', vol: 0.4 }, // Maggie rides an ice slide
+  // Chapter 2, the River Road.
+  rbWhistle: { file: 'audio/sfx-riverboat-whistle.mp3', vol: 0.4 }, // Captain Ruby arrives
+  chuteDrop: { file: 'audio/sfx-riverboat-chute.mp3', vol: 0.45 }, // a parcel down the supply chute
+  grainBell: { file: 'audio/sfx-grain-bell.mp3', vol: 0.45 }, // Arnie arrives
+  spout: { file: 'audio/sfx-grain-spout.mp3', vol: 0.4 }, // Maggie rides the grain spout
+  stones: { file: 'audio/sfx-springs-stones.mp3', vol: 0.5 }, // Opal arrives
+  zip: { file: 'audio/sfx-springs-zip.mp3', vol: 0.4 }, // Maggie rides a zip line
+  trainWhistle: { file: 'audio/sfx-roundhouse-whistle.mp3', vol: 0.4 }, // Ezra arrives
+  tubeSend: { file: 'audio/sfx-roundhouse-tube.mp3', vol: 0.45 }, // a capsule up the mail tube
+  rookHorn: { file: 'audio/sfx-rook-horn.mp3', vol: 0.45 }, // Delphine Rook's green coach
+  rookTrick: { file: 'audio/sfx-rook-trick.mp3', vol: 0.45 }, // one of her tricks
 };
 // Which hotel's lobby each effect belongs to, so it is loaded there.
-export const SAMPLES_OF = { starlite: ['neon'], marlow: ['deskBell'], stillwater: ['reel'], larch: ['clunk', 'cableBell'], grand: ['gate', 'liftDing', 'fanfare', 'flash'], boardwalk: ['whistle', 'sweep'], canyon: ['star', 'nugget'], castle: ['ghost'], treetop: ['owl', 'creak'], ice: ['globe', 'whoosh'] };
+export const SAMPLES_OF = { starlite: ['neon'], marlow: ['deskBell'], stillwater: ['reel'], larch: ['clunk', 'cableBell'], grand: ['gate', 'liftDing', 'fanfare', 'flash'], boardwalk: ['whistle', 'sweep'], canyon: ['star', 'nugget'], castle: ['ghost'], treetop: ['owl', 'creak'], ice: ['globe', 'whoosh'],
+  riverboat: ['rbWhistle', 'chuteDrop', 'rookHorn', 'rookTrick'], grain: ['grainBell', 'spout', 'rookHorn', 'rookTrick'], springs: ['stones', 'zip', 'rookHorn', 'rookTrick'], roundhouse: ['trainWhistle', 'tubeSend', 'rookHorn', 'rookTrick'], railway: ['tubeSend', 'zip', 'rookHorn', 'rookTrick'] };
 
 // Synthesised fallback tracks, used only when a hotel's music file fails.
 
@@ -91,6 +110,12 @@ const TRACKS = {
   castle: { bpm: 96, root: 50, scale: [0, 2, 3, 5, 7, 8, 10], chords: [0, 5, 3, 4], lead: 'square', swing: 0 }, // harpsichord minuet
   treetop: { bpm: 92, root: 55, scale: [0, 2, 4, 7, 9], chords: [0, 3, 4, 0], lead: 'triangle', swing: 0.06 }, // woodland folk
   ice: { bpm: 84, root: 62, scale: [0, 2, 4, 7, 9, 11], chords: [0, 5, 3, 4], lead: 'sine', swing: 0 }, // music box waltz
+  riverboat: { bpm: 104, root: 55, scale: [0, 2, 4, 7, 9], chords: [0, 3, 4, 0], lead: 'triangle', swing: 0.16 }, // riverboat banjo
+  grain: { bpm: 94, root: 57, scale: [0, 2, 4, 7, 9], chords: [0, 3, 4, 0], lead: 'triangle', swing: 0.08 }, // prairie folk
+  springs: { bpm: 76, root: 60, scale: [0, 2, 4, 7, 9], chords: [0, 5, 3, 4], lead: 'sine', swing: 0 }, // spa calm
+  roundhouse: { bpm: 112, root: 53, scale: [0, 2, 4, 5, 7, 9], chords: [0, 3, 4, 0], lead: 'square', swing: 0.14 }, // ragtime
+  railway: { bpm: 118, root: 58, scale: [0, 2, 4, 7, 9, 11], chords: [0, 5, 3, 4], lead: 'sine', swing: 0.16 }, // big band
+  rook: { bpm: 108, root: 50, scale: [0, 2, 3, 5, 7, 10], chords: [0, 5, 3, 4], lead: 'square', swing: 0.12 }, // Rook's sly theme
 };
 // Major-scale degrees used for chord roots.
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
@@ -428,6 +453,12 @@ export function createAudio() {
     // the ice on Ice festival day.
     if (layers.windstorm) layers.windstorm.gain.gain.setTargetAtTime(sc.special === 'windstorm' ? 0.8 : 0, now, 1.5);
     if (layers.festival) layers.festival.gain.gain.setTargetAtTime(sc.special === 'iceFestival' ? 0.8 : 0, now, 1.5);
+    // The River Road's big days: the paddle regatta, the harvest, mud bath
+    // day and the railway fair.
+    if (layers.regatta) layers.regatta.gain.gain.setTargetAtTime(sc.special === 'regatta' ? 0.8 : 0, now, 1.5);
+    if (layers.harvest) layers.harvest.gain.gain.setTargetAtTime(sc.special === 'harvest' ? 0.8 : 0, now, 1.5);
+    if (layers.mud) layers.mud.gain.gain.setTargetAtTime(sc.special === 'mudBath' ? 0.8 : 0, now, 1.5);
+    if (layers.fair) layers.fair.gain.gain.setTargetAtTime(sc.special === 'railwayFair' ? 0.8 : 0, now, 1.5);
     if (layers.gondola) {
       // The cable hums all the time, a little louder while the cabin
       // crosses over the hotel.
@@ -588,7 +619,28 @@ export function createAudio() {
     owl: () => sample('owl') || [0, 0.45].forEach((d) => tone(sfxBus, { f: 392, t: ctx.currentTime + d, dur: 0.35, type: 'sine', vol: 0.06, slide: 0.85 })),
     bridge: () => sample('creak') || tone(sfxBus, { f: 140, dur: 0.3, type: 'triangle', vol: 0.05, slide: 1.3, filter: 600 }),
     globe: () => sample('globe') || [1568, 1976, 2349].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.12, dur: 0.5, type: 'sine', vol: 0.05 })),
-    slide: () => sample('whoosh') || noise(sfxBus, { dur: 0.6, vol: 0.12, freq: 1800, q: 0.6 }),
+    // Rides: the Snowglass slides whoosh, the grain spout rattles, a zip line zings.
+    slide: (e) => (e.via === 'spout' ? sample('spout') : e.via === 'zip' ? sample('zip') : sample('whoosh')) || noise(sfxBus, { dur: 0.6, vol: 0.12, freq: 1800, q: 0.6 }),
+    // Chapter 2. Guests of honour first.
+    rbWhistle: () => sample('rbWhistle') || [0, 0.4].forEach((d) => tone(sfxBus, { f: 466, t: ctx.currentTime + d, dur: 0.35, type: 'sawtooth', vol: 0.04, filter: 1400 })),
+    grainBell: () => sample('grainBell') || [0, 0.25].forEach((d) => tone(sfxBus, { f: 1760, t: ctx.currentTime + d, dur: 0.5, vol: 0.07 })),
+    stones: () => sample('stones') || [0, 0.15].forEach((d) => noise(sfxBus, { t: ctx.currentTime + d, dur: 0.05, vol: 0.14, freq: 2200, q: 2 })),
+    trainWhistle: () => sample('trainWhistle') || tone(sfxBus, { f: 587, dur: 0.8, type: 'sawtooth', vol: 0.04, filter: 1600 }),
+    // The shortcuts: a parcel down the supply chute, a capsule up the mail
+    // tube (and a soft pop when it lands, or a fizzle when nobody wanted it),
+    // and clearing a jam.
+    chute: () => sample('chuteDrop') || noise(sfxBus, { dur: 0.4, vol: 0.12, freq: 700, q: 0.8 }),
+    tube: () => sample('tubeSend') || noise(sfxBus, { dur: 0.5, vol: 0.1, freq: 2400, q: 0.6 }),
+    tubeIn: () => tone(sfxBus, { f: 1046, dur: 0.12, type: 'sine', vol: 0.06 }),
+    tubeMiss: () => tone(sfxBus, { f: 300, dur: 0.12, type: 'sine', vol: 0.08, slide: 0.7 }),
+    unjam: () => noise(sfxBus, { dur: 0.15, vol: 0.12, freq: 1200, q: 2 }),
+    // Delphine Rook: her coach's horn when she arrives, when her coach waits
+    // for a tired party and when it parks across the door; a sly sting for
+    // her other tricks. A poached party leaves like a walkout.
+    rookHorn: () => sample('rookHorn') || [0, 0.25].forEach((d) => tone(sfxBus, { f: 392, t: ctx.currentTime + d, dur: 0.18, type: 'square', vol: 0.04, filter: 1200 })),
+    coach: () => SFX.rookHorn(),
+    trick: (e) => (e.trick === 'truck' ? SFX.rookHorn() : sample('rookTrick') || [659, 622, 587].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.12, dur: 0.12, type: 'triangle', vol: 0.07 }))),
+    poached: () => SFX.walkout(),
   };
 
   function sfx(name, e = {}) {
@@ -607,8 +659,10 @@ export function createAudio() {
       // Abel to his desk bell, Walt to a cast and a splash, Greta to a
       // cable-car bell, Vane to a fanfare, Ida Wren to her lifeguard's
       // whistle, June to a twinkle, Sir Percival to a ghostly whoo, Hazel to an owl's
-      // hoot, Eli to a shaken snow globe.
-      else if (e.kind === 'arrive' && e.honour) name = { starlite: 'neon', marlow: 'deskBell', stillwater: 'reel', larch: 'cableBell', grand: 'fanfare', boardwalk: 'whistle', canyon: 'comet', castle: 'ghost', treetop: 'owl', ice: 'globe' }[e.honour] || 'arrive';
+      // hoot, Eli to a shaken snow globe; on the River Road Captain Ruby to
+      // a steam whistle, Arnie to a grain bell, Opal to river stones, Ezra
+      // to a train whistle and Delphine Rook to her coach's horn.
+      else if (e.kind === 'arrive' && e.honour) name = { starlite: 'neon', marlow: 'deskBell', stillwater: 'reel', larch: 'cableBell', grand: 'fanfare', boardwalk: 'whistle', canyon: 'comet', castle: 'ghost', treetop: 'owl', ice: 'globe', riverboat: 'rbWhistle', grain: 'grainBell', springs: 'stones', roundhouse: 'trainWhistle', railway: 'rookHorn' }[e.honour] || 'arrive';
       // The Grand's brass lift: the gate clacks shut as it sets off, and at
       // each stop the bell dings and the gate clacks open.
       else if (e.kind === 'lift') {
