@@ -922,6 +922,15 @@ export const TRACKS = {
   castle: { music: ['Harpsichord minuet', 'Lute and recorder', 'Organ waltz'], amb: ['Great hall', 'Rain on the battlements', 'Crypt drips'] },
   treetop: { music: ['Woodland folk', 'Marimba and kalimba', 'Campfire banjo'], amb: ['Songbirds in the canopy', 'Wind in the cedars', 'Rain on the leaves'] },
   ice: { music: ['Music box waltz', 'Sleigh bells', 'Northern fiddle and harp'], amb: ['Wind over the bay', 'Warming hut stove', 'Arctic night'] },
+  // Chapter 2, the River Road.
+  riverboat: { music: ['Riverboat banjo', 'Steamboat calliope', 'Lazy river blues'], amb: ['Paddle wheel', 'Night on the river', 'Rain on the deck'] },
+  grain: { music: ['Prairie folk', 'Wide open prairie', 'Old-time kitchen party'], amb: ['Prairie wind', 'Inside the elevator', 'Distant thunder'] },
+  springs: { music: ['Spa calm', 'Handpan and marimba', 'Harp and cello'], amb: ['Bubbling creek', 'Cedar bathhouse', 'Evening in the hills'] },
+  roundhouse: { music: ['Ragtime piano', 'Rolling train rhythm', 'Train blues'], amb: ['Quiet rail yard', 'Brick roundhouse', 'Night rain on the yard'] },
+  railway: { music: ['Big band swing', 'Art Deco strings', 'Late night piano'], amb: ['Station concourse', 'City street', 'Quiet lounge'] },
   // Gala night (the Grand's shift 8) has its own music and party, not a hotel.
   gala: { music: ['String quartet', 'Big band'], amb: ['Gala party'] },
+  // So does the Cup Final (the Bellwether's shift 9): Delphine Rook's theme
+  // over the crowd at the Cup.
+  rook: { music: ["Rook's theme"], amb: ['Cup Final crowd'] },
 };

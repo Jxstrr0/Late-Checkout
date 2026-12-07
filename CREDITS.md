@@ -96,6 +96,42 @@ made mono and set to peak at -3 dBFS.
 | `sfx-ice-globe.mp3` | A snow globe shaken, and a music box chime (Eli Northcott arrives) |
 | `sfx-ice-whoosh.mp3` | A whoosh down an ice slide (Maggie rides a slide) |
 
+### Chapter 2: the River Road and Delphine Rook (December 2026)
+
+Recorded the same way, on the same plan (Eleven Music v2.5 and Eleven Sound
+Effects v3, no voices). Music matched to -16 LUFS, ambience and the
+special-shift layers to -30 LUFS; the short effects were made mono and set
+to peak at -3 dBFS.
+
+| File | What it is |
+| --- | --- |
+| `music-riverboat.mp3` · `-2` · `-3` | Cheerful riverboat banjo and piano · gentle steamboat calliope · lazy river blues |
+| `amb-riverboat.mp3` · `-2` · `-3` | A big paddle wheel turning on the river · night on a moored riverboat · soft rain on the deck |
+| `loop-riverboat-regatta.mp3` | A canoe regatta on the river: cheering, paddles, a starter's horn (Paddle regatta only) |
+| `sfx-riverboat-whistle.mp3` | A friendly old steam whistle (Captain Ruby arrives) |
+| `sfx-riverboat-chute.mp3` | A parcel sliding down a chute and landing (the supply chute) |
+| `music-grain.mp3` · `-2` · `-3` | Warm prairie folk · wide open prairie strings and guitar · old-time country kitchen party |
+| `amb-grain.mp3` · `-2` · `-3` | Prairie wind over the fields · inside an old wooden grain elevator · distant thunder rolling in |
+| `loop-grain-harvest.mp3` | A busy harvest in the fields: combines, trucks, a far shout (Harvest only) |
+| `sfx-grain-bell.mp3` | A small brass farm bell (Arnie arrives) |
+| `sfx-grain-spout.mp3` | A quick playful slide down a grain spout (Maggie rides the spout) |
+| `music-springs.mp3` · `-2` · `-3` | Calm spa music · bright handpan and marimba · gentle harp and cello |
+| `amb-springs.mp3` · `-2` · `-3` | A warm creek bubbling · inside a cedar bathhouse · evening in the hills |
+| `loop-springs-mud.mp3` | Thick mud bubbling and blooping (Mud bath day only) |
+| `sfx-springs-stones.mp3` | Two smooth river stones clicking together (Opal arrives) |
+| `sfx-springs-zip.mp3` | A quick zip line ride (Maggie rides a zip line) |
+| `music-roundhouse.mp3` · `-2` · `-3` | Cheerful ragtime piano · rolling train-rhythm guitar and harmonica · mellow train blues |
+| `amb-roundhouse.mp3` · `-2` · `-3` | A quiet rail yard · inside an old brick roundhouse · night rain on the yard |
+| `loop-roundhouse-fair.mp3` | A small railway fair: crowd, a band, a far engine (Railway fair only) |
+| `sfx-roundhouse-whistle.mp3` | A classic steam train whistle (Ezra arrives) |
+| `sfx-roundhouse-tube.mp3` | A brass pneumatic mail tube sending a capsule (the mail tube) |
+| `music-railway.mp3` · `-2` · `-3` | Elegant big band swing, 120 BPM · Art Deco strings, harp and piano foxtrot, 100 BPM · late night jazz piano trio, 82 BPM |
+| `amb-railway.mp3` · `-2` · `-3` | A grand railway station concourse · a busy city street · a quiet hotel lounge with rain on tall windows |
+| `music-rook.mp3` | Delphine Rook's theme: confident and sly (the Cup Final) |
+| `amb-rook.mp3` | A big friendly crowd cheering for a championship, a brass band now and then (the Cup Final) |
+| `sfx-rook-horn.mp3` | A vintage motor coach horn, two honks (Delphine Rook's coach) |
+| `sfx-rook-trick.mp3` | A short sly sting of plucked strings and a muted trombone (one of her tricks) |
+
 ### Entrances for the first three guests of honour (December 2026)
 
 Eleven Sound Effects v3 on the same plan, 1.5 seconds each, mono, set to peak

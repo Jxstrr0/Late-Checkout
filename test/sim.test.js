@@ -2479,6 +2479,23 @@ test('Gala night has its own songs: switches for them survive the save check, ol
   assert.deepEqual(tidySave({ settings: { mute: ['amb-grand-3'] } }).settings.mute, ['amb-grand-3']);
 });
 
+test('Chapter 2 has its own songs and sounds: three of each per River Road hotel, Rook\'s theme on the Cup Final', async () => {
+  const { LAYERS, SAMPLES_OF } = await import('../js/audio.js');
+  for (const k of ALL_HOTEL_KEYS.filter((h) => HOTELS[h].chapter === 2)) {
+    for (const kind of ['music', 'amb']) assert.equal(TRACKS[k][kind].length, 3, `${k} has three ${kind} versions`);
+    assert.ok(SAMPLES_OF[k].includes('rookHorn') && SAMPLES_OF[k].includes('rookTrick'), `${k} loads Rook's sounds`);
+  }
+  assert.deepEqual(TRACKS.rook, { music: ["Rook's theme"], amb: ['Cup Final crowd'] });
+  assert.equal(HOTELS.railway.specials[9], 'cupFinal');
+  // Each big day with a layer is a special of that hotel.
+  for (const [k, layer, special] of [['riverboat', 'regatta', 'regatta'], ['grain', 'harvest', 'harvest'], ['springs', 'mud', 'mudBath'], ['roundhouse', 'fair', 'railwayFair']]) {
+    assert.ok(LAYERS[k][layer], `${k} ${layer}`);
+    assert.ok(Object.values(HOTELS[k].specials).includes(special), `${k} has ${special}`);
+  }
+  // Switches for Rook's theme survive the save check.
+  assert.deepEqual(tidySave({ settings: { mute: ['music-rook-1', 'amb-rook-2', 'music-railway-3'] } }).settings.mute, ['music-rook-1', 'music-railway-3']);
+});
+
 test('every recorded song, hotel sound, layer and effect the game asks for is in audio/', async () => {
   const { existsSync } = await import('node:fs');
   const { LAYERS, SAMPLES, SAMPLES_OF } = await import('../js/audio.js');
