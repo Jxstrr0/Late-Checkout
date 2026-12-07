@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { createHash } from 'node:crypto';
 import cloudWorker from '../cloud/worker.js';
 const { MAX_BYTES, NEW_CODES_PER_DAY, RATE } = cloudWorker.limits;
 import { newCloudCode, showCode, cleanCode, saveFingerprint, cloudBody, cloudCopy } from '../js/cloud.js';
@@ -3282,10 +3281,7 @@ function cloudServer() {
   const DB = fakeD1();
   const ip = `198.51.100.${++fakeIp}`; // each test is its own caller
   const waits = [];
-  // The old KV store, while it is still attached: read only for a code with
-  // nothing in D1, and never written.
-  const kv = new Map();
-  const env = { DB, SAVES: { get: async (k) => kv.get(k) ?? null, put() { throw new Error('the Worker wrote to KV'); } } };
+  const env = { DB };
   const call = async (method, path, body, headers = {}, base = 'https://backup.example') => {
     const init = { method, headers: { 'CF-Connecting-IP': ip, ...headers } };
     if (body !== undefined) init.body = typeof body === 'string' ? body : JSON.stringify(body);
@@ -3295,7 +3291,7 @@ function cloudServer() {
     try { json = JSON.parse(text); } catch {}
     return { status: r.status, json, text, headers: r.headers };
   };
-  return { DB, env, kv, call, rows: (sql, ...a) => DB.db.prepare(sql).all(...a), settle: () => Promise.all(waits) };
+  return { DB, env, call, rows: (sql, ...a) => DB.db.prepare(sql).all(...a), settle: () => Promise.all(waits) };
 }
 const CODE_A = 'K7QF2MXP9WCDHT4R', CODE_B = 'M3NP8QRS2TUV6WXY';
 const cloudSaveOf = (over = {}) => ({ ...freshSave(), cash: 120, ...over });
@@ -3323,24 +3319,6 @@ test('the backup server keeps a copy and hands it back, without the cloud code',
   await s.call('PUT', '/v1/save/' + CODE_B, { savedAt: 3000, save: cloudSaveOf({ cash: 999 }) });
   assert.equal((await s.call('GET', '/v1/save/' + CODE_A)).json.save.cash, 120);
   assert.equal((await s.call('GET', '/v1/save/' + CODE_B)).json.save.cash, 999);
-  await s.settle();
-});
-
-test('the backup server reads the old KV store only for a code with nothing in D1', async () => {
-  const s = cloudServer();
-  const CODE_C = 'P4RS9TUV3WXY7ZAB';
-  const id = createHash('sha256').update(CODE_C).digest('hex');
-  s.kv.set('save:' + id, JSON.stringify({ savedAt: 500, save: cloudSaveOf({ cash: 77 }) }));
-  const old = await s.call('GET', '/v1/save/' + CODE_C);
-  assert.equal(old.status, 200);
-  assert.equal(old.json.save.cash, 77, 'a copy from before the move still restores');
-  // Once the code has a copy in D1, that is the one handed back.
-  await s.call('PUT', '/v1/save/' + CODE_C, { savedAt: 900, save: cloudSaveOf({ cash: 300 }) });
-  assert.equal((await s.call('GET', '/v1/save/' + CODE_C)).json.save.cash, 300);
-  // With the old store taken away, the Worker carries on.
-  delete s.env.SAVES;
-  assert.equal((await s.call('GET', '/v1/save/' + CODE_C)).json.save.cash, 300);
-  assert.equal((await s.call('GET', '/v1/save/' + CODE_B)).status, 404);
   await s.settle();
 });
 
