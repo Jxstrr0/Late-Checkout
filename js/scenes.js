@@ -24,6 +24,13 @@ export const HOTEL_TINT = {
   // Hotels 9 and 10: Cedar Hollow and the Snowglass.
   treetop: { roof: '#5e8a5a', wall: '#d9b98c' },
   ice: { roof: '#7fa8c8', wall: '#e4f0f6' },
+  // Chapter 2, down the River Road: the Marigold Belle, the Prairie Rose,
+  // Kettle Creek, the Turntable and the Bellwether.
+  riverboat: { roof: '#b9483e', wall: '#f3ecdc' },
+  grain: { roof: '#8a3a32', wall: '#b0473c' },
+  springs: { roof: '#5d7a62', wall: '#d8b58a' },
+  roundhouse: { roof: '#5f6670', wall: '#a9553f' },
+  railway: { roof: '#6fa08e', wall: '#e8dbc2' },
 };
 // A small hotel: a lit facade under its roof. state: open | locked.
 // Also used on its own (the map list's row icons).
@@ -119,6 +126,63 @@ export function hotelIcon(g, key, x, y, s = 1, locked = false) {
     el('rect', { x: -1.6, y: -27, width: 3.2, height: 4, rx: 1, fill: lit }, h);
     el('path', { d: 'M-10 0 L-10 -5 A3 3 0 0 1 -4 -5 L-4 0 Z', fill: lit }, h);
     el('path', { d: 'M4 0 L4 -5 A3 3 0 0 1 10 -5 L10 0 Z', fill: locked ? '#c8c1b4' : '#9fc3d6' }, h);
+  } else if (key === 'riverboat') {
+    // A paddle-wheel riverboat: white decks stepping back, two black stacks,
+    // the red wheel at the stern.
+    const dark = locked ? '#bdb5a6' : '#34302f';
+    el('rect', { x: -14, y: -9, width: 26, height: 9, rx: 1.5, fill: wall }, h);
+    el('rect', { x: -8, y: -16, width: 18, height: 7, rx: 1, fill: wall }, h);
+    el('rect', { x: -1, y: -21, width: 9, height: 5, rx: 1, fill: wall }, h);
+    for (const sx of [3, 7]) el('rect', { x: sx - 1, y: -30, width: 2, height: 10, fill: dark }, h);
+    el('rect', { x: -14, y: -2, width: 26, height: 2, fill: roof }, h);
+    el('circle', { cx: 13, cy: -5, r: 5, fill: 'none', stroke: roof, 'stroke-width': 1.6 }, h);
+    for (const wx of [-11, -6, -1, 4]) el('rect', { x: wx, y: -7, width: 2.6, height: 2.6, rx: 0.6, fill: lit }, h);
+    el('rect', { x: -5, y: -14, width: 2.4, height: 2.4, rx: 0.6, fill: lit }, h);
+  } else if (key === 'grain') {
+    // A grain elevator: a low annex and the tall red tower with its head
+    // house.
+    el('rect', { x: -14, y: -9, width: 12, height: 9, fill: wall }, h);
+    el('path', { d: 'M-15 -9 L-2 -12 L-2 -9 Z', fill: locked ? '#c9c2b4' : '#b9bcb8' }, h);
+    el('rect', { x: -3, y: -26, width: 14, height: 26, fill: wall }, h);
+    el('rect', { x: 1, y: -33, width: 7, height: 7, fill: wall }, h);
+    el('path', { d: 'M0 -33 L4.5 -37 L9 -33 Z', fill: roof }, h);
+    el('path', { d: 'M-4 -26 L4 -29 L12 -26 Z', fill: roof }, h);
+    el('circle', { cx: 4, cy: -18, r: 2, fill: locked ? '#d6d0c4' : '#f6efe2' }, h);
+    el('rect', { x: 2.6, y: -31.6, width: 2.6, height: 2.6, rx: 0.5, fill: lit }, h);
+    el('rect', { x: -10, y: -6, width: 2.6, height: 3, rx: 0.6, fill: lit }, h);
+  } else if (key === 'springs') {
+    // A cedar lodge stepping up a hill, a steaming pool at its foot.
+    el('path', { d: 'M-16 0 L-6 -20 L4 -26 L16 -18 L16 0 Z', fill: locked ? '#cfc8ba' : '#9fb391' }, h);
+    el('rect', { x: -8, y: -10, width: 22, height: 10, fill: wall }, h);
+    el('rect', { x: 0, y: -18, width: 14, height: 8, fill: wall }, h);
+    el('path', { d: 'M-10 -10 L3 -14 L16 -10 Z', fill: roof }, h);
+    el('path', { d: 'M-2 -18 L7 -22 L16 -18 Z', fill: roof }, h);
+    for (const wx of [-5, 1, 7]) el('rect', { x: wx, y: -7, width: 2.6, height: 3, rx: 0.6, fill: lit }, h);
+    el('rect', { x: 5, y: -16, width: 2.6, height: 3, rx: 0.6, fill: lit }, h);
+    el('ellipse', { cx: -12, cy: -1, rx: 4, ry: 1.4, fill: locked ? '#d6d0c4' : '#93d0cc' }, h);
+    if (!locked) el('path', { d: 'M-13 -4 q-2 -3 0 -6 M-10 -4 q2 -3 0 -6', fill: 'none', stroke: '#ffffff', 'stroke-width': 0.9, opacity: 0.8 }, h);
+  } else if (key === 'roundhouse') {
+    // A brick roundhouse: a barrel roof, arched engine doors, a smoke jack.
+    el('rect', { x: -12, y: -26, width: 3, height: 8, fill: locked ? '#c4bdb0' : '#4a4643' }, h);
+    el('path', { d: 'M-15 0 L-15 -12 Q0 -26 15 -12 L15 0 Z', fill: wall }, h);
+    el('path', { d: 'M-16 -12 Q0 -27 16 -12 L16 -10 Q0 -24 -16 -10 Z', fill: roof }, h);
+    for (const dx of [-10, -3.5, 3]) el('path', { d: `M${dx} 0 L${dx} -6 A3.2 3.2 0 0 1 ${dx + 6.4} -6 L${dx + 6.4} 0 Z`, fill: locked ? '#c8c1b4' : '#3f3a36' }, h);
+    el('path', { d: 'M9.6 0 L9.6 -6 A2.4 2.4 0 0 1 14.4 -6 L14.4 0 Z', fill: lit }, h);
+    el('rect', { x: -16, y: 0, width: 32, height: 1, fill: locked ? '#c3bcae' : '#8f949a' }, h);
+  } else if (key === 'railway') {
+    // A grand railway hotel: two stone towers under copper roofs, a glass
+    // skybridge between, and a pennant.
+    for (const tx of [-14, 4]) {
+      el('rect', { x: tx, y: -22, width: 10, height: 22, fill: wall }, h);
+      el('path', { d: `M${tx - 1} -22 L${tx + 2} -30 L${tx + 8} -30 L${tx + 11} -22 Z`, fill: roof }, h);
+      el('rect', { x: tx + 3.5, y: -18, width: 3, height: 3.4, rx: 0.6, fill: lit }, h);
+      el('rect', { x: tx + 3.5, y: -11, width: 3, height: 3.4, rx: 0.6, fill: lit }, h);
+    }
+    el('rect', { x: -4, y: -22, width: 8, height: 4, fill: locked ? '#d6d0c4' : '#bcd6dc' }, h);
+    el('rect', { x: -4, y: -10, width: 8, height: 10, fill: wall }, h);
+    el('rect', { x: -9.4, y: -36, width: 0.7, height: 6, fill: '#4e3d31' }, h);
+    el('path', { d: 'M-8.7 -36 L-5.6 -35 L-8.7 -34 Z', fill: locked ? '#cfc8ba' : '#8a2f3a' }, h);
+    el('path', { d: 'M-2 0 L-2 -5 A2 2 0 0 1 2 -5 L2 0 Z', fill: lit }, h);
   } else if (key === 'castle') {
     // A haunted castle inn: two turrets with pointed roofs, one window aglow.
     const dim = locked ? '#cfc8ba' : '#6c6680', ghost = locked ? '#cfc8ba' : '#e8f0c8';
