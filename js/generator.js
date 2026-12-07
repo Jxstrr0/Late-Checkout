@@ -6,7 +6,7 @@
 // running shift, and buildSchedule() lays its arrivals.
 import { makeRng } from './rng.js';
 import { CAMPAIGN_SEEDS } from './seeds.js';
-import { COLOUR_KEYS, GUESTS, SHIFT, CURVES, CURVE_KEYS, SPECIALS, HOTELS, ALL_HOTEL_KEYS, HOTEL_GUESTS, ENDLESS, endlessLevel, DAILY, HOLIDAY, REQUESTS, RULES, BREAKDOWNS, HONOURS, HONOUR, UPSTAIRS_STATIONS } from './config.js';
+import { COLOUR_KEYS, GUESTS, SHIFT, CURVES, CURVE_KEYS, SPECIALS, HOTELS, ALL_HOTEL_KEYS, HOTEL_GUESTS, ENDLESS, endlessLevel, DAILY, HOLIDAY, REQUESTS, RULES, BREAKDOWNS, HONOURS, HONOUR, UPSTAIRS_STATIONS, RIVAL } from './config.js';
 
 // The campaign plays fixed seeds, so a failed shift replays exactly the same.
 // tools/pick-seeds.js picks them from the generator and play-checks them.
@@ -73,6 +73,8 @@ export function campaignPlan(hotelKey, n, upgrades, seed = campaignSeed(hotelKey
     length: shiftLength(hotelKey, n),
     special,
     honour: special === 'guestOfHonour' ? hotelKey : null,
+    // Chapter 2: Delphine Rook's rival shifts (RIVAL in config.js).
+    ...(h.chapter === 2 && RIVAL.shifts.includes(n) ? { rival: true } : {}),
   };
   if (sp.mix) plan.mix = [...new Set([...plan.mix, ...sp.mix])];
   // A hotel can set its own guest weights (big parties in Hotels 3 to 5);

@@ -2,7 +2,7 @@
 // browser alike. The renderer reads the state; input calls the actions.
 
 import { makeRng } from './rng.js';
-import { COLOUR_KEYS, GUESTS, RULES, POINTS, SHIFT, CHAIN_JOBS, QUIRKS, SPECIALS, endlessLevel, REQUESTS, DESK_CALLS, STARS, HOTELS, HONOURS, HONOUR } from './config.js';
+import { COLOUR_KEYS, GUESTS, RULES, POINTS, SHIFT, CHAIN_JOBS, QUIRKS, SPECIALS, endlessLevel, REQUESTS, DESK_CALLS, STARS, HOTELS, HONOURS, HONOUR, RIVAL } from './config.js';
 import { buildSchedule, extendEndless } from './generator.js';
 import { buildLayout, levelOf } from './layout.js';
 import { effects } from './upgrades.js';
@@ -25,7 +25,7 @@ export function createShift(plan = {}) {
   const large = plan.large ?? HOTELS[hotel]?.large ?? [];
   // The Grand makes room on the lobby's back wall for the laundry press.
   const H = HOTELS[hotel];
-  const layout = buildLayout(roomsPerFloor, large, !!H?.press || (plan.stations || []).includes('laundry'), { spans: H?.spans, upstairs: H?.upstairs, deck: H?.deck, gaps: plan.gaps ?? H?.gaps, links: plan.links ?? H?.links, split: plan.split ?? H?.split, crypt: plan.crypt ?? H?.crypt, bridge: plan.bridge ?? H?.bridge, shaft: plan.shaft ?? H?.shaft });
+  const layout = buildLayout(roomsPerFloor, large, !!H?.press || (plan.stations || []).includes('laundry'), { spans: H?.spans, upstairs: H?.upstairs, deck: H?.deck, gaps: plan.gaps ?? H?.gaps, links: plan.links ?? H?.links, split: plan.split ?? H?.split, crypt: plan.crypt ?? H?.crypt, bridge: plan.bridge ?? H?.bridge, shaft: plan.shaft ?? H?.shaft, chute: plan.chute ?? H?.chute, tube: plan.tube ?? H?.tube });
   // Windstorm (the treetop lodge): the rope bridge and the ladder sway, so
   // crossing them takes longer. Copies, so the hotel's own config stays put.
   if (sp.windy) {
@@ -107,6 +107,11 @@ export function createShift(plan = {}) {
     criticSwing: 0, // summed critic verdicts, applied to the score at closing
     ...goalsFromBest(roughBest(schedule.length)),
     events: [], // one-frame notices for the renderer (score pops, sounds)
+    // Chapter 2's one-way item shortcuts: a supply chute (items down to the
+    // lobby hatch) and a mail tube (an item up to the guest waiting for it).
+    chute: layout.stations.chute ? { jammed: false, ...(plan.chute ?? H?.chute) } : null,
+    tube: layout.stations.tube ? { jammed: false, flight: null, ...(plan.tube ?? H?.tube) } : null,
+    rival: plan.rival ? newRival(plan, length) : null,
   };
   s.starRng = starsOn(plan) ? makeRng(`star:${seed}`) : null;
   if (s.starRng && !endless) placeStar(s, schedule, length);
@@ -302,10 +307,12 @@ function routePath(layout, from, to, mode, shiftRules) {
   for (const f of stops) nodes.push({ f, x: layout.shaftX, shaft: true });
   for (const L of layout.links || []) {
     const a = nodes.push({ f: L.f0, x: L.x }) - 1;
-    const b = nodes.push({ f: L.f1, x: L.x }) - 1;
+    const b = nodes.push({ f: L.f1, x: L.x1 ?? L.x }) - 1;
     const secs = L.time ?? rates.stairsTime * Math.abs(L.f1 - L.f0);
-    edges.push([a, b, secs, { k: 'climb', from: L.f0, to: L.f1, time: L.time, via: L.kind }]);
-    if (!L.oneWay) edges.push([b, a, secs, { k: 'climb', from: L.f1, to: L.f0, time: L.time, via: L.kind }]); // an ice slide only goes down
+    // A spout or zip line ends across the floor from where it starts (x1).
+    const across = L.x1 != null ? { x0: L.x, x1: L.x1 } : {};
+    edges.push([a, b, secs, { k: 'climb', from: L.f0, to: L.f1, time: L.time, via: L.kind, ...across }]);
+    if (!L.oneWay) edges.push([b, a, secs, { k: 'climb', from: L.f1, to: L.f0, time: L.time, via: L.kind, ...(L.x1 != null ? { x0: L.x1, x1: L.x } : {}) }]); // an ice slide only goes down
   }
   nodes.forEach((a, i) => nodes.forEach((b, j) => {
     if (i === j) return;
@@ -376,6 +383,9 @@ function nextSlowEdge(L, f, x, goal) {
   return best;
 }
 
+// Links that are a ride, not a climb: a whoosh as Maggie sets off.
+const RIDES = ['slide', 'spout', 'zip'];
+
 // Moves a walker along its path. Returns true when the path is finished.
 function advance(s, m, dt, speed) {
   while (dt > 0 && m.path.length) {
@@ -404,12 +414,13 @@ function advance(s, m, dt, speed) {
       }
     } else if (seg.k === 'climb') {
       const total = seg.time ?? RULES.stairsTime * Math.abs(levelOf(s.layout, seg.to) - levelOf(s.layout, seg.from));
-      if (!m.climb && m === s.owner && seg.via === 'slide') s.events.push({ kind: 'slide' }); // whee (sound only)
-      m.climb = m.climb || { from: seg.from, to: seg.to, t: 0, total, ...(seg.via ? { via: seg.via } : {}) };
+      if (!m.climb && m === s.owner && RIDES.includes(seg.via)) s.events.push({ kind: 'slide', via: seg.via }); // whee (sound only)
+      m.climb = m.climb || { from: seg.from, to: seg.to, t: 0, total, ...(seg.via ? { via: seg.via } : {}), ...(seg.x1 != null ? { x0: seg.x0, x1: seg.x1 } : {}) };
       m.climb.t += dt;
       if (m.climb.t >= total) {
         dt = m.climb.t - total;
         m.f = seg.to;
+        if (seg.x1 != null) m.x = seg.x1; // a spout or zip line lands across the floor
         m.climb = null;
         m.path.shift();
       } else dt = 0;
@@ -666,6 +677,8 @@ export function step(s, dt) {
   updateKitchen(s, dt);
   updateBaskets(s, dt);
   updateLaundry(s, dt);
+  updateTube(s, dt);
+  updateRival(s, dt);
   updateParties(s, dt);
   northernLights(s);
   updateOwner(s, dt);
@@ -707,7 +720,8 @@ function arrivals(s) {
     // at once (lost: hearts gone before they get in; see updateOutside).
     s.waitingOutside.push(s.endless ? { ...a, lost: 0 } : a);
   }
-  while (s.waitingOutside.length && lobbyCount(s) < RULES.lobbySlots) {
+  // The rival's truck can block the street door for a few seconds.
+  while (s.waitingOutside.length && lobbyCount(s) < RULES.lobbySlots && !(s.rival?.doorUntil > s.t)) {
     const p = newParty(s, s.waitingOutside.shift());
     s.parties.push(p);
     reflowLobby(s);
@@ -806,6 +820,7 @@ function updateParties(s, dt) {
         continue;
       }
     }
+    if (s.rival && coach(s, p)) continue;
 
     switch (p.state) {
       case 'arriving':
@@ -1067,6 +1082,19 @@ function chooseAction(s, target) {
     if (!full && L.pressing) return { kind: 'waitPress', total: Infinity };
     return null;
   }
+  // Chapter 2: the supply chute's hatch and the mail tube's mouth. Either
+  // can be jammed by the rival: the first visit frees it.
+  if (target.kind === 'chute' || target.kind === 'tube') {
+    const c = s[target.kind];
+    if (!c) return null;
+    if (c.jammed) return { kind: 'unjam', total: RIVAL.unjam, what: target.kind };
+    if (target.kind === 'chute') {
+      const item = chuteItem(s);
+      return item && !full ? { kind: 'chute', item, total: c.time } : null;
+    }
+    const send = tubeSend(s);
+    return send && !c.flight ? { kind: 'tubeLoad', total: RULES.pickupTime, ...send } : null;
+  }
   if (target.kind === 'party') {
     const p = partyById(s, target.id);
     const cup = o.carry.some((i) => i.kind === 'coffee');
@@ -1192,6 +1220,25 @@ function finishAction(s, a) {
     const p = deskCallers(s)[0];
     if (!p) return;
     serveRequest(s, p, roomById(s, p.roomId));
+    return;
+  }
+  if (a.kind === 'unjam') {
+    if (s[a.what]) s[a.what].jammed = false;
+    s.events.push({ kind: 'unjam', what: a.what });
+    return;
+  }
+  if (a.kind === 'chute') {
+    if (o.carry.length < s.rules.cartSlots) o.carry.push({ id: uid(), kind: a.item });
+    s.events.push({ kind: 'chute', item: a.item });
+    return;
+  }
+  if (a.kind === 'tubeLoad') {
+    const i = o.carry.findIndex((x) => x.id === a.itemId);
+    const p = partyById(s, a.partyId);
+    if (i < 0 || !p || s.tube.flight) return;
+    const [item] = o.carry.splice(i, 1);
+    s.tube.flight = { t: 0, total: s.tube.time, item, partyId: p.id, roomId: p.roomId };
+    s.events.push({ kind: 'tube', item: item.kind, roomId: p.roomId });
     return;
   }
   if (a.kind === 'discard') {
@@ -1330,6 +1377,119 @@ function finishAction(s, a) {
     s.stats.swept = (s.stats.swept || 0) + 1;
     s.events.push({ kind: 'swept', roomId: r.id });
   }
+}
+
+// The supply chute brings down whichever of its items is wanted most: the
+// one the least patient guest asking for one wants, else one a guest will
+// ask for later, else nothing (the tap fizzles).
+export function chuteItem(s) {
+  const items = s.chute?.items || [];
+  const onCart = (k) => s.owner.carry.filter((i) => i.kind === k).length;
+  const askers = s.parties.filter((p) => p.state === 'request' && items.includes(p.want) && onCart(p.want) < s.parties.filter((q) => q.state === 'request' && q.want === p.want).length);
+  if (askers.length) return askers.sort((a, b) => a.hearts - b.hearts)[0].want;
+  return items.find((k) => s.parties.some((p) => p.state !== 'leaving' && p.requestsLeft.includes(k)) && !onCart(k)) || null;
+}
+
+// What the mail tube would send: the cart item that the least patient
+// guest upstairs is waiting for right now (requests only: not luggage, a
+// garment, the toolbox, the broom, a basket or a lobby coffee's cup, and
+// never to the lobby itself). null if nothing fits.
+const TUBE_SKIP = new Set(['bag', 'garment', 'toolbox', 'broom', 'basket']);
+export function tubeSend(s) {
+  let best = null;
+  for (const p of s.parties) {
+    if (p.state !== 'request' || !p.roomId || p.want === 'pressing') continue;
+    const r = roomById(s, p.roomId);
+    if (!r || r.f === 0 || s.tube?.flight?.partyId === p.id) continue;
+    const item = s.owner.carry.find((i) => i.kind === p.want && !TUBE_SKIP.has(i.kind));
+    if (item && (!best || p.hearts < best.hearts)) best = { itemId: item.id, partyId: p.id, hearts: p.hearts };
+  }
+  return best && { itemId: best.itemId, partyId: best.partyId };
+}
+
+// A capsule in the mail tube arrives after tube.time seconds and serves the
+// guest it was sent to, if they still want it; otherwise it is wasted.
+function updateTube(s, dt) {
+  const F = s.tube?.flight;
+  if (!F) return;
+  F.t += dt;
+  if (F.t < F.total) return;
+  s.tube.flight = null;
+  const p = partyById(s, F.partyId);
+  const r = roomById(s, F.roomId);
+  if (p && r && p.roomId === r.id && p.state === 'request' && p.want === F.item.kind) {
+    s.events.push({ kind: 'tubeIn', roomId: r.id, f: r.f, x: r.x });
+    serveRequest(s, p, r);
+  } else s.events.push({ kind: 'tubeMiss', ...(r ? { f: r.f, x: r.x } : {}) });
+}
+
+// The rival's side of a rival shift (RIVAL in config.js). Her line is set
+// from the shift's goal and expert lines once those are known (startShift
+// sets them just after createShift).
+function newRival(plan, length) {
+  const list = RIVAL.tricks[plan.hotel] || [];
+  const at = list.length > 2 ? list.map((_, i) => 0.28 + 0.24 * i) : RIVAL.trickAt;
+  return {
+    cup: plan.special === 'cupFinal',
+    target: null,
+    score: 0,
+    poached: 0,
+    tricks: list.length ? at.map((u, i) => ({ at: u * length, kind: list[i % list.length] })) : [],
+    doorUntil: 0,
+  };
+}
+
+// Her score climbs steadily to her target, plus what her coach takes.
+export const rivalFinal = (s) => (s.rival ? (s.rival.target ?? 0) + s.rival.poached * RIVAL.poach : null);
+function updateRival(s, dt) {
+  const R = s.rival;
+  if (!R) return;
+  if (R.target == null && s.goal != null) R.target = R.cup ? s.goal : Math.round(s.goal + RIVAL.share * ((s.expert ?? s.goal) - s.goal));
+  const length = s.plan.length || 1;
+  R.score = Math.round((R.target ?? 0) * Math.min(1, s.t / (length * RIVAL.finish))) + R.poached * RIVAL.poach;
+  while (R.tricks.length && s.t >= R.tricks[0].at) trick(s, R.tricks.shift().kind);
+}
+
+function trick(s, kind) {
+  const R = s.rival;
+  if (kind === 'jam') {
+    const what = s.chute ? 'chute' : s.tube ? 'tube' : null;
+    if (!what) return;
+    s[what].jammed = true;
+    s.events.push({ kind: 'trick', trick: 'jam', what });
+  } else if (kind === 'truck') {
+    R.doorUntil = s.t + RIVAL.truck;
+    s.events.push({ kind: 'trick', trick: 'truck', until: R.doorUntil });
+  } else if (kind === 'cold') {
+    if (!s.stations.has('maintenance')) return;
+    const rooms = s.rooms.filter((r) => r.partyId && !r.broken && ['resting', 'request'].includes(partyById(s, r.partyId)?.state));
+    for (const r of rooms.slice(0, RIVAL.cold)) {
+      r.broken = 'heat';
+      r.brokenSince = s.t;
+      s.events.push({ kind: 'breakdown', roomId: r.id, what: 'heat', rival: true });
+    }
+    s.events.push({ kind: 'trick', trick: 'cold', n: Math.min(RIVAL.cold, rooms.length) });
+  }
+}
+
+// The rival's coach at the street: a party left in the lobby at
+// RIVAL.coachAt hearts or fewer has RIVAL.coachWait seconds to be roomed
+// (or cheered up with a coffee) before boarding it. True if they left.
+function coach(s, p) {
+  if (p.state !== 'lobby' || p.hearts > RIVAL.coachAt) {
+    p.coachSince = null;
+    return false;
+  }
+  if (p.coachSince == null) {
+    p.coachSince = s.t;
+    s.events.push({ kind: 'coach', partyId: p.id });
+    return false;
+  }
+  if (s.t - p.coachSince < RIVAL.coachWait) return false;
+  s.rival.poached++;
+  s.events.push({ kind: 'poached', partyId: p.id });
+  walkout(s, p);
+  return true;
 }
 
 function fastBonus(s, secs, at) {

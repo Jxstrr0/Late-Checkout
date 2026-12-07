@@ -1,8 +1,8 @@
 // A greedy player used by the tests and to estimate each shift's best score.
 // Each tick it keeps two jobs queued, picking the most urgent one (fewest
 // hearts left) and preferring jobs on the floor it will already be on.
-import { assignParty, queueJob, itemNeeded, targetPos, canRoom, bigParty, guestOf, isNoisy, partyById, deskCallers } from './sim.js';
-import { RULES, DESK_CALLS, SHACK, COOLER, CUPBOARD, CANOPY, HUT } from './config.js';
+import { assignParty, queueJob, itemNeeded, targetPos, canRoom, bigParty, guestOf, isNoisy, partyById, deskCallers, tubeSend } from './sim.js';
+import { RULES, UPSTAIRS_ITEMS } from './config.js';
 
 // Habits: how much a floor of travel is worth in hearts of urgency, and how
 // many jobs to keep queued. Goal estimates try a few and keep the best.
@@ -67,7 +67,7 @@ function bestJob(s, floorCost) {
   if (junk && !binQueued) add({ kind: 'bin', itemId: junk.id }, free <= 0 ? 0 : 4);
 
   for (const r of s.rooms) {
-    if (queuedRoom(r.id)) continue;
+    if (queuedRoom(r.id) || s.tube?.flight?.roomId === r.id) continue; // a capsule is on its way up
     const p = partyIn(r);
     if (p) {
       const bag = p.bagsLeft > 0 && o.carry.some((i) => i.kind === 'bag' && i.partyId === p.id);
@@ -136,6 +136,7 @@ function bestJob(s, floorCost) {
   }
   laundryAndDoorCoffee(s, add, free, pri);
   sweepJobs(s, add, free);
+  shortcutJobs(s, add, free, pri);
   out.sort((a, b) => a.score - b.score);
   return out[0]?.target || idleBasket(s) || null;
 }
@@ -171,7 +172,30 @@ export function laundryAndDoorCoffee(s, add, free, pri = (p) => p.hearts) {
 // What can be picked up like linen on this shift: towels and pillows, and
 // the beach shack's aloe and buckets where it is open (the broom is
 // fetched by sweepJobs).
-export const pickups = (s) => ['towel', 'pillow', ...(s.stations.has('shack') ? SHACK.filter((k) => k !== 'broom') : []), ...(s.stations.has('cooler') ? COOLER : []), ...(s.stations.has('cupboard') ? CUPBOARD : []), ...(s.stations.has('canopy') ? CANOPY : []), ...(s.stations.has('hut') ? HUT : [])];
+export const pickups = (s) => ['towel', 'pillow', ...Object.entries(UPSTAIRS_ITEMS).flatMap(([st, items]) => (s.stations.has(st) ? items.filter((k) => k !== 'broom') : []))];
+
+// Chapter 2's shortcuts, shared with the play-check bot: free a jammed chute
+// or tube; fetch from the supply chute's hatch in the lobby (a short wait,
+// but no ride up to the deck locker) when one of its items is wanted; send
+// a wanted item up the mail tube instead of carrying it. add, free and pri
+// as in bestJob; use = whether the player thinks of the tube at all.
+export function shortcutJobs(s, add, free, pri = (p) => p.hearts, use = true) {
+  const q = s.queue;
+  const queued = (kind) => q.some((j) => j.target.kind === kind);
+  for (const what of ['chute', 'tube']) if (s[what]?.jammed && !queued(what)) add({ kind: what }, 3.5);
+  const C = s.chute;
+  if (C && !C.jammed && free > 0 && !queued('chute')) {
+    const onCart = (k) => s.owner.carry.filter((i) => i.kind === k).length + q.filter((j) => j.target.kind === 'linen' && j.target.item === k).length;
+    const askers = s.parties.filter((p) => p.state === 'request' && C.items.includes(p.want) && s.parties.filter((x) => x.state === 'request' && x.want === p.want).length > onCart(p.want));
+    if (askers.length) add({ kind: 'chute' }, Math.min(...askers.map(pri)) - 0.3);
+  }
+  const T = s.tube;
+  if (use && T && !T.jammed && !T.flight && !queued('tube')) {
+    const send = tubeSend(s);
+    const p = send && partyById(s, send.partyId);
+    if (p && !q.some((j) => j.target.kind === 'room' && j.target.id === p.roomId)) add({ kind: 'tube' }, pri(p) - 1.3);
+  }
+}
 
 // Is there a broom on the cart, or on its way, for every sandy room queued?
 export function broomFor(s) {

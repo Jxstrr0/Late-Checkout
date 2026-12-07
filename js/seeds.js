@@ -123,5 +123,65 @@ export const CAMPAIGN_SEEDS = {
     8: 'ice-8-3',
     9: 'ice-9-3',
     10: 'ice-10'
+  },
+  riverboat: {
+    1: 'riverboat-1-9',
+    2: 'riverboat-2-2',
+    3: 'riverboat-3-8',
+    4: 'riverboat-4-7',
+    5: 'riverboat-5-1',
+    6: 'riverboat-6-8',
+    7: 'riverboat-7-4',
+    8: 'riverboat-8-2',
+    9: 'riverboat-9-4',
+    10: 'riverboat-10-1'
+  },
+  grain: {
+    1: 'grain-1-5',
+    2: 'grain-2-8',
+    3: 'grain-3-8',
+    4: 'grain-4-8',
+    5: 'grain-5-3',
+    6: 'grain-6',
+    7: 'grain-7-7',
+    8: 'grain-8',
+    9: 'grain-9-5',
+    10: 'grain-10-3'
+  },
+  springs: {
+    1: 'springs-1-3',
+    2: 'springs-2-3',
+    3: 'springs-3-2',
+    4: 'springs-4-6',
+    5: 'springs-5-3',
+    6: 'springs-6-9',
+    7: 'springs-7-7',
+    8: 'springs-8-4',
+    9: 'springs-9-5',
+    10: 'springs-10-6'
+  },
+  roundhouse: {
+    1: 'roundhouse-1',
+    2: 'roundhouse-2-6',
+    3: 'roundhouse-3-4',
+    4: 'roundhouse-4-8',
+    5: 'roundhouse-5-6',
+    6: 'roundhouse-6-5',
+    7: 'roundhouse-7-3',
+    8: 'roundhouse-8-5',
+    9: 'roundhouse-9-9',
+    10: 'roundhouse-10-2'
+  },
+  railway: {
+    1: 'railway-1-5',
+    2: 'railway-2-1',
+    3: 'railway-3-9',
+    4: 'railway-4-6',
+    5: 'railway-5-1',
+    6: 'railway-6-3',
+    7: 'railway-7-5',
+    8: 'railway-8-7',
+    9: 'railway-9-4',
+    10: 'railway-10'
   }
 };
