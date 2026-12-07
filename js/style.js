@@ -301,6 +301,7 @@ export function heroDefault(heroId, group) {
 // Where an innkeeper's picks live in the save's style (style.maggie for Maggie).
 const bagKey = (heroId) => (HEROES[heroId] ? heroId : 'maggie');
 import { HEROES, HERO_IDS, heroIdOf } from './hero.js';
+import { FIXUPS, FIXUP_STEPS, chapterOf } from './config.js';
 
 const keyOf = (group, id) => `${group}:${id}`;
 
@@ -395,7 +396,20 @@ export function lookFor(save, hotelKey, trial = null) {
   if (trial && optionOf(trial.group, trial.id)) look[trial.group] = optionOf(trial.group, trial.id);
   const skin = HEROES[heroIdOf(save)].skin;
   if (skin) look.skin = skin;
+  const fx = fixupOf(save, hotelKey);
+  if (fx) look.fixup = fx;
   return look;
+}
+
+// A Chapter 2 inn's fix-up (config.js FIXUPS): the theme picked on its first
+// night (the first one until then), and how far the restoring has got: one
+// step for each of shifts 3, 6 and 10 cleared (sign and roof; walls and
+// windows; doors, lobby and outside). null for every other hotel.
+export function fixupOf(save, hotelKey) {
+  if (chapterOf(hotelKey) !== 2 || !FIXUPS[hotelKey]) return null;
+  const h = save?.hotels?.[hotelKey];
+  const done = (n) => !!h && (h.cleared === true || (h.unlocked || 1) > n);
+  return { theme: save?.fixup?.[hotelKey] || FIXUPS[hotelKey][0].id, picked: !!save?.fixup?.[hotelKey], step: FIXUP_STEPS.filter(done).length };
 }
 
 // Rebuild the style part of a save field by field (js/save.js tidySave):

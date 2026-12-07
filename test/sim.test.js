@@ -28,7 +28,9 @@ import { createBo, drawBoPortrait, drawBoSvg, BO_NAME, BO_SPOT, BED_OF } from '.
 import { VERSION as GAME_VERSION } from '../js/version.js';
 import { stampFields, STAMP_KEY } from '../js/passport.js';
 import { nextStep, hintFor, STEPS, nextCoach, COACHES, handStays } from '../js/tutorial.js';
-import { SUITE, HOTEL_KEYS, TRACKS } from '../js/config.js';
+import { SUITE, HOTEL_KEYS, TRACKS, FIXUPS, FIXUP_STEPS } from '../js/config.js';
+import { fixupOf, emptyStyle } from '../js/style.js';
+import { themeColours } from '../js/hotel-art-river.js';
 import { ALL_HOTEL_KEYS } from '../js/config.js';
 import { mapPins, mapHeight, hasRegion, MAP_W } from '../js/coastmap.js';
 import { TROPHIES, TROPHY_IDS, earnTrophies, trophiesEarned } from '../js/trophies.js';
@@ -3474,3 +3476,21 @@ test('the coast road map: every hotel has a patch, in order up the map', () => {
 
 await Promise.all(pending);
 console.log(`${passed} tests passed`);
+
+test('Chapter 2 fix-up: a theme for every pick, restored a step at shifts 3, 6 and 10', () => {
+  assert.deepEqual(FIXUP_STEPS, [3, 6, 10]);
+  for (const [k, list] of Object.entries(FIXUPS)) {
+    assert.equal(list.length, 2, k);
+    for (const t of list) for (const part of ['roof', 'wall', 'lobbyWall', 'carpet']) assert.match(themeColours(t.id)?.[part] || '', /^#[0-9a-f]{6}$/, `${k} ${t.id} ${part}`);
+  }
+  assert.equal(fixupOf({ hotels: { ice: { unlocked: 4 } } }, 'ice'), null); // Chapter 1 never gets one
+  const at = (unlocked, cleared, fixup) => fixupOf({ hotels: { grain: { unlocked, cleared } }, fixup }, 'grain');
+  assert.deepEqual(at(1), { theme: 'barn', picked: false, step: 0 });
+  assert.equal(at(3).step, 0); // shift 3 still to play
+  assert.equal(at(4).step, 1);
+  assert.equal(at(7, false, { grain: 'wheatgold' }).step, 2);
+  assert.deepEqual(at(10, true, { grain: 'wheatgold' }), { theme: 'wheatgold', picked: true, step: 3 });
+  const look = lookFor({ hotels: { grain: { unlocked: 4 } }, style: emptyStyle() }, 'grain');
+  assert.equal(look.fixup.step, 1);
+  assert.equal(lookFor({ hotels: {}, style: emptyStyle() }, 'starlite').fixup, undefined);
+});

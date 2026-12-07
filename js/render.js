@@ -11,6 +11,7 @@ import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDe
 import { createBo, drawBoPortrait, BO_SPOT } from './bo.js';
 import { GUEST_LOOKS, HONOUR_LOOKS, KID_TYPES } from './guest-looks.js';
 import { slideX } from './hotel-art-ice.js';
+import { fixupColours, fixupOverlay, fadedSign } from './hotel-art-river.js';
 import { houseOf, houseBackdrop, houseSky, houseFront, openSky, houseRoof, roofLine, houseWall, houseShaft, houseSlabs, houseFloor, houseDoorFrame, houseLamp, houseEntrance, houseLobby, houseClockFace, clockPendulum, houseOutside, liftDial } from './hotel-art.js';
 
 const C = {
@@ -297,6 +298,7 @@ export function createRenderer(canvas) {
     SHAFT = s.layout.shaft || RIGHT_SHAFT;
     Object.assign(C, LOOKS[hotelKey] || LOOKS.starlite);
     look = lookOf(hotelKey) || DEFAULT_LOOK;
+    fixupColours(hotelKey, look.fixup, C); // a Chapter 2 inn: shabby until fixed up, then its theme
     tt = motion() ? performance.now() / 1000 : 0;
     const walls = wallColours(look);
     if (walls) Object.assign(C, walls);
@@ -399,7 +401,7 @@ export function createRenderer(canvas) {
     const key = [s.plan?.hotel, lookVersion, look.paper.id, look.door.id, look.carpet.id, C.roof, C.wall, C.lobbyWall, C.carpet, (s.upgrades?.elevator || 0) >= 1, canvas.width, canvas.height, k, view.ox, view.oy,
       L.floors, L.floorTop.join(), L.floorY.join(), !!(s.stations?.has('desk') || s.stations?.has('coffee')),
       L.rooms.map((lr) => { const r = roomById(s, lr.id); return (r.state === 'boarded' ? 'b' : '') + (s.upgrades?.stars?.[r.id] || 0); }).join(),
-      !!s.upgrades, house ? `${(s.upgrades?.lobby || 0) >= 1}${look.season.id}` : ''].join('|');
+      !!s.upgrades, house ? `${(s.upgrades?.lobby || 0) >= 1}${look.season.id}` : '', look.fixup ? `${look.fixup.theme}${look.fixup.step}` : ''].join('|');
     if (key !== stillKey) {
       stillKey = key;
       if (!still) still = document.createElement('canvas');
@@ -426,6 +428,7 @@ export function createRenderer(canvas) {
       houseRoof(ctx, hotelKey, C, { snow: look.season.id === 'none' || look.season.id === 'winter' });
     } else paintRoof(st);
     paintInside(s, st);
+    if (look.fixup) fixupOverlay(ctx, hotelKey, C, s.layout, look.fixup.step);
   }
 
   // The plain roof of the first two hotels: soft rows of shingles, a brick
@@ -893,6 +896,7 @@ export function createRenderer(canvas) {
     if (house) liftDial(ctx, hotelKey, L, s.elevator.pos);
     const sign = HOTELS[s.plan?.hotel]?.name || 'Test Hotel';
     signWidth = drawSign(ctx, look.sign.id, sign, 195, top - 4, FONT, tt);
+    if (look.fixup && look.fixup.step < 1) fadedSign(ctx, 195, top - 4, signWidth);
     drawLobbyDecor(s);
 
     // A call light per floor on the shaft.
