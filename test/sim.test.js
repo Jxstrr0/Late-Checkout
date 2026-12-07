@@ -32,7 +32,7 @@ import { SUITE, HOTEL_KEYS, TRACKS, FIXUPS, FIXUP_STEPS } from '../js/config.js'
 import { fixupOf, emptyStyle, HIDDEN_STYLES } from '../js/style.js';
 import { themeColours } from '../js/hotel-art-river.js';
 import { RIVER_LOOKS, RIVER_HONOUR_LOOKS } from '../js/guest-looks-river.js';
-import { ALL_HOTEL_KEYS } from '../js/config.js';
+import { ALL_HOTEL_KEYS, chapterKeys } from '../js/config.js';
 import { mapPins, mapHeight, hasRegion, MAP_W } from '../js/coastmap.js';
 import { TROPHIES, TROPHY_IDS, ALL_TROPHIES, earnTrophies, trophiesEarned } from '../js/trophies.js';
 import { GLYPH_NAMES } from '../js/trophy-art.js';
@@ -217,7 +217,7 @@ test('star guests: now and then, seeded, never in the goal estimate or the first
     shifts++;
     if (stars.length) withStar++;
   }
-  assert.ok(withStar >= 6 && withStar <= 25, `${withStar} of ${shifts} shifts have a star`);
+  assert.ok(withStar >= shifts * 0.06 && withStar <= shifts * 0.25, `${withStar} of ${shifts} shifts have a star`);
   assert.equal(starOf({ seed: 'test' }).length, 0, 'no stars in test shifts');
 });
 
@@ -721,7 +721,16 @@ test('the Starlite, the learner hotel, keeps its gentler goal ramp', () => {
   assert.ok(Math.abs(goalShare(campaignPlan('starlite', 10)) - b) < 1e-9);
   const s = startShift(campaignPlan('starlite', 1));
   assert.equal(s.goal, Math.round((s.best * a) / 10) * 10);
-  for (const h of HOTEL_KEYS.filter((k) => k !== 'starlite')) assert.equal(goalShare(campaignPlan(h, 1)), SHIFT.campaignGoal[0], `${h} uses the main ramp`);
+  for (const h of HOTEL_KEYS.filter((k) => k !== 'starlite' && !HOTELS[k].chapter)) assert.equal(goalShare(campaignPlan(h, 1)), SHIFT.campaignGoal[0], `${h} uses the main ramp`);
+  // The River Road asks a little more than the coast, all along its ramp,
+  // and its fog shift eases its own goal.
+  for (const h of HOTEL_KEYS.filter((k) => HOTELS[k].chapter === 2)) {
+    assert.ok(HOTELS[h].goal[0] > SHIFT.campaignGoal[0] && HOTELS[h].goal[1] > SHIFT.campaignGoal[1], `${h} has the steeper Chapter 2 ramp`);
+    assert.ok(HOTELS[h].goal[1] < SHIFT.hard.goal[1], `${h}: Hard still asks more`);
+  }
+  const fog = campaignPlan('riverboat', 8);
+  assert.equal(fog.special, 'riverFog');
+  assert.ok(goalShare(fog) < goalShare({ ...fog, special: null }), 'the fog shift eases its goal');
 });
 
 test('Hard mode: a steeper goal everywhere, less patient guests, expert still above the goal', () => {
@@ -1439,8 +1448,9 @@ test('Snowglass: the lift runs up the middle, one large room to a wing', () => {
   assert.deepEqual(unlockedStations('ice', 1), ['desk', 'kitchen', 'baskets', 'coffee', 'maintenance', 'laundry', 'hut']);
   assert.ok(unlockedGuests('ice', 1).includes('aurora') && unlockedGuests('ice', 1).includes('forager'));
   assert.deepEqual(roomIdsOf(HOTELS.ice), s.rooms.map((r) => r.id));
-  // Open to players, the last hotel on the road (the ending follows it).
-  assert.ok(!HOTELS.ice.hidden && HOTEL_KEYS.at(-1) === 'ice' && ALL_HOTEL_KEYS.indexOf('ice') === 9);
+  // Open to players, the last hotel on the coast (Chapter 1's ending
+  // follows it, and the River Road starts after it).
+  assert.ok(!HOTELS.ice.hidden && chapterKeys(1).at(-1) === 'ice' && ALL_HOTEL_KEYS.indexOf('ice') === 9);
   // Every other hotel keeps its lift on the right.
   assert.deepEqual(tree().layout.shaft, { x0: 314, x1: 374, cx: 344 });
 });
@@ -1537,16 +1547,16 @@ test('the bot plays the Snowglass: both wings, the slides and the warming hut', 
   assert.ok(served > walkouts * 3, `${served} served, ${walkouts} walkouts`);
 });
 
-// Chapter 2, the River Road (hidden until it opens).
+// Chapter 2, the River Road (opened December 2026).
 const CH2 = ['riverboat', 'grain', 'springs', 'roundhouse', 'railway'];
 const river = (key, n = 3, over = {}) => { const s = createShift({ ...campaignPlan(key, n), upgrades: undefined, ...over }); s.schedule = []; s.stats.arrivals = 0; return s; };
 
-test('Chapter 2: five River Road hotels after the Snowglass, hidden for now', () => {
+test('Chapter 2: five River Road hotels after the Snowglass, open to players', () => {
   assert.deepEqual(ALL_HOTEL_KEYS.slice(10), CH2);
   for (const k of CH2) {
     const h = HOTELS[k];
-    assert.ok(h.hidden && h.chapter === 2 && h.shifts === 10, k);
-    assert.ok(!HOTEL_KEYS.includes(k), `${k} stays off the road until it opens`);
+    assert.ok(!h.hidden && h.chapter === 2 && h.shifts === 10, k);
+    assert.ok(HOTEL_KEYS.includes(k), `${k} is on the road`);
     assert.ok(HONOURS[k] && KEEPSAKES[HONOURS[k].keepsake]?.hotel === k, `${k} has a guest of honour and keepsake`);
     // Each hotel's own station holds two items, both on an upper floor.
     const st = Object.keys(UPSTAIRS_ITEMS).find((x) => h.stations[x]);
@@ -1641,7 +1651,7 @@ test('Turntable: the mail tube sends a carried item up to the guest who wants it
 
 test('rival shifts: 3, 6 and 9 in each Chapter 2 hotel, never in Chapter 1', () => {
   for (const k of CH2) for (let n = 1; n <= 10; n++) assert.equal(!!campaignPlan(k, n).rival, RIVAL.shifts.includes(n), `${k} ${n}`);
-  for (const k of HOTEL_KEYS) for (let n = 1; n <= HOTELS[k].shifts; n++) assert.ok(!campaignPlan(k, n).rival, `${k} ${n}`);
+  for (const k of chapterKeys(1)) for (let n = 1; n <= HOTELS[k].shifts; n++) assert.ok(!campaignPlan(k, n).rival, `${k} ${n}`);
   assert.equal(campaignPlan('railway', 9).special, 'cupFinal');
   assert.ok(campaignPlan('railway', 10).honour && !campaignPlan('railway', 10).rival);
 });
@@ -2552,17 +2562,10 @@ test('rival ribbons: beating Rook on a rival shift earns one, and the Cup Final 
 });
 
 test('Chapter 2 save fields: ribbons, fix-up themes and the map tab survive the save check, junk does not', () => {
-  // Hidden hotels aren't kept by the game; the balance tools' view (LC_SHOW_HIDDEN) is.
-  const script = `import { tidySave } from './js/save.js';
-    const out = tidySave({ hotels: { starlite: {}, riverboat: {} }, ribbons: { riverboat: { 3: true, 4: true, 6: 'yes' }, starlite: { 3: true }, nope: { 3: true } }, fixup: { riverboat: 'showboat', grain: 'plaid', starlite: 'barn' }, mapTab: 'river' });
-    console.log(JSON.stringify({ ribbons: out.ribbons, fixup: out.fixup, mapTab: out.mapTab }));`;
-  const run = (env) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { cwd: new URL('..', import.meta.url), env: { ...process.env, ...env } }).toString());
-  assert.deepEqual(run({ LC_SHOW_HIDDEN: '1' }), { ribbons: { riverboat: { 3: true } }, fixup: { riverboat: 'showboat' }, mapTab: 'river' });
-  // In the game (hidden hotels unknown) nothing of theirs is kept; the tab is harmless.
-  const kept = tidySave({ ribbons: { riverboat: { 3: true } }, fixup: { riverboat: 'showboat' }, mapTab: 'coast' });
-  assert.equal(kept.ribbons, undefined);
-  assert.equal(kept.fixup, undefined);
-  assert.equal(kept.mapTab, undefined);
+  const out = tidySave({ hotels: { starlite: {}, riverboat: {} }, ribbons: { riverboat: { 3: true, 4: true, 6: 'yes' }, starlite: { 3: true }, nope: { 3: true } }, fixup: { riverboat: 'showboat', grain: 'plaid', starlite: 'barn' }, mapTab: 'river' });
+  assert.deepEqual({ ribbons: out.ribbons, fixup: out.fixup, mapTab: out.mapTab }, { ribbons: { riverboat: { 3: true } }, fixup: { riverboat: 'showboat' }, mapTab: 'river' });
+  // The coast tab is the default, so it isn't stored.
+  assert.equal(tidySave({ mapTab: 'coast' }).mapTab, undefined);
   assert.equal(tidySave({}).ribbons, undefined, 'old saves are unchanged');
 });
 
@@ -3179,7 +3182,9 @@ test('trophies: each one is complete, and a fresh save has none', () => {
   }
   // Every hotel has a bed of its own for Bo, and from the Marlow on unlocks
   // something in the renovate shop.
-  assert.equal(new Set(HOTEL_KEYS.map((k) => BED_OF[k])).size, HOTEL_KEYS.length, 'every hotel has its own bed for Bo');
+  // (The River Road reuses the coast's bed kinds in its own colours, each
+  // kind once in the chapter.)
+  for (const n of [1, 2]) assert.equal(new Set(chapterKeys(n).map((k) => BED_OF[k])).size, chapterKeys(n).length, `every Chapter ${n} hotel has its own bed for Bo`);
   const unlocks = new Set(Object.values(STYLES).flatMap((g) => g.options.map((o) => o.unlock?.hotel)).filter(Boolean));
   for (const k of HOTEL_KEYS.slice(1)) assert.ok(unlocks.has(k), `${k} unlocks something in the renovate shop`);
   // Every hotel on the coast (Chapter 1) has its own "clear this hotel"
