@@ -5,9 +5,9 @@ import { createShift, step, hurrying } from './sim.js';
 import { createRenderer } from './render.js';
 import { attachInput } from './input.js';
 import { botTick } from './bot.js';
-import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, endlessLevel } from './config.js';
+import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, endlessLevel, RIVAL_LINES, chapterOf, chapterKeys } from './config.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
-import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackupCode, saveFromData, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest } from './save.js';
+import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackupCode, saveFromData, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest, rivalTotal } from './save.js';
 import { GUEST_BOOK, STAR_PAGE, BO_PAGE, firstHotel, guestFacts, guestScript, honourScript } from './guestbook.js';
 import { drawKeepsakeShelf } from './keepsakes.js';
 import { guestPreview } from './preview.js';
@@ -249,6 +249,15 @@ function begin(n, m = mode, quick = false) {
   $('briefSpecial').hidden = !sp;
   const H = HONOURS[plan.honour];
   if (sp) $('briefSpecial').innerHTML = H ? `<b>Special shift: ${sp.name}</b>${H.name}, ${heroText(H.who, heroOf(save))}, checks in partway through. Four hearts or more at checkout earns a keepsake.` : `<b>Special shift: ${sp.name}</b>${sp.note}.`;
+  // Delphine Rook's shifts (Chapter 2): her line, and what's at stake.
+  const line = plan.rival && RIVAL_LINES[plan.hotel]?.[n];
+  if (plan.rival && mode === 'campaign') {
+    $('briefSpecial').hidden = false;
+    const say = line ? ` \u201c${heroText(line, heroOf(save))}\u201d` : '';
+    $('briefSpecial').innerHTML = plan.special === 'cupFinal'
+      ? `<b>Special shift: ${sp.name}</b>${sp.note}. Her line is the goal.${say}`
+      : `<b>Rival shift: Delphine Rook</b>Finish ahead of her score for a ribbon. Her coach takes guests left at one heart.${say}`;
+  }
   $('briefNote').textContent = mode === 'endless'
     ? `Guests keep coming, a little faster every minute. The shift ends at the ${WALKOUT_NTH[endlessLevel(plan.level).walkouts]} walkout.`
     : `${plan.hard ? 'Hard mode · ' : ''}${CURVES[plan.curve || 'steady'].name} arrivals · ${clockText(shift.clock)} on the clock`;
@@ -403,7 +412,9 @@ function results() {
   ui.hint = null;
   const s = shift;
   const b = s.breakdown;
-  const met = s.goal != null && s.score >= s.goal;
+  const met0 = s.goal != null && s.score >= s.goal;
+  let met = met0;
+  let rivalResult = null;
   const expert = s.expert != null && s.score >= s.expert;
   // Score is cash; the goal unlocks the next shift; expert earns a gold key once.
   let newKey = false;
@@ -414,6 +425,14 @@ function results() {
     const r = recordShift(save, hotelKey, shiftNo, s, HOTELS[hotelKey].shifts);
     save = r.save;
     newKey = r.newKey;
+    rivalResult = s.rival ? { beat: r.beat, newRibbon: r.newRibbon, cup: s.rival.cup, score: rivalTotal(s.rival) } : null;
+    // The Cup Final: the goal alone doesn't win it.
+    if (s.rival?.cup && !r.met) {
+      met = false;
+      title = met0 ? 'Rook took the Cup' : 'Goal missed';
+    }
+    if (s.rival?.cup && r.met) title = 'Cup winner!';
+    if (s.rival?.cup && r.beat && !save.seen?.['story-cup']) storyDue.push('cup');
     note = `Cash to spend: ${money(save.cash)}`;
     if (r.newHotel) {
       note += ` · ${HOTELS[r.newHotel].name} is open on the map.`;
@@ -422,9 +441,11 @@ function results() {
     if (r.newHotel && hotelKey === 'starlite') note += ' So are the Daily Shift and endless mode.';
     // A first keepsake from a guest of honour: its closing panel after the results.
     if (r.newKeepsake && !save.seen?.[`story-honour-${hotelKey}`]) storyDue.push(`honour-${hotelKey}`);
-    // The ending follows the last open hotel (the Grand, until later hotels open).
-    const last = HOTEL_KEYS[HOTEL_KEYS.length - 1];
-    if (hotelKey === last && r.save.hotels[last]?.cleared && !save.seen?.['story-ending']) storyDue.push('ending');
+    // Each chapter ends after its last open hotel: Chapter 1 at the end of
+    // the Coast Road, Chapter 2 after the Bellwether.
+    const ch = chapterOf(hotelKey), inChapter = chapterKeys(ch), last = inChapter[inChapter.length - 1];
+    const ending = ch === 1 ? 'ending' : 'ending-2';
+    if (hotelKey === last && r.save.hotels[last]?.cleared && !save.seen?.[`story-${ending}`]) storyDue.push(ending);
   } else if (mode === 'daily') {
     const r = recordDaily(save, plan.day, s.score);
     save = r.save;
@@ -481,7 +502,13 @@ function results() {
   $('resGuests').textContent = `${s.stats.served} of ${s.stats.arrivals} guests checked out · ${s.stats.walkouts} walked out${chain}${star}`;
   // A guest of honour's line: their hearts, and the keepsake.
   const hon = s.stats.honour;
-  $('resHonour').hidden = !hon;
+  $('resHonour').hidden = !hon && !rivalResult;
+  if (rivalResult) {
+    const R = rivalResult;
+    $('resHonour').textContent = R.beat
+      ? `You beat Delphine Rook\u2019s ${money(R.score)}${R.cup ? ' · the Innkeepers\u2019 Cup is yours' : R.newRibbon ? ' · rival ribbon earned' : ' · ribbon already won'}`
+      : `Delphine Rook finished on ${money(R.score)}${R.cup ? ' · beat her to win the Cup' : ' · beat her for a ribbon'}`;
+  }
   if (hon) {
     const H = HONOURS[hon.hotel];
     const had = save.keepsakes?.[H.keepsake];
@@ -762,7 +789,7 @@ function showPanel() {
   const p = story.panels[story.i];
   drawPanel($('storyArt'), p, heroTint(heroOf(save).id));
   $('storyText').textContent = heroText(p.text, heroOf(save));
-  $('storyNext').textContent = story.i < story.panels.length - 1 ? 'Next' : story.key === 'ending' ? 'The end' : 'Let’s go';
+  $('storyNext').textContent = story.i < story.panels.length - 1 ? 'Next' : story.key.startsWith('ending') ? 'The end' : 'Let’s go';
 }
 function endStory() {
   save.seen[`story-${story.key}`] = true;
@@ -782,13 +809,30 @@ $('storyArt').onclick = () => $('storyNext').click(); // tap the picture to turn
 const afterResults = (go) => () => {
   if (!storyDue.length) return go();
   const key = storyDue.shift();
-  if (key === 'ending') {
+  if (key === 'ending' || key === 'ending-2') {
     storyDue = [];
     shift = null;
-    return playStory('ending', () => setState('map'));
+    // After Chapter 1's ending, Rook's letter, if the River Road is open.
+    return playStory(key, () => (key === 'ending' ? letterThen(() => setState('map')) : setState('map')));
   }
   playStory(key, afterResults(go));
 };
+
+// Rook's letter: after Chapter 1's ending, once Chapter 2 is in the game.
+// A player who saw the ending before then finds it on their next visit to
+// the map (enterMap).
+function letterThen(then) {
+  if (!chapterKeys(2).length || !save.seen?.['story-ending']) return then();
+  playStory('letter', () => {
+    save.mapTab = 'river';
+    persist();
+    then();
+  });
+}
+function enterMap() {
+  if (chapterKeys(2).length && save.seen?.['story-ending'] && !save.seen?.['story-letter'] && STORY.letter) return letterThen(() => setState('map'));
+  setState('map');
+}
 
 // ------------------------------------------------------------ innkeeper
 
@@ -900,9 +944,28 @@ let mapReveal = null; // a hotel opened since the map was last shown
 // #reveal plays the newest open hotel's opening, for testing.
 if (location.hash === '#reveal') mapReveal = [...HOTEL_KEYS].reverse().find((k) => save.hotels[k]) || null;
 
+// The map's tabs: the Coast Road (Chapter 1) and, once the Snowglass is
+// cleared and Chapter 2 is in the game, the River Road. save.mapTab keeps the
+// one open last.
+const riverOpen = () => chapterKeys(2).some((k) => save.hotels[k]);
+const mapTab = () => (riverOpen() && save.mapTab === 'river' ? 'river' : 'coast');
+const tabKeys = () => chapterKeys(mapTab() === 'river' ? 2 : 1);
+function setMapTab(tab) {
+  if (travelling() || tab === mapTab()) return;
+  if (tab === 'river') save.mapTab = 'river';
+  else delete save.mapTab;
+  persist();
+  refreshMap();
+}
+$('tabCoast').onclick = () => setMapTab('coast');
+$('tabRiver').onclick = () => setMapTab('river');
+
 function pickHotel(k) {
   if (!save.hotels[k] || travelling()) return;
-  const from = HOTEL_KEYS.indexOf(hotelKey), to = HOTEL_KEYS.indexOf(k);
+  // A trip from the other tab comes in where the road joins this one: up
+  // from the frozen bay on the River Road, down from the top of the Coast Road.
+  const keys = tabKeys(), to = keys.indexOf(k);
+  const from = keys.includes(hotelKey) ? keys.indexOf(hotelKey) : mapTab() === 'river' ? -1 : keys.length - 1;
   roadTrip({
     scroller: $('mapScroll'), wrap: $('mapWrap'), layout: mapLayout, from, to,
     name: HOTELS[k].name, colour: mapLayout.colourOf(k), motion: settings().motion,
@@ -923,7 +986,7 @@ function pickHotel(k) {
 function hotelStatus(k, i) {
   const h = HOTELS[k], hs = save.hotels[k];
   const keys = hs ? Object.keys(hs.expert).length : 0;
-  if (!hs) return `Clear ${HOTELS[HOTEL_KEYS[i - 1]].name} to open`;
+  if (!hs) return `Clear ${HOTELS[HOTEL_KEYS[HOTEL_KEYS.indexOf(k) - 1]]?.name || 'the hotel before'} to open`;
   return hs.cleared ? `Cleared · ${keysText(keys)}` : `Shift ${hs.unlocked} of ${h.shifts}${keys ? ` · ${keysText(keys)}` : ''}`;
 }
 // Ten pips: cleared shifts, gold for each gold key, the next shift ringed.
@@ -946,13 +1009,24 @@ function refreshMap() {
   $('mapBackup').hidden = !backupDue();
   keepStorage();
   // The map itself, with a just-opened hotel's road paving itself.
-  const hotels = HOTEL_KEYS.map((k, i) => ({
+  // A just-opened hotel shows on its own tab.
+  if (mapReveal && save.hotels[mapReveal]) {
+    if (chapterOf(mapReveal) === 2) save.mapTab = 'river';
+    else delete save.mapTab;
+  }
+  const tab = mapTab(), keys = tabKeys();
+  $('mapTabs').hidden = !riverOpen();
+  $('tabCoast').setAttribute('aria-selected', String(tab === 'coast'));
+  $('tabRiver').setAttribute('aria-selected', String(tab === 'river'));
+  $('mapName').textContent = tab === 'river' ? 'The River Road' : 'Tamarack Coast';
+  const first = HOTEL_KEYS.indexOf(keys[0]);
+  const hotels = keys.map((k, i) => ({
     key: k, name: HOTELS[k].name, open: !!save.hotels[k], here: k === hotelKey,
     cleared: !!save.hotels[k]?.cleared, status: hotelStatus(k, i), pips: hotelPips(k),
   }));
-  const reveal = mapReveal && save.hotels[mapReveal] ? HOTEL_KEYS.indexOf(mapReveal) : -1;
+  const reveal = mapReveal && save.hotels[mapReveal] ? keys.indexOf(mapReveal) : -1;
   mapReveal = null;
-  mapLayout = drawCoastRoad($('coast'), hotels, { motion: settings().motion, reveal });
+  mapLayout = drawCoastRoad($('coast'), hotels, { motion: settings().motion, reveal, river: tab === 'river', first });
   // A real button over each hotel, so it can be tapped, focused and read out.
   const pins = $('mapPins');
   pins.innerHTML = '';
@@ -964,12 +1038,12 @@ function refreshMap() {
     b.style.top = `${((p.y - 96) / mapLayout.H) * 100}%`;
     b.style.height = `${(176 / mapLayout.H) * 100}%`;
     b.disabled = !h.open;
-    b.setAttribute('aria-label', `${i + 1}. ${h.name}, ${h.status}${h.here ? ', you are here' : ''}`);
+    b.setAttribute('aria-label', `${first + i + 1}. ${h.name}, ${h.status}${h.here ? ', you are here' : ''}`);
     b.onclick = () => pickHotel(h.key);
     pins.appendChild(b);
   });
   // Scroll so the hotel being played (or the one just opened) sits mid-screen.
-  const focus = reveal >= 0 ? reveal : Math.max(0, HOTEL_KEYS.indexOf(hotelKey));
+  const focus = reveal >= 0 ? reveal : keys.includes(hotelKey) ? keys.indexOf(hotelKey) : tab === 'river' ? 0 : keys.length - 1;
   requestAnimationFrame(() => {
     const k = $('mapWrap').clientWidth / mapLayout.W;
     // A just-opened hotel sits higher, so its new road shows below it.
@@ -1554,6 +1628,14 @@ const COMICS = [
   ['treetop', 'Cedar Hollow'],
   ['honour-treetop', 'Hazel Fairweather'], ['ice', 'The Snowglass'], ['honour-ice', 'Eli Northcott'],
   ['ending', 'Ending'],
+  // Chapter 2.
+  ['letter', 'Rook\u2019s letter'],
+  ['riverboat', 'The Marigold Belle'], ['honour-riverboat', 'Captain Ruby'],
+  ['grain', 'The Prairie Rose'], ['honour-grain', 'Arnie Lund'],
+  ['springs', 'Kettle Creek'], ['honour-springs', 'Opal Strand'],
+  ['roundhouse', 'The Turntable'], ['honour-roundhouse', 'Ezra Okafor'],
+  ['railway', 'The Bellwether'], ['cup', 'The Cup'], ['honour-railway', 'Delphine Rook'],
+  ['ending-2', 'Chapter 2 ending'],
 ];
 function refreshComics(inShift) {
   const box = $('comicList');
@@ -1774,7 +1856,7 @@ for (let i = 0; i < 60 * 9; i++) step(attract, STEP);
 attract.events.length = 0;
 
 $('btnStart').onclick = () => (isFresh() ? pickHero(() => playStory('intro', () => begin(1, 'campaign'))) : enterRenovate());
-$('btnReno').onclick = () => setState('map');
+$('btnReno').onclick = () => enterMap();
 $('btnAll').onclick = () => begin(1, 'allGuests');
 $('mapDaily').onclick = () => begin(1, 'daily');
 $('mapHoliday').onclick = () => begin(1, 'holiday');
@@ -1809,7 +1891,7 @@ $('btnMenu').onclick = afterResults(() => { shift = null; setState(homeState());
 $('renoPrev').onclick = () => { shiftNo = Math.max(1, shiftNo - 1); refreshRenoBar(); };
 $('renoNext').onclick = () => { shiftNo = Math.min(hotelSave().unlocked, shiftNo + 1); refreshRenoBar(); };
 $('renoGo').onclick = () => begin(shiftNo, 'campaign');
-$('renoTitle').onclick = () => { preview = null; setState('map'); };
+$('renoTitle').onclick = () => { preview = null; enterMap(); };
 
 // Auto-pause: the shift stops whenever she might not be looking. That's
 // switching apps or locking the phone (hidden), pulling down Control Centre

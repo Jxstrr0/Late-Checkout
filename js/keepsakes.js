@@ -127,6 +127,55 @@ const ART = {
     el('path', { d: 'M-11 -14 Q-6 -19 0 -19', fill: 'none', stroke: '#ffffff', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: 0.8 }, g); // glint
     el('ellipse', { cx: 0, cy: 27, rx: 16, ry: 2.5, fill: 'rgba(78,61,49,0.15)' }, g);
   },
+  // Chapter 2. Captain Ruby's white captain's cap, gold braid on the peak.
+  cap: (g) => {
+    el('ellipse', { cx: 0, cy: 27, rx: 22, ry: 2.5, fill: 'rgba(78,61,49,0.15)' }, g);
+    el('path', { d: 'M-20 8 Q-22 -10 0 -12 Q22 -10 20 8 Z', fill: '#f8f6f0', stroke: '#d9d3c6', 'stroke-width': 1 }, g);
+    el('rect', { x: -20, y: 6, width: 40, height: 9, rx: 2, fill: '#2f3d55' }, g);
+    el('path', { d: 'M-18 15 Q0 30 24 18 L22 14 Q0 22 -18 13 Z', fill: '#2b2b33' }, g);
+    el('path', { d: 'M-14 10 L14 10', stroke: GOLD, 'stroke-width': 1.6 }, g);
+    el('circle', { cx: 0, cy: -1, r: 4.5, fill: GOLD }, g);
+    el('path', { d: 'M0 -4 L0 2 M-2.5 0 Q0 3.5 2.5 0', fill: 'none', stroke: '#8a6a24', 'stroke-width': 1 }, g); // a little anchor
+  },
+  // Arnie's jar of wheat from the last harvest.
+  wheat: (g) => {
+    el('ellipse', { cx: 0, cy: 27, rx: 15, ry: 2.5, fill: 'rgba(78,61,49,0.15)' }, g);
+    el('rect', { x: -13, y: -6, width: 26, height: 33, rx: 5, fill: '#dfeef0', opacity: 0.75 }, g);
+    for (let i = -3; i <= 3; i++) {
+      el('path', { d: `M${i * 2.5} 25 L${i * 4} -16`, stroke: '#c9a048', 'stroke-width': 1.2 }, g);
+      el('ellipse', { cx: i * 4, cy: -19, rx: 2.2, ry: 6, fill: '#e2bf62', transform: `rotate(${i * 6} ${i * 4} -19)` }, g);
+    }
+    el('rect', { x: -14, y: -10, width: 28, height: 6, rx: 2, fill: BRASS }, g);
+    el('path', { d: 'M-10 12 L10 12 L10 20 L-10 20 Z', fill: CREAM }, g); // the label
+    el('path', { d: 'M-6 16 L6 16', stroke: INK, 'stroke-width': 1 }, g);
+  },
+  // Opal's smooth river stone, grey with a white band.
+  stone: (g) => {
+    el('ellipse', { cx: 0, cy: 27, rx: 20, ry: 3, fill: 'rgba(78,61,49,0.18)' }, g);
+    el('ellipse', { cx: 0, cy: 15, rx: 21, ry: 13, fill: '#8f9a9c' }, g);
+    el('path', { d: 'M-20 12 Q0 4 21 14 L20 18 Q0 9 -20 16 Z', fill: '#e8ecea' }, g);
+    el('ellipse', { cx: -7, cy: 8, rx: 7, ry: 3, fill: '#b3bdbe', opacity: 0.8 }, g);
+  },
+  // Ezra's railway pocket watch on its chain.
+  watch: (g) => {
+    el('ellipse', { cx: 0, cy: 27, rx: 18, ry: 2.5, fill: 'rgba(78,61,49,0.15)' }, g);
+    el('path', { d: 'M4 -12 Q22 -4 18 20 Q16 26 8 26', fill: 'none', stroke: BRASS, 'stroke-width': 1.6, 'stroke-dasharray': '2 1.5' }, g);
+    el('rect', { x: -3, y: -16, width: 6, height: 6, rx: 1.5, fill: BRASS }, g);
+    el('circle', { cx: 0, cy: 6, r: 16, fill: BRASS }, g);
+    el('circle', { cx: 0, cy: 6, r: 13, fill: CREAM }, g);
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      el('circle', { cx: Math.sin(a) * 10.5, cy: 6 - Math.cos(a) * 10.5, r: k % 3 ? 0.6 : 1.1, fill: INK }, g);
+    }
+    el('path', { d: 'M0 6 L0 -2 M0 6 L6 8', stroke: INK, 'stroke-width': 1.4, 'stroke-linecap': 'round' }, g);
+  },
+  // Delphine Rook's brass rook pin, on a little green card.
+  rookpin: (g) => {
+    el('ellipse', { cx: 0, cy: 27, rx: 16, ry: 2.5, fill: 'rgba(78,61,49,0.15)' }, g);
+    el('rect', { x: -15, y: -12, width: 30, height: 39, rx: 3, fill: '#2f7d5b' }, g);
+    el('path', { d: 'M-7 -4 L-7 -9 L-4 -9 L-4 -6 L-1.5 -6 L-1.5 -9 L1.5 -9 L1.5 -6 L4 -6 L4 -9 L7 -9 L7 -4 L5 -2 L5 12 L8 15 L8 19 L-8 19 L-8 15 L-5 12 L-5 -2 Z', fill: BRASS, stroke: '#8a6a24', 'stroke-width': 0.8 }, g);
+    el('path', { d: 'M-5 2 L5 2', stroke: '#8a6a24', 'stroke-width': 0.8 }, g);
+  },
 };
 
 // Draw keepsake id at (x, y), scaled by s.

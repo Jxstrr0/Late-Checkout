@@ -3,6 +3,10 @@
 // patch of land with the sea along the right. Past the boardwalk the road
 // turns inland, to the canyon and the castle. Fog at the top keeps room for
 // more. It is drawn for however many hotels HOTEL_KEYS has.
+// Chapter 2's River Road is a second tab drawn by the same code with
+// { river: true }: a river down the right instead of the sea, the frozen bay
+// at the foot (where the road comes in from the Snowglass) and the city in
+// the fog at the top.
 
 import { hotelIcon, HOTEL_TINT } from './scenes.js';
 
@@ -53,10 +57,6 @@ function cactus(g, x, y, s = 1) {
   el('path', { d: `M${x + 2 * s} ${y - 11 * s} h3 a1.6 1.6 0 0 0 1.6 -1.6 v-3`, fill: 'none', stroke: '#6f977c', 'stroke-width': 3 * s, 'stroke-linecap': 'round' }, g);
 }
 // The river through a River Road patch, bending one way or the other.
-function riverBend(g, p, flip) {
-  const k = flip ? -1 : 1;
-  el('path', { d: `M${p.x - 200} ${p.y + 110 * k} C${p.x - 60} ${p.y + 40 * k} ${p.x + 60} ${p.y + 150 * k} ${p.x + 200} ${p.y + 100 * k}`, stroke: '#9cc3d6', 'stroke-width': 22, 'stroke-linecap': 'round', fill: 'none' }, g);
-}
 const label = (g, x, y, text, size, attrs = {}) => {
   const t = el('text', { x, y, 'font-size': size, 'font-family': 'Fraunces, Georgia, serif', fill: '#4e3d31', ...attrs }, g);
   t.textContent = text;
@@ -256,14 +256,43 @@ const REGIONS = {
       }
     },
   },
-  // Chapter 2's River Road (its own map tab): the river winds through
-  // every patch, with a small sign of each hotel beside it.
-  riverboat: { ground: '#cfd8b8', scenery(g, p) { riverBend(g, p, 0); for (const [dx, dy] of [[-120, -60], [110, 70], [-90, 80]]) tree(g, p.x + dx, p.y + dy, 7, '#8fae86'); } },
-  grain: { ground: '#e8d49a', scenery(g, p) { riverBend(g, p, 1); for (let k = 0; k < 6; k++) el('rect', { x: p.x - 150 + k * 14, y: p.y - 100, width: 9, height: 120, fill: k % 2 ? '#e2c77c' : '#d9b866' }, g); } },
-  springs: { ground: '#c9d3bf', scenery(g, p) { riverBend(g, p, 0); for (const [dx, dy] of [[-100, -50], [90, 60]]) { el('ellipse', { cx: p.x + dx, cy: p.y + dy, rx: 18, ry: 8, fill: '#bfe0e6' }, g); } for (const [dx, dy] of [[-130, 40], [120, -70], [70, 90]]) pine(g, p.x + dx, p.y + dy, 1); } },
-  roundhouse: { ground: '#d6cbb5', scenery(g, p) { riverBend(g, p, 1); el('path', { d: `M${p.x - 170} ${p.y + 70} L${p.x + 170} ${p.y + 50}`, stroke: '#7d6a58', 'stroke-width': 3, 'stroke-dasharray': '2 4', fill: 'none' }, g); } },
-  railway: { ground: '#d8cfc0', scenery(g, p) { riverBend(g, p, 0); for (const dx of [-140, -110, 100, 130]) el('rect', { x: p.x + dx, y: p.y - 90, width: 16, height: 30, rx: 1.4, fill: '#cdb8c4' }, g); } },
+  // Chapter 2's River Road (its own map tab, with one river down its right).
+  riverboat: { ground: '#cfd8b8', scenery(g, p) { for (const [dx, dy] of [[-120, -60], [110, 70], [-90, 80]]) tree(g, p.x + dx, p.y + dy, 7, '#8fae86'); } },
+  grain: { ground: '#e8d49a', scenery(g, p) { for (let k = 0; k < 6; k++) el('rect', { x: p.x - 150 + k * 14, y: p.y - 100, width: 9, height: 120, fill: k % 2 ? '#e2c77c' : '#d9b866' }, g); } },
+  springs: { ground: '#c9d3bf', scenery(g, p) { for (const [dx, dy] of [[-100, -50], [90, 60]]) { el('ellipse', { cx: p.x + dx, cy: p.y + dy, rx: 18, ry: 8, fill: '#bfe0e6' }, g); } for (const [dx, dy] of [[-130, 40], [120, -70], [70, 90]]) pine(g, p.x + dx, p.y + dy, 1); } },
+  roundhouse: { ground: '#d6cbb5', scenery(g, p) { el('path', { d: `M${p.x - 170} ${p.y + 70} L${p.x + 170} ${p.y + 50}`, stroke: '#7d6a58', 'stroke-width': 3, 'stroke-dasharray': '2 4', fill: 'none' }, g); } },
+  railway: { ground: '#d8cfc0', scenery(g, p) { for (const dx of [-140, -110, 100, 130]) el('rect', { x: p.x + dx, y: p.y - 90, width: 16, height: 30, rx: 1.4, fill: '#cdb8c4' }, g); } },
 };
+
+// The River Road's river: down the right of the map, wobbling a little.
+const riverX = (y) => 336 + 14 * Math.sin(y / 110) + 8 * Math.sin(y / 43);
+function drawRiver(svg, H, motion) {
+  let d = '';
+  for (let y = 0; y <= H; y += 20) d += `${y ? 'L' : 'M'}${riverX(y).toFixed(1)} ${y} `;
+  el('path', { d, fill: 'none', stroke: '#c9b98f', 'stroke-width': 58 }, svg); // the banks
+  el('path', { d, fill: 'none', stroke: '#8fb8c8', 'stroke-width': 46 }, svg);
+  const ripples = el('g', { fill: 'none', stroke: '#d8eaee', 'stroke-width': 1.3, 'stroke-linecap': 'round', opacity: 0.85 }, svg);
+  for (let y = 50; y < H; y += 70) el('path', { d: `M${riverX(y) - 8 + (y % 3) * 4} ${y} q3 -3 6 0 q3 3 6 0` }, ripples);
+  if (motion) loop(ripples, 'translate', '0 0; 0 6; 0 0', '6s');
+  // A canoe drifting downstream.
+  const canoe = el('g', { transform: `translate(${riverX(H * 0.55)} ${H * 0.55})` }, svg);
+  el('path', { d: 'M-3 -10 Q0 -14 3 -10 L3 10 Q0 14 -3 10 Z', fill: '#c96f5a' }, canoe);
+  el('circle', { cx: 0, cy: 0, r: 2.4, fill: '#4e3d31' }, canoe);
+  if (motion) loop(canoe, 'translate', '0 0; 0 30; 0 0', '14s');
+  // The frozen bay at the foot of the map, where the road comes in from the Snowglass.
+  el('path', { d: `M0 ${H - 120} Q${MAP_W / 2} ${H - 160} ${MAP_W} ${H - 120} L${MAP_W} ${H} L0 ${H} Z`, fill: '#e4f0f6' }, svg);
+  for (const [x, y, w] of [[40, H - 80, 60], [180, H - 60, 90], [300, H - 96, 50]]) el('rect', { x, y, width: w, height: 4, rx: 2, fill: '#cfe3ee' }, svg);
+  label(svg, 120, H - 26, 'From the Snowglass', 12, { 'text-anchor': 'middle', 'font-style': 'italic', 'font-weight': 700, fill: '#7f98a8' });
+}
+// The city at the top of the River Road, faint in the fog.
+function drawCity(svg) {
+  const g = el('g', { fill: '#cdb8c4', opacity: 0.7 }, svg);
+  for (const [x, w, h] of [[40, 30, 90], [74, 22, 130], [100, 34, 70], [250, 28, 110], [282, 36, 80], [320, 22, 120]]) el('rect', { x, y: TOP - 60 - h, width: w, height: h }, g);
+  for (const x of [160, 200]) {
+    el('rect', { x, y: TOP - 200, width: 30, height: 140 }, g);
+    el('path', { d: `M${x - 3} ${TOP - 200} L${x + 15} ${TOP - 224} L${x + 33} ${TOP - 200} Z`, fill: '#9fc7b8' }, g);
+  }
+}
 
 // Whether a hotel has its own patch on the map (the tests check every hotel).
 export const hasRegion = (k) => !!REGIONS[k];
@@ -291,7 +320,9 @@ export function drawWagon(parent) {
 // pips }] in HOTEL_KEYS order; pips = ten of '', 'done', 'gold' or 'next'.
 // reveal = the index of a hotel that just opened: its stretch of road paves
 // itself and the hotel pops up. Returns what the road trip needs.
-export function drawCoastRoad(svg, hotels, { motion = true, reveal = -1 } = {}) {
+// river: draw the River Road (Chapter 2) instead; first: how many hotels
+// come before these (their numbers start after it).
+export function drawCoastRoad(svg, hotels, { motion = true, reveal = -1, river = false, first = 0 } = {}) {
   svg.innerHTML = '';
   const n = hotels.length, H = mapHeight(n), W = MAP_W, pins = mapPins(n), stops = pins.map(stopOf);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -314,26 +345,30 @@ export function drawCoastRoad(svg, hotels, { motion = true, reveal = -1 } = {}) 
     el('path', { d: d + ' Z', fill: ground }, svg);
   });
 
+  // The River Road: the frozen bay at the foot, and the river down the right.
+  if (river) drawRiver(svg, H, motion);
   // The shore: gentle bays along the right. North of the boardwalk (if more
   // hotels follow it) the coast swings away east and the road heads inland.
   const bw = hotels.findIndex((h) => h.key === 'boardwalk');
   const yInland = bw >= 0 && bw < n - 1 ? pins[bw].y - 170 : -Infinity;
   const shoreX = (y) => 318 + 16 * Math.sin(y / 120) + 10 * Math.sin(y / 47) + (y < yInland ? (yInland - y) * 0.9 : 0);
-  let shore = '';
-  for (let y = 0; y <= H; y += 20) shore += `${y ? 'L' : 'M'}${shoreX(y).toFixed(1)} ${y} `;
-  el('path', { d: `M${W} 0 ${shore.replace('M', 'L')} L${W} ${H} Z`, fill: 'url(#cmSea)' }, svg);
-  el('path', { d: shore, fill: 'none', stroke: '#eadcb8', 'stroke-width': 10 }, svg);
-  el('path', { d: shore, fill: 'none', stroke: '#eef5f2', 'stroke-width': 2, transform: 'translate(8 0)', opacity: 0.7, 'stroke-dasharray': '14 8' }, svg);
-  const waves = el('g', { fill: 'none', stroke: '#e8f1ef', 'stroke-width': 1.3, 'stroke-linecap': 'round', opacity: 0.8 }, svg);
-  for (let y = 60; y < H; y += 90) if (shoreX(y) < 340) el('path', { d: `M${356 + (y % 3) * 6} ${y} q3 -3 6 0 q3 3 6 0` }, waves);
-  if (motion) loop(waves, 'translate', '0 0; 4 1; 0 0', '7s');
-  const boat = el('g', { transform: `translate(364 ${H - FOOT - 320})` }, svg);
-  el('path', { d: 'M-8 0 L8 0 L5 4 L-5 4 Z', fill: '#9a6b4b' }, boat);
-  el('path', { d: 'M0 -1 L0 -15 L8 -2 Z', fill: '#f6efe0' }, boat);
-  if (motion) loop(boat, 'rotate', '-4; 4; -4', '4s');
+  if (!river) {
+    let shore = '';
+    for (let y = 0; y <= H; y += 20) shore += `${y ? 'L' : 'M'}${shoreX(y).toFixed(1)} ${y} `;
+    el('path', { d: `M${W} 0 ${shore.replace('M', 'L')} L${W} ${H} Z`, fill: 'url(#cmSea)' }, svg);
+    el('path', { d: shore, fill: 'none', stroke: '#eadcb8', 'stroke-width': 10 }, svg);
+    el('path', { d: shore, fill: 'none', stroke: '#eef5f2', 'stroke-width': 2, transform: 'translate(8 0)', opacity: 0.7, 'stroke-dasharray': '14 8' }, svg);
+    const waves = el('g', { fill: 'none', stroke: '#e8f1ef', 'stroke-width': 1.3, 'stroke-linecap': 'round', opacity: 0.8 }, svg);
+    for (let y = 60; y < H; y += 90) if (shoreX(y) < 340) el('path', { d: `M${356 + (y % 3) * 6} ${y} q3 -3 6 0 q3 3 6 0` }, waves);
+    if (motion) loop(waves, 'translate', '0 0; 4 1; 0 0', '7s');
+    const boat = el('g', { transform: `translate(364 ${H - FOOT - 320})` }, svg);
+    el('path', { d: 'M-8 0 L8 0 L5 4 L-5 4 Z', fill: '#9a6b4b' }, boat);
+    el('path', { d: 'M0 -1 L0 -15 L8 -2 Z', fill: '#f6efe0' }, boat);
+    if (motion) loop(boat, 'rotate', '-4; 4; -4', '4s');
+  }
 
   // Scenery, softened for hotels not open yet.
-  const m = { motion, shoreX };
+  const m = { motion, shoreX: river ? riverX : shoreX };
   hotels.forEach((h, i) => REGIONS[h.key]?.scenery(el('g', { opacity: h.open ? 1 : 0.55 }, svg), pins[i], m));
 
   // The road: one curve per stretch between hotels. Open stretches are paved;
@@ -402,7 +437,7 @@ export function drawCoastRoad(svg, hotels, { motion = true, reveal = -1 } = {}) 
     plate.insertBefore(card, name);
     name.setAttribute('x', -pw / 2 + 34);
     el('circle', { cx: -pw / 2 + 17, cy: 16, r: 11, fill: !h.open ? '#b9b2a4' : h.here ? '#d6a441' : '#c96f5a' }, plate);
-    label(plate, -pw / 2 + 17, 20, String(i + 1), 11.5, { 'text-anchor': 'middle', 'font-weight': 800, fill: h.here ? '#4e3d31' : '#f6efe0' });
+    label(plate, -pw / 2 + 17, 20, String(first + i + 1), 11.5, { 'text-anchor': 'middle', 'font-weight': 800, fill: h.here ? '#4e3d31' : '#f6efe0' });
     label(plate, -pw / 2 + 34, 27, h.status || '', 9, { fill: h.open ? '#6f5d4d' : '#9a9083' });
     if (h.pips) {
       h.pips.forEach((st, k) => {
@@ -433,12 +468,16 @@ export function drawCoastRoad(svg, hotels, { motion = true, reveal = -1 } = {}) 
     el('rect', { x: -9, y: -10, width: 18, height: 9, rx: 4.5 }, c);
     if (motion) loop(c, 'translate', '0 0; 10 0; 0 0', `${20 + x / 20}s`);
   }
-  label(svg, W / 2, TOP - 40, 'The road goes on. More hotels coming soon', 14, { 'text-anchor': 'middle', 'font-style': 'italic', 'font-weight': 700, fill: '#9a8a78' });
+  if (river) drawCity(svg, motion);
+  label(svg, W / 2, TOP - 40, river ? 'The city, and the Innkeepers\u2019 Cup' : 'The road goes on. More hotels coming soon', 14, { 'text-anchor': 'middle', 'font-style': 'italic', 'font-weight': 700, fill: '#9a8a78' });
 
-  // Maggie's wagon, parked at the hotel being played.
-  const here = Math.max(0, hotels.findIndex((h) => h.here));
+  // Maggie's wagon, parked at the hotel being played. If that hotel is on
+  // the other tab, it waits where the road comes in: at the foot of the
+  // River Road, or at the top of the Coast Road.
+  const here = hotels.findIndex((h) => h.here);
   const wagon = drawWagon(svg);
-  wagon.g.setAttribute('transform', `translate(${stops[here].x} ${stops[here].y})`);
+  const park = here >= 0 ? stops[here] : river ? { x: stops[0].x + 30, y: H - 30 } : stops[n - 1];
+  wagon.g.setAttribute('transform', `translate(${park.x} ${park.y})`);
   // Restart the SVG's clock, so the paving and the pop play from now (it has
   // been running since the page loaded).
   svg.setCurrentTime?.(0);

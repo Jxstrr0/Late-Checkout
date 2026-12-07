@@ -7,7 +7,7 @@
 
 import { drawBoSvg } from './bo.js';
 import { drawKeepsake } from './keepsakes.js';
-import { HOTEL_KEYS } from './config.js';
+import { chapterKeys } from './config.js';
 import { shade } from './style-draw.js';
 
 const COUNT = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
@@ -127,6 +127,28 @@ function honoured(g, x, y, o = {}) {
   // The gold rosette every guest of honour wears.
   el('circle', { cx: -6, cy: -52, r: 4, fill: P.mustard }, m);
   el('path', { d: 'M-8 -49 L-10 -42 L-6 -45 L-2 -42 L-4 -49 Z', fill: '#c96f5a' }, m);
+  return m;
+}
+
+// Delphine Rook: emerald blazer, a black bob with one silver streak, the
+// brass rook pin. mood 'watch' holds up her stopwatch.
+function rook(g, x, y, s = 1, mood = 'calm') {
+  const m = el('g', { transform: `translate(${x} ${y}) scale(${s})` }, g);
+  el('rect', { x: -8, y: -30, width: 6, height: 28, rx: 3, fill: '#2b2b33' }, m);
+  el('rect', { x: 2, y: -30, width: 6, height: 28, rx: 3, fill: '#2b2b33' }, m);
+  el('rect', { x: -13, y: -63, width: 26, height: 38, rx: 9, fill: '#2f7d5b' }, m);
+  el('path', { d: 'M-4 -63 L0 -50 L4 -63 Z', fill: '#f6efe0' }, m); // the collar
+  el('circle', { cx: -7, cy: -52, r: 2.6, fill: '#c9a048' }, m); // the rook pin
+  el('circle', { cx: 0, cy: -80, r: 17, fill: '#e8c4a6' }, m);
+  el('path', { d: 'M-19 -72 Q-21 -100 0 -100 Q21 -100 19 -72 L14 -72 Q14 -90 0 -90 Q-14 -90 -14 -72 Z', fill: '#1f1f26' }, m);
+  el('path', { d: 'M6 -99 Q12 -92 13 -80', fill: 'none', stroke: '#d9dde2', 'stroke-width': 2.2, 'stroke-linecap': 'round' }, m); // the silver streak
+  for (const gx of [-6, 6]) el('circle', { cx: gx, cy: -80, r: 1.5, fill: P.ink }, m);
+  el('path', { d: 'M-5 -72 Q0 -69 6 -73', fill: 'none', stroke: P.ink, 'stroke-width': 1.6, 'stroke-linecap': 'round' }, m); // a sly half smile
+  if (mood === 'watch') {
+    el('rect', { x: 12, y: -64, width: 6, height: 16, rx: 3, fill: '#2f7d5b' }, m);
+    el('circle', { cx: 16, cy: -70, r: 6, fill: '#c9a048' }, m);
+    el('circle', { cx: 16, cy: -70, r: 4.2, fill: '#f6efe0' }, m);
+  }
   return m;
 }
 
@@ -455,6 +477,193 @@ const SCENES = {
     el('path', { d: 'M-13 -76 Q-12 -56 0 -56 Q12 -56 13 -76 Q8 -65 4 -65 L-4 -65 Q-8 -65 -13 -76 Z', fill: '#ece6dc' }, eli);
     maggie(g, 236, 214, 0.8, 'wow');
   },
+  // Chapter 2, the River Road (December 2026).
+  riverboat: (g) => {
+    sky(g, '#cfe0dc');
+    // The river, the landing, and the paddle-wheeler tied up at it.
+    el('rect', { x: 0, y: 140, width: 300, height: 80, fill: '#8fb8c8' }, g);
+    for (const [x, y] of [[30, 160], [120, 196], [250, 170]]) el('path', { d: `M${x} ${y} q6 -3 12 0 q6 3 12 0`, fill: 'none', stroke: '#d8eaee', 'stroke-width': 1.4 }, g);
+    el('path', { d: 'M60 150 L250 150 L236 172 L74 172 Z', fill: '#f4ecdc' }, g); // the hull
+    el('rect', { x: 76, y: 120, width: 160, height: 30, fill: '#f6efe0' }, g); // main deck
+    el('rect', { x: 96, y: 98, width: 120, height: 22, fill: '#efe3cf' }, g); // upper deck
+    for (let x = 84; x < 232; x += 18) el('rect', { x, y: 126, width: 10, height: 14, rx: 4, fill: '#e6eef0' }, g);
+    for (let x = 104; x < 212; x += 18) el('rect', { x, y: 102, width: 10, height: 12, rx: 4, fill: '#e6eef0' }, g);
+    for (const x of [130, 150]) el('rect', { x, y: 66, width: 8, height: 32, fill: '#4e3d31' }, g); // the stacks
+    el('rect', { x: 92, y: 96, width: 128, height: 3, fill: '#d6a441' }, g);
+    // The big red wheel at the stern.
+    el('circle', { cx: 252, cy: 140, r: 22, fill: 'none', stroke: '#c94b3d', 'stroke-width': 4 }, g);
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI; el('line', { x1: 252 - Math.cos(a) * 22, y1: 140 - Math.sin(a) * 22, x2: 252 + Math.cos(a) * 22, y2: 140 + Math.sin(a) * 22, stroke: '#c94b3d', 'stroke-width': 2.5 }, g); }
+    nameBoard(g, 156, 92, 'The Marigold Belle', 96);
+    rook(g, 200, 120, 0.42, 'watch'); // already aboard, with a stopwatch
+    el('rect', { x: 0, y: 176, width: 92, height: 44, fill: '#9a6b4b' }, g); // the landing
+    suitcase(g, 56, 184, '#c94b3d');
+    maggie(g, 26, 214, 0.75, 'wow');
+  },
+  grain: (g) => {
+    sky(g, '#f3e2b8');
+    el('circle', { cx: 60, cy: 50, r: 18, fill: '#f7d27a' }, g);
+    ground(g, '#e2c46e', 150);
+    for (let y = 156; y < 220; y += 10) el('line', { x1: 0, y1: y, x2: 300, y2: y + 4, stroke: '#d4b25a', 'stroke-width': 1.2 }, g);
+    // The tall wooden elevator, its head house on top, and the spout down the outside.
+    el('rect', { x: 128, y: 44, width: 56, height: 128, fill: '#b5584b' }, g);
+    el('rect', { x: 140, y: 22, width: 32, height: 24, fill: '#b5584b' }, g);
+    el('path', { d: 'M136 22 L156 8 L176 22 Z', fill: '#7d3a32' }, g);
+    for (let y = 56; y < 166; y += 22) for (const x of [136, 164]) el('rect', { x, y, width: 12, height: 12, rx: 3, fill: y === 56 && x === 136 ? '#d6a441' : '#e6eef0' }, g);
+    el('path', { d: 'M184 50 Q230 110 246 172', fill: 'none', stroke: '#8f8a80', 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+    nameBoard(g, 156, 178, 'The Prairie Rose', 92);
+    suitcase(g, 250, 186, '#b5584b');
+    maggie(g, 44, 214, 0.8, 'wow');
+  },
+  springs: (g) => {
+    sky(g, '#d9e3dc');
+    // Hills, the cliff with its terraces, steaming pools below and the zip line.
+    el('path', { d: 'M0 120 Q60 70 120 104 T240 84 T300 96 L300 220 L0 220 Z', fill: '#a9bb9a' }, g);
+    el('path', { d: 'M150 172 L150 60 L250 60 L272 172 Z', fill: '#b9a48c' }, g);
+    for (const [y, x0] of [[60, 156], [98, 164], [136, 172]]) {
+      el('rect', { x: x0, y: y + 4, width: 76, height: 26, fill: '#e9dcc6' }, g);
+      el('rect', { x: x0 - 4, y, width: 84, height: 5, fill: '#7d6048' }, g);
+      for (let x = x0 + 8; x < x0 + 70; x += 22) el('rect', { x, y: y + 10, width: 12, height: 14, rx: 4, fill: '#e6eef0' }, g);
+    }
+    el('line', { x1: 160, y1: 62, x2: 60, y2: 150, stroke: '#4e3d31', 'stroke-width': 1.4 }, g);
+    for (const [x, rx] of [[64, 40], [112, 26]]) el('ellipse', { cx: x, cy: 176, rx, ry: 9, fill: '#a8d8de' }, g);
+    for (const x of [52, 74, 110]) el('path', { d: `M${x} 168 q-5 -10 0 -18 q5 -8 0 -16`, fill: 'none', stroke: '#ffffff', 'stroke-width': 2, opacity: 0.7, 'stroke-linecap': 'round' }, g);
+    nameBoard(g, 210, 56, 'Kettle Creek', 80);
+    suitcase(g, 252, 186, '#6f8f7a');
+    maggie(g, 26, 214, 0.75, 'wow');
+  },
+  roundhouse: (g) => {
+    sky(g, '#dfd6c8');
+    ground(g, '#b9ad98', 160);
+    // The brick roundhouse, its arched engine stalls turned into rooms.
+    el('path', { d: 'M40 160 L40 92 Q150 64 260 92 L260 160 Z', fill: '#a8553f' }, g);
+    el('path', { d: 'M32 92 Q150 58 268 92 L268 84 Q150 50 32 84 Z', fill: '#5c4535' }, g);
+    for (let i = 0; i < 5; i++) {
+      const x = 52 + i * 42;
+      el('path', { d: `M${x} 160 L${x} 118 Q${x + 16} 102 ${x + 32} 118 L${x + 32} 160 Z`, fill: '#4f4038' }, g);
+      el('rect', { x: x + 3, y: 130, width: 26, height: 22, rx: 3, fill: i % 2 ? '#2f7d5b' : '#8c3b30' }, g); // a train car in its stall
+      for (const wx of [x + 9, x + 19]) el('rect', { x: wx, y: 134, width: 6, height: 7, rx: 1.5, fill: '#f2d27a' }, g);
+    }
+    // The turntable in front.
+    el('ellipse', { cx: 150, cy: 188, rx: 70, ry: 14, fill: '#8f8a80' }, g);
+    el('ellipse', { cx: 150, cy: 188, rx: 62, ry: 11, fill: '#a39d92' }, g);
+    el('line', { x1: 92, y1: 188, x2: 208, y2: 188, stroke: '#5c4535', 'stroke-width': 3 }, g);
+    nameBoard(g, 150, 86, 'The Turntable', 82);
+    suitcase(g, 252, 190, '#2f7d5b');
+    maggie(g, 30, 214, 0.75, 'wow');
+  },
+  railway: (g) => {
+    sky(g, '#e9d8c8');
+    // The city behind, and the Bellwether: two copper-roofed towers and a bridge.
+    for (const [x, w, h] of [[0, 30, 70], [26, 24, 96], [250, 28, 84], [274, 26, 60]]) el('rect', { x, y: 172 - h, width: w, height: h, fill: '#cdb8c4' }, g);
+    for (const x of [70, 170]) {
+      el('rect', { x, y: 64, width: 60, height: 108, fill: '#efe3cf' }, g);
+      el('path', { d: `M${x - 4} 64 L${x + 30} 32 L${x + 64} 64 Z`, fill: '#5fa58c' }, g);
+      for (let y = 74; y < 160; y += 20) for (const wx of [x + 8, x + 26, x + 44]) el('rect', { x: wx, y, width: 9, height: 12, rx: 3, fill: '#e6eef0' }, g);
+    }
+    el('rect', { x: 130, y: 90, width: 40, height: 8, fill: '#c9a048' }, g); // the skybridge
+    el('rect', { x: 120, y: 132, width: 60, height: 40, fill: '#e2d3bc' }, g);
+    nameBoard(g, 150, 128, 'The Bellwether', 84);
+    ground(g, '#b8aa98', 172);
+    rook(g, 252, 214, 0.75);
+    maggie(g, 44, 214, 0.8, 'wow');
+  },
+  'honour-riverboat': (g) => {
+    sky(g, '#e9c9a4'); // sunset on the river
+    el('circle', { cx: 230, cy: 96, r: 20, fill: '#f4b26b' }, g);
+    el('rect', { x: 0, y: 110, width: 300, height: 62, fill: '#8fb8c8' }, g);
+    el('rect', { x: 0, y: 150, width: 300, height: 6, fill: '#c94b3d' }, g); // the deck rail
+    for (let x = 10; x < 300; x += 26) el('rect', { x, y: 150, width: 3, height: 22, fill: '#f6efe0' }, g);
+    ground(g, '#b88c62', 172);
+    drawKeepsake(g, 'cap', 150, 178, 1.1);
+    honoured(g, 104, 214, { body: '#2f3d55', hair: '#ece6dc', scale: 0.82, hat: 'M-19 -92 Q0 -104 19 -92 L18 -88 L-18 -88 Z M-18 -88 L-22 -84 L-6 -86 Z', hatColour: '#f8f6f0' });
+    maggie(g, 236, 214, 0.8, 'wow');
+  },
+  'honour-grain': (g) => {
+    sky(g, '#f3e2b8');
+    ground(g, '#e2c46e', 140);
+    for (let x = 0; x < 300; x += 12) el('path', { d: `M${x} 172 L${x + 4} 140`, stroke: '#c9a048', 'stroke-width': 1.4 }, g);
+    ground(g, '#9a6b4b', 172);
+    drawKeepsake(g, 'wheat', 150, 176, 1.15);
+    honoured(g, 104, 214, { body: '#5f7d9b', hair: '#ece6dc', legs: '#4e5d6e', scale: 0.82, hat: 'M-20 -88 Q0 -96 20 -88 L14 -92 L12 -102 Q0 -106 -12 -102 L-14 -92 Z', hatColour: '#b5584b' });
+    maggie(g, 236, 214, 0.8, 'wow');
+  },
+  'honour-springs': (g) => {
+    sky(g, '#d9e3dc');
+    el('ellipse', { cx: 150, cy: 160, rx: 170, ry: 26, fill: '#a8d8de' }, g);
+    for (const x of [40, 90, 210, 260]) el('path', { d: `M${x} 150 q-6 -12 0 -22 q6 -10 0 -20`, fill: 'none', stroke: '#ffffff', 'stroke-width': 2.4, opacity: 0.6, 'stroke-linecap': 'round' }, g);
+    ground(g, '#b9a48c', 172);
+    drawKeepsake(g, 'stone', 150, 178, 1.1);
+    honoured(g, 104, 214, { body: '#f6efe0', hair: '#ece6dc', legs: '#d9cdb8', scale: 0.82 }); // in a white robe
+    maggie(g, 236, 214, 0.8, 'wow');
+  },
+  'honour-roundhouse': (g) => {
+    sky(g, '#2f3348');
+    for (let i = 0; i < 24; i++) el('circle', { cx: (i * 71) % 300, cy: (i * 29) % 90, r: 1, fill: '#f4eedc' }, g);
+    el('rect', { x: 0, y: 96, width: 300, height: 76, fill: '#8c3b30' }, g); // a train car's side
+    for (let x = 16; x < 300; x += 46) el('rect', { x, y: 108, width: 30, height: 26, rx: 4, fill: '#f2d27a' }, g);
+    ground(g, '#5c4535', 172);
+    drawKeepsake(g, 'watch', 150, 176, 1.15);
+    honoured(g, 104, 214, { body: '#4f5961', hair: '#3a2f2a', skin: '#8a5a3c', legs: '#3e3a3a', scale: 0.82, hat: 'M-18 -90 Q0 -104 18 -90 L20 -86 L-20 -86 Z', hatColour: '#4f6e8c' });
+    maggie(g, 236, 214, 0.8, 'wow');
+  },
+  'honour-railway': (g) => {
+    el('rect', { x: 0, y: 0, width: 300, height: 220, fill: '#efe3cf' }, g); // the Bellwether's lobby
+    for (const x of [40, 260]) el('rect', { x: x - 8, y: 0, width: 16, height: 180, fill: '#e2d3bc' }, g);
+    el('path', { d: 'M110 30 L190 30 L180 46 L120 46 Z', fill: '#c9a048' }, g); // a chandelier
+    for (const x of [124, 150, 176]) el('circle', { cx: x, cy: 50, r: 3, fill: '#f7e3a6' }, g);
+    ground(g, '#5fa58c', 172);
+    el('rect', { x: 0, y: 172, width: 300, height: 4, fill: '#c9a048' }, g);
+    drawKeepsake(g, 'rookpin', 150, 176, 1.1);
+    rook(g, 104, 214, 0.82);
+    maggie(g, 236, 214, 0.8, 'wow');
+  },
+  // After the Chapter 1 ending: a letter on the Snowglass desk, sealed in
+  // green wax with a rook.
+  letter: (g) => {
+    sky(g, '#1f2a46');
+    el('rect', { x: 0, y: 40, width: 300, height: 140, fill: '#cfe3ee' }, g);
+    for (let y = 52; y < 180; y += 18) for (let x = (y / 18) % 2 ? 0 : 24; x < 300; x += 48) el('rect', { x, y, width: 46, height: 16, rx: 2, fill: '#dcecf4' }, g);
+    el('rect', { x: 0, y: 150, width: 300, height: 70, fill: '#9a6b4b' }, g); // the desk
+    el('rect', { x: 0, y: 150, width: 300, height: 6, fill: '#b98a62' }, g);
+    // The envelope.
+    const env = el('g', { transform: 'translate(150 170) rotate(-6)' }, g);
+    el('rect', { x: -62, y: -36, width: 124, height: 72, rx: 4, fill: '#f6efe0' }, env);
+    el('path', { d: 'M-62 -36 L0 6 L62 -36', fill: 'none', stroke: '#d9cdb8', 'stroke-width': 2 }, env);
+    el('circle', { cx: 0, cy: 6, r: 13, fill: '#2f7d5b' }, env);
+    el('path', { d: 'M-5 0 L-5 -4 L-3 -4 L-3 -2 L-1 -2 L-1 -4 L1 -4 L1 -2 L3 -2 L3 -4 L5 -4 L5 0 L3 2 L3 9 L5 11 L5 13 L-5 13 L-5 11 L-3 9 L-3 2 Z', fill: '#bfe3cf' }, env);
+    for (const [w, y] of [[60, 22], [44, 28]]) el('rect', { x: -48, y, width: w, height: 2, rx: 1, fill: '#b8aa98' }, env); // the address, in ink
+    // Far down the window, a green motor coach drives off.
+    el('rect', { x: 238, y: 118, width: 34, height: 14, rx: 4, fill: '#2f7d5b' }, g);
+    for (const x of [246, 264]) el('circle', { cx: x, cy: 133, r: 3, fill: '#3e342d' }, g);
+  },
+  // The Cup Final won: Rook hands Maggie the Innkeepers' Cup (Bo looks on).
+  cup: (g) => {
+    el('rect', { x: 0, y: 0, width: 300, height: 220, fill: '#efe3cf' }, g);
+    for (let i = 0; i < 30; i++) el('rect', { x: (i * 53) % 300, y: (i * 31) % 120, width: 4, height: 7, rx: 1, fill: ['#d6a441', '#2f7d5b', '#c96f5a', '#7890ad'][i % 4], transform: `rotate(${(i * 37) % 90} ${(i * 53) % 300} ${(i * 31) % 120})` }, g);
+    ground(g, '#5fa58c', 180);
+    // The Cup, held between them.
+    const cup = el('g', { transform: 'translate(150 120)' }, g);
+    el('path', { d: 'M-18 -26 L18 -26 Q18 2 0 6 Q-18 2 -18 -26 Z', fill: '#d6a441' }, cup);
+    for (const k of [-1, 1]) el('path', { d: `M${18 * k} -20 q${10 * k} 0 ${10 * k} 9 q0 9 ${-12 * k} 9`, fill: 'none', stroke: '#d6a441', 'stroke-width': 3 }, cup);
+    el('rect', { x: -4, y: 6, width: 8, height: 10, fill: '#c9a048' }, cup);
+    el('rect', { x: -14, y: 16, width: 28, height: 6, rx: 2, fill: '#9a6b4b' }, cup);
+    rook(g, 100, 214, 0.82);
+    maggie(g, 206, 214, 0.82, 'wow');
+    drawBoSvg(el, g, 254, 200, 0.7, { motion: false });
+  },
+  // Chapter 2's ending: back at the Starlite, a brass rook pin behind the desk.
+  'ending-2': (g) => {
+    el('rect', { x: 0, y: 0, width: 300, height: 220, fill: '#efe3cf' }, g);
+    el('rect', { x: 0, y: 150, width: 300, height: 70, fill: '#9a6b4b' }, g); // the desk
+    el('rect', { x: 0, y: 150, width: 300, height: 6, fill: '#b98a62' }, g);
+    // The keepsake board behind the desk, the pin in pride of place.
+    el('rect', { x: 40, y: 30, width: 150, height: 100, rx: 4, fill: '#c9a98a' }, g);
+    el('rect', { x: 46, y: 36, width: 138, height: 88, rx: 3, fill: '#e2d3bc' }, g);
+    drawKeepsake(g, 'rookpin', 115, 70, 0.9);
+    for (const [x, y, id] of [[66, 108, 'vacancy'], [164, 108, 'globe']]) drawKeepsake(g, id, x, y, 0.4);
+    el('circle', { cx: 222, cy: 136, r: 7, fill: '#d6a441' }, g); // the desk bell
+    maggie(g, 236, 212, 0.9, 'happy');
+  },
   ending: (g) => {
     el('rect', { x: 0, y: 0, width: 300, height: 220, fill: '#efe3cf' }, g);
     el('rect', { x: 186, y: 34, width: 80, height: 70, rx: 4, fill: '#2f3d55' }, g);
@@ -494,9 +703,23 @@ export const STORY = {
   'honour-castle': [{ scene: 'honour-castle', text: 'For three hundred years Sir Percival haunted every room in the castle. Tonight he finally got one of his own. He leaves a silver candlestick on the desk: Leave a light on, Maggie.' }],
   'honour-treetop': [{ scene: 'honour-treetop', text: 'Hazel Fairweather kept the fire lookout above these trees for fifty years. Tonight she finally sleeps up in one. She leaves a carved wooden owl on the desk: Keep watch, Maggie.' }],
   'honour-ice': [{ scene: 'honour-ice', text: 'Eli Northcott has carved this hotel out of the frozen bay every winter for thirty years. Tonight he finally gets to stay in it. He leaves a snow globe of the Starlite on the desk: Every road leads home, Maggie.' }],
-  // The last open hotel's count leads the caption (Five while the Grand is
-  // the last; it grows as more hotels open).
-  ending: [{ scene: 'ending', text: `${COUNT[HOTEL_KEYS.length] || HOTEL_KEYS.length} hotels later, Maggie finally has a room of {her} own. Checkout is whenever {she} says it is.` }],
+  // Chapter 1's ending, after its last hotel: the count of Coast Road hotels
+  // leads the caption.
+  ending: [{ scene: 'ending', text: `${COUNT[chapterKeys(1).length] || chapterKeys(1).length} hotels later, Maggie finally has a room of {her} own. Checkout is whenever {she} says it is.` }],
+  // Chapter 2, the River Road (captions approved by Kelbo, December 2026).
+  riverboat: [{ scene: 'riverboat', text: 'Past the frozen bay the ice breaks up and the river runs south. The first Cup stop is the Marigold Belle, a paddle-wheeler tied up at the landing. Delphine Rook is already aboard, with a stopwatch.' }],
+  grain: [{ scene: 'grain', text: 'South of the river bend the land goes flat and gold. The second Cup stop is an old wooden grain elevator, turned into an inn with a spout you can slide down. Rook says the view is the only thing it has going for it.' }],
+  springs: [{ scene: 'springs', text: 'The road climbs into the hills, where the creek runs warm. Kettle Creek\u2019s rooms step up the cliff above the steaming pools, and the quickest way down is the zip line. Rook has already booked the best robe.' }],
+  roundhouse: [{ scene: 'roundhouse', text: 'Down on the flats sits an old railway roundhouse, its engine stalls turned into rooms in vintage train cars. A brass mail tube runs up through every floor. Rook calls it a museum. The guests call it home.' }],
+  railway: [{ scene: 'railway', text: 'The River Road ends in the city, at the Bellwether: a grand railway hotel with two copper-roofed towers. Maggie runs one, Rook runs the other, and the Cup goes to whoever runs it best.' }],
+  'honour-riverboat': [{ scene: 'honour-riverboat', text: 'Captain Ruby Lafleur piloted the Marigold Belle up and down this river for forty-four years. Tonight she sleeps aboard as a passenger. She leaves her captain\u2019s cap on the desk: Steady as she goes, Maggie.' }],
+  'honour-grain': [{ scene: 'honour-grain', text: 'Arnie Lund weighed every load of wheat at this elevator for forty-one years. Tonight he sleeps at the top of it. He leaves a jar of wheat on the desk: Good harvest, Maggie.' }],
+  'honour-springs': [{ scene: 'honour-springs', text: 'Opal Strand has soaked in Kettle Creek every morning for sixty years, rain or snow. Tonight she gets the room over the pools. She leaves a smooth river stone on the desk: Take it slow, Maggie.' }],
+  'honour-roundhouse': [{ scene: 'honour-roundhouse', text: 'Ezra Okafor fired the night express out of this roundhouse for thirty-eight years. Tonight he sleeps in a train car that isn\u2019t moving. He leaves his pocket watch on the desk: Right on time, Maggie.' }],
+  'honour-railway': [{ scene: 'honour-railway', text: 'For eleven years Delphine Rook never lost the Cup. Tonight she is just a guest. She leaves her brass rook pin on the desk: Same time next year, Maggie.' }],
+  letter: [{ scene: 'letter', text: 'A letter waits on the Snowglass desk, sealed in green wax with a rook. Ten hotels? Charming. The Innkeepers\u2019 Cup starts at the thaw: five inns down the River Road, and the best innkeeper takes each one. I have won it eleven years running. D. Rook.' }],
+  cup: [{ scene: 'cup', text: 'The judges count twice. Then Delphine Rook shakes Maggie\u2019s hand and hands over the Innkeepers\u2019 Cup. Next year, she says. Bring the dog.' }],
+  'ending-2': [{ scene: 'ending-2', text: 'Fifteen hotels and one Cup later, Maggie hangs a brass rook pin behind the Starlite\u2019s desk. Checkout is still whenever {she} says it is.' }],
 };
 
 // tint: the innkeeper in the panels (see maggie() above).

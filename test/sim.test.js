@@ -2479,6 +2479,81 @@ test('Gala night has its own songs: switches for them survive the save check, ol
   assert.deepEqual(tidySave({ settings: { mute: ['amb-grand-3'] } }).settings.mute, ['amb-grand-3']);
 });
 
+test('Chapter 2 story: arrival and honour panels for every River Road hotel, the letter, the Cup and its own ending', async () => {
+  const { RIVAL_LINES, FIXUPS, FIXUP_STEPS, chapterOf, chapterKeys } = await import('../js/config.js');
+  const ch2 = ALL_HOTEL_KEYS.filter((k) => chapterOf(k) === 2);
+  assert.deepEqual(ch2, ['riverboat', 'grain', 'springs', 'roundhouse', 'railway']);
+  assert.equal(chapterKeys(1).at(-1), 'ice', 'Chapter 1 still ends at the Snowglass');
+  assert.match(STORY.ending[0].text, /^Ten hotels later/, 'Chapter 1\'s ending counts only its own hotels');
+  for (const k of ch2) {
+    assert.ok(STORY[k]?.[0]?.text && STORY[`honour-${k}`]?.[0]?.text, `${k} has its panels`);
+    assert.ok(STORY[`honour-${k}`][0].text.includes(HONOURS[k].name.split(' ').at(-1)), `${k}'s honour panel names ${HONOURS[k].name}`);
+    for (const n of RIVAL.shifts) assert.ok(RIVAL_LINES[k][n], `Rook has a line for ${k} shift ${n}`);
+    assert.equal(FIXUPS[k].length, 2, `${k} has two fix-up themes`);
+  }
+  assert.deepEqual(FIXUP_STEPS, RIVAL.shifts.slice(0, 2).concat(10));
+  for (const key of ['letter', 'cup', 'ending-2']) assert.ok(STORY[key]?.[0]?.text, key);
+  assert.match(STORY['ending-2'][0].text, /^Fifteen hotels/);
+  // Every panel draws (scenes exist), and every keepsake has a picture.
+  const { drawKeepsake } = await import('../js/keepsakes.js');
+  const node = () => ({ setAttribute() {}, appendChild() {}, set textContent(v) {} });
+  const fakeDoc = { createElementNS: () => node() };
+  globalThis.document ??= fakeDoc;
+  const { drawPanel } = await import('../js/story.js');
+  const svg = { ...node(), innerHTML: '' };
+  for (const key of [...ch2, ...ch2.map((k) => `honour-${k}`), 'letter', 'cup', 'ending-2']) assert.doesNotThrow(() => drawPanel(svg, STORY[key][0]), key);
+  let drew = 0;
+  const counting = { appendChild() { drew++; }, setAttribute() {} };
+  for (const k of ch2) {
+    drew = 0;
+    drawKeepsake(counting, HONOURS[k].keepsake, 0, 0);
+    assert.ok(drew > 0, `${HONOURS[k].keepsake} is drawn`);
+  }
+  if (globalThis.document === fakeDoc) delete globalThis.document;
+});
+
+test('rival ribbons: beating Rook on a rival shift earns one, and the Cup Final needs her beaten', () => {
+  let save = freshSave();
+  save.hotels.riverboat = { unlocked: 3, best: {}, expert: {}, upgrades: emptyUpgrades('riverboat') };
+  const shiftOf = (score, rival) => ({ score, goal: 1000, expert: 1600, stats: {}, rival });
+  // Behind her: no ribbon, but the goal still clears the shift.
+  let r = recordShift(save, 'riverboat', 3, shiftOf(1200, { target: 1210, poached: 0 }), 10);
+  assert.equal(r.met, true);
+  assert.equal(r.beat, false);
+  assert.equal(r.save.ribbons?.riverboat?.[3], undefined);
+  // Her coach's guests count for her.
+  r = recordShift(save, 'riverboat', 3, shiftOf(1300, { target: 1210, poached: 1 }), 10);
+  assert.equal(r.beat, false, 'she is on 1330 with a poached party');
+  r = recordShift(save, 'riverboat', 3, shiftOf(1340, { target: 1210, poached: 1 }), 10);
+  assert.ok(r.beat && r.newRibbon && r.save.ribbons.riverboat[3]);
+  assert.equal(recordShift(r.save, 'riverboat', 3, shiftOf(1500, { target: 1210, poached: 0 }), 10).newRibbon, false, 'one ribbon per shift');
+  // The Cup Final: her line is the goal, plus her coach.
+  save.hotels.railway = { unlocked: 9, best: {}, expert: {}, upgrades: emptyUpgrades('railway') };
+  r = recordShift(save, 'railway', 9, shiftOf(1050, { target: 1000, poached: 1, cup: true }), 10);
+  assert.equal(r.met, false, 'goal met but Rook ahead: no Cup, shift 10 stays shut');
+  assert.equal(r.save.hotels.railway.unlocked, 9);
+  r = recordShift(save, 'railway', 9, shiftOf(1000, { target: 1000, poached: 0, cup: true }), 10);
+  assert.ok(r.met && r.beat, 'level with her at the goal wins it');
+  assert.equal(r.save.hotels.railway.unlocked, 10);
+  // A shift with no rival leaves ribbons alone.
+  assert.equal(recordShift(save, 'riverboat', 2, shiftOf(1200), 10).beat, null);
+});
+
+test('Chapter 2 save fields: ribbons, fix-up themes and the map tab survive the save check, junk does not', () => {
+  // Hidden hotels aren't kept by the game; the balance tools' view (LC_SHOW_HIDDEN) is.
+  const script = `import { tidySave } from './js/save.js';
+    const out = tidySave({ hotels: { starlite: {}, riverboat: {} }, ribbons: { riverboat: { 3: true, 4: true, 6: 'yes' }, starlite: { 3: true }, nope: { 3: true } }, fixup: { riverboat: 'showboat', grain: 'plaid', starlite: 'barn' }, mapTab: 'river' });
+    console.log(JSON.stringify({ ribbons: out.ribbons, fixup: out.fixup, mapTab: out.mapTab }));`;
+  const run = (env) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { cwd: new URL('..', import.meta.url), env: { ...process.env, ...env } }).toString());
+  assert.deepEqual(run({ LC_SHOW_HIDDEN: '1' }), { ribbons: { riverboat: { 3: true } }, fixup: { riverboat: 'showboat' }, mapTab: 'river' });
+  // In the game (hidden hotels unknown) nothing of theirs is kept; the tab is harmless.
+  const kept = tidySave({ ribbons: { riverboat: { 3: true } }, fixup: { riverboat: 'showboat' }, mapTab: 'coast' });
+  assert.equal(kept.ribbons, undefined);
+  assert.equal(kept.fixup, undefined);
+  assert.equal(kept.mapTab, undefined);
+  assert.equal(tidySave({}).ribbons, undefined, 'old saves are unchanged');
+});
+
 test('Chapter 2 has its own songs and sounds: three of each per River Road hotel, Rook\'s theme on the Cup Final', async () => {
   const { LAYERS, SAMPLES_OF } = await import('../js/audio.js');
   for (const k of ALL_HOTEL_KEYS.filter((h) => HOTELS[h].chapter === 2)) {

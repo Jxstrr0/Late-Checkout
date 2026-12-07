@@ -2,7 +2,7 @@
 // or full storage: the game still runs, it just forgets on reload.
 import { emptyUpgrades } from './upgrades.js';
 import { roomIdsOf } from './layout.js';
-import { HOTEL_KEYS, HOTELS, SUITE, UPGRADES, GUEST_KEYS, TRACKS, KEEPSAKES, HONOURS, ENDLESS_LEVELS } from './config.js';
+import { HOTEL_KEYS, HOTELS, SUITE, UPGRADES, GUEST_KEYS, TRACKS, KEEPSAKES, HONOURS, ENDLESS_LEVELS, RIVAL, FIXUPS, chapterOf } from './config.js';
 import { tidyStyle } from './style.js';
 import { HERO_IDS } from './hero.js';
 import { TROPHY_IDS } from './trophies.js';
@@ -175,6 +175,24 @@ export function tidySave(data) {
     for (const id of Object.keys(KEEPSAKES)) if (own(data.keepsakes, id) && data.keepsakes[id] === true) ks[id] = true;
     if (Object.keys(ks).length) out.keepsakes = ks;
   }
+  // Chapter 2 (December 2026). Rival ribbons: which of each River Road
+  // hotel's shifts 3, 6 and 9 beat Delphine Rook. The fix-up theme picked
+  // for each, and the map tab open last.
+  if (isObj(data.ribbons)) {
+    const rb = {};
+    for (const k of HOTEL_KEYS) if (chapterOf(k) === 2 && own(data.ribbons, k) && isObj(data.ribbons[k])) {
+      const got = {};
+      for (const n of RIVAL.shifts) if (data.ribbons[k][n] === true) got[n] = true;
+      if (Object.keys(got).length) rb[k] = got;
+    }
+    if (Object.keys(rb).length) out.ribbons = rb;
+  }
+  if (isObj(data.fixup)) {
+    const fx = {};
+    for (const k of Object.keys(FIXUPS)) if (HOTEL_KEYS.includes(k) && own(data.fixup, k) && FIXUPS[k].some((t) => t.id === data.fixup[k])) fx[k] = data.fixup[k];
+    if (Object.keys(fx).length) out.fixup = fx;
+  }
+  if (data.mapTab === 'river') out.mapTab = 'river';
   // Bo Berry, the hotel dog: how many pats he has had, and the day of the first.
   if (isObj(data.bo)) {
     const pats = int(data.bo.pats, 0, 1e7, 0);
@@ -214,13 +232,22 @@ export function writeSave(save, storage = globalThis.localStorage) {
 // Bank a finished shift: score becomes cash, the goal unlocks the next
 // shift, the first expert score on a shift earns a gold key, and clearing
 // shift 10 opens the next hotel on the coast.
+// Rook's final score on a rival shift: her line plus what her coach took.
+export const rivalTotal = (rival) => (rival.target ?? 0) + (rival.poached || 0) * RIVAL.poach;
+
 export function recordShift(save, hotelKey, shiftNo, result, maxShifts = 10) {
   const { score, goal, expert } = result;
   const next = structuredClone(save);
   const h = next.hotels[hotelKey];
   next.cash += Math.max(0, score);
   h.best[shiftNo] = Math.max(h.best[shiftNo] ?? -Infinity, score);
-  const met = score >= goal;
+  // A rival shift (Chapter 2): finishing level with or ahead of Delphine
+  // Rook earns its ribbon. The Cup Final is the one shift where beating her
+  // is needed to clear it.
+  const beat = result.rival ? score >= rivalTotal(result.rival) : null;
+  if (beat) next.ribbons = { ...next.ribbons, [hotelKey]: { ...next.ribbons?.[hotelKey], [shiftNo]: true } };
+  const newRibbon = !!beat && !save.ribbons?.[hotelKey]?.[shiftNo];
+  const met = score >= goal && (!result.rival?.cup || !!beat);
   if (met) h.unlocked = Math.min(maxShifts, Math.max(h.unlocked, shiftNo + 1));
   let newHotel = null;
   if (met && shiftNo >= maxShifts && !h.cleared) {
@@ -246,7 +273,7 @@ export function recordShift(save, hotelKey, shiftNo, result, maxShifts = 10) {
     next.keepsakes = { ...next.keepsakes, [id]: true };
     newKeepsake = id;
   }
-  return { save: next, met, newKey, newHotel, newKeepsake };
+  return { save: next, met, newKey, newHotel, newKeepsake, beat, newRibbon };
 }
 
 // The owner's suite: gold keys furnish it, item by item.
