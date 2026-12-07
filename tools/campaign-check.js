@@ -7,6 +7,7 @@
 //   node tools/campaign-check.js                 (casual, decent and good)
 //   node tools/campaign-check.js casual          (one skill level)
 //   node tools/campaign-check.js casual --runs 5 (5 careers, mean attempts)
+//   HARD=1 node tools/campaign-check.js          (every shift on Hard mode)
 //
 // It reports, per shift, how many tries the goal took, the best score as a
 // share of the goal, walkouts, and cash. Any thrown error or save that does
@@ -28,6 +29,7 @@ const RUNS = runsAt >= 0 ? Number(args[runsAt + 1]) : 1;
 const skills = args.filter((a, i) => SKILLS[a] && args[i - 1] !== '--runs');
 const MAX_TRIES = 10;
 const COSMETIC_SHARE = Number(process.env.COSMETIC ?? 0.3); // share of each shift's cash spent on looks instead of upgrades
+const HARD = !!process.env.HARD; // play every campaign shift on Hard mode
 const DT = 1 / 60;
 const DAY = '2026-12-20';
 
@@ -124,6 +126,7 @@ function career(skill, run) {
       while (!met && tries < MAX_TRIES) {
         tries++;
         const plan = campaignPlan(hotelKey, n, save.hotels[hotelKey].upgrades);
+        if (HARD) plan.hard = true;
         const s = playShift(plan, skill, `${run}-${hotelKey}-${n}-${tries}`);
         const r = recordShift(save, hotelKey, n, s, HOTELS[hotelKey].shifts);
         save = bank(r.save, s);
@@ -150,7 +153,7 @@ if (import.meta.url === `file://${process.argv[1]}`) for (const skill of skills.
     last = career(skill, run);
     all.push(last);
   }
-  console.log(`\n=== ${skill} (${RUNS} career${RUNS > 1 ? 's' : ''}, ${Math.round(COSMETIC_SHARE * 100)}% of cash on looks) ===`);
+  console.log(`\n=== ${skill} (${RUNS} career${RUNS > 1 ? 's' : ''}, ${Math.round(COSMETIC_SHARE * 100)}% of cash on looks${HARD ? ', Hard mode' : ''}) ===`);
   console.log('shift            curve       special          tries  best/goal  expert?  out/arr  time   cash after');
   const byShift = new Map();
   for (const c of all) for (const r of c.rows) {

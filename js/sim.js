@@ -60,6 +60,8 @@ export function createShift(plan = {}) {
   const s = {
     seed,
     mode: plan.mode || 'test', // campaign | daily | endless | test
+    hard: !!plan.hard, // Hard mode (Settings): a steeper goal and less patient guests
+    patienceMul: plan.hard ? SHIFT.hard.patience : 1,
     plan: { ...plan, mix, length },
     special,
     endless: endless ? { nextT: SHIFT.firstArrival, level: plan.level || 'high', walkouts: endlessLevel(plan.level).walkouts, lives: endlessLevel(plan.level).walkouts } : null,
@@ -191,7 +193,7 @@ export function goalsFromBest(best, share = SHIFT.goalShare) {
   return {
     best,
     goal: Math.round((best * share) / 10) * 10,
-    expert: Math.round((best * SHIFT.expertShare) / 10) * 10,
+    expert: Math.round((best * Math.max(SHIFT.expertShare, share + SHIFT.expertGap)) / 10) * 10,
   };
 }
 
@@ -738,7 +740,7 @@ function updateOutside(s, dt) {
   for (let i = s.waitingOutside.length - 1; i >= 0; i--) {
     const a = s.waitingOutside[i];
     const g = GUESTS[a.type];
-    a.lost += (dt * RULES.outsideDrain) / g.patience; // the street has no lobby comforts
+    a.lost += (dt * RULES.outsideDrain) / (g.patience * s.patienceMul); // the street has no lobby comforts
     if (a.lost < RULES.hearts) continue;
     s.waitingOutside.splice(i, 1);
     const at = { f: 0, x: s.layout.lobbySlots[0] };
@@ -758,7 +760,7 @@ function newParty(s, a) {
     size: a.size,
     hearts: RULES.hearts - (a.lost || 0),
     minHearts: RULES.hearts - (a.lost || 0),
-    patience: g.patience,
+    patience: g.patience * s.patienceMul,
     bags: g.bags,
     bagsLeft: 0,
     requestsLeft: [...a.requests],
