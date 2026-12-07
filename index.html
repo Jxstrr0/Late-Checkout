@@ -388,6 +388,14 @@ button.nudge { background:#f1e2c6; color:var(--ink); font-size:13px; font-weight
 html.bigtext .checkin .count { font-size:13px; height:19px; line-height:19px; min-width:19px; }
 html.bigtext .checkin .new, html.bigtext .checkin .big { font-size:11px; line-height:16px; }
 html.bigtext .checkin .lbl { font-size:14px; }
+/* A Chapter 2 inn's first night: pick the look its fix-up restores. */
+.fixpick { margin:6px 0 4px; }
+.fixpick .lbl { margin:0 0 4px; font-size:12px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; opacity:0.6; }
+.fixopts { display:flex; gap:8px; justify-content:center; }
+.fixopt { flex:1; min-height:44px; margin:0; padding:6px 8px; display:flex; align-items:center; gap:8px; font-size:14px; background:var(--cream, #fbf6ea); color:inherit; border:2px solid transparent; border-radius:12px; box-shadow:none; }
+.fixopt[aria-pressed="true"] { border-color:#d2ad5a; background:#f6e7c2; }
+.fixopt .sw { flex:none; width:26px; height:26px; border-radius:8px; }
+html.bigtext .fixpick .lbl { font-size:14px; }
 /* A guest's script: the same asks in the same order, as pictures and words */
 .script { display:flex; align-items:center; gap:8px; margin:2px 0 8px; }
 .script .pics { display:flex; flex-wrap:wrap; gap:3px; flex:none; max-width:60%; }
@@ -681,6 +689,10 @@ html.bigtext .shelf button.trophy { font-size:14px; }
     <h2 id="briefTitle">Shift 1</h2>
     <p class="special" id="briefSpecial" hidden></p>
     <p class="small" id="briefNote"></p>
+    <div class="fixpick" id="briefFix" hidden>
+      <p class="lbl">Fix it up in</p>
+      <div class="fixopts" id="briefFixOpts"></div>
+    </div>
     <div class="checkin" id="briefGuests" hidden>
       <p class="lbl">Checking in</p>
       <div class="heads" id="briefHeads"></div>

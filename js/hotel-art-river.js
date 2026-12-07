@@ -1376,3 +1376,164 @@ export function outside(ctx, key, C, L) {
     rr(ctx, X1 + 5, GROUND - 70, 8, 9, 2, LIT);
   }
 }
+
+// ============================================================ fix-up
+
+// Each River Road inn opens shabby and is restored in three steps as its
+// rival shifts are cleared (style.js fixupOf): 1 the sign and roof, 2 the
+// walls and windows, 3 the doors, lobby and outside. Each part comes back in
+// the theme picked on the first night (config.js FIXUPS). Bought styles
+// still go on top: the renderer applies them after this.
+const THEMES = {
+  showboat: { roof: '#b9483e', wall: '#f6ead8', lobbyWall: '#f0e0c6', carpet: '#7d2f3a' },
+  riverblue: { roof: '#3f6f9f', wall: '#eef0ec', lobbyWall: '#e2e8e4', carpet: '#2f5f7f' },
+  barn: { roof: '#9e3b32', wall: '#efdcbc', lobbyWall: '#e8cfa6', carpet: '#8a3a32' },
+  wheatgold: { roof: '#c4943c', wall: '#f4e6c4', lobbyWall: '#efd9a8', carpet: '#c08a3e' },
+  cedar: { roof: '#7a5a40', wall: '#efdcc4', lobbyWall: '#e6cdaa', carpet: '#6b5a48' },
+  moss: { roof: '#5d7a62', wall: '#e9e4cc', lobbyWall: '#dcd8b8', carpet: '#a8643f' },
+  engine: { roof: '#3a3a3e', wall: '#e6dccb', lobbyWall: '#ddd0bc', carpet: '#3a3634' },
+  pullman: { roof: '#4f6d5a', wall: '#eadbc8', lobbyWall: '#e2cdb4', carpet: '#3f5a48' },
+  copper: { roof: '#6fa08e', wall: '#efe5d2', lobbyWall: '#e9dcc4', carpet: '#8a2f3a' },
+  midnight: { roof: '#34405f', wall: '#ece4d2', lobbyWall: '#e2d8c2', carpet: '#2a2f4a' },
+};
+export const themeColours = (id) => THEMES[id] || null;
+
+// Into the renderer's colours: the theme's, or a faded, dusty version of
+// the house's own until that part is fixed.
+export function fixupColours(key, fx, C) {
+  if (!fx || !RIVER.has(key)) return;
+  const th = THEMES[fx.theme] || {};
+  const dull = (c, k) => mix(c, '#b3ab9c', k);
+  C.roof = fx.step >= 1 ? th.roof || C.roof : dull(C.roof, 0.5);
+  if (fx.step >= 2) {
+    if (th.wall) {
+      C.wall = th.wall;
+      C.wallBand = mix(th.wall, '#ffffff', 0.3);
+    }
+  } else {
+    C.wall = dull(C.wall, 0.3);
+    C.wallBand = dull(C.wallBand, 0.3);
+  }
+  if (fx.step >= 3) {
+    if (th.lobbyWall) C.lobbyWall = th.lobbyWall;
+    if (th.carpet) C.carpet = th.carpet;
+  } else {
+    C.lobbyWall = dull(C.lobbyWall, 0.3);
+    C.carpet = dull(C.carpet, 0.45);
+  }
+}
+
+// A rough board nailed across (x0, y) to (x1, y + tilt).
+function plank(ctx, x0, y, x1, tilt = 0, h = 5) {
+  ctx.save();
+  ctx.translate(x0, y);
+  ctx.rotate(Math.atan2(tilt, x1 - x0));
+  const len = Math.hypot(x1 - x0, tilt);
+  rr(ctx, -2, -h / 2 + 1, len + 4, h, 1, 'rgba(60,40,28,0.2)');
+  rr(ctx, -2, -h / 2, len + 4, h, 1, '#a88760');
+  box(ctx, -2, -h / 2, len + 4, 1, '#c2a27a');
+  disc(ctx, 1, 0, 0.9, '#5a4a3c');
+  disc(ctx, len - 1, 0, 0.9, '#5a4a3c');
+  ctx.restore();
+}
+// A cobweb in a top corner (dir 1: the left corner, -1: the right).
+function cobweb(ctx, x, y, dir = 1, r = 14) {
+  ctx.strokeStyle = 'rgba(250,250,245,0.55)';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  for (let k = 0; k <= 4; k++) {
+    const a = (k / 4) * (Math.PI / 2);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + dir * Math.cos(a) * r, y + Math.sin(a) * r);
+  }
+  for (const f of [0.4, 0.7, 1]) {
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * (Math.PI / 2), b = ((k + 1) / 4) * (Math.PI / 2);
+      ctx.moveTo(x + dir * Math.cos(a) * r * f, y + Math.sin(a) * r * f);
+      ctx.quadraticCurveTo(x + dir * Math.cos((a + b) / 2) * r * f * 0.8, y + Math.sin((a + b) / 2) * r * f * 0.8, x + dir * Math.cos(b) * r * f, y + Math.sin(b) * r * f);
+    }
+  }
+  ctx.stroke();
+}
+// A damp stain with a curl of peeling paint.
+function stain(ctx, x, y, s, seed) {
+  oval(ctx, x, y, 12 * s, 6 * s, 'rgba(130,100,72,0.16)', 0.2 * (rnd(seed, 1) - 0.5));
+  oval(ctx, x + 6 * s, y + 5 * s, 6 * s, 4 * s, 'rgba(130,100,72,0.12)');
+  poly(ctx, [[x - 4 * s, y - 2 * s], [x + 3 * s, y - 4 * s], [x + 1 * s, y + 3 * s]], 'rgba(255,250,240,0.55)');
+}
+
+// The windows each house boards up until step 2, as [x, y, w, h].
+function windowsOf(key, L) {
+  const top = L.floorTop[0];
+  const out = [[196, top + 16, 54, 20]]; // the little window over the linen closet
+  if (key === 'riverboat') out.push([282, TOP - 31, 32, 12]);
+  if (key === 'grain') out.push([336, TOP - 41, 12, 12]);
+  if (key === 'springs') out.push([HOTELS.springs.spans[2][0] / 2 + X0 / 2 - 6, L.floorTop[2] + 6, 12, 12]);
+  if (key === 'roundhouse') out.push([128, TOP - 41, 134, 8]);
+  if (key === 'railway') for (const dx of [78, 236, 300]) out.push([dx - 5, TOP - 26, 10, 13]);
+  return out;
+}
+
+// Over the still picture: what is still shabby at this step.
+export function fixupOverlay(ctx, key, C, L, step) {
+  if (!RIVER.has(key) || step >= 3) return;
+  if (step < 1) {
+    // The roof: tarps and patches along it, a few shingles gone.
+    const pts = roofLine(key) || [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+      if (bx - ax < 30 || Math.abs(by - ay) > 30) continue;
+      const u = 0.3 + rnd(i, 51) * 0.4, x = ax + (bx - ax) * u, y = ay + (by - ay) * u;
+      ctx.save();
+      ctx.translate(x, y + 5);
+      ctx.rotate(Math.atan2(by - ay, bx - ax) + (rnd(i, 52) - 0.5) * 0.2);
+      if (i % 2) rr(ctx, -9, -2, 18, 9, 1.5, '#6f8fa8');
+      else rr(ctx, -7, -2, 14, 8, 1, '#9b8a72');
+      box(ctx, -5, 0, 1.4, 1.4, '#3f342c');
+      ctx.restore();
+    }
+  }
+  if (step < 2) {
+    // Walls: damp stains and peeling paint between the rooms, cobwebs in
+    // the corners; the windows boarded over.
+    for (let f = 1; f <= L.floors; f++) {
+      const row = L.rooms.filter((lr) => lr.f === f);
+      row.forEach((lr, i) => {
+        const x = i ? lr.cell.x0 : lr.cell.x0 + 14;
+        if (rnd(f * 7 + i, 53) < 0.6) stain(ctx, x + 10, L.floorTop[f] + 30 + rnd(i, f) * 12, 0.9, f * 7 + i);
+      });
+      if (row.length) cobweb(ctx, row[0].cell.x0 + 1, L.floorTop[f] + 7, 1, 12);
+      cobweb(ctx, SHAFT.x0 - 1, L.floorTop[f] + 7, -1, 10);
+    }
+    for (const [x, y, w, h] of windowsOf(key, L)) {
+      plank(ctx, x - 3, y + h * 0.3, x + w + 3, 2, Math.min(5, h * 0.4));
+      if (h > 10) plank(ctx, x - 3, y + h * 0.75, x + w + 3, -1.5, Math.min(5, h * 0.4));
+    }
+  }
+  // The doors, the lobby and the outside: a plank across the street door,
+  // dust and a crack in the lobby, cobwebs, weeds at the foot of the walls.
+  const g = GROUND, top = L.floorTop[0];
+  plank(ctx, X0 - 2, g - 66, X0 + 38, 6);
+  ctx.strokeStyle = 'rgba(110,90,70,0.35)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(250, top + 40);
+  for (let k = 1; k <= 5; k++) ctx.lineTo(250 + (k % 2 ? 5 : -3), top + 40 + k * 9);
+  ctx.stroke();
+  const dust = ctx.createLinearGradient(0, g - 60, 0, g);
+  dust.addColorStop(0, 'rgba(150,130,104,0)');
+  dust.addColorStop(1, 'rgba(150,130,104,0.18)');
+  box(ctx, X0, g - 60, SHAFT.x0 - X0, 60, dust);
+  cobweb(ctx, X0 + 1, top + 1, 1, 16);
+  for (const x of [X0 - 10, X0 - 4, X1 + 4, X1 + 10]) {
+    for (let k = -1; k <= 1; k++) line(ctx, [[x, g + 2], [x + k * 3, g - 6 - rnd(x, k) * 5]], '#7f9466', 1.4);
+  }
+}
+
+// Over the name board before step 1: faded paint, a crack and rust.
+export function fadedSign(ctx, cx, y, sw) {
+  const w = sw || 160, x = cx - w / 2, top = y - 27;
+  rr(ctx, x, top, w, 27, 6, 'rgba(206,196,178,0.55)');
+  line(ctx, [[x + w * 0.62, top + 1], [x + w * 0.6, top + 10], [x + w * 0.65, top + 17], [x + w * 0.63, top + 26]], 'rgba(90,70,52,0.45)', 1);
+  for (const [dx, dy] of [[8, 6], [w - 10, 20]]) disc(ctx, x + dx, top + dy, 2.4, 'rgba(150,96,60,0.35)');
+}

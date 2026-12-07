@@ -5,7 +5,8 @@ import { createShift, step, hurrying } from './sim.js';
 import { createRenderer } from './render.js';
 import { attachInput } from './input.js';
 import { botTick } from './bot.js';
-import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, endlessLevel, RIVAL_LINES, chapterOf, chapterKeys } from './config.js';
+import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, endlessLevel, RIVAL_LINES, chapterOf, chapterKeys, FIXUPS } from './config.js';
+import { themeColours } from './hotel-art-river.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
 import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackupCode, saveFromData, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest, rivalTotal } from './save.js';
 import { GUEST_BOOK, STAR_PAGE, BO_PAGE, firstHotel, guestFacts, guestScript, honourScript } from './guestbook.js';
@@ -262,6 +263,7 @@ function begin(n, m = mode, quick = false) {
     ? `Guests keep coming, a little faster every minute. The shift ends at the ${WALKOUT_NTH[endlessLevel(plan.level).walkouts]} walkout.`
     : `${plan.hard ? 'Hard mode · ' : ''}${CURVES[plan.curve || 'steady'].name} arrivals · ${clockText(shift.clock)} on the clock`;
   showCheckingIn();
+  showFixPick();
   $('briefLines').hidden = mode === 'endless';
   if (mode !== 'endless') {
     $('briefGoal').textContent = money(shift.goal);
@@ -273,6 +275,45 @@ function begin(n, m = mode, quick = false) {
   if (demo) setState('playing');
   else if (quick) countIn();
   else setState('brief');
+}
+
+// A Chapter 2 inn's first night: which of its two looks the fix-up restores
+// it in (config.js FIXUPS, drawn by js/hotel-art-river.js). Shown until one
+// is picked; Open the doors keeps the one highlighted.
+let fixChoice = null;
+function showFixPick() {
+  const key = plan.hotel || hotelKey;
+  const opts = mode === 'campaign' && chapterOf(key) === 2 && !save.fixup?.[key] ? FIXUPS[key] : null;
+  $('briefFix').hidden = !opts;
+  fixChoice = opts ? opts[0].id : null;
+  if (!opts) return;
+  const row = $('briefFixOpts');
+  row.innerHTML = '';
+  for (const t of opts) {
+    const c = themeColours(t.id) || { roof: '#c96f5a', wall: '#efdfc2' };
+    const b = document.createElement('button');
+    b.className = 'fixopt';
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(t.id === fixChoice));
+    const sw = document.createElement('span');
+    sw.className = 'sw';
+    sw.style.background = `linear-gradient(135deg, ${c.roof} 0 50%, ${c.wall} 50% 100%)`;
+    sw.setAttribute('aria-hidden', 'true');
+    b.append(sw, t.name);
+    b.onclick = () => {
+      fixChoice = t.id;
+      for (const x of row.children) x.setAttribute('aria-pressed', String(x === b));
+    };
+    row.appendChild(b);
+  }
+}
+function keepFixChoice() {
+  const key = plan?.hotel || hotelKey;
+  if (!fixChoice || save.fixup?.[key]) return;
+  save.fixup = { ...save.fixup, [key]: fixChoice };
+  fixChoice = null;
+  persist();
+  renderer.setLook(lookFn);
 }
 
 // The brief card's "Checking in" row: one head per guest type in the shift,
@@ -1870,7 +1911,10 @@ $('mapTitle').onclick = () => setState('title');
 $('suiteBack').onclick = () => setState(suiteFrom);
 $('btnHow').onclick = () => { $('howCard').hidden = false; };
 $('howClose').onclick = () => { $('howCard').hidden = true; };
-$('btnGo').onclick = () => setState('playing');
+$('btnGo').onclick = () => {
+  keepFixChoice();
+  setState('playing');
+};
 $('btnBriefBack').onclick = () => (mode === 'campaign' ? enterRenovate(shiftNo) : ((shift = null), setState(homeState())));
 $('btnResume').onclick = () => countIn();
 // Restart sits beside Settings, so a shift already under way asks twice.
