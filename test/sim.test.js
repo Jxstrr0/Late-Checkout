@@ -707,8 +707,38 @@ test('campaign goals rise across each hotel, from gentle to firm; the test hotel
   assert.ok(SHIFT.expertShare > SHIFT.campaignGoal[1], 'expert always sits above the goal');
   assert.equal(goalShare({ mode: 'test' }), SHIFT.testGoal);
   assert.equal(goalShare(dailyPlan()), SHIFT.goalShare);
-  const s = startShift(campaignPlan('starlite', 1));
+  const s = startShift(campaignPlan('marlow', 1));
   assert.equal(s.goal, Math.round((s.best * SHIFT.campaignGoal[0]) / 10) * 10);
+});
+
+test('the Starlite, the learner hotel, keeps its gentler goal ramp', () => {
+  const [a, b] = HOTELS.starlite.goal;
+  assert.ok(a < SHIFT.campaignGoal[0] && b < SHIFT.campaignGoal[1]);
+  assert.equal(goalShare(campaignPlan('starlite', 1)), a);
+  assert.ok(Math.abs(goalShare(campaignPlan('starlite', 10)) - b) < 1e-9);
+  const s = startShift(campaignPlan('starlite', 1));
+  assert.equal(s.goal, Math.round((s.best * a) / 10) * 10);
+  for (const h of HOTEL_KEYS.filter((k) => k !== 'starlite')) assert.equal(goalShare(campaignPlan(h, 1)), SHIFT.campaignGoal[0], `${h} uses the main ramp`);
+});
+
+test('Hard mode: a steeper goal everywhere, less patient guests, expert still above the goal', () => {
+  for (const h of ['starlite', 'grand', 'ice']) {
+    const easy = campaignPlan(h, 10), hard = { ...campaignPlan(h, 10), hard: true };
+    assert.ok(goalShare(hard) > goalShare(easy), `${h} asks more on Hard`);
+    assert.ok(Math.abs(goalShare(hard) - SHIFT.hard.goal[1]) < 1e-9);
+  }
+  const plan = { ...campaignPlan('marlow', 4), hard: true };
+  const normal = createShift(campaignPlan('marlow', 4)), hard = createShift(plan);
+  assert.equal(hard.patienceMul, SHIFT.hard.patience);
+  assert.equal(normal.patienceMul, 1);
+  for (let i = 0; i < 400; i++) { step(normal, 0.05); step(hard, 0.05); }
+  const pat = (s) => s.parties.map((p) => p.patience / (p.honour ? HONOURS[p.honour] : GUESTS[p.type]).patience);
+  assert.ok(pat(hard).length && pat(hard).every((x) => Math.abs(x - SHIFT.hard.patience) < 1e-9));
+  assert.ok(pat(normal).every((x) => x === 1));
+  const s = startShift({ ...campaignPlan('grand', 10), hard: true });
+  assert.ok(s.expert > s.goal, 'expert sits above even the steepest Hard goal');
+  // Only campaign shifts change: the Daily stays the same for everyone.
+  assert.equal(goalShare({ ...dailyPlan(), hard: true }), SHIFT.goalShare);
 });
 
 test('clearing the Starlite opens the Daily Shift and endless mode', () => {
@@ -2245,6 +2275,8 @@ test('old music and sound switches become volumes', () => {
   assert.equal(fresh.motion, true);
   assert.equal(fresh.bigText, false);
   assert.equal(fresh.shapes, false);
+  assert.equal(fresh.hard, false, 'Hard mode starts off');
+  assert.equal(tidySave({ settings: { hard: 'yes' } }).settings.hard, undefined, 'only a real true or false comes through');
 });
 
 test('switched-off songs and sounds survive the save check, and nothing else does', () => {
@@ -2588,7 +2620,7 @@ test('sw.js is up to date with the game files', () => {
 
 test('a real save comes back from the save check unchanged', () => {
   let save = freshSave();
-  save.settings = { musicVol: 0.5, ambVol: 0, sfxVol: 0.9, motion: false, bigText: true, shapes: true, dailyBadge: true, hints: true, mute: ['music-starlite-2', 'amb-grand-3'] };
+  save.settings = { musicVol: 0.5, ambVol: 0, sfxVol: 0.9, motion: false, bigText: true, shapes: true, dailyBadge: true, hints: true, hard: true, mute: ['music-starlite-2', 'amb-grand-3'] };
   save = recordShift(save, 'starlite', 1, { score: 900, goal: 500, expert: 800 }).save;
   save = recordDaily(save, '2026-12-05', 420).save;
   save = recordEndless(save, 'starlite', 'high', 1300, 95).save;

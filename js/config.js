@@ -293,11 +293,19 @@ export const SHIFT = {
   // starts low on a hotel's first shift, when there are no upgrades yet and
   // a new station to learn, and rises to its last shift, when the upgrades
   // she has bought carry her. Other shifts (Daily, Holiday, the test hotel)
-  // use goalShare.
-  campaignGoal: [0.45, 0.65], // a hotel's first shift, its last
+  // use goalShare. Raised from [0.45, 0.65] after playtest feedback that the
+  // hotels were too easy (December 2026); a hotel can keep its own ramp with
+  // `goal` in HOTELS (the Starlite, the learner hotel, keeps the old one).
+  campaignGoal: [0.5, 0.8], // a hotel's first shift, its last
   goalShare: 0.6,
   testGoal: 0.5, // the "Try every guest and station" test hotel: every guest and station at once
   expertShare: 0.95,
+  expertGap: 0.15, // the expert line always sits at least this share above the goal
+  // Hard mode (a switch in Settings, campaign shifts only): a steeper goal
+  // ramp in every hotel, the Starlite too, and guests who lose hearts faster
+  // (patience is multiplied by this). The goal robot plays the same impatient
+  // guests, so the goal stays fair.
+  hard: { goal: [0.75, 1.0], patience: 0.8 },
   estimateRuns: 3, // bot runs with different habits; the best one sets the goals
 };
 
@@ -385,6 +393,7 @@ export const HOTELS = {
     boarded: ['103', '203'],
     shifts: 10,
     length: [120, 180], // shift 1 to shift 10, seconds (the doc's 2 to 3 min)
+    goal: [0.45, 0.65], // the learner hotel keeps the gentler goal ramp (SHIFT.campaignGoal)
     guests: 0,
     stations: { desk: 4 },
     specials: { 5: 'convention', 8: 'fullHouse' },

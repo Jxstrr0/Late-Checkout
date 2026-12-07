@@ -46,11 +46,13 @@ export function startShift(plan) {
 }
 
 // The goal's share of the best score. Campaign goals rise across each
-// hotel's shifts (SHIFT.campaignGoal), from gentle on shift 1 to firmer on
-// the last; the test hotel is gentler; everything else uses goalShare.
+// hotel's shifts (SHIFT.campaignGoal, or the hotel's own `goal`), from gentle
+// on shift 1 to firmer on the last; Hard mode has its own steeper ramp
+// (SHIFT.hard.goal) everywhere; the test hotel is gentler; everything else
+// uses goalShare.
 export function goalShare(plan) {
   if (plan.mode === 'campaign' && HOTELS[plan.hotel]) {
-    const [a, b] = SHIFT.campaignGoal;
+    const [a, b] = plan.hard ? SHIFT.hard.goal : HOTELS[plan.hotel].goal || SHIFT.campaignGoal;
     const last = HOTELS[plan.hotel].shifts;
     const x = (Math.min(Math.max(plan.shiftNo || 1, 1), last) - 1) / Math.max(1, last - 1);
     return a + (b - a) * x;

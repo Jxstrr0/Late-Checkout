@@ -139,7 +139,7 @@ export function tidySave(data) {
   if (isObj(data.settings)) {
     const st = {};
     for (const k of ['musicVol', 'ambVol', 'sfxVol']) if (typeof data.settings[k] === 'number' && Number.isFinite(data.settings[k])) st[k] = num(data.settings[k], 0, 1, 0);
-    for (const k of ['motion', 'bigText', 'shapes', 'dailyBadge', 'hints', 'music', 'sfx']) if (typeof data.settings[k] === 'boolean') st[k] = data.settings[k];
+    for (const k of ['motion', 'bigText', 'shapes', 'dailyBadge', 'hints', 'hard', 'music', 'sfx']) if (typeof data.settings[k] === 'boolean') st[k] = data.settings[k];
     // Switched-off music and hotel-sound versions, like "music-marlow-2".
     if (Array.isArray(data.settings.mute)) st.mute = [...new Set(data.settings.mute.filter((id) => typeof id === 'string' && MUTE_IDS.has(id)))];
     out.settings = st; // settingsOf fills in the rest and moves old switches over
@@ -366,7 +366,7 @@ const MUTE_IDS = new Set(Object.entries(TRACKS).flatMap(([hotel, t]) => ['music'
 
 // Settings live in the save. Volumes run 0 to 1; 0 is off. mute lists the
 // music and hotel-sound versions switched off (see TRACKS in config.js).
-export const DEFAULT_SETTINGS = { musicVol: 0.8, ambVol: 0.7, sfxVol: 0.9, motion: true, bigText: false, shapes: false, dailyBadge: false, hints: true };
+export const DEFAULT_SETTINGS = { musicVol: 0.8, ambVol: 0.7, sfxVol: 0.9, motion: true, bigText: false, shapes: false, dailyBadge: false, hints: true, hard: false };
 
 export function settingsOf(save) {
   const s = (save.settings ||= {});

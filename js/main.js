@@ -213,7 +213,9 @@ function shiftPlan(n) {
   if (mode === 'holiday') return holidayPlan();
   if (mode === 'endless') return endlessPlan(board.hotel, save.hotels[board.hotel]?.upgrades, undefined, board.level);
   if (mode === 'allGuests') return { mode: 'test', seed: `all-guests-${n}`, roomsPerFloor: [2, 2, 2], large: ['101', '201', '301'], mix: GUEST_KEYS, stations: EXTRA_STATIONS, pace: 1.5 };
-  return campaignPlan(hotelKey, n, upgrades());
+  const plan = campaignPlan(hotelKey, n, upgrades());
+  if (settings().hard) plan.hard = true; // Hard mode (Settings): the goal and the guests change with it
+  return plan;
 }
 
 const LABELS = { daily: 'Daily Shift', endless: 'Endless', holiday: 'Holiday Shift', allGuests: 'All guests' };
@@ -247,7 +249,7 @@ function begin(n, m = mode, quick = false) {
   if (sp) $('briefSpecial').innerHTML = H ? `<b>Special shift: ${sp.name}</b>${H.name}, ${heroText(H.who, heroOf(save))}, checks in partway through. Four hearts or more at checkout earns a keepsake.` : `<b>Special shift: ${sp.name}</b>${sp.note}.`;
   $('briefNote').textContent = mode === 'endless'
     ? `Guests keep coming, a little faster every minute. The shift ends at the ${WALKOUT_NTH[endlessLevel(plan.level).walkouts]} walkout.`
-    : `${CURVES[plan.curve || 'steady'].name} arrivals · ${clockText(shift.clock)} on the clock`;
+    : `${plan.hard ? 'Hard mode · ' : ''}${CURVES[plan.curve || 'steady'].name} arrivals · ${clockText(shift.clock)} on the clock`;
   showCheckingIn();
   $('briefLines').hidden = mode === 'endless';
   if (mode !== 'endless') {
@@ -1413,6 +1415,7 @@ function refreshSettings() {
   // Mid-shift, Settings keeps to sound and comfort: backups and restores wait
   // for the map (the cloud copy still runs by itself).
   $('cloudGroup').hidden = inShift;
+  $('challengeGroup').hidden = inShift; // Hard mode changes the goal, so it waits for the next shift
   $('backupGroup').hidden = inShift;
   $('backupGroup').open = false;
   $('tracksGroup').open = false;

@@ -175,6 +175,10 @@ Every shift is built from a seed and three inputs: the hotel, the shift number a
 2. Lay the arrivals along a curve: steady, two rushes, late surge or tour bus.
 3. Estimate the best possible score, then set the goal at 60% of it and expert at 85%.
 
+**Goals in the campaign** (tuned December 2026). The goal rises across each hotel, from 50% of the estimate on shift 1 to 80% on shift 10 (raised from 45% to 65% after playtest feedback that the hotels were too easy). The Starlite, the learner hotel, keeps the gentler 45% to 65%. Expert is 95%, and always at least 15 points above the goal.
+
+**Hard mode** (December 2026). A switch in Settings, under Challenge, for players who find the campaign easy. On campaign shifts only (the Daily, Holiday and endless are unchanged), in every hotel including the Starlite: the goal rises from 75% to 100% of the estimate, and guests are 20% less patient. The estimate is played with the same impatient guests, so the goal stays fair. It can be switched between shifts, not during one, and the brief card says "Hard mode" when it is on. Gold keys and progress are the same in either mode.
+
 **Special shifts.** Each hotel has one or two hand-placed set pieces that bend the rules for a single campaign shift.
 
 | Special shift | Effect |
