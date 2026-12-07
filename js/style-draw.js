@@ -133,6 +133,22 @@ function drawPaperTile(g, id, wall) {
       }
       fillCircle(g, x, y, 1.1, soft);
     }
+  } else if (id === 'wheat') {
+    // The Prairie Rose's wheat sheaves: three stalks tied with a band.
+    const stalk = mix(wall, '#c9a048', 0.42);
+    for (const [x, y] of [[6, 18], [18, 6]]) {
+      g.strokeStyle = stalk;
+      g.lineWidth = 0.8;
+      for (const a of [-0.32, 0, 0.32]) {
+        g.beginPath();
+        g.moveTo(x, y + 5);
+        g.lineTo(x + Math.sin(a) * 8, y - 3);
+        g.stroke();
+        for (let i = 0; i < 3; i++) ellipse(g, x + Math.sin(a) * (8 - i * 1.6), y - 3 + i * 1.6, 1.3, 0.75, a + Math.PI / 2, stalk);
+      }
+      g.fillStyle = mix(wall, '#cf8466', 0.35);
+      g.fillRect(x - 2, y + 1.4, 4, 1.2);
+    }
   } else if (id === 'leaves') {
     const leaf = mix(wall, '#5f7d6b', 0.3);
     g.strokeStyle = leaf;
@@ -161,6 +177,19 @@ export function drawFloorStrip(ctx, carpet, x0, x1, y0, y1, colour) {
     const s = 10;
     ctx.fillStyle = '#efe6d4';
     for (let x = x0, i = 0; x < x1; x += s, i++) for (let y = y0, j = 0; y < y1; y += s, j++) if ((i + j) % 2 === 0) ctx.fillRect(x, y, Math.min(s, x1 - x), Math.min(s, y1 - y));
+  } else if (carpet?.kind === 'stones') {
+    // Kettle Creek's river stones: rounded grey and tan pebbles set in grout.
+    const tones = [shade(colour, 0.18), shade(colour, 0.08), mix(colour, '#b9a48c', 0.4), shade(colour, -0.06)];
+    for (let y = y0 + 4, j = 0; y < y1 + 4; y += 7, j++) {
+      for (let x = x0 + (j % 2) * 5, i = 0; x < x1; x += 10, i++) {
+        ctx.fillStyle = tones[(i * 3 + j) % 4];
+        ctx.beginPath();
+        ctx.ellipse(x + 4, y, 4.2, 2.8, ((i + j) % 3 - 1) * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.fillStyle = 'rgba(255,240,215,0.10)';
+    ctx.fillRect(x0, y0, x1 - x0, 2);
   } else if (carpet?.kind === 'wood') {
     ctx.fillStyle = shade(colour, -0.14);
     for (let y = y0 + 6; y < y1; y += 7) ctx.fillRect(x0, y, x1 - x0, 1);
@@ -602,6 +631,36 @@ export function drawLobbyPiece(ctx, id, cx, g, t = 0) {
     ctx.fill();
     ctx.fillStyle = '#f6efe0';
     ctx.fillRect(cx + 4, g - 13, 9, 1.4);
+  } else if (id === 'wheel') {
+    // The Marigold Belle's ship's wheel on its wooden stand, turning a
+    // touch now and then.
+    const wood = '#8a5a3a', dark = '#6b4430';
+    ctx.fillStyle = dark;
+    rr(ctx, cx - 4, g - 34, 8, 34, 2);
+    ctx.fill();
+    rr(ctx, cx - 14, g - 5, 28, 5, 2);
+    ctx.fill();
+    const wy = g - 40, a0 = Math.sin(t * 0.4) * 0.25;
+    ctx.strokeStyle = wood;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 8; i++) {
+      const a = a0 + (i / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, wy);
+      ctx.lineTo(cx + Math.cos(a) * 21, wy + Math.sin(a) * 21);
+      ctx.stroke();
+    }
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.arc(cx, wy, 14, 0, Math.PI * 2);
+    ctx.stroke();
+    fillCircle(ctx, cx, wy, 4.4, '#d6a441');
+    fillCircle(ctx, cx, wy, 1.8, dark);
+    for (let i = 0; i < 8; i++) {
+      const a = a0 + (i / 8) * Math.PI * 2;
+      fillCircle(ctx, cx + Math.cos(a) * 21, wy + Math.sin(a) * 21, 2.4, wood);
+    }
   } else if (id === 'cactus') {
     // The Red Mesa's potted saguaro in a painted terracotta pot.
     ctx.fillStyle = '#c8714f';
@@ -1127,7 +1186,7 @@ export function drawMaggie(ctx, x, y, look, o = {}) {
   // The innkeeper's skin and face hair (js/hero.js); Maggie has neither set.
   const SKIN = look.skin || SKIN_DEFAULT, beard = look.beard?.id || 'none';
   const by = y - 44 - bob, hy = y - 56 - bob;
-  const fullHat = ['beanie', 'santa', 'sunhat', 'cowboy'].includes(hat.id);
+  const fullHat = ['beanie', 'santa', 'sunhat', 'cowboy', 'conductor'].includes(hat.id);
 
   // Behind her: a ponytail or a bob's back hair.
   if (hairdo === 'pony') {
@@ -1566,6 +1625,21 @@ function drawHat(ctx, hat, x, hy, facing, hairdo, hair) {
     ctx.fillStyle = '#3f9a9a';
     ctx.fillRect(x - 11, hy - 12, 22, 3);
     fillCircle(ctx, x + facing * 7, hy - 10.5, 1.4, '#e3b94f');
+  } else if (hat.id === 'conductor') {
+    // The Turntable's conductor's cap: a flat-topped navy crown, a black
+    // peak, a gold band and a little badge.
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.moveTo(x - 13, hy - 6);
+    ctx.lineTo(x - 14, hy - 17);
+    ctx.quadraticCurveTo(x, hy - 21, x + 14, hy - 17);
+    ctx.lineTo(x + 13, hy - 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#d6a441';
+    ctx.fillRect(x - 13, hy - 9.5, 26, 2.2);
+    ellipse(ctx, x + facing * 7, hy - 5.5, 10, 2.8, facing * 0.1, '#1f1a17');
+    fillCircle(ctx, x + facing * 2, hy - 13.5, 2.2, '#d6a441');
   } else if (hat.id === 'crown') {
     ctx.fillStyle = c;
     ctx.beginPath();

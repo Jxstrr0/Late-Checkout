@@ -29,11 +29,12 @@ import { VERSION as GAME_VERSION } from '../js/version.js';
 import { stampFields, STAMP_KEY } from '../js/passport.js';
 import { nextStep, hintFor, STEPS, nextCoach, COACHES, handStays } from '../js/tutorial.js';
 import { SUITE, HOTEL_KEYS, TRACKS, FIXUPS, FIXUP_STEPS } from '../js/config.js';
-import { fixupOf, emptyStyle } from '../js/style.js';
+import { fixupOf, emptyStyle, HIDDEN_STYLES } from '../js/style.js';
 import { themeColours } from '../js/hotel-art-river.js';
+import { RIVER_LOOKS, RIVER_HONOUR_LOOKS } from '../js/guest-looks-river.js';
 import { ALL_HOTEL_KEYS } from '../js/config.js';
 import { mapPins, mapHeight, hasRegion, MAP_W } from '../js/coastmap.js';
-import { TROPHIES, TROPHY_IDS, earnTrophies, trophiesEarned } from '../js/trophies.js';
+import { TROPHIES, TROPHY_IDS, ALL_TROPHIES, earnTrophies, trophiesEarned } from '../js/trophies.js';
 import { GLYPH_NAMES } from '../js/trophy-art.js';
 import { HEROES, HERO_IDS, heroOf, heroText } from '../js/hero.js';
 import { groupsOf } from '../js/style.js';
@@ -2511,6 +2512,15 @@ test('Chapter 2 story: arrival and honour panels for every River Road hotel, the
     drawKeepsake(counting, HONOURS[k].keepsake, 0, 0);
     assert.ok(drew > 0, `${HONOURS[k].keepsake} is drawn`);
   }
+  // The suite's keepsake shelf puts up a second shelf for the River Road.
+  const { drawKeepsakeShelf } = await import('../js/keepsakes.js');
+  const shelf = { appendChild() {}, setAttribute(k, v) { this[k] = v; }, innerHTML: '' };
+  const ids = Object.keys(KEEPSAKES);
+  assert.equal(ids.length, 15);
+  assert.equal(drawKeepsakeShelf(shelf, ids.slice(0, 10)), 1);
+  assert.equal(shelf.viewBox, '0 0 300 76', 'ten keepsakes fit one shelf, as before');
+  assert.equal(drawKeepsakeShelf(shelf, ids), 2);
+  assert.equal(shelf.viewBox, '0 0 300 140', 'fifteen take two shelves');
   if (globalThis.document === fakeDoc) delete globalThis.document;
 });
 
@@ -3172,10 +3182,45 @@ test('trophies: each one is complete, and a fresh save has none', () => {
   assert.equal(new Set(HOTEL_KEYS.map((k) => BED_OF[k])).size, HOTEL_KEYS.length, 'every hotel has its own bed for Bo');
   const unlocks = new Set(Object.values(STYLES).flatMap((g) => g.options.map((o) => o.unlock?.hotel)).filter(Boolean));
   for (const k of HOTEL_KEYS.slice(1)) assert.ok(unlocks.has(k), `${k} unlocks something in the renovate shop`);
-  // Every open hotel has its own "clear this hotel" trophy, named by its key.
-  for (const k of HOTEL_KEYS) assert.ok(TROPHY_IDS.includes(k), `${k} has a clear trophy`);
+  // Every hotel on the coast (Chapter 1) has its own "clear this hotel"
+  // trophy, named by its key; the River Road has its rival trophies.
+  for (const k of HOTEL_KEYS.filter((h) => !HOTELS[h].chapter || HOTELS[h].chapter === 1)) assert.ok(TROPHY_IDS.includes(k), `${k} has a clear trophy`);
   const r = earnTrophies(freshSave(), null, '2026-12-05');
   assert.deepEqual(r.earned, []);
+});
+
+test('Chapter 2 shop unlocks: one per River Road hotel, out of the shop while it is hidden', () => {
+  const ch2 = ALL_HOTEL_KEYS.filter((k) => HOTELS[k].chapter === 2);
+  const open = ch2.filter((k) => HOTEL_KEYS.includes(k));
+  const inShop = Object.entries(STYLES).flatMap(([group, g]) => g.options.map((o) => ({ group, ...o })));
+  const all = [...inShop, ...HIDDEN_STYLES].filter((o) => ch2.includes(o.unlock?.hotel));
+  assert.deepEqual(all.map((o) => `${o.unlock.hotel}:${o.group}:${o.name}`).sort(), [
+    'grain:paper:Wheat sheaf wallpaper', 'railway:top:Emerald cardigan', 'riverboat:lobbyPiece:Ship\u2019s wheel', 'roundhouse:hat:Conductor\u2019s cap', 'springs:carpet:River-stone floor',
+  ].sort());
+  for (const o of all) assert.equal(inShop.some((x) => x.group === o.group && x.id === o.id), open.includes(o.unlock.hotel), `${o.name} is in the shop only once its hotel is open`);
+  for (const o of HIDDEN_STYLES) assert.ok(!HOTEL_KEYS.includes(o.unlock.hotel));
+});
+
+test('Chapter 2 trophies: Cup winner, Blue ribbon and Ribbon collector, on the shelf once the River Road opens', () => {
+  const ch2 = ALL_TROPHIES.filter((t) => t.chapter === 2);
+  assert.deepEqual(ch2.map((t) => t.name), ['Cup winner', 'Blue ribbon', 'Ribbon collector']);
+  for (const t of ch2) {
+    assert.ok(GLYPH_NAMES.includes(t.icon), `${t.id} has a drawing`);
+    assert.equal(TROPHIES.includes(t), HOTEL_KEYS.some((k) => HOTELS[k].chapter === 2), `${t.id} is on the shelf only once Chapter 2 is open`);
+  }
+  const [cup, blue, all] = ch2;
+  const c = (ribbons) => ({ save: { ...freshSave(), ribbons }, shift: null, day: '2026-12-07' });
+  assert.equal(cup.test(c({})), false);
+  assert.equal(cup.test(c({ railway: { 9: true } })), true, 'the Cup Final ribbon is the Cup');
+  assert.equal(cup.test(c({ railway: { 3: true, 6: true } })), false);
+  assert.equal(blue.test(c({ grain: { 3: true, 6: true } })), false);
+  assert.equal(blue.test(c({ grain: { 3: true, 6: true, 9: true } })), true, 'every rival shift of one hotel');
+  assert.equal(blue.test(c({ grain: { 3: true, 6: true }, springs: { 9: true } })), false, 'not spread over two');
+  const every = Object.fromEntries(['riverboat', 'grain', 'springs', 'roundhouse', 'railway'].map((k) => [k, { 3: true, 6: true, 9: true }]));
+  assert.match(all.note, /all 15 rival ribbons/);
+  assert.equal(all.test(c(every)), true);
+  assert.equal(all.test(c({ ...every, railway: { 3: true, 6: true } })), false);
+  assert.deepEqual(all.progress({ ...freshSave(), ribbons: { grain: { 3: true }, springs: { 6: true, 9: true } } }), [3, 15]);
 });
 
 test('trophies: earned from a shift and from the career, once, with the day', () => {
@@ -3476,6 +3521,25 @@ test('the coast road map: every hotel has a patch, in order up the map', () => {
 
 await Promise.all(pending);
 console.log(`${passed} tests passed`);
+
+test('Chapter 2 guest looks: every River Road guest and guest of honour has one, and each draws cleanly', () => {
+  // A stand-in canvas that accepts any drawing call.
+  const calls = [];
+  const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : (...a) => { calls.push(k); for (const v of a) assert.ok(typeof v !== 'number' || Number.isFinite(v), `${String(k)} got a bad number`); }), set: (o, k, v) => { o[k] = v; return true; } });
+  const shade = (c) => c;
+  for (const k of ALL_HOTEL_KEYS.filter((h) => HOTELS[h].chapter === 2)) {
+    for (const t of Object.keys(HOTELS[k].weights)) if (!['family', 'anglers'].includes(t)) assert.ok(RIVER_LOOKS[t], `${t} (at ${k}) has a look`);
+    assert.ok(RIVER_LOOKS[RIVER_HONOUR_LOOKS[k]], `${k}'s guest of honour has a look`);
+  }
+  for (const [id, lk] of Object.entries(RIVER_LOOKS)) {
+    for (const role of [0, 1, 2, 3]) for (const kid of [false, true]) {
+      const P = { hy: -52, bob: 0, col: '#8d6a9f', role, kid, phase: 1.3, motion: true, skin: lk.skin ? lk.skin('#e8b994') : '#e8b994', ownSkin: '#e8b994', hair: lk.hair ? lk.hair('#3f2f26', 99) : '#3f2f26', C: {}, shade };
+      for (const hook of ['back', 'front', 'face', 'head']) lk[hook]?.(ctx, P);
+    }
+    assert.ok(lk.trousers, `${id} sets trouser colour`);
+  }
+  assert.ok(calls.length > 500);
+});
 
 test('Chapter 2 fix-up: a theme for every pick, restored a step at shifts 3, 6 and 10', () => {
   assert.deepEqual(FIXUP_STEPS, [3, 6, 10]);

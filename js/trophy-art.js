@@ -293,6 +293,48 @@ const GLYPHS = {
     }
     c.stroke();
   },
+  // Chapter 2: the Innkeepers' Cup, a rival ribbon, and a row of three.
+  cup: (c, bg) => {
+    c.beginPath();
+    c.moveTo(-11, -14);
+    c.lineTo(11, -14);
+    c.quadraticCurveTo(11, 3, 0, 4);
+    c.quadraticCurveTo(-11, 3, -11, -14);
+    c.fill();
+    c.fillRect(-2, 3, 4, 7);
+    rr(c, -8, 9, 16, 5, 1.5);
+    c.fill();
+    c.lineWidth = 2.6;
+    c.beginPath();
+    c.arc(-11, -8, 4.5, Math.PI * 0.5, Math.PI * 1.5);
+    c.moveTo(11, -12.5);
+    c.arc(11, -8, 4.5, -Math.PI * 0.5, Math.PI * 0.5);
+    c.stroke();
+    c.fillStyle = bg;
+    star(c, 0, -6, 4.5);
+  },
+  ribbon: (c, bg) => {
+    poly(c, [[-7, 0], [-12, 16], [-6, 12], [-2, 16], [0, 2]]);
+    poly(c, [[7, 0], [12, 16], [6, 12], [2, 16], [0, 2]]);
+    circle(c, 0, -5, 11);
+    c.fill();
+    c.fillStyle = bg;
+    circle(c, 0, -5, 6);
+    c.fill();
+  },
+  ribbons: (c, bg) => {
+    for (const x of [-10, 0, 10]) {
+      const y = x ? 0 : -3;
+      poly(c, [[x - 3, y + 2], [x - 5, y + 14], [x, y + 11], [x + 5, y + 14], [x + 3, y + 2]]);
+      circle(c, x, y - 4, 5.5);
+      c.fill();
+    }
+    c.fillStyle = bg;
+    for (const x of [-10, 0, 10]) {
+      circle(c, x, (x ? 0 : -3) - 4, 2.4);
+      c.fill();
+    }
+  },
   crown: (c) => poly(c, [[-14, 9], [-14, -8], [-7, -1], [0, -12], [7, -1], [14, -8], [14, 9]]),
   book: (c, bg) => {
     poly(c, [[-15, -10], [-1, -7], [-1, 13], [-15, 10]]);

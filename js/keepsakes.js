@@ -187,23 +187,37 @@ export function drawKeepsake(parent, id, x, y, s = 1) {
 
 // The suite's keepsake shelf: one place per hotel on a wall shelf, in hotel
 // order, closer together and a little smaller once there are more than five.
-// An empty place shows a faint outline of the shape to come.
+// Past ten (Chapter 2's River Road) a second shelf goes up under the first,
+// ten to a shelf, so the coast's keepsakes stay where they were. An empty
+// place shows a faint outline of the shape to come.
+export const SHELF_ROW = 10;
 export function drawKeepsakeShelf(svg, ids, owned = {}) {
   svg.innerHTML = '';
-  el('rect', { x: 0, y: 0, width: 300, height: 76, rx: 8, fill: '#efe3cf' }, svg);
-  el('rect', { x: 8, y: 62, width: 284, height: 6, rx: 2, fill: WOOD }, svg);
-  for (const x of [26, 274]) el('path', { d: `M${x - 4} 68 L${x + 4} 68 L${x} 74 Z`, fill: '#7d5439' }, svg);
-  const gap = Math.min(60, 270 / Math.max(1, ids.length));
+  const rows = [];
+  for (let i = 0; i < ids.length; i += SHELF_ROW) rows.push(ids.slice(i, i + SHELF_ROW));
+  if (!rows.length) rows.push([]);
+  const H = 76 + (rows.length - 1) * 64;
+  svg.setAttribute('viewBox', `0 0 300 ${H}`);
+  el('rect', { x: 0, y: 0, width: 300, height: H, rx: 8, fill: '#efe3cf' }, svg);
+  // Every shelf spaces its places as the first one does, so a short second
+  // shelf lines up under the first instead of spreading out.
+  const gap = Math.min(60, 270 / Math.max(1, rows[0].length));
   const k = Math.min(0.9, gap / 66);
-  const x0 = 150 - (gap * (ids.length - 1)) / 2;
-  ids.forEach((id, i) => {
-    const x = x0 + i * gap;
-    const y = 62 - 28 * k;
-    if (owned[id]) drawKeepsake(svg, id, x, y, k);
-    else {
-      const ghost = drawKeepsake(svg, id, x, y, k);
-      ghost.setAttribute('opacity', '0.13');
-      ghost.setAttribute('style', 'filter: grayscale(1)');
-    }
+  rows.forEach((row, r) => {
+    const top = r * 64;
+    el('rect', { x: 8, y: top + 62, width: 284, height: 6, rx: 2, fill: WOOD }, svg);
+    for (const x of [26, 274]) el('path', { d: `M${x - 4} ${top + 68} L${x + 4} ${top + 68} L${x} ${top + 74} Z`, fill: '#7d5439' }, svg);
+    const x0 = 150 - (gap * (row.length - 1)) / 2;
+    row.forEach((id, i) => {
+      const x = x0 + i * gap;
+      const y = top + 62 - 28 * k;
+      if (owned[id]) drawKeepsake(svg, id, x, y, k);
+      else {
+        const ghost = drawKeepsake(svg, id, x, y, k);
+        ghost.setAttribute('opacity', '0.13');
+        ghost.setAttribute('style', 'filter: grayscale(1)');
+      }
+    });
   });
+  return rows.length;
 }

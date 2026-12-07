@@ -1296,3 +1296,6 @@ export const HONOUR_LOOKS = { boardwalk: 'ida', castle: 'percival', treetop: 'ha
 
 // Types whose last members are children (drawn small).
 export const KID_TYPES = new Set(['family', 'sandcastle']);
+
+// Shared with the River Road looks (js/guest-looks-river.js).
+export { rr, dot, line, mix, strap, toque };
