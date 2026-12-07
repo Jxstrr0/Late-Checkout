@@ -4,7 +4,7 @@
 // that (design doc, "Shift generator"; the shares are in SHIFT, config.js).
 import { createShift, step, goalsFromBest } from './sim.js';
 import { botTick, HABITS } from './bot.js';
-import { SHIFT, HOTELS } from './config.js';
+import { SHIFT, HOTELS, SPECIALS } from './config.js';
 
 export function botScore(plan, habits = HABITS[0], dt = 1 / 30) {
   const s = createShift(plan);
@@ -55,7 +55,10 @@ export function goalShare(plan) {
     const [a, b] = plan.hard ? SHIFT.hard.goal : HOTELS[plan.hotel].goal || SHIFT.campaignGoal;
     const last = HOTELS[plan.hotel].shifts;
     const x = (Math.min(Math.max(plan.shiftNo || 1, 1), last) - 1) / Math.max(1, last - 1);
-    return a + (b - a) * x;
+    // A special can ease its own shift's goal (goalEase in SPECIALS): the
+    // River Road fog slows the lift for a casual player more than for the
+    // goal robot.
+    return (a + (b - a) * x) * (SPECIALS[plan.special]?.goalEase ?? 1);
   }
   if (plan.mode === 'test') return SHIFT.testGoal;
   return SHIFT.goalShare;

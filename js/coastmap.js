@@ -469,7 +469,7 @@ export function drawCoastRoad(svg, hotels, { motion = true, reveal = -1, river =
     if (motion) loop(c, 'translate', '0 0; 10 0; 0 0', `${20 + x / 20}s`);
   }
   if (river) drawCity(svg, motion);
-  label(svg, W / 2, TOP - 40, river ? 'The city, and the Innkeepers\u2019 Cup' : 'The road goes on. More hotels coming soon', 14, { 'text-anchor': 'middle', 'font-style': 'italic', 'font-weight': 700, fill: '#9a8a78' });
+  label(svg, W / 2, TOP - 40, river ? 'The city, and the Innkeepers\u2019 Cup' : 'The road goes on, down the River Road', 14, { 'text-anchor': 'middle', 'font-style': 'italic', 'font-weight': 700, fill: '#9a8a78' });
 
   // Maggie's wagon, parked at the hotel being played. If that hotel is on
   // the other tab, it waits where the road comes in: at the foot of the

@@ -431,7 +431,7 @@ export const SPECIALS = {
   galaNight: { name: 'Gala night', note: 'Gala couples and VIPs dress up for the ballroom', weights: { galaCouple: 8, vip: 3 } }, // the handoff's 5 and 2 left them under a quarter of arrivals
   // Chapter 2 (December 2026).
   regatta: { name: 'Paddle regatta', note: 'Canoe trippers all day, and every one wants a life jacket', weights: { canoeists: 22 } },
-  riverFog: { name: 'Fog on the river', note: 'Fog rolls in and the lift crawls: rides take half as long again', lift: 1.5 },
+  riverFog: { name: 'Fog on the river', note: 'Fog rolls in and the lift crawls: rides take half as long again', lift: 1.5, goalEase: 0.9 },
   harvest: { name: 'Harvest', note: 'Harvest crews all day, and every one wants pie', weights: { harvest: 20 } },
   thunderstorm: { name: 'Prairie thunderstorm', note: 'Storm chasers roll in, and the power flickers', weights: { stormChasers: 16 }, kitchenStall: 10 },
   mudBath: { name: 'Mud bath day', note: 'Spa weekenders all day, and every one wants a robe', weights: { spa: 20 } },
@@ -479,6 +479,10 @@ export const HOLIDAY = {
 // renovated layout; boarded rooms start closed and open as an upgrade.
 // guests = index into HOTEL_GUESTS; stations = the shift each new station
 // first appears; specials = hand-placed special shifts by shift number.
+// Chapter 2's goal ramp: steeper than the coast's (SHIFT.campaignGoal), as
+// players reach the River Road with ten hotels behind them (tuned with
+// tools/campaign-check.js, December 2026).
+const CH2_GOAL = [0.58, 0.88];
 export const HOTELS = {
   starlite: {
     name: 'Starlite Motel',
@@ -693,7 +697,7 @@ export const HOTELS = {
   // their shifts 3, 6 and 9 rival shifts (RIVAL). Each has a one-way
   // shortcut of its own: a supply chute (items down), a grain spout and a
   // zip line (Maggie down, links with x1 = where the ride ends), a mail tube
-  // (items up). All hidden until finished.
+  // (items up). Opened to players in December 2026.
   //
   // Hotel 11: the Marigold Belle, a paddle-wheel riverboat. Decks step back
   // like a wedding cake: three cabin decks and a wheelhouse suite on top,
@@ -701,8 +705,8 @@ export const HOTELS = {
   // chute drops either item down to a hatch in the lobby: tap the hatch and
   // the one most wanted arrives after chute.time seconds.
   riverboat: {
-    hidden: true,
     chapter: 2,
+    goal: CH2_GOAL,
     pace: 2.4,
     fast: { bonus: 60, window: 7 },
     large: ['101', '201', '401'],
@@ -727,8 +731,8 @@ export const HOTELS = {
   // pie safe (pie, patchwork quilts) inside it on floor 3. From the top
   // room the grain spout slides Maggie down the outside to the street door.
   grain: {
-    hidden: true,
     chapter: 2,
+    goal: CH2_GOAL,
     pace: 2.4,
     fast: { bonus: 60, window: 7 },
     large: ['101', '201', '301', '401'],
@@ -753,8 +757,8 @@ export const HOTELS = {
   // above the steaming pools; the bathhouse (robes, mint tea) stands out on
   // the floor-2 terrace, and a zip line runs from the top terrace down to it.
   springs: {
-    hidden: true,
     chapter: 2,
+    goal: CH2_GOAL,
     pace: 2.4,
     fast: { bonus: 60, window: 7 },
     large: ['101', '201', '401'],
@@ -781,8 +785,8 @@ export const HOTELS = {
   // every floor: load a cart item a guest upstairs is waiting for, and it
   // shoots up and serves them after tube.time seconds, one at a time.
   roundhouse: {
-    hidden: true,
     chapter: 2,
+    goal: CH2_GOAL,
     pace: 2.4,
     fast: { bonus: 60, window: 7 },
     large: ['101', '301', '302'],
@@ -808,8 +812,8 @@ export const HOTELS = {
   // papers, shoe shines) is. A zip line crosses the gap between the towers
   // on floor 3, left to right, and the mail tube runs up from the lobby.
   railway: {
-    hidden: true,
     chapter: 2,
+    goal: CH2_GOAL,
     pace: 2.4,
     fast: { bonus: 60, window: 7 },
     large: ['101', '201', '301', '402'],
