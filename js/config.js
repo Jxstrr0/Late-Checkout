@@ -840,6 +840,10 @@ export const ALL_HOTEL_KEYS = Object.keys(HOTELS);
 // (LC_SHOW_HIDDEN=1 node tools/campaign-check.js); the game never can.
 const SHOW_HIDDEN = typeof process !== 'undefined' && process.env?.LC_SHOW_HIDDEN === '1';
 export const HOTEL_KEYS = ALL_HOTEL_KEYS.filter((k) => SHOW_HIDDEN || !HOTELS[k].hidden);
+// Chapters: hotels 1 to 10 are the Coast Road (Chapter 1), the River Road
+// hotels are Chapter 2. Each chapter ends at its own last hotel.
+export const chapterOf = (k) => HOTELS[k]?.chapter || 1;
+export const chapterKeys = (n) => HOTEL_KEYS.filter((k) => chapterOf(k) === n);
 
 // Stations beyond the core seven's lobby, rack, cart, elevator, linen and bin.
 export const EXTRA_STATIONS = ['desk', 'kitchen', 'coffee', 'maintenance', 'baskets', 'laundry'];
@@ -873,6 +877,26 @@ export const RIVAL = {
   cold: 2,
   unjam: 1.2,
 };
+// Rook's line on the brief card of each of her shifts (3, 6, 9), warming up
+// from smug to friendly along the River Road (approved by Kelbo, Dec 2026).
+export const RIVAL_LINES = {
+  riverboat: { 3: 'Try to keep up.', 6: 'Not bad for a motel keeper.', 9: 'Fine. Again.' },
+  grain: { 3: 'Mind the spout. It sticks.', 6: 'You\u2019ve been practising.', 9: 'My grandmother ran this one.' },
+  springs: { 3: 'I\u2019ll be in the hot pool when you lose.', 6: 'You don\u2019t sleep, do you?', 9: 'Save me a robe.' },
+  roundhouse: { 3: 'All aboard, if you\u2019re coming.', 6: 'Right on time, Hale.', 9: 'Same again at the Bellwether?' },
+  railway: { 3: 'Welcome to the Bellwether.', 6: 'Nervous? I\u2019m not.', 9: 'May the best innkeeper win. I mean it.' },
+};
+// The fix-up story: each River Road inn opens shabby, the player picks one of
+// two themes on the first night, and it is restored at shifts 3, 6 and 10.
+// Cosmetic only. save.fixup[hotel] holds the theme's id.
+export const FIXUPS = {
+  riverboat: [{ id: 'showboat', name: 'Showboat red' }, { id: 'riverblue', name: 'River blue' }],
+  grain: [{ id: 'barn', name: 'Barn red' }, { id: 'wheatgold', name: 'Wheat gold' }],
+  springs: [{ id: 'cedar', name: 'Cedar and stone' }, { id: 'moss', name: 'Moss and copper' }],
+  roundhouse: [{ id: 'engine', name: 'Engine black' }, { id: 'pullman', name: 'Pullman green' }],
+  railway: [{ id: 'copper', name: 'Copper and cream' }, { id: 'midnight', name: 'Midnight and gold' }],
+};
+export const FIXUP_STEPS = [3, 6, 10];
 
 // Upgrades bought between shifts. Prices and effect sizes are tuning; the doc
 // sets the kinds and tiers. Upgrades stay with their hotel; cash carries over.

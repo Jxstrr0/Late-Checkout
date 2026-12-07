@@ -239,6 +239,10 @@ html:not(.inshift) .turnshift { display:none; }
 .maptop h2 { flex:1; min-width:0; font-size:19px; letter-spacing:-0.01em; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .maptop .round, .maptop .mapgear { position:static; flex:none; width:44px; height:44px; min-height:44px; margin:0; padding:0; border-radius:50%; background:#efe3cf; color:var(--ink); display:grid; place-items:center; }
 .maptop .round svg { width:22px; height:22px; }
+.maptabs { position:absolute; left:50%; transform:translateX(-50%); top:calc(62px + env(safe-area-inset-top, 0px)); display:flex; gap:2px; padding:3px; border-radius:99px; background:#efe3cf; box-shadow:0 2px 8px rgba(70,50,30,.18); }
+.maptabs button { margin:0; min-height:44px; height:44px; padding:0 16px; border-radius:99px; background:transparent; color:var(--ink); font-size:14px; font-weight:700; box-shadow:none; white-space:nowrap; }
+.maptabs button[aria-selected="true"] { background:#f6efe0; box-shadow:0 1px 3px rgba(70,50,30,.2); }
+html.travelling .maptabs { opacity:0; }
 .mapchip { flex:none; height:36px; padding:0 10px; border-radius:99px; background:#efe3cf; display:flex; align-items:center; gap:8px; font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; }
 /* During the road trip the bars step aside. */
 .maptop, .mapfoot { transition:opacity .3s; }
@@ -600,9 +604,14 @@ html.bigtext .shelf button.trophy { font-size:14px; }
   </div>
   <div class="maptop">
     <button class="round" id="mapTitle" aria-label="Title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <h2>Tamarack Coast</h2>
+    <h2 id="mapName">Tamarack Coast</h2>
     <span class="mapchip"><span id="mapCash">$0</span><span id="mapKeys" aria-label="Gold keys">🔑 0</span></span>
     <button class="gear mapgear" data-settings aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.6 5-1.7-.5a7 7 0 0 1-.6 1.5l.9 1.6a1 1 0 0 1-.2 1.2l-1.4 1.4a1 1 0 0 1-1.2.2l-1.6-.9a7 7 0 0 1-1.5.6l-.5 1.7a1 1 0 0 1-1 .7h-2a1 1 0 0 1-1-.7l-.5-1.7a7 7 0 0 1-1.5-.6l-1.6.9a1 1 0 0 1-1.2-.2L3.6 17.5a1 1 0 0 1-.2-1.2l.9-1.6a7 7 0 0 1-.6-1.5l-1.7-.5a1 1 0 0 1-.7-1v-2a1 1 0 0 1 .7-1l1.7-.5c.1-.5.4-1 .6-1.5l-.9-1.6a1 1 0 0 1 .2-1.2L5 2.5a1 1 0 0 1 1.2-.2l1.6.9a7 7 0 0 1 1.5-.6l.5-1.7a1 1 0 0 1 1-.7h2a1 1 0 0 1 1 .7l.5 1.7c.5.1 1 .4 1.5.6l1.6-.9a1 1 0 0 1 1.2.2l1.4 1.4a1 1 0 0 1 .2 1.2l-.9 1.6c.3.5.5 1 .6 1.5l1.7.5a1 1 0 0 1 .7 1v2a1 1 0 0 1-.7 1Z"/></svg></button>
+  </div>
+  <!-- Chapter 2: the Coast Road and River Road tabs, once the River Road opens. -->
+  <div class="maptabs" id="mapTabs" role="tablist" aria-label="Map" hidden>
+    <button role="tab" id="tabCoast" aria-selected="true">Coast Road</button>
+    <button role="tab" id="tabRiver" aria-selected="false">River Road</button>
   </div>
   <div class="mapfoot">
     <button id="mapBackup" class="nudge" hidden>It’s been a while since your last backup. <u>Back up now</u></button>
