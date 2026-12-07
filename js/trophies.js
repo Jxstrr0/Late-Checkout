@@ -9,9 +9,13 @@
 // gives [so far, needed] for the shelf's page, where it makes sense.
 // colour: the rosette's colour; gold for the big ones. secret: shown as a
 // question mark until earned.
-import { GUEST_KEYS, HOTEL_KEYS, HOTELS, SUITE, KEEPSAKES } from './config.js';
+import { GUEST_KEYS, HOTEL_KEYS, ALL_HOTEL_KEYS, HOTELS, SUITE, KEEPSAKES, RIVAL, chapterOf, chapterKeys } from './config.js';
 import { dailyStreak, endlessTime } from './save.js';
 
+// The coast's ten hotels (Chapter 1). The keepsake and endless trophies
+// keep to these, so opening Chapter 2 doesn't move them for players
+// partway there.
+const CH1 = HOTEL_KEYS.filter((k) => chapterOf(k) === 1);
 const stat = (save, k) => save.stats?.[k] || 0;
 const keysEarned = (save) => HOTEL_KEYS.reduce((n, k) => n + Object.values(save.hotels[k]?.expert || {}).filter((v) => v === true).length, 0);
 const guestsMet = (save) => GUEST_KEYS.filter((k) => save.journal?.[k]?.served).length;
@@ -23,9 +27,17 @@ const cleared = (key) => ({
   test: (c) => !!c.save.hotels[key]?.cleared,
   progress: (save) => [save.hotels[key]?.cleared ? 10 : Math.max(0, (save.hotels[key]?.unlocked || 1) - 1), HOTELS[key].shifts],
 });
+// Chapter 2's rival ribbons: one for each rival shift where Maggie finished
+// level with or ahead of Delphine Rook (save.ribbons[hotel][shift]).
+const RIVER = ALL_HOTEL_KEYS.filter((k) => chapterOf(k) === 2);
+const ribbonsOf = (save, k) => RIVAL.shifts.filter((n) => save.ribbons?.[k]?.[n] === true).length;
+const allRibbons = (save) => RIVER.reduce((n, k) => n + ribbonsOf(save, k), 0);
+// The Cup Final is the Bellwether's shift with the cupFinal special; its
+// ribbon means Rook was beaten there, which is winning the Cup.
+const CUP = Object.entries(HOTELS).flatMap(([k, h]) => Object.entries(h.specials || {}).filter(([, v]) => v === 'cupFinal').map(([n]) => [k, +n]))[0];
 const count = (get, need) => ({ test: (c) => get(c.save) >= need, progress: (save) => [Math.min(need, get(save)), need] });
 
-export const TROPHIES = [
+const ALL = [
   { id: 'first-night', name: 'First night', note: 'Finish your first shift.', icon: 'moon', colour: 'blue', ...count((s) => stat(s, 'shifts'), 1) },
   { id: 'nobody-left', name: 'Nobody left', note: 'Get through a shift of eight guests or more without a single walkout.', icon: 'door', colour: 'sage',
     test: (c) => !!c.shift && c.shift.stats.arrivals >= 8 && c.shift.stats.walkouts === 0 },
@@ -46,6 +58,13 @@ export const TROPHIES = [
   { id: 'castle', name: 'Lights on at Ravenmoor', note: 'Clear Ravenmoor Castle Inn.', icon: 'castle', colour: 'plum', ...cleared('castle') },
   { id: 'treetop', name: 'Keeping watch', note: 'Clear Cedar Hollow Treetop Lodge.', icon: 'forked', colour: 'sage', ...cleared('treetop') },
   { id: 'ice', name: 'Top of the map', note: 'Clear The Snowglass Ice Hotel.', icon: 'snowflake', colour: 'blue', ...cleared('ice') },
+  // Chapter 2 (December 2026), on the shelf once the River Road opens.
+  { id: 'cup-winner', name: 'Cup winner', note: 'Win the Cup Final: finish ahead of Delphine Rook for the Innkeepers\u2019 Cup.', icon: 'cup', colour: 'gold', chapter: 2,
+    test: (c) => !!CUP && c.save.ribbons?.[CUP[0]]?.[CUP[1]] === true },
+  { id: 'blue-ribbon', name: 'Blue ribbon', note: 'Beat Delphine Rook on every rival shift of one hotel.', icon: 'ribbon', colour: 'blue', chapter: 2,
+    ...count((s) => Math.max(0, ...RIVER.map((k) => ribbonsOf(s, k))), RIVAL.shifts.length) },
+  { id: 'ribbon-collector', name: 'Ribbon collector', note: `Earn all ${RIVER.length * RIVAL.shifts.length} rival ribbons on the River Road.`, icon: 'ribbons', colour: 'gold', chapter: 2,
+    ...count(allRibbons, RIVER.length * RIVAL.shifts.length) },
   { id: 'guest-book', name: 'Full guest book', note: 'Meet ten kinds of guest.', icon: 'book', colour: 'terracotta', ...count(guestsMet, 10) },
   { id: 'happy-100', name: 'A hundred happy stays', note: 'Check out 100 guests at five hearts.', icon: 'hearts', colour: 'terracotta', ...count((s) => stat(s, 'perfect'), 100) },
   { id: 'open-all-hours', name: 'Open all hours', note: 'Check out 500 guests.', icon: 'bell', colour: 'gold', ...count((s) => stat(s, 'served'), 500) },
@@ -56,17 +75,21 @@ export const TROPHIES = [
   { id: 'daily', name: 'Daily regular', note: 'Play the Daily Shift seven days in a row.', icon: 'calendar', colour: 'sage',
     test: (c) => dailyStreak(c.save, c.day) >= 7, progress: (save, day) => [Math.min(7, dailyStreak(save, day)), 7] },
   { id: 'night-owl', name: 'Night owl', note: 'Last five minutes in endless mode.', icon: 'owl', colour: 'blue', ...count((s) => Math.floor(endlessTime(s) / 60), 5) },
-  { id: 'night-rounds', name: 'Night rounds', note: 'Play endless in every hotel.', icon: 'doors', colour: 'plum', ...count((s) => HOTEL_KEYS.filter((k) => s.endless?.[k] && Object.keys(s.endless[k]).length).length, HOTEL_KEYS.length) },
+  { id: 'night-rounds', name: 'Night rounds', note: 'Play endless in every hotel on the Coast Road.', icon: 'doors', colour: 'plum', ...count((s) => CH1.filter((k) => s.endless?.[k] && Object.keys(s.endless[k]).length).length, CH1.length) },
   { id: 'still-standing', name: 'Still standing', note: 'Last three minutes in endless on Peak week.', icon: 'hourglass', colour: 'gold', ...count((s) => Math.floor(Math.max(0, ...HOTEL_KEYS.map((k) => s.endless?.[k]?.peak?.time || 0)) / 60), 3) },
   { id: 'nest-egg', name: 'Nest egg', note: 'Earn $100,000 over all your shifts.', icon: 'coin', colour: 'gold', ...count((s) => stat(s, 'earned'), 100000) },
   { id: 'moving-in', name: 'Moving in', note: 'Place the first piece in the owner’s suite.', icon: 'lamp', colour: 'sage', ...count((s) => s.suite?.length || 0, 1) },
   { id: 'home', name: 'Home sweet home', note: 'Furnish the whole owner’s suite.', icon: 'house', colour: 'gold', ...count((s) => s.suite?.length || 0, SUITE.length) },
   { id: 'dressed-up', name: 'Dressed to impress', note: 'Own five styles from the renovate shop.', icon: 'hanger', colour: 'plum', ...count(owned, 5) },
-  { id: 'guests-of-honour', name: 'Guests of honour', note: 'Earn every keepsake: send every hotel’s guest of honour home with four hearts or more.', icon: 'frame', colour: 'gold', ...count((s) => Object.keys(s.keepsakes || {}).filter((k) => HOTEL_KEYS.includes(KEEPSAKES[k]?.hotel)).length, HOTEL_KEYS.length) },
+  { id: 'guests-of-honour', name: 'Guests of honour', note: 'Earn every keepsake: send every Coast Road hotel’s guest of honour home with four hearts or more.', icon: 'frame', colour: 'gold', ...count((s) => Object.keys(s.keepsakes || {}).filter((k) => CH1.includes(KEEPSAKES[k]?.hotel)).length, CH1.length) },
   { id: 'holidays', name: 'Home for the holidays', note: 'Meet the goal on the Holiday Shift.', icon: 'snow', colour: 'blue', test: (c) => !!c.save.holiday?.gift },
   { id: 'secrets', name: 'Little secrets', note: 'Find the hidden rose and the hidden cherry.', icon: 'rose', colour: 'terracotta', secret: true,
     test: (c) => !!(c.save.eggs?.rose && c.save.eggs?.cherry) },
 ];
+// Every trophy, and the ones on the shelf now: a chapter's trophies wait
+// until one of its hotels is open.
+export const ALL_TROPHIES = ALL;
+export const TROPHIES = ALL.filter((t) => !t.chapter || chapterKeys(t.chapter).length > 0);
 export const TROPHY_IDS = TROPHIES.map((t) => t.id);
 
 // Award every trophy that is earned now and not yet on the shelf. Returns

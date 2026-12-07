@@ -44,6 +44,7 @@ export const STYLES = {
       { id: 'flannel', name: 'Lodge flannel', price: 500, body: '#a8473d', seam: '#6e2f29', tee: '#faf1e0', kind: 'flannel', unlock: { hotel: 'stillwater' } },
       { id: 'blazer', name: 'Night manager blazer', price: 900, body: '#7a3443', seam: '#d6a441', tee: '#faf1e0', kind: 'blazer', unlock: { hotel: 'grand' } },
       { id: 'cape', name: 'Velvet cape', price: 900, body: '#5c4f6e', seam: '#d6a441', tee: '#efe6d4', kind: 'cape', unlock: { hotel: 'castle' } },
+      { id: 'emerald', name: 'Emerald cardigan', price: 800, body: '#2f7d5b', seam: '#25664a', tee: '#faf1e0', kind: 'cardigan', unlock: { hotel: 'railway' } },
     ],
   },
   hairdo: {
@@ -83,6 +84,7 @@ export const STYLES = {
       { id: 'sunhat', name: 'Straw sun hat', price: 400, colour: '#e3c486', unlock: { hotel: 'marlow' } },
       { id: 'visor', name: 'Sun visor', price: 350, colour: '#df7a64', unlock: { hotel: 'boardwalk' } },
       { id: 'cowboy', name: 'Cowboy hat', price: 500, colour: '#a87a52', unlock: { hotel: 'canyon' } },
+      { id: 'conductor', name: 'Conductor\u2019s cap', price: 500, colour: '#2f3d55', unlock: { hotel: 'roundhouse' } },
       { id: 'crown', name: 'Paper crown', price: 600, colour: '#e3b94f', unlock: { experts: 15 } },
     ],
   },
@@ -186,6 +188,7 @@ export const STYLES = {
       { id: 'scallops', name: 'Scallops', price: 350 },
       { id: 'flowers', name: 'Little flowers', price: 400 },
       { id: 'leaves', name: 'Ferns', price: 450, unlock: { hotel: 'stillwater' } },
+      { id: 'wheat', name: 'Wheat sheaf wallpaper', price: 450, unlock: { hotel: 'grain' } },
     ],
   },
   carpet: {
@@ -199,6 +202,7 @@ export const STYLES = {
       { id: 'check', name: 'Checker tiles', price: 400, colour: '#4e3d31', kind: 'check' },
       { id: 'wood', name: 'Oak boards', price: 400, colour: '#9a6b4b', kind: 'wood' },
       { id: 'moss', name: 'Moss carpet', price: 450, colour: '#6f8f5c', unlock: { hotel: 'treetop' } },
+      { id: 'stones', name: 'River-stone floor', price: 450, colour: '#8a8378', kind: 'stones', unlock: { hotel: 'springs' } },
     ],
   },
 
@@ -217,6 +221,7 @@ export const STYLES = {
       { id: 'umbrella', name: 'Beach umbrella', price: 600, unlock: { hotel: 'boardwalk' } },
       { id: 'cactus', name: 'Potted cactus', price: 500, unlock: { hotel: 'canyon' } },
       { id: 'armour', name: 'Suit of armour', price: 1000, unlock: { hotel: 'castle' } },
+      { id: 'wheel', name: 'Ship\u2019s wheel', price: 800, unlock: { hotel: 'riverboat' } },
     ],
   },
   art: {
@@ -285,6 +290,18 @@ export const STYLES = {
     ],
   },
 };
+// A style that a hidden hotel unlocks stays out of the shop until that
+// hotel opens (Chapter 2's five while the River Road is hidden), so the shop
+// never names a hotel players can't reach yet. HIDDEN_STYLES keeps them for
+// the tests.
+export const HIDDEN_STYLES = [];
+for (const [g, def] of Object.entries(STYLES)) {
+  def.options = def.options.filter((o) => {
+    const hide = !!o.unlock?.hotel && !HOTEL_KEYS.includes(o.unlock.hotel);
+    if (hide) HIDDEN_STYLES.push({ group: g, ...o });
+    return !hide;
+  });
+}
 export const STYLE_KEYS = Object.keys(STYLES);
 // A tab's groups; with a save, only the ones the picked innkeeper can wear.
 export const groupsOf = (tab, save = null) =>
@@ -301,7 +318,7 @@ export function heroDefault(heroId, group) {
 // Where an innkeeper's picks live in the save's style (style.maggie for Maggie).
 const bagKey = (heroId) => (HEROES[heroId] ? heroId : 'maggie');
 import { HEROES, HERO_IDS, heroIdOf } from './hero.js';
-import { FIXUPS, FIXUP_STEPS, chapterOf } from './config.js';
+import { FIXUPS, FIXUP_STEPS, chapterOf, HOTEL_KEYS } from './config.js';
 
 const keyOf = (group, id) => `${group}:${id}`;
 
