@@ -4,7 +4,7 @@
 
 import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT as RIGHT_SHAFT, levelOf, levelY } from './layout.js';
 import { drawSpecialBack, drawSpecialFront } from './special-sky.js';
-import { COLOURS, RULES, endlessLevel, HOTELS, HONOURS, COOLER, CUPBOARD, CANOPY, HUT } from './config.js';
+import { COLOURS, RULES, endlessLevel, HOTELS, HONOURS, COOLER, CUPBOARD, CANOPY, HUT, UPSTAIRS_ITEMS, RIVAL } from './config.js';
 import { heartsShown, roomById, partyById, itemNeeded, canRoom, bigParty, guestOf, isNoisy, deskCallers, undoOffer, hurrying } from './sim.js';
 import { lookFor } from './style.js';
 import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonSky, drawSeasonRoof, drawSeasonGround, drawMaggie, drawCartBody } from './style-draw.js';
@@ -305,12 +305,14 @@ export function createRenderer(canvas) {
       drawRoom(s, r, ui);
       ctx.restore();
     }
+    drawShortcuts(s); // behind the lobby's wall stations (the chute's pipe runs down past the toolbox)
     drawLobby(s);
     drawShack(s);
     drawCooler(s);
     drawCupboard(s);
     drawCanopy(s);
     drawHut(s);
+    drawRiverStations(s);
     drawCar(s, false);
     drawParties(s, ui);
     const inCar = s.owner.lift && s.owner.lift.phase !== 'call';
@@ -330,6 +332,7 @@ export function createRenderer(canvas) {
     }
     drawBo(s);
     drawBadges(s);
+    drawRival(s);
     drawPops(dt);
     drawSparks(dt);
     drawFloaters(dt);
@@ -1778,6 +1781,224 @@ export function createRenderer(canvas) {
     }
   }
 
+  // Chapter 2's River Road stations, each two shelves on an upper floor
+  // like the warming hut: the deck locker, pie safe, bathhouse, signal box
+  // and porter's stand, each in its own wood or paint (grey-box until the
+  // hotel's building art draws its own).
+  const RIVER_STATIONS = {
+    locker: { body: '#3f5f8f', cap: '#e8e1d0', shelf: '#f3ecdc' },
+    piesafe: { body: '#b98d52', cap: '#8a5f3e', shelf: '#f6ecd8', punched: true },
+    bathhouse: { body: '#a9714c', cap: '#6b4a34', shelf: '#f6ecd8', steam: true },
+    signalbox: { body: '#5b3b2e', cap: '#b5584b', shelf: '#f3e7cc' },
+    porter: { body: '#2f5a47', cap: '#b8862c', shelf: '#f3ecdc' },
+  };
+  function drawRiverStations(s) {
+    const S = s.layout.stations;
+    for (const [st, look] of Object.entries(RIVER_STATIONS)) {
+      if (!s.stations?.has(st)) continue;
+      const [lo, hi] = UPSTAIRS_ITEMS[st].map((k) => S[k]?.rect);
+      if (!lo || !hi) continue;
+      const x0 = Math.min(lo.x0, hi.x0) - 3, x1 = Math.max(lo.x1, hi.x1) + 3, y0 = Math.min(lo.y0, hi.y0) - 3, y1 = Math.max(lo.y1, hi.y1) + 6;
+      ctx.fillStyle = 'rgba(40,30,24,0.16)';
+      rr(x0 + 2, y0 + 3, x1 - x0, y1 - y0, 4);
+      ctx.fill();
+      ctx.fillStyle = look.body;
+      rr(x0, y0, x1 - x0, y1 - y0, 4);
+      ctx.fill();
+      ctx.fillStyle = shade(look.body, 0.14);
+      ctx.fillRect(x0 + 2, y0 + 2, 2, y1 - y0 - 4);
+      if (look.punched) {
+        // The pie safe's punched-tin doors.
+        ctx.fillStyle = 'rgba(255,240,210,0.5)';
+        for (let yy = y0 + 6; yy < y1 - 4; yy += 6) for (const xx of [x0 + 2.5, x1 - 3.5]) ctx.fillRect(xx, yy, 1.2, 1.2);
+      }
+      ctx.fillStyle = look.cap;
+      rr(x0 - 4, y0 - 4, x1 - x0 + 8, 6, 3);
+      ctx.fill();
+      if (look.steam && motion()) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (const dx of [0.3, 0.7]) {
+          const sx = x0 + (x1 - x0) * dx, ph = Math.sin(tt * 2 + dx * 6) * 2;
+          ctx.moveTo(sx, y0 - 5);
+          ctx.quadraticCurveTo(sx + ph, y0 - 10, sx, y0 - 15);
+        }
+        ctx.stroke();
+      }
+      for (const k of UPSTAIRS_ITEMS[st]) {
+        const R = S[k].rect;
+        ctx.fillStyle = look.shelf;
+        rr(R.x0 + 2, R.y0 + 3, R.x1 - R.x0 - 4, R.y1 - R.y0 - 5, 5);
+        ctx.fill();
+        item(k, R.x0 + 8, R.y0 + 6, 28);
+      }
+    }
+  }
+
+  // A green rook badge: Rook's mark on whatever she has meddled with.
+  function rookBadge(x, y, r = 10) {
+    ctx.fillStyle = '#2f7d5b';
+    circle(x, y, r);
+    ctx.fill();
+    ctx.strokeStyle = '#e3b94f';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    // A little chess rook.
+    const k = r / 10;
+    ctx.fillStyle = '#f6efe0';
+    ctx.fillRect(x - 4 * k, y + 3 * k, 8 * k, 2.4 * k);
+    ctx.fillRect(x - 2.6 * k, y - 2 * k, 5.2 * k, 5.2 * k);
+    ctx.fillRect(x - 4 * k, y - 5 * k, 8 * k, 3 * k);
+    ctx.fillStyle = '#2f7d5b';
+    for (const dx of [-1.6, 1.6]) ctx.fillRect(x + (dx - 0.6) * k, y - 5 * k, 1.2 * k, 1.6 * k);
+  }
+
+  // Chapter 2's shortcuts: the supply chute's hatch and the mail tube's
+  // brass mouth on the lobby's back wall, and the grain spout's trough and
+  // the zip lines' cables wherever a hotel has them.
+  function drawShortcuts(s) {
+    const L = s.layout;
+    for (const ln of L.links || []) {
+      if (ln.x1 == null) continue;
+      const ya = L.floorY[ln.f0], yb = L.floorY[ln.f1];
+      if (ln.kind === 'spout') {
+        ctx.strokeStyle = 'rgba(60,40,24,0.25)';
+        ctx.lineWidth = 12;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ln.x + 2, ya - 4);
+        ctx.lineTo(ln.x1 + 2, yb - 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#b98d52';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(ln.x, ya - 6);
+        ctx.lineTo(ln.x1, yb - 4);
+        ctx.stroke();
+        ctx.strokeStyle = '#8a5f3e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(ln.x, ya - 10);
+        ctx.lineTo(ln.x1, yb - 8);
+        ctx.stroke();
+        ctx.lineCap = 'butt';
+      } else if (ln.kind === 'zip') {
+        ctx.strokeStyle = '#3a3340';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(ln.x, ya - 76);
+        ctx.lineTo(ln.x1, yb - 76);
+        ctx.stroke();
+        ctx.fillStyle = '#6b4a34';
+        for (const [px, py] of [[ln.x, ya], [ln.x1, yb]]) ctx.fillRect(px - 2, py - 82, 4, 10);
+      }
+    }
+    const S = L.stations;
+    const C2 = s.chute, T = s.tube;
+    if (S.chute && C2) {
+      const R = S.chute.rect, w = R.x1 - R.x0;
+      // The chute comes down the wall into a hatch with a tray.
+      ctx.fillStyle = '#9aa3a8';
+      ctx.fillRect(R.x0 + w * 0.3, L.floorTop[0], w * 0.4, R.y0 - L.floorTop[0]);
+      ctx.fillStyle = '#7d868c';
+      rr(R.x0, R.y0, w, R.y1 - R.y0, 6);
+      ctx.fill();
+      ctx.fillStyle = '#3a3f44';
+      rr(R.x0 + 6, R.y0 + 6, w - 12, R.y1 - R.y0 - 18, 4);
+      ctx.fill();
+      ctx.fillStyle = '#b8862c';
+      rr(R.x0 + 3, R.y1 - 10, w - 6, 7, 3);
+      ctx.fill();
+      // A down arrow on the hatch.
+      ctx.fillStyle = '#e3b94f';
+      ctx.beginPath();
+      ctx.moveTo(R.x0 + w / 2 - 6, R.y0 + 14);
+      ctx.lineTo(R.x0 + w / 2 + 6, R.y0 + 14);
+      ctx.lineTo(R.x0 + w / 2, R.y0 + 22);
+      ctx.closePath();
+      ctx.fill();
+    }
+    if (S.tube && T) {
+      const R = S.tube.rect, w = R.x1 - R.x0, cx = R.x0 + w / 2;
+      // The brass pipe runs up through the ceiling.
+      ctx.fillStyle = '#c99a4a';
+      ctx.fillRect(cx - 5, L.floorTop[0], 10, R.y0 - L.floorTop[0] + 6);
+      ctx.fillStyle = 'rgba(255,240,200,0.45)';
+      ctx.fillRect(cx - 3, L.floorTop[0], 2, R.y0 - L.floorTop[0] + 6);
+      ctx.fillStyle = '#b8862c';
+      rr(R.x0 + 4, R.y0 + 4, w - 8, R.y1 - R.y0 - 8, 8);
+      ctx.fill();
+      ctx.fillStyle = '#4e3d31';
+      circle(cx, R.y0 + (R.y1 - R.y0) / 2, 9);
+      ctx.fill();
+      ctx.strokeStyle = '#e3b94f';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // A capsule on its way up, rising into the pipe.
+      if (T.flight) {
+        const u = Math.min(1, T.flight.t / Math.max(0.1, T.flight.total));
+        const y = R.y0 + 10 - u * (R.y0 + 10 - L.floorTop[0]);
+        if (y > L.floorTop[0] + 4) {
+          ctx.fillStyle = '#e3b94f';
+          rr(cx - 4, y - 8, 8, 14, 4);
+          ctx.fill();
+        }
+      }
+    }
+  }
+
+  // Rival shifts: Rook's coach waves at a one-heart party in the lobby (a
+  // green ring runs down the seconds before they board it), and her truck
+  // parks across the street door while it blocks arrivals.
+  function drawRival(s) {
+    // A jammed chute or tube wears her badge, wobbling, until it's cleared.
+    for (const key of ['chute', 'tube']) {
+      const st = s.layout.stations[key];
+      if (st && s[key]?.jammed) rookBadge(st.rect.x0 + 22, st.rect.y0 - 8 + (motion() ? Math.sin(tt * 9) * 1.5 : 0), 11);
+    }
+    const R = s.rival;
+    if (!R) return;
+    for (const p of s.parties) {
+      if (p.coachSince == null || p.state !== 'lobby') continue;
+      const left = Math.max(0, 1 - (s.t - p.coachSince) / RIVAL.coachWait);
+      const x = p.x + 4, y = s.layout.floorY[0] - 92;
+      ctx.fillStyle = '#f6efe0';
+      circle(x, y, 13);
+      ctx.fill();
+      ctx.strokeStyle = '#2f7d5b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, 13, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left);
+      ctx.stroke();
+      rookBadge(x, y, 9);
+    }
+    if (R.doorUntil > s.t) {
+      const g = s.layout.floorY[0], x = BUILDING.x0 - 10;
+      const bob = motion() ? Math.sin(tt * 18) * 0.6 : 0;
+      ctx.fillStyle = 'rgba(40,30,24,0.2)';
+      ctx.beginPath();
+      ctx.ellipse(x + 30, g + 1, 34, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2f7d5b';
+      rr(x, g - 52 + bob, 58, 44, 7);
+      ctx.fill();
+      ctx.fillStyle = '#bfe0f2';
+      rr(x + 36, g - 46 + bob, 18, 14, 3);
+      ctx.fill();
+      ctx.fillStyle = '#e3b94f';
+      ctx.fillRect(x + 2, g - 26 + bob, 54, 3);
+      ctx.fillStyle = '#2d2622';
+      for (const wx of [x + 12, x + 46]) {
+        circle(wx, g - 6, 7);
+        ctx.fill();
+      }
+      rookBadge(x + 18, g - 38 + bob, 9);
+      const left = Math.ceil(R.doorUntil - s.t);
+      text(`${left}`, x + 46, g - 58, 12, '#2f7d5b', 'center', '800');
+    }
+  }
+
   function drawRoom(s, lr, ui) {
     const r = roomById(s, lr.id);
     const d = lr.door;
@@ -2152,6 +2373,13 @@ export function createRenderer(canvas) {
         x = m.x + (slideX(m.x) - m.x) * Math.max(0, out);
       }
       return { x, y: L.floorY[m.climb.from] + (L.floorY[m.climb.to] - L.floorY[m.climb.from]) * u, up: m.climb.to > m.climb.from, onLink: m.climb.via };
+    }
+    // Chapter 2's rides (the grain spout, zip lines) carry her from one
+    // spot to another, across as well as down.
+    if (m.climb?.via === 'spout' || m.climb?.via === 'zip') {
+      const u = Math.min(1, m.climb.t / m.climb.total);
+      const x0 = m.climb.x0 ?? m.x, x1 = m.climb.x1 ?? m.x;
+      return { x: x0 + (x1 - x0) * u, y: L.floorY[m.climb.from] + (L.floorY[m.climb.to] - L.floorY[m.climb.from]) * u, onLink: m.climb.via, facing: x1 < x0 ? -1 : 1 };
     }
     if (m.climb) return null; // guests take the back stairs, out of sight
     return { x: m.x, y: L.floorY[m.f] };
@@ -2865,7 +3093,19 @@ export function createRenderer(canvas) {
     const walking = o.path.length > 0 && !o.lift;
     if (pos.onLink) {
       // On a ladder or a slide she goes without the cart (it waits for her).
-      drawMaggie(ctx, x, y, look, { facing: o.facing, bob: 0, step: pos.onLink === 'ladder' ? Math.sin(s.t * 12) * 1.5 : 0 });
+      if (pos.onLink === 'zip') {
+        // Hanging from the pulley on the cable over her head.
+        ctx.strokeStyle = '#3a3340';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(x, y - 74);
+        ctx.lineTo(x, y - 60);
+        ctx.stroke();
+        ctx.fillStyle = '#b8862c';
+        circle(x, y - 75, 3.5);
+        ctx.fill();
+      }
+      drawMaggie(ctx, x, y, look, { facing: pos.facing ?? o.facing, bob: 0, step: pos.onLink === 'ladder' ? Math.sin(s.t * 12) * 1.5 : 0 });
       return;
     }
     const bob = walking ? Math.abs(Math.sin(s.t * 10)) * 1.5 : 0;
@@ -3138,9 +3378,27 @@ export function createRenderer(canvas) {
       for (let i = 0; i < 12; i++) sparks.push({ x: sx, y: 41.5, a: (i / 12) * Math.PI * 2, age: 0, colour: tier === 2 ? C.mustard : C.money });
     }
     bar.tier = tier;
-    const next = tier === 0 ? `goal $${s.goal.toLocaleString('en-CA')}` : tier === 1 ? `expert $${s.expert.toLocaleString('en-CA')}` : 'expert ✓';
-    text(next, 368, 27, 11, tier === 2 ? '#b8862c' : C.barSoft, 'right', '700');
+    if (s.rival) {
+      // A rival shift: Rook's running total in her green, instead of the
+      // next line (the flag and key on the track still show the goal).
+      const ahead = s.score >= s.rival.score;
+      text(`Rook $${Math.round(s.rival.score).toLocaleString('en-CA')}`, 368, 27, 11, ahead ? C.barSoft : '#2f7d5b', 'right', '800');
+    } else {
+      const next = tier === 0 ? `goal $${s.goal.toLocaleString('en-CA')}` : tier === 1 ? `expert $${s.expert.toLocaleString('en-CA')}` : 'expert ✓';
+      text(next, 368, 27, 11, tier === 2 ? '#b8862c' : C.barSoft, 'right', '700');
+    }
     drawScoreBar(s, 172, 196, 37, 9);
+    // Her marker rides along the track under it.
+    if (s.rival) {
+      const rx = Math.min(368, markX(s, Math.max(0, s.rival.score)));
+      ctx.fillStyle = '#2f7d5b';
+      ctx.beginPath();
+      ctx.moveTo(rx, 46);
+      ctx.lineTo(rx - 4.5, 52.5);
+      ctx.lineTo(rx + 4.5, 52.5);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
 
   const sparks = [];
@@ -3867,6 +4125,230 @@ export function createRenderer(canvas) {
     ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.3)';
     ctx.fillRect(x + z * 0.3, y + z * 0.5, z * 0.05, z * 0.28);
+  };
+  // Chapter 2, the River Road. The Marigold Belle's deck locker: a bright
+  // life jacket with its buckles, and a fishing rod with its reel.
+  EXTRA_ITEMS.lifejacket = (x, y, z) => {
+    ctx.fillStyle = '#e8743f';
+    ctx.beginPath();
+    ctx.moveTo(x + z * 0.2, y + z * 0.18);
+    ctx.lineTo(x + z * 0.4, y + z * 0.18);
+    ctx.quadraticCurveTo(x + z * 0.5, y + z * 0.34, x + z * 0.6, y + z * 0.18);
+    ctx.lineTo(x + z * 0.8, y + z * 0.18);
+    ctx.lineTo(x + z * 0.86, y + z * 0.88);
+    ctx.lineTo(x + z * 0.14, y + z * 0.88);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f6efe0';
+    ctx.fillRect(x + z * 0.15, y + z * 0.5, z * 0.7, z * 0.06);
+    ctx.fillRect(x + z * 0.15, y + z * 0.68, z * 0.7, z * 0.06);
+    ctx.fillStyle = '#3a3340';
+    ctx.fillRect(x + z * 0.47, y + z * 0.34, z * 0.06, z * 0.54);
+    ctx.fillStyle = '#e3b94f';
+    for (const by of [0.5, 0.68]) ctx.fillRect(x + z * 0.44, y + z * by - z * 0.01, z * 0.12, z * 0.08);
+  };
+  EXTRA_ITEMS.rod = (x, y, z) => {
+    ctx.strokeStyle = '#8a5f3e';
+    ctx.lineWidth = Math.max(1.4, z * 0.07);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x + z * 0.18, y + z * 0.9);
+    ctx.lineTo(x + z * 0.86, y + z * 0.1);
+    ctx.stroke();
+    ctx.strokeStyle = '#3a3340';
+    ctx.lineWidth = Math.max(1.6, z * 0.1);
+    ctx.beginPath();
+    ctx.moveTo(x + z * 0.16, y + z * 0.92);
+    ctx.lineTo(x + z * 0.3, y + z * 0.76);
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = 'rgba(78,61,49,0.6)';
+    ctx.lineWidth = Math.max(0.8, z * 0.025);
+    ctx.beginPath();
+    ctx.moveTo(x + z * 0.86, y + z * 0.1);
+    ctx.lineTo(x + z * 0.86, y + z * 0.62);
+    ctx.stroke();
+    ctx.fillStyle = '#c96f5a';
+    circle(x + z * 0.86, y + z * 0.66, z * 0.05);
+    ctx.fill();
+    ctx.fillStyle = '#9aa3a8';
+    circle(x + z * 0.36, y + z * 0.66, z * 0.1);
+    ctx.fill();
+    ctx.fillStyle = '#5c646a';
+    circle(x + z * 0.36, y + z * 0.66, z * 0.04);
+    ctx.fill();
+  };
+  // The Prairie Rose's pie safe: a slice of pie, and a patchwork quilt.
+  EXTRA_ITEMS.pie = (x, y, z) => {
+    ctx.fillStyle = '#e9dcc4';
+    ctx.beginPath();
+    ctx.ellipse(x + z * 0.5, y + z * 0.8, z * 0.44, z * 0.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#c7553f';
+    ctx.beginPath();
+    ctx.moveTo(x + z * 0.12, y + z * 0.72);
+    ctx.lineTo(x + z * 0.86, y + z * 0.72);
+    ctx.lineTo(x + z * 0.86, y + z * 0.52);
+    ctx.lineTo(x + z * 0.12, y + z * 0.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#e2b26a';
+    ctx.beginPath();
+    ctx.moveTo(x + z * 0.1, y + z * 0.5);
+    ctx.lineTo(x + z * 0.88, y + z * 0.52);
+    ctx.lineTo(x + z * 0.88, y + z * 0.36);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(x + z * 0.84, y + z * 0.36, z * 0.06, z * 0.38);
+    ctx.fillStyle = '#c99a50';
+    for (const fx of [0.4, 0.6]) ctx.fillRect(x + z * fx, y + z * 0.46, z * 0.1, z * 0.025);
+  };
+  EXTRA_ITEMS.quilt = (x, y, z) => {
+    const cols = ['#c96f5a', '#e3b94f', '#7f9ec0', '#f3e7cc'];
+    const x0 = x + z * 0.14, y0 = y + z * 0.22, c = z * 0.24;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      ctx.fillStyle = cols[(i + j * 2) % 4];
+      ctx.fillRect(x0 + i * c, y0 + j * c, c, c);
+    }
+    ctx.strokeStyle = 'rgba(78,61,49,0.45)';
+    ctx.lineWidth = Math.max(0.8, z * 0.03);
+    ctx.setLineDash([z * 0.05, z * 0.04]);
+    ctx.strokeRect(x0 + z * 0.03, y0 + z * 0.03, c * 3 - z * 0.06, c * 3 - z * 0.06);
+    ctx.setLineDash([]);
+  };
+  // Kettle Creek's bathhouse: a fluffy robe, and a pot of mint tea.
+  EXTRA_ITEMS.robe = (x, y, z) => {
+    ctx.fillStyle = '#fbf6ea';
+    ctx.beginPath();
+    ctx.moveTo(x + z * 0.32, y + z * 0.14);
+    ctx.lineTo(x + z * 0.68, y + z * 0.14);
+    ctx.lineTo(x + z * 0.94, y + z * 0.5);
+    ctx.lineTo(x + z * 0.78, y + z * 0.58);
+    ctx.lineTo(x + z * 0.74, y + z * 0.9);
+    ctx.lineTo(x + z * 0.26, y + z * 0.9);
+    ctx.lineTo(x + z * 0.22, y + z * 0.58);
+    ctx.lineTo(x + z * 0.06, y + z * 0.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#c9bfae';
+    ctx.lineWidth = Math.max(0.8, z * 0.04);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x + z * 0.36, y + z * 0.14);
+    ctx.lineTo(x + z * 0.55, y + z * 0.56);
+    ctx.lineTo(x + z * 0.64, y + z * 0.14);
+    ctx.stroke();
+    ctx.fillStyle = '#9cc3a8';
+    ctx.fillRect(x + z * 0.24, y + z * 0.56, z * 0.52, z * 0.07);
+  };
+  EXTRA_ITEMS.tea = (x, y, z) => {
+    ctx.fillStyle = '#6f9a7d';
+    ctx.beginPath();
+    ctx.ellipse(x + z * 0.46, y + z * 0.6, z * 0.3, z * 0.26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#6f9a7d';
+    ctx.lineWidth = Math.max(1.2, z * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(x + z * 0.72, y + z * 0.56);
+    ctx.lineTo(x + z * 0.92, y + z * 0.4);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x + z * 0.16, y + z * 0.6, z * 0.12, Math.PI / 2, Math.PI * 1.5);
+    ctx.stroke();
+    ctx.fillStyle = '#4e7a5d';
+    rr(x + z * 0.3, y + z * 0.3, z * 0.32, z * 0.08, z * 0.04);
+    ctx.fill();
+    circle(x + z * 0.46, y + z * 0.26, z * 0.05);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.fillRect(x + z * 0.28, y + z * 0.5, z * 0.05, z * 0.2);
+  };
+  // The Turntable's signal box: a printed timetable, and a red signal lantern.
+  EXTRA_ITEMS.timetable = (x, y, z) => {
+    ctx.fillStyle = '#f3e7cc';
+    rr(x + z * 0.18, y + z * 0.1, z * 0.64, z * 0.8, z * 0.05);
+    ctx.fill();
+    ctx.fillStyle = '#3f5f8f';
+    ctx.fillRect(x + z * 0.18, y + z * 0.1, z * 0.64, z * 0.16);
+    ctx.fillStyle = 'rgba(58,51,64,0.55)';
+    for (let i = 0; i < 5; i++) {
+      ctx.fillRect(x + z * 0.26, y + z * (0.34 + i * 0.1), z * 0.2, z * 0.04);
+      ctx.fillRect(x + z * 0.54, y + z * (0.34 + i * 0.1), z * 0.2, z * 0.04);
+    }
+  };
+  EXTRA_ITEMS.lantern = (x, y, z) => {
+    ctx.strokeStyle = '#3a3340';
+    ctx.lineWidth = Math.max(1, z * 0.05);
+    ctx.beginPath();
+    ctx.arc(x + z * 0.5, y + z * 0.22, z * 0.14, Math.PI, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#3a3340';
+    rr(x + z * 0.26, y + z * 0.24, z * 0.48, z * 0.1, z * 0.03);
+    ctx.fill();
+    rr(x + z * 0.24, y + z * 0.78, z * 0.52, z * 0.1, z * 0.03);
+    ctx.fill();
+    ctx.fillStyle = '#d9533f';
+    rr(x + z * 0.3, y + z * 0.34, z * 0.4, z * 0.44, z * 0.06);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,214,150,0.75)';
+    circle(x + z * 0.5, y + z * 0.56, z * 0.1);
+    ctx.fill();
+    ctx.fillStyle = '#3a3340';
+    ctx.fillRect(x + z * 0.3, y + z * 0.34, z * 0.05, z * 0.44);
+    ctx.fillRect(x + z * 0.65, y + z * 0.34, z * 0.05, z * 0.44);
+  };
+  // The Bellwether's porter's stand: the morning paper, and a shoe shine.
+  EXTRA_ITEMS.paper = (x, y, z) => {
+    ctx.fillStyle = '#e6e1d4';
+    ctx.beginPath();
+    ctx.moveTo(x + z * 0.12, y + z * 0.22);
+    ctx.lineTo(x + z * 0.82, y + z * 0.16);
+    ctx.lineTo(x + z * 0.88, y + z * 0.82);
+    ctx.lineTo(x + z * 0.18, y + z * 0.88);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#3a3340';
+    ctx.save();
+    ctx.translate(x + z * 0.5, y + z * 0.52);
+    ctx.rotate(-0.08);
+    ctx.fillRect(-z * 0.3, -z * 0.26, z * 0.6, z * 0.1);
+    ctx.fillStyle = 'rgba(58,51,64,0.45)';
+    for (let i = 0; i < 4; i++) {
+      ctx.fillRect(-z * 0.3, -z * 0.08 + i * z * 0.09, z * 0.26, z * 0.04);
+      ctx.fillRect(z * 0.04, -z * 0.08 + i * z * 0.09, z * 0.26, z * 0.04);
+    }
+    ctx.restore();
+  };
+  EXTRA_ITEMS.shine = (x, y, z) => {
+    ctx.fillStyle = '#4a2f24';
+    ctx.beginPath();
+    ctx.moveTo(x + z * 0.1, y + z * 0.78);
+    ctx.lineTo(x + z * 0.1, y + z * 0.5);
+    ctx.quadraticCurveTo(x + z * 0.12, y + z * 0.38, x + z * 0.3, y + z * 0.4);
+    ctx.lineTo(x + z * 0.42, y + z * 0.5);
+    ctx.quadraticCurveTo(x + z * 0.8, y + z * 0.54, x + z * 0.88, y + z * 0.68);
+    ctx.lineTo(x + z * 0.88, y + z * 0.78);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#2d2622';
+    ctx.fillRect(x + z * 0.08, y + z * 0.78, z * 0.82, z * 0.07);
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillRect(x + z * 0.5, y + z * 0.56, z * 0.24, z * 0.04);
+    ctx.fillStyle = '#f2cf74';
+    for (const [sx, sy, r] of [[0.66, 0.24, 0.08], [0.82, 0.36, 0.05]]) {
+      const cx = x + z * sx, cy = y + z * sy, k = z * r;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - k * 1.6);
+      ctx.lineTo(cx + k * 0.4, cy - k * 0.4);
+      ctx.lineTo(cx + k * 1.6, cy);
+      ctx.lineTo(cx + k * 0.4, cy + k * 0.4);
+      ctx.lineTo(cx, cy + k * 1.6);
+      ctx.lineTo(cx - k * 0.4, cy + k * 0.4);
+      ctx.lineTo(cx - k * 1.6, cy);
+      ctx.lineTo(cx - k * 0.4, cy - k * 0.4);
+      ctx.closePath();
+      ctx.fill();
+    }
   };
   EXTRA_ITEMS.garment = (x, y, z, colourKey) => {
     const col = COLOURS[colourKey] || '#2d2622';
