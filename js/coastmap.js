@@ -52,6 +52,11 @@ function cactus(g, x, y, s = 1) {
   el('path', { d: `M${x - 2 * s} ${y - 8 * s} h-3 a1.6 1.6 0 0 1 -1.6 -1.6 v-5`, fill: 'none', stroke: '#6f977c', 'stroke-width': 3 * s, 'stroke-linecap': 'round' }, g);
   el('path', { d: `M${x + 2 * s} ${y - 11 * s} h3 a1.6 1.6 0 0 0 1.6 -1.6 v-3`, fill: 'none', stroke: '#6f977c', 'stroke-width': 3 * s, 'stroke-linecap': 'round' }, g);
 }
+// The river through a River Road patch, bending one way or the other.
+function riverBend(g, p, flip) {
+  const k = flip ? -1 : 1;
+  el('path', { d: `M${p.x - 200} ${p.y + 110 * k} C${p.x - 60} ${p.y + 40 * k} ${p.x + 60} ${p.y + 150 * k} ${p.x + 200} ${p.y + 100 * k}`, stroke: '#9cc3d6', 'stroke-width': 22, 'stroke-linecap': 'round', fill: 'none' }, g);
+}
 const label = (g, x, y, text, size, attrs = {}) => {
   const t = el('text', { x, y, 'font-size': size, 'font-family': 'Fraunces, Georgia, serif', fill: '#4e3d31', ...attrs }, g);
   t.textContent = text;
@@ -251,6 +256,13 @@ const REGIONS = {
       }
     },
   },
+  // Chapter 2's River Road (its own map tab): the river winds through
+  // every patch, with a small sign of each hotel beside it.
+  riverboat: { ground: '#cfd8b8', scenery(g, p) { riverBend(g, p, 0); for (const [dx, dy] of [[-120, -60], [110, 70], [-90, 80]]) tree(g, p.x + dx, p.y + dy, 7, '#8fae86'); } },
+  grain: { ground: '#e8d49a', scenery(g, p) { riverBend(g, p, 1); for (let k = 0; k < 6; k++) el('rect', { x: p.x - 150 + k * 14, y: p.y - 100, width: 9, height: 120, fill: k % 2 ? '#e2c77c' : '#d9b866' }, g); } },
+  springs: { ground: '#c9d3bf', scenery(g, p) { riverBend(g, p, 0); for (const [dx, dy] of [[-100, -50], [90, 60]]) { el('ellipse', { cx: p.x + dx, cy: p.y + dy, rx: 18, ry: 8, fill: '#bfe0e6' }, g); } for (const [dx, dy] of [[-130, 40], [120, -70], [70, 90]]) pine(g, p.x + dx, p.y + dy, 1); } },
+  roundhouse: { ground: '#d6cbb5', scenery(g, p) { riverBend(g, p, 1); el('path', { d: `M${p.x - 170} ${p.y + 70} L${p.x + 170} ${p.y + 50}`, stroke: '#7d6a58', 'stroke-width': 3, 'stroke-dasharray': '2 4', fill: 'none' }, g); } },
+  railway: { ground: '#d8cfc0', scenery(g, p) { riverBend(g, p, 0); for (const dx of [-140, -110, 100, 130]) el('rect', { x: p.x + dx, y: p.y - 90, width: 16, height: 30, rx: 1.4, fill: '#cdb8c4' }, g); } },
 };
 
 // Whether a hotel has its own patch on the map (the tests check every hotel).

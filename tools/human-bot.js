@@ -14,7 +14,7 @@
 // Each skill level is a set of these numbers. Not shipped with the game.
 import { assignParty, queueJob, itemNeeded, targetPos, canRoom, bigParty, guestOf, isNoisy, partyById, deskCallers } from '../js/sim.js';
 import { RULES } from '../js/config.js';
-import { idleBasket, laundryAndDoorCoffee, sweepJobs, broomFor, pickups, HONOUR_PRIORITY } from '../js/bot.js';
+import { idleBasket, laundryAndDoorCoffee, sweepJobs, broomFor, pickups, shortcutJobs, HONOUR_PRIORITY } from '../js/bot.js';
 import { makeRng } from '../js/rng.js';
 
 export const SKILLS = {
@@ -101,7 +101,7 @@ function candidates(s, k, rng) {
   if (junk && !binQueued) add({ kind: 'bin', itemId: junk.id }, free <= 0 ? 0 : 4);
 
   for (const r of s.rooms) {
-    if (queuedRoom(r.id)) continue;
+    if (queuedRoom(r.id) || s.tube?.flight?.roomId === r.id) continue; // a capsule is on its way up
     const p = partyIn(r);
     if (p) {
       const bag = p.bagsLeft > 0 && o.carry.some((i) => i.kind === 'bag' && i.partyId === p.id);
@@ -159,5 +159,6 @@ function candidates(s, k, rng) {
   }
   laundryAndDoorCoffee(s, add, free, pri);
   sweepJobs(s, add, free);
+  shortcutJobs(s, add, free, pri, rng.next() < 0.5 + 0.5 * k.aware); // the mail tube is easy to forget
   return out;
 }

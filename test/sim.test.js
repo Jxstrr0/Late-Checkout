@@ -6,10 +6,10 @@ import { createHash } from 'node:crypto';
 import cloudWorker from '../cloud/worker.js';
 const { MAX_BYTES, NEW_CODES_PER_DAY, RATE } = cloudWorker.limits;
 import { newCloudCode, showCode, cleanCode, saveFingerprint, cloudBody, cloudCopy } from '../js/cloud.js';
-import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying, planPath, canWalk, canRoom, drainRate } from '../js/sim.js';
+import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying, planPath, canWalk, canRoom, drainRate, chuteItem, tubeSend, rivalFinal } from '../js/sim.js';
 import { buildLayout, roomIdsOf } from '../js/layout.js';
 import { STORY } from '../js/story.js';
-import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, COOLER, CUPBOARD, CANOPY, HUT } from '../js/config.js';
+import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, COOLER, CUPBOARD, CANOPY, HUT, RIVAL, UPSTAIRS_ITEMS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
 import { freshSave, loadSave, writeSave, recordShift } from '../js/save.js';
@@ -1407,7 +1407,7 @@ test('Snowglass: the lift runs up the middle, one large room to a wing', () => {
   assert.ok(unlockedGuests('ice', 1).includes('aurora') && unlockedGuests('ice', 1).includes('forager'));
   assert.deepEqual(roomIdsOf(HOTELS.ice), s.rooms.map((r) => r.id));
   // Open to players, the last hotel on the road (the ending follows it).
-  assert.ok(!HOTELS.ice.hidden && HOTEL_KEYS.at(-1) === 'ice' && ALL_HOTEL_KEYS.at(-1) === 'ice');
+  assert.ok(!HOTELS.ice.hidden && HOTEL_KEYS.at(-1) === 'ice' && ALL_HOTEL_KEYS.indexOf('ice') === 9);
   // Every other hotel keeps its lift on the right.
   assert.deepEqual(tree().layout.shaft, { x0: 314, x1: 374, cx: 344 });
 });
@@ -1504,8 +1504,192 @@ test('the bot plays the Snowglass: both wings, the slides and the warming hut', 
   assert.ok(served > walkouts * 3, `${served} served, ${walkouts} walkouts`);
 });
 
+// Chapter 2, the River Road (hidden until it opens).
+const CH2 = ['riverboat', 'grain', 'springs', 'roundhouse', 'railway'];
+const river = (key, n = 3, over = {}) => { const s = createShift({ ...campaignPlan(key, n), upgrades: undefined, ...over }); s.schedule = []; s.stats.arrivals = 0; return s; };
+
+test('Chapter 2: five River Road hotels after the Snowglass, hidden for now', () => {
+  assert.deepEqual(ALL_HOTEL_KEYS.slice(10), CH2);
+  for (const k of CH2) {
+    const h = HOTELS[k];
+    assert.ok(h.hidden && h.chapter === 2 && h.shifts === 10, k);
+    assert.ok(!HOTEL_KEYS.includes(k), `${k} stays off the road until it opens`);
+    assert.ok(HONOURS[k] && KEEPSAKES[HONOURS[k].keepsake]?.hotel === k, `${k} has a guest of honour and keepsake`);
+    // Each hotel's own station holds two items, both on an upper floor.
+    const st = Object.keys(UPSTAIRS_ITEMS).find((x) => h.stations[x]);
+    const s = river(k);
+    for (const item of UPSTAIRS_ITEMS[st]) assert.ok(s.layout.stations[item].f > 0, `${k} ${item}`);
+    // The lobby stays clear of Bo's bed, and the chute or tube clears the bin and toolbox.
+    const L = s.layout;
+    for (const key of ['chute', 'tube']) {
+      const S = L.stations[key];
+      if (!S) continue;
+      for (const other of ['bin', 'tools', 'towel', 'pillow', 'rack']) assert.ok(!overlaps(S.rect, L.stations[other].rect), `${k}: the ${key} clears the ${other}`);
+    }
+  }
+});
+
+test('Marigold Belle: the supply chute brings the most wanted locker item down to the lobby', () => {
+  const s = river('riverboat', 2);
+  assert.ok(s.chute && !s.tube);
+  occupy(s, '101', { state: 'request', want: 'rod', wantSince: s.t });
+  occupy(s, '201', { state: 'request', want: 'lifejacket', wantSince: s.t, hearts: 2 });
+  occupy(s, '202', { state: 'request', want: 'lifejacket', wantSince: s.t });
+  assert.equal(chuteItem(s), 'lifejacket');
+  queueJob(s, { kind: 'chute' });
+  runUntil(s, () => s.queue.length === 0 && !s.owner.action, 30);
+  assert.equal(s.owner.f, 0, 'Maggie never left the lobby');
+  assert.deepEqual(s.owner.carry.map((i) => i.kind), ['lifejacket']);
+  // A jammed chute needs a tap to clear first.
+  s.chute.jammed = true;
+  queueJob(s, { kind: 'chute' });
+  runUntil(s, () => s.queue.length === 0 && !s.owner.action, 30);
+  assert.ok(!s.chute.jammed);
+});
+
+test('the bot sends for a locker item down the chute when it is in the lobby', () => {
+  const s = river('riverboat', 2);
+  occupy(s, '401', { state: 'request', want: 'lifejacket', wantSince: s.t, patience: 99 });
+  let chuted = false, up = false;
+  for (let i = 0; i < 30 / DT && !chuted; i++) {
+    botTick(s);
+    step(s, DT);
+    if (s.owner.f > 0) up = true;
+    if (s.events.some((e) => e.kind === 'chute')) chuted = true;
+    s.events.length = 0;
+  }
+  assert.ok(chuted && !up, 'down the chute, not up to the deck locker');
+});
+
+test('Prairie Rose: the grain spout drops Maggie from the top floor to the far side of the lobby', () => {
+  const s = river('grain');
+  const down = planPath(s.layout, { f: 4, x: 260 }, { f: 0, x: 40 }, 'lift', s.rules);
+  const ride = down.find((seg) => seg.via === 'spout');
+  assert.ok(ride && ride.from === 4 && ride.to === 0, JSON.stringify(down));
+  assert.ok(!planPath(s.layout, { f: 0, x: 40 }, { f: 4, x: 260 }, 'lift', s.rules).some((seg) => seg.via === 'spout'), 'no climbing the spout');
+  // Walk her along that route from room 401 to the front desk.
+  Object.assign(s.owner, { f: 4, x: 254, path: planPath(s.layout, { f: 4, x: 254 }, { f: 0, x: 38 }, 'lift', s.rules) });
+  let spout = false, landed = null;
+  runUntil(s, () => {
+    if (s.owner.climb?.via === 'spout') spout = true;
+    else if (spout && landed == null) landed = s.owner.x;
+    return s.owner.f === 0 && !s.owner.path.length;
+  }, 30);
+  assert.ok(spout, 'down the spout');
+  assert.ok(Math.abs(landed - HOTELS.grain.links[0].x1) < 3, `out at the foot of the spout (${landed})`);
+});
+
+test('Kettle Creek: the zip line runs from the top terrace down to the bathhouse floor', () => {
+  const s = river('springs');
+  const path = planPath(s.layout, { f: 4, x: 260 }, { f: 2, x: 30 }, 'lift', s.rules);
+  assert.ok(path.some((seg) => seg.via === 'zip' && seg.from === 4 && seg.to === 2), JSON.stringify(path));
+  assert.ok(!planPath(s.layout, { f: 2, x: 30 }, { f: 4, x: 260 }, 'lift', s.rules).some((seg) => seg.via === 'zip'));
+});
+
+test('Turntable: the mail tube sends a carried item up to the guest who wants it', () => {
+  const s = river('roundhouse', 2);
+  assert.ok(s.tube && !s.chute);
+  const p = occupy(s, '301', { state: 'request', want: 'towel', wantSince: s.t });
+  assert.equal(tubeSend(s), null, 'nothing to send yet');
+  s.owner.carry.push({ id: 'tw', kind: 'towel' });
+  assert.deepEqual(tubeSend(s), { itemId: 'tw', partyId: p.id });
+  queueJob(s, { kind: 'tube' });
+  runUntil(s, () => s.queue.length === 0 && !s.owner.action, 10);
+  assert.equal(s.owner.carry.length, 0);
+  assert.ok(s.tube.flight);
+  runUntil(s, () => !s.tube.flight, 10);
+  assert.equal(p.state, 'resting', 'served on arrival');
+  assert.equal(s.owner.f, 0, 'without leaving the lobby');
+  // Bags never go up the tube.
+  s.owner.carry.push({ id: 'b', kind: 'bag', partyId: p.id });
+  occupy(s, '302', { state: 'request', want: 'bag', wantSince: s.t });
+  assert.equal(tubeSend(s), null);
+});
+
+test('rival shifts: 3, 6 and 9 in each Chapter 2 hotel, never in Chapter 1', () => {
+  for (const k of CH2) for (let n = 1; n <= 10; n++) assert.equal(!!campaignPlan(k, n).rival, RIVAL.shifts.includes(n), `${k} ${n}`);
+  for (const k of HOTEL_KEYS) for (let n = 1; n <= HOTELS[k].shifts; n++) assert.ok(!campaignPlan(k, n).rival, `${k} ${n}`);
+  assert.equal(campaignPlan('railway', 9).special, 'cupFinal');
+  assert.ok(campaignPlan('railway', 10).honour && !campaignPlan('railway', 10).rival);
+});
+
+test('the rival: her line sits between the goal and expert, and climbs steadily', () => {
+  const s = river('riverboat', 3);
+  s.goal = 1000; s.expert = 2000;
+  step(s, DT);
+  assert.equal(s.rival.target, 1000 + RIVAL.share * 1000);
+  s.t = s.plan.length * RIVAL.finish / 2;
+  step(s, DT);
+  assert.ok(Math.abs(s.rival.score - s.rival.target / 2) < 5, `${s.rival.score}`);
+  assert.equal(rivalFinal(s), s.rival.target);
+  // In the Cup Final her line is the goal itself.
+  const c = river('railway', 9);
+  c.goal = 1000; c.expert = 2000;
+  step(c, DT);
+  assert.equal(c.rival.target, 1000);
+});
+
+test("the rival's coach takes a one-heart party that waits too long", () => {
+  const s = river('riverboat', 3);
+  s.goal = 1000; s.expert = 2000;
+  const p = guest(s, { hearts: 1, patience: 999 });
+  const t = runUntil(s, () => s.rival.poached > 0, 10);
+  assert.ok(t >= RIVAL.coachWait - 0.1 && t < RIVAL.coachWait + 1, `${t}`);
+  assert.equal(p.state, 'leaving');
+  assert.equal(rivalFinal(s), s.rival.target + RIVAL.poach);
+  // A happier party is left alone.
+  const q = guest(s, { hearts: 3, patience: 999 });
+  runUntil(s, () => false, RIVAL.coachWait + 1);
+  assert.equal(q.state, 'lobby');
+});
+
+test("the rival's tricks: the truck blocks the door, cold taps need the toolbox", () => {
+  const s = river('grain', 3);
+  s.goal = 1000; s.expert = 2000;
+  s.rival.tricks = [{ at: 0, kind: 'truck' }];
+  step(s, DT);
+  assert.ok(s.rival.doorUntil > s.t + RIVAL.truck - 1);
+  const k = river('springs', 3);
+  k.goal = 1000;
+  occupy(k, '101');
+  occupy(k, '201', { state: 'request', want: 'towel', wantSince: 0 });
+  k.rival.tricks = [{ at: 0, kind: 'cold' }];
+  step(k, DT);
+  assert.equal(roomById(k, '101').broken, 'heat');
+  assert.equal(roomById(k, '201').broken, 'heat');
+  // The Bellwether runs every trick, one at a time.
+  const b = river('railway', 3);
+  assert.deepEqual(b.rival.tricks.map((x) => x.kind), ['truck', 'cold', 'jam']);
+});
+
+test('the bot plays every River Road hotel, shortcuts and rival included', () => {
+  for (const k of CH2) {
+    let served = 0, walkouts = 0, rides = 0, tubes = 0, chutes = 0;
+    for (const n of [3, 9]) {
+      const s = startShift({ ...campaignPlan(k, n), upgrades: undefined });
+      for (let i = 0; i < 900 / DT && s.phase === 'running'; i++) {
+        botTick(s);
+        step(s, DT);
+        for (const e of s.events) {
+          if (e.kind === 'slide' && ['spout', 'zip'].includes(e.via)) rides++;
+          if (e.kind === 'tube') tubes++;
+          if (e.kind === 'chute') chutes++;
+        }
+        s.events.length = 0;
+      }
+      assert.equal(s.phase, 'ended', `${k} ${n} ends`);
+      assert.ok(s.rival && s.rival.target > 0, `${k} ${n} has a rival`);
+      served += s.stats.served;
+      walkouts += s.stats.walkouts;
+    }
+    assert.ok(served > walkouts * 2, `${k}: ${served} served, ${walkouts} walkouts`);
+    if (k === 'roundhouse') assert.ok(tubes > 0, 'the bot uses the tube');
+    if (k === 'grain') assert.ok(rides > 0, 'the bot takes the spout down');
+  }
+});
+
 test('guest scripts: a guest type asks for the same things in the same order on every stay', () => {
-  const all = requestKinds(['desk', 'kitchen', 'coffee', 'maintenance', 'laundry', 'shack', 'cooler', 'cupboard', 'canopy', 'hut']);
+  const all = requestKinds(['desk', 'kitchen', 'coffee', 'maintenance', 'laundry', 'shack', 'cooler', 'cupboard', 'canopy', 'hut', 'locker', 'piesafe', 'bathhouse', 'signalbox', 'porter']);
   for (const type of GUEST_KEYS) {
     // A repair comes as a breakdown, not a bubble (tested on its own).
     const steps = scriptSteps(type).filter((st) => st.item !== 'repair');

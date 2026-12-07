@@ -2,7 +2,7 @@
 // cancel it, drag a waiting party onto a room (or tap the party, then the room).
 
 import { assignParty, queueJob, cancelJob, partyById, undoLast } from './sim.js';
-import { SHACK, COOLER, CUPBOARD, CANOPY, HUT } from './config.js';
+import { SHACK, COOLER, CUPBOARD, CANOPY, HUT, UPSTAIRS_ITEMS } from './config.js';
 
 const DRAG_START = 8; // logical px before a press becomes a drag
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= r * r;
@@ -75,6 +75,12 @@ export function attachInput(canvas, renderer, game) {
     // so no padding up or down between them.
     if (st.has('canopy')) for (const item of CANOPY) if (S[item] && pad(S[item].rect, 0, 0)) return { kind: 'linen', item };
     if (st.has('hut')) for (const item of HUT) if (S[item] && pad(S[item].rect, 0, 0)) return { kind: 'linen', item };
+    // Chapter 2's River Road stations (deck locker, pie safe, bathhouse,
+    // signal box, porter's stand): two shelves each, like the canopy post.
+    for (const st2 of ['locker', 'piesafe', 'bathhouse', 'signalbox', 'porter']) if (st.has(st2)) for (const item of UPSTAIRS_ITEMS[st2]) if (S[item] && pad(S[item].rect, 0, 0)) return { kind: 'linen', item };
+    // The supply chute's hatch and the mail tube's mouth, on the lobby's back wall.
+    if (S.chute && pad(S.chute.rect, 0, 0)) return { kind: 'chute' };
+    if (S.tube && pad(S.tube.rect, 0, 0)) return { kind: 'tube' };
     return null;
   }
 

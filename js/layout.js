@@ -59,6 +59,12 @@ export const LARGE_TILE = 1.25;
 // dog's bed under the linen closet (boX). layout.shaft is the lift's x0,
 // x1 and cx for the renderer; links may be oneWay (an ice slide only goes
 // down).
+//
+// Chapter 2: a link may end somewhere else across the floor, x1 (a grain
+// spout or a zip line rides down and across; the same floor too, over a
+// gap). chute = { x0, time, items } is a supply chute's hatch in the lobby
+// and tube = { x0, time } a mail tube's mouth, both at x0 on the back wall
+// over the bin (stations.chute, stations.tube).
 export const UP_W = 44;
 export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}) {
   const floors = roomsPerFloor.length; // guest floors; floor 0 is the lobby
@@ -208,6 +214,12 @@ export function buildLayout(roomsPerFloor, large = [], press = false, extra = {}
     });
   }
   if (centre) centreLobby(out, g, shaft); // after the press: it places all of them
+  // Chapter 2: a supply chute's hatch or a mail tube's mouth, on the lobby's
+  // back wall over the bin, between the toolbox above and the bin below.
+  for (const key of ['chute', 'tube']) {
+    const c = extra[key];
+    if (c) out.stations[key] = { x: c.x0 + 22, rect: { x0: c.x0, x1: c.x0 + 44, y0: g - 112, y1: g - 66 } };
+  }
   return out;
 }
 
