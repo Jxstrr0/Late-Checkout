@@ -29,12 +29,12 @@ import { W, BUILDING, SHAFT, BOTTOM_BAR, H } from './layout.js';
 import * as inland from './hotel-art-inland.js';
 import * as north from './hotel-art-north.js';
 import * as ice from './hotel-art-ice.js';
+import * as river from './hotel-art-river.js';
 
-// The file that draws a hotel past the boardwalk (inland, up north, or the
-// ice hotel), or
-// null for the hotels drawn here. (Read when called, not when this file
+// The file that draws a hotel past the boardwalk (inland, up north, the ice
+// hotel, or Chapter 2's River Road), or null for the hotels drawn here. (Read when called, not when this file
 // loads, because those files borrow this file's helpers.)
-const far = (key) => (inland.INLAND.has(key) ? inland : north.NORTH.has(key) ? north : ice.ICE.has(key) ? ice : null);
+const far = (key) => (inland.INLAND.has(key) ? inland : north.NORTH.has(key) ? north : ice.ICE.has(key) ? ice : river.RIVER.has(key) ? river : null);
 
 const { x0: X0, x1: X1, top: TOP, ground: GROUND } = BUILDING;
 const CREAM = '#f6efe0';
@@ -71,6 +71,12 @@ export const HOUSES = {
   treetop: { smoke: null, stain: 134 },
   // The ice hotel (js/hotel-art-ice.js).
   ice: { smoke: null, stain: 118 },
+  // Chapter 2, down the River Road (js/hotel-art-river.js).
+  riverboat: { smoke: { x: 338, y: TOP - 66 }, stain: 134 },
+  grain: { smoke: null, stain: 134 },
+  springs: { smoke: { x: 344, y: TOP - 52 }, stain: 134 },
+  roundhouse: { smoke: { x: 84, y: TOP - 52 }, stain: 134 },
+  railway: { smoke: null, flag: { x: 77, y: TOP - 80 }, stain: 134 },
 };
 export const houseOf = (key) => HOUSES[key] || null;
 
@@ -616,7 +622,7 @@ export function houseFront(ctx, key, t = 0) {
 // and the mountains but behind the building.
 export function openSky(key) {
   const pts = roofLine(key);
-  const gap = far(key)?.openGap?.(); // a gap in the building open to the sky (the treetop's)
+  const gap = far(key)?.openGap?.(key); // a gap in the building open to the sky (the treetop's, the elevator's, the springs')
   return (x, y) => {
     if (x < X0 - 5 || x > X1 + 5) return true;
     if (gap && x > gap.x0 && x < gap.x1 && y > gap.y0 && y < gap.y1) return true;

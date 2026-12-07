@@ -60,6 +60,14 @@ export const LOOKS = {
   canyon: { wall: '#f2dcc0', wallBand: '#f7e8d4', lobbyWall: '#ecd0ae', roof: '#c8714f', slab: '#8e5f42', carpet: '#3f8f94' },
   treetop: { wall: '#f0dcbc', wallBand: '#f6e8d0', lobbyWall: '#e9cda4', roof: '#5e8a5a', slab: '#7a5238', carpet: '#6f8f5c' },
   ice: { wall: '#dcebf3', wallBand: '#ecf5fa', lobbyWall: '#d3e6f0', roof: '#7fa8c8', slab: '#9db8c8', carpet: '#9a4f5c' },
+  // Chapter 2 (js/hotel-art-river.js): white and gold with paddle-wheel red,
+  // whitewash and fir with barn red, cedar and stone with moss, brick with
+  // iron grey, cream stone with copper green.
+  riverboat: { wall: '#f3ecdc', wallBand: '#f8f3e8', lobbyWall: '#efe4cc', roof: '#b9483e', slab: '#8a6a4e', carpet: '#3f6f8f' },
+  grain: { wall: '#efdcbc', wallBand: '#f5e8d2', lobbyWall: '#e8cfa6', roof: '#9e3b32', slab: '#7a5a3e', carpet: '#c08a3e' },
+  springs: { wall: '#efdcc4', wallBand: '#f5e8d6', lobbyWall: '#e6cdaa', roof: '#5d7a62', slab: '#7d6a58', carpet: '#4f8a8a' },
+  roundhouse: { wall: '#eadbc8', wallBand: '#f2e6d6', lobbyWall: '#e2cdb4', roof: '#5f6670', slab: '#6a5a4c', carpet: '#7d3d37' },
+  railway: { wall: '#efe5d2', wallBand: '#f6efe2', lobbyWall: '#e9dcc4', roof: '#6fa08e', slab: '#7a6450', carpet: '#8a2f3a' },
 };
 
 // Each hotel's interior: wallpaper, wainscot, picture frames and the
@@ -75,11 +83,16 @@ const STYLE = {
   canyon: { pattern: 'stripes', wains: 'boards', frame: '#a8603e', art: ['cactus', 'road', 'sun', 'moon'], lamp: 'dome', prop: 'antenna' },
   treetop: { pattern: 'planks', wains: 'boards', frame: '#8a5a3c', art: ['pine', 'lake', 'sun', 'moon'], lamp: 'lantern', prop: 'vane' },
   ice: { pattern: 'diamonds', wains: 'panels', frame: '#7fa8c8', art: ['peak', 'moon', 'pine', 'lake'], lamp: 'bell', prop: 'vane' },
+  riverboat: { pattern: 'stripes', wains: 'panels', frame: '#c9a227', art: ['canoe', 'sun', 'lake', 'moon'], lamp: 'lantern', prop: 'flag' },
+  grain: { pattern: 'planks', wains: 'boards', frame: '#8a5a3c', art: ['sun', 'road', 'pine', 'moon'], lamp: 'dome', prop: 'vane' },
+  springs: { pattern: 'planks', wains: 'boards', frame: '#7a5a40', art: ['peak', 'pine', 'lake', 'moon'], lamp: 'lantern', prop: 'vane' },
+  roundhouse: { pattern: 'stripes', wains: 'panels', frame: '#4b5056', art: ['road', 'city', 'moon', 'sun'], lamp: 'drum', prop: 'antenna' },
+  railway: { pattern: 'diamonds', wains: 'panels', frame: '#c9a227', art: ['city', 'portrait', 'vase', 'lighthouse'], lamp: 'bell', prop: 'flag', inlay: true },
 };
 
 // The lift cables, against each house's own shaft (brick, stone, glass, a
 // dark well, a white lighthouse).
-const CABLE = { marlow: '#6a5560', stillwater: '#8f8577', larch: '#5b6a70', grand: '#d2ad5a', boardwalk: '#9c8669', canyon: '#7a5a44', castle: '#4f4a58', treetop: '#c9a27a', ice: '#7d9db4' };
+const CABLE = { marlow: '#6a5560', stillwater: '#8f8577', larch: '#5b6a70', grand: '#d2ad5a', boardwalk: '#9c8669', canyon: '#7a5a44', castle: '#4f4a58', treetop: '#c9a27a', ice: '#7d9db4', riverboat: '#9c8669', grain: '#7a5a44', springs: '#6b5340', roundhouse: '#3c4046', railway: '#d2ad5a' };
 
 // A split level (Hotel 7): each half floor reaches only across its own
 // half, the low halves (odd floors) left of the steps, the high halves

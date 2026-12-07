@@ -86,7 +86,7 @@ function heart(ctx, x, y, s, colour) {
 //   larch       a thick checked lodge bed
 //   grand       a fringed pouf on little gilt feet
 // The top of every bed is at y = g - 6, which is where Bo lies.
-export const BED_OF = { starlite: 'cushion', marlow: 'velvet', stillwater: 'basket', larch: 'check', grand: 'pouf', boardwalk: 'towel', canyon: 'blanket', castle: 'chest', treetop: 'log', ice: 'hide' };
+export const BED_OF = { starlite: 'cushion', marlow: 'velvet', stillwater: 'basket', larch: 'check', grand: 'pouf', boardwalk: 'towel', canyon: 'blanket', castle: 'chest', treetop: 'log', ice: 'hide', riverboat: 'cushion', grain: 'basket', springs: 'towel', roundhouse: 'chest', railway: 'velvet' };
 const GOLD = '#d2ad5a';
 
 function drawBed(ctx, kind, x, g, colour) {

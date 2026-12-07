@@ -37,6 +37,12 @@ const LOOKS = {
   castle: { wall: '#a7a2b4', roof: '#5c4f6e', floors: 3, roofKind: 'castle', back: 'crags', hills: ['#5f5574', '#4d4562'], ground: ['#4f4a52', '#69636c'], stone: true, sky: ['#2f2c52', '#7a6a98', '#c79a9a'] },
   treetop: { wall: '#d9b98c', roof: '#5e8a5a', floors: 4, roofKind: 'canopy', back: 'forest', hills: ['#6f8a78', '#58735f'], ground: ['#5d4e3e', '#7a6550'], logs: true, tree: true },
   ice: { wall: '#e4f0f6', roof: '#7fa8c8', floors: 4, roofKind: 'dome', back: 'bay', hills: ['#c7d6e2', '#e9f1f6'], ground: ['#dfe8ef', '#f4f8fb'], ice: true, sky: ['#1f2a46', '#3d4f7a', '#7f8fb8'] },
+  // Chapter 2, down the River Road.
+  riverboat: { wall: '#f3ecdc', roof: '#b9483e', floors: 4, roofKind: 'stacks', back: 'river', hills: ['#9fb39a', '#8aa18a'], ground: ['#8a7a66', '#a8957c'] },
+  grain: { wall: '#b0473c', roof: '#8a3a32', floors: 4, roofKind: 'elevator', back: 'prairie', hills: ['#c9b46e', '#d8c27a'], ground: ['#9b8462', '#b59c76'], logs: true },
+  springs: { wall: '#d8b58a', roof: '#5d7a62', floors: 4, roofKind: 'lodge', back: 'forest', hills: ['#7f9a86', '#688470'], ground: ['#6b6258', '#867b6e'], logs: true },
+  roundhouse: { wall: '#a9553f', roof: '#5f6670', floors: 3, roofKind: 'barrel', back: 'yard', hills: ['#b9a98f', '#a8977c'], ground: ['#6f675c', '#8a8174'], stone: true },
+  railway: { wall: '#e8dbc2', roof: '#6fa08e', floors: 4, roofKind: 'chateau', back: 'city', hills: ['#a3a9bb', '#8f96aa'], ground: ['#6a6670', '#86828c'], stone: true },
 };
 const lookOf = (k) => LOOKS[k] || LOOKS.starlite;
 // How far each roof reaches above the walls (spires, flags and turrets
@@ -51,6 +57,10 @@ const ROOFS = {
   castle: { top: 114, board: -66 },
   canopy: { top: 92, board: -64 },
   dome: { top: 112, board: -64 },
+  stacks: { top: 104, board: -62 },
+  elevator: { top: 120, board: -62 },
+  barrel: { top: 74, board: -66 },
+  chateau: { top: 96, board: -62 },
 };
 // Motels get the neon VACANCY sign; the others a lamp post by the path.
 const NEON = ['starlite', 'canyon', 'boardwalk'];
@@ -224,6 +234,27 @@ function backdrop(g, L, vw, y, ox) {
       el('path', { d: `M${ox + 340} ${y - 18} l2 -46 m-1 18 l-14 -12 m14 4 l12 -14 m-12 -6 l-8 -10`, stroke: '#3a3348', 'stroke-width': 3, 'stroke-linecap': 'round', fill: 'none' }, g);
       for (const [bx, by] of [[ox + 60, y - 230], [ox + 92, y - 252], [ox + 260, y - 270]]) el('path', { d: `M${bx - 7} ${by} q3.5 -4 7 0 q3.5 -4 7 0 q-3.5 2 -7 4 q-3.5 -2 -7 -4 Z`, fill: '#2a2440' }, g);
       break;
+    case 'river': // the far bank's hills and trees over the river
+      wave(56, 40, far);
+      for (let x = 4; x < vw; x += 22) el('circle', { cx: x, cy: y - 40, r: 10 + ((x * 7) % 5), fill: near }, g);
+      el('rect', { x: 0, y: y - 36, width: vw, height: 40, fill: '#8fb3b4' }, g);
+      for (let i = 0; i < 8; i++) el('rect', { x: (i * 61) % vw, y: y - 30 + (i % 4) * 7, width: 26, height: 2, rx: 1, fill: '#e3eeee', opacity: 0.6 }, g);
+      break;
+    case 'prairie': // wheat to the horizon, a shelterbelt and a windmill
+      for (let x = 0; x < vw; x += 16) el('circle', { cx: x, cy: y - 44, r: 8 + ((x * 3) % 4), fill: '#7f8a6a' }, g);
+      el('rect', { x: 0, y: y - 42, width: vw, height: 46, fill: far }, g);
+      el('rect', { x: 0, y: y - 22, width: vw, height: 26, fill: near }, g);
+      el('path', { d: `M${ox + 46} ${y - 40} L${ox + 50} ${y - 104} L${ox + 54} ${y - 40} Z`, fill: '#6f695e' }, g);
+      el('circle', { cx: ox + 50, cy: y - 106, r: 14, fill: 'none', stroke: '#6f695e', 'stroke-width': 4, 'stroke-dasharray': '3 2' }, g);
+      break;
+    case 'yard': // the rail yard: low hills, a water tower, rails
+      wave(34, 30, far);
+      el('rect', { x: ox + 330, y: y - 70, width: 3, height: 70, fill: '#5d544c' }, g);
+      el('rect', { x: ox + 357, y: y - 70, width: 3, height: 70, fill: '#5d544c' }, g);
+      el('rect', { x: ox + 322, y: y - 118, width: 46, height: 50, rx: 4, fill: '#9b6e52' }, g);
+      el('path', { d: `M${ox + 318} ${y - 116} L${ox + 345} ${y - 136} L${ox + 372} ${y - 116} Z`, fill: '#5d544c' }, g);
+      for (const dy of [6, 14]) el('rect', { x: 0, y: y - dy, width: vw, height: 2, fill: '#8f949a' }, g);
+      break;
     case 'desert': // rolling hills and a cactus or two (the Starlite's lobby window)
       wave(40, 50, far);
       wave(12, 34, near);
@@ -377,6 +408,45 @@ function roof(g, L, w) {
         el('path', { d: `M${tx - 6} -56 L${tx + 22} -112 L${tx + 50} -56 Z`, fill: c }, g);
         el('rect', { x: tx + 16, y: -40, width: 12, height: 18, rx: 6, fill: '#f7dc9a' }, g);
       }
+      break;
+    case 'stacks': { // a riverboat: the texas deck, a striped awning, the pilot house and two tall stacks
+      el('rect', { x: -6, y: -12, width: w + 12, height: 14, fill: '#f8f3e7' }, g);
+      el('rect', { x: -6, y: -12, width: w + 12, height: 3, fill: '#d2ad5a' }, g);
+      el('rect', { x: -6, y: -24, width: w / 2 + 6, height: 12, fill: '#fbf6ea' }, g);
+      for (let x = -6; x < w / 2; x += 18) el('rect', { x, y: -24, width: 9, height: 12, fill: c }, g);
+      el('rect', { x: 18, y: -46, width: 50, height: 34, fill: '#f8f3e7' }, g);
+      for (let i = 0; i < 3; i++) el('rect', { x: 23 + i * 15, y: -40, width: 11, height: 14, rx: 2, fill: '#f7dc9a' }, g);
+      el('path', { d: 'M12 -45 L74 -45 L69 -54 L17 -54 Z', fill: c }, g);
+      for (const sx of [w - 50, w - 26]) {
+        el('rect', { x: sx - 7, y: -100, width: 14, height: 90, fill: '#34302f' }, g);
+        el('rect', { x: sx - 8, y: -60, width: 16, height: 4, fill: '#d2ad5a' }, g);
+        el('path', { d: `M${sx - 12} -100 L${sx - 8} -112 L${sx - 4} -102 L${sx} -114 L${sx + 4} -102 L${sx + 8} -112 L${sx + 12} -100 Z`, fill: '#34302f' }, g);
+      }
+      break;
+    }
+    case 'elevator': // a grain elevator: a low gable and the tall head house on top
+      el('path', { d: `M-8 2 L${w / 2} -26 L${w + 8} 2 Z`, fill: c }, g);
+      el('rect', { x: w - 84, y: -98, width: 64, height: 90, fill: L.wall }, g);
+      el('path', { d: `M${w - 92} -96 L${w - 52} -122 L${w - 12} -96 Z`, fill: c }, g);
+      el('rect', { x: w - 60, y: -86, width: 16, height: 18, rx: 2, fill: '#f7dc9a' }, g);
+      el('circle', { cx: w - 52, cy: -44, r: 9, fill: '#f6efe2' }, g);
+      el('circle', { cx: w - 52, cy: -44, r: 4, fill: '#e0cfa8' }, g);
+      break;
+    case 'barrel': // a roundhouse: a barrel roof, a row of clerestory windows, two smoke jacks
+      el('rect', { x: 46, y: -58, width: 12, height: 36, fill: '#4a4643' }, g);
+      el('rect', { x: w - 58, y: -58, width: 12, height: 36, fill: '#4a4643' }, g);
+      el('path', { d: `M-10 4 Q${w / 2} -82 ${w + 10} 4 Z`, fill: c }, g);
+      el('rect', { x: 80, y: -54, width: w - 160, height: 16, fill: '#d8c7ad' }, g);
+      for (let x = 86; x < w - 90; x += 14) el('rect', { x, y: -50, width: 8, height: 9, rx: 2, fill: '#f7dc9a' }, g);
+      break;
+    case 'chateau': // a railway hotel: copper roofs on two towers, a glass skybridge between
+      for (const [x0, x1] of [[-8, 122], [164, w + 8]]) {
+        el('path', { d: `M${x0} 2 L${x0 + 26} -70 L${x1 - 26} -70 L${x1} 2 Z`, fill: c }, g);
+        el('rect', { x: (x0 + x1) / 2 - 10, y: -46, width: 20, height: 26, rx: 10, fill: '#f7dc9a' }, g);
+      }
+      el('rect', { x: 122, y: -14, width: 42, height: 16, fill: '#bcd6dc' }, g);
+      el('rect', { x: 56, y: -96, width: 3, height: 28, fill: INK }, g);
+      el('path', { d: 'M59 -96 l20 6 l-20 6 Z', fill: '#8a2f3a' }, g);
       break;
     default: { // gable: the motel's tiled roof with a chimney
       el('rect', { x: w - 66, y: -62, width: 20, height: 34, fill: '#a5503f' }, g);

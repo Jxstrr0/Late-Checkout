@@ -743,6 +743,11 @@ const FACADES = {
   castle: { wall: '#a7a2b4', roof: '#5c4f6e', name: 'Ravenmoor Castle Inn' },
   treetop: { wall: '#d9b98c', roof: '#5e8a5a', name: 'Cedar Hollow Treetop Lodge' },
   ice: { wall: '#e4f0f6', roof: '#7fa8c8', name: 'The Snowglass Ice Hotel' },
+  riverboat: { wall: '#f3ecdc', roof: '#b9483e', name: 'The Marigold Belle' },
+  grain: { wall: '#b0473c', roof: '#8a3a32', name: 'The Prairie Rose Elevator Inn' },
+  springs: { wall: '#d8b58a', roof: '#5d7a62', name: 'Kettle Creek Hot Springs' },
+  roundhouse: { wall: '#a9553f', roof: '#5f6670', name: 'The Turntable Roundhouse Inn' },
+  railway: { wall: '#e8dbc2', roof: '#6fa08e', name: 'The Bellwether' },
 };
 
 export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {}) {
