@@ -387,6 +387,151 @@ const BACK = {
     }
   },
   // Searchlights sweeping the sky for the gala, and a few sparkles.
+  // Chapter 2, the River Road.
+  // Signal flags strung across the sky for the canoe regatta.
+  regatta(ctx, t) {
+    const flags = [['#e3b94f', '#3f5f8f'], ['#f6efe0', '#c8514f'], ['#3f5f8f', '#f6efe0'], ['#c8514f', '#e3b94f']];
+    bunting(ctx, -4, 58, W + 4, 62, 10, 14, null, t, (i, x, y, sway) => {
+      const [a, b] = flags[i % 4];
+      ctx.fillStyle = a;
+      ctx.fillRect(x - 4 + sway * 0.3, y, 8, 9);
+      ctx.fillStyle = b;
+      if (i % 2) ctx.fillRect(x - 4 + sway * 0.3, y + 3, 8, 3);
+      else ctx.fillRect(x - 1 + sway * 0.3, y, 2, 9);
+    });
+  },
+  // A big orange harvest moon and drifting chaff.
+  harvest(ctx, t) {
+    ctx.fillStyle = 'rgba(232,170,96,0.22)';
+    ctx.fillRect(0, 0, W, 844);
+    disc(ctx, 64, 84, 30, 'rgba(240,170,90,0.3)');
+    disc(ctx, 64, 84, 21, '#eda55c');
+    disc(ctx, 58, 79, 3.5, 'rgba(200,120,60,0.35)');
+    disc(ctx, 70, 90, 2.5, 'rgba(200,120,60,0.35)');
+    ctx.fillStyle = 'rgba(244,214,140,0.8)';
+    for (let i = 0; i < 26; i++) {
+      const x = ((rnd(i, 1) * (W + 40) + t * (14 + rnd(i, 2) * 10)) % (W + 40)) - 20;
+      const y = 56 + rnd(i, 3) * 56 + Math.sin(t + i) * 3;
+      ctx.fillRect(x, y, 2.4, 0.9);
+    }
+  },
+  // Dark clouds and a lightning flash now and then.
+  thunderstorm(ctx, t) {
+    ctx.fillStyle = 'rgba(64,70,88,0.5)';
+    ctx.fillRect(0, 0, W, 844);
+    for (let i = 0; i < 7; i++) {
+      const x = ((i * 64 + t * 6) % (W + 80)) - 40;
+      disc(ctx, x, 62 + (i % 2) * 6, 22, 'rgba(70,74,92,0.85)');
+      disc(ctx, x + 18, 58 + (i % 3) * 4, 18, 'rgba(84,88,106,0.85)');
+    }
+    const ph = t ? (t % 5.3) / 5.3 : 0.02;
+    if (ph < 0.04) {
+      ctx.fillStyle = `rgba(255,252,235,${0.35 * (1 - ph / 0.04)})`;
+      ctx.fillRect(0, 0, W, 844);
+      const n = Math.floor(t / 5.3), x0 = 60 + ((n * 97) % 260);
+      ctx.strokeStyle = '#fff8d8';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x0, 70);
+      ctx.lineTo(x0 - 8, 86);
+      ctx.lineTo(x0 + 2, 88);
+      ctx.lineTo(x0 - 6, 108);
+      ctx.stroke();
+    }
+  },
+  // Steam plumes rising off the springs.
+  mudBath(ctx, t) {
+    for (let i = 0; i < 10; i++) {
+      const x = 14 + (i % 5) * 88 + (i > 4 ? 40 : 0), ph = ((t * 0.25 + rnd(i)) % 1 + 1) % 1;
+      const y = 116 - ph * 60, r = 6 + ph * 14;
+      disc(ctx, x + Math.sin(t + i) * 5, y, r, `rgba(250,246,240,${0.5 * (1 - ph)})`);
+    }
+  },
+  // A pale icy sky with sun dogs either side of a low sun.
+  coldSnap(ctx, t) {
+    ctx.fillStyle = 'rgba(200,222,240,0.35)';
+    ctx.fillRect(0, 0, W, 844);
+    const x = 195, y = 92;
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, 30, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.stroke();
+    disc(ctx, x, y, 10, '#fff6d8');
+    for (const dx of [-30, 30]) disc(ctx, x + dx, y, 3.5 + Math.sin(t * 1.5) * 0.6, 'rgba(255,236,200,0.85)');
+  },
+  // Red, white and blue fair bunting and two drifting balloons.
+  railwayFair(ctx, t) {
+    const c = ['#c8514f', '#f6efe0', '#3f5f8f'];
+    bunting(ctx, -4, 56, W + 4, 60, 9, 18, (i) => c[i % 3], t);
+    for (const [i, col] of [[0, '#c8514f'], [1, '#e3b94f']]) {
+      const x = 60 + i * 250 + Math.sin(t * 0.5 + i) * 6, y = 92 - ((t * 3 + i * 20) % 40);
+      ctx.strokeStyle = 'rgba(78,61,49,0.5)';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(x, y + 7);
+      ctx.lineTo(x + 1, y + 18);
+      ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 5.5, 7, 0, 0, TAU);
+      ctx.fill();
+    }
+  },
+  // A night sky and the night train's smoke drifting over the roof.
+  nightExpress(ctx, t) {
+    ctx.fillStyle = 'rgba(44,48,82,0.55)';
+    ctx.fillRect(0, 0, W, 844);
+    for (let i = 0; i < 14; i++) disc(ctx, rnd(i, 7) * W, 52 + rnd(i, 8) * 50, 0.8, 'rgba(255,250,230,0.8)');
+    disc(ctx, 336, 70, 9, '#f4ecd2');
+    const head = t ? ((t * 40) % (W + 300)) - 60 : 240;
+    for (let i = 0; i < 9; i++) {
+      const x = head - i * 26, k = i / 9;
+      disc(ctx, x, 100 - i * 3, 6 + i * 1.6, `rgba(196,196,210,${0.55 * (1 - k)})`);
+    }
+  },
+  // The traffic helicopter crossing for the rush hour report.
+  rushHour(ctx, t) {
+    const u = t ? ((t / 20) % 1) : 0.35, x = W + 40 - (W + 80) * u, y = 70 + Math.sin(t * 1.3) * 3;
+    ctx.fillStyle = '#d9a441';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 9, 5, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillRect(x + 6, y - 1.5, 14, 2.5);
+    ctx.fillStyle = '#bfe0f2';
+    ctx.beginPath();
+    ctx.ellipse(x - 4, y - 1, 4, 3, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = '#3a3340';
+    ctx.lineWidth = 1;
+    const w = 14 * Math.abs(Math.cos(t * 30));
+    ctx.beginPath();
+    ctx.moveTo(x - w, y - 7);
+    ctx.lineTo(x + w, y - 7);
+    ctx.moveTo(x, y - 5);
+    ctx.lineTo(x, y - 7);
+    ctx.moveTo(x - 5, y + 6);
+    ctx.lineTo(x + 5, y + 6);
+    ctx.stroke();
+  },
+  // Searchlights sweeping the sky for the theatre's opening night.
+  openingNight(ctx, t) {
+    ctx.fillStyle = 'rgba(48,40,74,0.5)';
+    ctx.fillRect(0, 0, W, 844);
+    for (const [x, ph] of [[60, 0], [330, 1.8]]) {
+      const a = -Math.PI / 2 + Math.sin(t * 0.6 + ph) * 0.5 + (t ? 0 : (ph ? 0.3 : -0.3));
+      const g = ctx.createLinearGradient(x, 130, x + Math.cos(a) * 120, 130 + Math.sin(a) * 120);
+      g.addColorStop(0, 'rgba(255,246,210,0.55)');
+      g.addColorStop(1, 'rgba(255,246,210,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(x, 130);
+      ctx.lineTo(x + Math.cos(a - 0.08) * 140, 130 + Math.sin(a - 0.08) * 140);
+      ctx.lineTo(x + Math.cos(a + 0.08) * 140, 130 + Math.sin(a + 0.08) * 140);
+      ctx.closePath();
+      ctx.fill();
+    }
+  },
   galaNight(ctx, t) {
     for (const [i, x] of [[0, 110], [1, 280]]) {
       const a = -Math.PI / 2 + Math.sin(t * 0.5 + i * 2.2) * 0.5 + (t ? 0 : (i ? 0.3 : -0.3));
@@ -418,6 +563,45 @@ const BACK = {
 };
 
 const FRONT = {
+  // Fog rolling low off the river.
+  riverFog(ctx, t, open) {
+    for (let i = 0; i < 40; i++) {
+      const x = ((rnd(i, 2) * (W + 160) + t * (8 + rnd(i, 1) * 8)) % (W + 160)) - 80;
+      const y = 500 + rnd(i, 3) * 340;
+      if (!open(x, y)) continue;
+      disc(ctx, x, y, 22 + rnd(i, 4) * 20, 'rgba(236,240,244,0.16)');
+    }
+  },
+  // Rain slanting down in the thunderstorm.
+  thunderstorm(ctx, t, open) {
+    ctx.strokeStyle = 'rgba(200,214,232,0.7)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 140; i++) {
+      const sp = 300 + rnd(i, 1) * 120;
+      const x = ((rnd(i, 2) * (W + 60) + t * sp * 0.25) % (W + 60)) - 30;
+      const y = (rnd(i, 3) * 844 + t * sp) % 844;
+      if (!open(x, y)) continue;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 2.5, y - 9);
+    }
+    ctx.stroke();
+  },
+  // Gold and emerald confetti for the Cup Final.
+  cupFinal(ctx, t, open) {
+    for (let i = 0; i < 90; i++) {
+      const sp = 20 + rnd(i, 1) * 20;
+      const y = (rnd(i, 3) * 844 + t * sp) % 844;
+      const x = rnd(i, 2) * W + Math.sin(t * 2 + i) * 6;
+      if (!open(x, y)) continue;
+      ctx.fillStyle = i % 2 ? '#e3b94f' : '#2f7d5b';
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(t * 3 + i);
+      ctx.fillRect(-2, -1, 4, 2.2);
+      ctx.restore();
+    }
+  },
   // Heavy snow driving sideways in the wind.
   blizzard(ctx, t, open) {
     ctx.fillStyle = '#ffffff';

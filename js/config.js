@@ -85,6 +85,44 @@ export const GUESTS = {
   aurora:       { patience: 13, tip: 1.5, script: [{ item: 'throw', alt: 'pillow' }, 'wakeup'], bags: 1, stay: [18, 24], size: [2, 2], weight: 1.6, topFloor: true },
   sledders:     { patience: 12, tip: 1.3, script: [{ item: 'cocoa', alt: 'towel' }, { item: 'meal', alt: 'pillow' }], bags: 3, stay: [18, 24], size: [1, 2], weight: 1.8 },
   plungers:     { patience: 14, tip: 1.3, script: ['towel', { item: 'cocoa', alt: 'pillow' }], bags: 1, stay: [12, 18], size: [2, 2], weight: 2, plunge: true, firstRest: 1.5 },
+  // Chapter 2, the River Road (December 2026). The Marigold Belle, a
+  // paddle-wheel riverboat (Hotel 11): Canoe trippers want a life jacket
+  // from the deck locker almost at once, then room service. Showboat
+  // players come as a troupe of three small parties at once, noisy like a
+  // Tour group. Catfish anglers, always three, want a fishing rod, an early
+  // wake-up call and room service.
+  canoeists:    { patience: 11, tip: 1.3, script: [{ item: 'lifejacket', alt: 'towel' }, { item: 'meal', alt: 'pillow' }], bags: 1, stay: [14, 20], size: [2, 2], weight: 2, firstRest: 2 },
+  showboat:     { patience: 10, tip: 1.1, script: ['towel', 'late'], bags: 2, stay: [16, 22], size: [1, 2], weight: 0.7, group: 3, noisy: true },
+  catfish:      { patience: 14, tip: 1.3, script: [{ item: 'rod', alt: 'towel' }, { item: 'wakeup', alt: 'pillow' }, { item: 'meal', alt: 'towel' }], bags: 2, stay: [18, 24], size: [3, 3], weight: 1.6 },
+  // The Prairie Rose Elevator Inn (Hotel 12). A Harvest crew is up before
+  // dawn and wants pie; a Curling team is always four, with two bags of
+  // brooms; Storm chasers take only a top-floor room, for the view, and want
+  // a patchwork quilt from the pie safe.
+  harvest:      { patience: 10, tip: 1.4, script: [{ item: 'wakeup', alt: 'pillow' }, { item: 'pie', alt: 'towel' }, { item: 'meal', alt: 'towel' }], bags: 1, stay: [16, 22], size: [3, 4], weight: 1.8 },
+  curlers:      { patience: 12, tip: 1.3, script: ['towel', { item: 'coffee', alt: 'pillow' }, 'late'], bags: 2, stay: [18, 24], size: [4, 4], weight: 1.4 },
+  stormChasers: { patience: 9,  tip: 1.5, script: [{ item: 'quilt', alt: 'pillow' }, { item: 'wakeup', alt: 'towel' }], bags: 1, stay: [12, 18], size: [2, 2], weight: 2, topFloor: true },
+  // Kettle Creek Hot Springs (Hotel 13). Spa weekenders want a robe and
+  // mint tea from the bathhouse, then a late checkout. Trail hikers want a
+  // towel, a meal and an early start. A Yoga retreat comes as four quiet
+  // parties at once, every one a light sleeper.
+  spa:          { patience: 13, tip: 1.6, script: [{ item: 'robe', alt: 'towel' }, { item: 'tea', alt: 'pillow' }, 'late'], bags: 1, stay: [20, 26], size: [2, 2], weight: 2 },
+  hikers:       { patience: 11, tip: 1.1, script: ['towel', { item: 'meal', alt: 'towel' }, { item: 'wakeup', alt: 'pillow' }], bags: 1, stay: [14, 20], size: [1, 2], weight: 1.8 },
+  yoga:         { patience: 15, tip: 1.3, script: [{ item: 'tea', alt: 'pillow' }, { item: 'robe', alt: 'towel' }], bags: 1, stay: [18, 24], size: [1, 1], weight: 0.8, group: 4, lightSleeper: true },
+  // The Turntable Roundhouse Inn (Hotel 14). Trainspotters want a timetable
+  // from the signal box, a coffee and a wake-up call for the early train.
+  // The Model railway club brings three bags of track. Night-train
+  // travellers come in late, want a signal lantern almost at once, and a
+  // late checkout.
+  trainspotters: { patience: 12, tip: 1.2, script: [{ item: 'timetable', alt: 'pillow' }, { item: 'coffee', alt: 'towel' }, { item: 'wakeup', alt: 'pillow' }], bags: 1, stay: [16, 22], size: [1, 2], weight: 2 },
+  modelClub:    { patience: 11, tip: 1.3, script: [{ item: 'timetable', alt: 'towel' }, { item: 'meal', alt: 'towel' }], bags: 3, stay: [18, 24], size: [3, 4], weight: 1.4 },
+  nightTrain:   { patience: 10, tip: 1.4, script: [{ item: 'lantern', alt: 'pillow' }, 'late'], bags: 1, stay: [12, 18], size: [1, 1], weight: 1.8, firstRest: 1.5 },
+  // The Bellwether (Hotel 15). Commuters are in a hurry: a morning paper
+  // from the porter's stand and a wake-up call. Theatre-goers want their
+  // shoes shined, supper and a late checkout. Cup fans come four at a time,
+  // noisy like a Tour group.
+  commuters:    { patience: 7,  tip: 1.6, script: [{ item: 'paper', alt: 'pillow' }, { item: 'wakeup', alt: 'towel' }], bags: 1, stay: [8, 12], size: [1, 1], weight: 2.2 },
+  theatre:      { patience: 12, tip: 1.5, script: [{ item: 'shine', alt: 'towel' }, { item: 'meal', alt: 'pillow' }, 'late'], bags: 1, stay: [18, 24], size: [2, 2], weight: 1.6 },
+  cupFans:      { patience: 10, tip: 1.0, script: ['towel', { item: 'coffee', alt: 'towel' }], bags: 1, stay: [14, 20], size: [3, 4], weight: 1.4, noisy: true },
 };
 export const GUEST_KEYS = Object.keys(GUESTS);
 
@@ -100,6 +138,11 @@ export const HOTEL_GUESTS = [
   ['ghostHunters', 'nightOwl', 'knights'],
   ['birdwatchers', 'scouts', 'forager'],
   ['aurora', 'sledders', 'plungers'],
+  ['canoeists', 'showboat', 'catfish'],
+  ['harvest', 'curlers', 'stormChasers'],
+  ['spa', 'hikers', 'yoga'],
+  ['trainspotters', 'modelClub', 'nightTrain'],
+  ['commuters', 'theatre', 'cupFans'],
 ];
 
 // Star guests (added December 2026): now and then a guest turns up in a
@@ -135,6 +178,13 @@ export const HONOURS = {
   castle: { name: 'Sir Percival', who: 'the castle ghost, who has never once been given a room', look: 'retirees', size: [1, 1], bags: 0, patience: 34, tip: 2.0, stay: [22, 28], script: ['candle', 'meal', 'late'], keepsake: 'candlestick' },
   treetop: { name: 'Hazel Fairweather', who: 'the fire-lookout keeper who kept watch over these trees for fifty years', look: 'birdwatchers', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [22, 28], script: ['binoculars', 'meal', 'late'], keepsake: 'owl' },
   ice: { name: 'Eli Northcott', who: 'the ice carver who has carved this hotel out of the frozen bay every winter for thirty years', look: 'sledders', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [22, 28], script: ['throw', 'cocoa', 'late'], keepsake: 'globe' },
+  // Chapter 2 (December 2026). Delphine Rook, the rival, is the Bellwether's
+  // guest of honour once the Cup Final is over.
+  riverboat: { name: 'Captain Ruby Lafleur', who: 'who piloted the Marigold Belle up and down this river for forty-four years', look: 'retirees', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [22, 28], script: ['rod', 'meal', 'late'], keepsake: 'cap' },
+  grain: { name: 'Arnie Lund', who: 'who weighed every load of wheat at this elevator for forty-one years', look: 'retirees', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [22, 28], script: ['pie', 'coffee', 'late'], topFloor: true, keepsake: 'wheat' },
+  springs: { name: 'Opal Strand', who: 'who has soaked in Kettle Creek every morning for sixty years', look: 'retirees', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [22, 28], script: ['robe', 'tea', 'late'], keepsake: 'stone' },
+  roundhouse: { name: 'Ezra Okafor', who: 'who fired the night express out of this roundhouse for thirty-eight years', look: 'retirees', size: [1, 1], bags: 1, patience: 32, tip: 2.0, stay: [22, 28], script: ['lantern', 'meal', 'late'], keepsake: 'watch' },
+  railway: { name: 'Delphine Rook', who: 'eleven-time winner of the Innkeepers\u2019 Cup, checking in as a guest for once', look: 'rook', size: [1, 1], bags: 1, patience: 30, tip: 2.0, stay: [22, 28], script: ['shine', 'paper', 'meal', 'late'], topFloor: true, critic: true, criticMul: 1, keepsake: 'rookpin' },
 };
 export const HONOUR = { window: [0.4, 0.5], keepsakeHearts: 4 };
 // The keepsakes, in hotel order, for the suite's shelf.
@@ -149,6 +199,11 @@ export const KEEPSAKES = {
   candlestick: { name: 'A silver candlestick', hotel: 'castle' },
   owl: { name: 'A carved wooden owl', hotel: 'treetop' },
   globe: { name: 'A snow globe of the Starlite', hotel: 'ice' },
+  cap: { name: "A captain's cap", hotel: 'riverboat' },
+  wheat: { name: 'A jar of wheat from the last harvest', hotel: 'grain' },
+  stone: { name: 'A smooth river stone', hotel: 'springs' },
+  watch: { name: 'A railway pocket watch', hotel: 'roundhouse' },
+  rookpin: { name: 'A brass rook pin', hotel: 'railway' },
 };
 
 export const QUIRKS = {
@@ -194,6 +249,22 @@ export const REQUESTS = {
   // The ice hotel's warming hut, on the top floor beside the lift.
   throw: { station: 'hut', name: 'a wool throw' },
   cocoa: { station: 'hut', name: 'a hot cocoa' },
+  // Chapter 2. The Marigold Belle's deck locker, up on the top deck (its
+  // supply chute drops either one down to the lobby).
+  lifejacket: { station: 'locker', name: 'a life jacket' },
+  rod: { station: 'locker', name: 'a fishing rod' },
+  // The Prairie Rose's pie safe, in the tower.
+  pie: { station: 'piesafe', name: 'a slice of pie' },
+  quilt: { station: 'piesafe', name: 'a patchwork quilt' },
+  // Kettle Creek's bathhouse, out on the floor-2 terrace.
+  robe: { station: 'bathhouse', name: 'a fluffy robe' },
+  tea: { station: 'bathhouse', name: 'a cup of mint tea' },
+  // The Turntable's signal box, on the top floor by the lift.
+  timetable: { station: 'signalbox', name: 'a railway timetable' },
+  lantern: { station: 'signalbox', name: 'a signal lantern' },
+  // The Bellwether's porter's stand, on the skybridge.
+  paper: { station: 'porter', name: 'a morning paper' },
+  shine: { station: 'porter', name: 'a shoe shine' },
 };
 // What the beach shack holds: aloe and buckets (requests) and the broom for
 // a sandy room. Each is picked up like linen, from its own spot.
@@ -206,6 +277,15 @@ export const CUPBOARD = ['candle', 'hotwater'];
 export const CANOPY = ['bugspray', 'binoculars'];
 // What the ice hotel's warming hut holds, each picked up like linen.
 export const HUT = ['throw', 'cocoa'];
+// Chapter 2's upstairs stations, each picked up like linen (December 2026).
+export const LOCKER = ['lifejacket', 'rod'];
+export const PIESAFE = ['pie', 'quilt'];
+export const BATHHOUSE = ['robe', 'tea'];
+export const SIGNALBOX = ['timetable', 'lantern'];
+export const PORTER = ['paper', 'shine'];
+// Every upstairs station's items, by station (old and new), for code that
+// handles them all alike.
+export const UPSTAIRS_ITEMS = { shack: SHACK, cooler: COOLER, cupboard: CUPBOARD, canopy: CANOPY, hut: HUT, locker: LOCKER, piesafe: PIESAFE, bathhouse: BATHHOUSE, signalbox: SIGNALBOX, porter: PORTER };
 export const DESK_CALLS = ['wakeup', 'late'];
 
 // Breakdowns (maintenance closet, Hotel 4 on): a tap, TV or heater fails in
@@ -349,6 +429,20 @@ export const SPECIALS = {
   iceFestival: { name: 'Ice festival', note: 'A coachload of ice carvers in town for the festival', mix: ['tourGroup'], weights: { tourGroup: 12 } },
   northernLights: { name: 'Northern lights', note: 'The lights come out halfway through, and every party wants a wake-up call at once', aurora: 0.5 },
   galaNight: { name: 'Gala night', note: 'Gala couples and VIPs dress up for the ballroom', weights: { galaCouple: 8, vip: 3 } }, // the handoff's 5 and 2 left them under a quarter of arrivals
+  // Chapter 2 (December 2026).
+  regatta: { name: 'Paddle regatta', note: 'Canoe trippers all day, and every one wants a life jacket', weights: { canoeists: 22 } },
+  riverFog: { name: 'Fog on the river', note: 'Fog rolls in and the lift crawls: rides take half as long again', lift: 1.5 },
+  harvest: { name: 'Harvest', note: 'Harvest crews all day, and every one wants pie', weights: { harvest: 20 } },
+  thunderstorm: { name: 'Prairie thunderstorm', note: 'Storm chasers roll in, and the power flickers', weights: { stormChasers: 16 }, kitchenStall: 10 },
+  mudBath: { name: 'Mud bath day', note: 'Spa weekenders all day, and every one wants a robe', weights: { spa: 20 } },
+  coldSnap: { name: 'Cold snap', note: 'The cold keeps everyone in by the pools: stays run long', stay: 1.6 },
+  railwayFair: { name: 'Railway fair', note: 'Trainspotters all day, and every one wants a timetable', weights: { trainspotters: 20 } },
+  nightExpress: { name: 'Night express', note: 'A train full of night-train travellers pulls in', weights: { nightTrain: 18 } },
+  rushHour: { name: 'Rush hour', note: 'Commuters all morning, and every one wants the paper', weights: { commuters: 22 } },
+  openingNight: { name: 'Opening night', note: 'Theatre-goers all night, and every party wants a late checkout', weights: { theatre: 10 }, extraLate: true },
+  // The Bellwether's shift 9: the Innkeepers' Cup Final. A rival shift
+  // where finishing ahead of Delphine Rook is the goal.
+  cupFinal: { name: 'Cup Final', note: 'Finish ahead of Delphine Rook to win the Innkeepers\u2019 Cup' },
   christmasEve: { name: 'Christmas Eve', note: 'Families and newlyweds home for the holidays, and the snow keeps everyone in a little longer', weights: { family: 4, honeymooners: 3 }, stay: 1.2 },
 };
 
@@ -594,6 +688,149 @@ export const HOTELS = {
     ],
     upstairs: { throw: { f: 4, x0: 121, row: 0 }, cocoa: { f: 4, x0: 121, row: 1 } }, // the warming hut, two shelves
   },
+  // Chapter 2, the River Road (December 2026): five hotels down the river
+  // from the Snowglass, each a stop on the Innkeepers' Cup. chapter: 2 makes
+  // their shifts 3, 6 and 9 rival shifts (RIVAL). Each has a one-way
+  // shortcut of its own: a supply chute (items down), a grain spout and a
+  // zip line (Maggie down, links with x1 = where the ride ends), a mail tube
+  // (items up). All hidden until finished.
+  //
+  // Hotel 11: the Marigold Belle, a paddle-wheel riverboat. Decks step back
+  // like a wedding cake: three cabin decks and a wheelhouse suite on top,
+  // where the deck locker (life jackets, fishing rods) stands. Its supply
+  // chute drops either item down to a hatch in the lobby: tap the hatch and
+  // the one most wanted arrives after chute.time seconds.
+  riverboat: {
+    hidden: true,
+    chapter: 2,
+    pace: 2.4,
+    fast: { bonus: 60, window: 7 },
+    large: ['101', '201', '401'],
+    weights: { family: 1.2, anglers: 1, canoeists: 3.6, showboat: 1.1, catfish: 2.6 }, // its own three guests turn up often
+    name: 'The Marigold Belle',
+    kind: 'paddle-wheel riverboat',
+    roomsPerFloor: [3, 3, 2, 1],
+    boarded: ['103', '302'],
+    shifts: 10,
+    length: [240, 300],
+    guests: 10,
+    stations: { locker: 1 },
+    specials: { 5: 'regatta', 8: 'riverFog' },
+    press: true,
+    porter: true,
+    spans: { 3: [100, 314], 4: [196, 314] }, // the decks step back
+    upstairs: { lifejacket: { f: 4, x0: 120, row: 0 }, rod: { f: 4, x0: 120, row: 1 } }, // the deck locker, two shelves
+    chute: { x0: 151, time: 3, items: ['lifejacket', 'rod'] }, // the lobby hatch, over the bin
+  },
+  // Hotel 12: the Prairie Rose Elevator Inn, an old wooden grain elevator.
+  // Two wide annex floors, then the tower: one big room a floor, with the
+  // pie safe (pie, patchwork quilts) inside it on floor 3. From the top
+  // room the grain spout slides Maggie down the outside to the street door.
+  grain: {
+    hidden: true,
+    chapter: 2,
+    pace: 2.4,
+    fast: { bonus: 60, window: 7 },
+    large: ['101', '201', '301', '401'],
+    weights: { family: 1.2, anglers: 1, harvest: 2.8, curlers: 2, stormChasers: 3.4 },
+    name: 'The Prairie Rose Elevator Inn',
+    kind: 'grain elevator inn',
+    roomsPerFloor: [3, 3, 1, 1],
+    boarded: ['103', '202'],
+    shifts: 10,
+    length: [240, 300],
+    guests: 11,
+    stations: { piesafe: 1 },
+    specials: { 5: 'harvest', 8: 'thunderstorm' },
+    press: true,
+    porter: true,
+    spans: { 3: [194, 314], 4: [194, 314] }, // the tower's rooms
+    gaps: { 3: [[16, 148]], 4: [[16, 148]] }, // open sky beside the tower
+    links: [{ f0: 4, f1: 0, x: 152, x1: 26, time: 1.6, kind: 'spout', oneWay: true }], // the grain spout, down the outside
+    upstairs: { pie: { f: 3, x0: 150, row: 0 }, quilt: { f: 3, x0: 150, row: 1 } }, // the pie safe, two shelves
+  },
+  // Hotel 13: Kettle Creek Hot Springs. Each floor steps back up the cliff
+  // above the steaming pools; the bathhouse (robes, mint tea) stands out on
+  // the floor-2 terrace, and a zip line runs from the top terrace down to it.
+  springs: {
+    hidden: true,
+    chapter: 2,
+    pace: 2.4,
+    fast: { bonus: 60, window: 7 },
+    large: ['101', '201', '401'],
+    weights: { family: 1.2, anglers: 1, spa: 3.6, hikers: 2.6, yoga: 1 },
+    name: 'Kettle Creek Hot Springs',
+    kind: 'hot springs lodge',
+    roomsPerFloor: [3, 2, 2, 1],
+    boarded: ['103', '302'],
+    shifts: 10,
+    length: [240, 300],
+    guests: 12,
+    stations: { bathhouse: 1 },
+    specials: { 5: 'mudBath', 8: 'coldSnap' },
+    press: true,
+    porter: true,
+    spans: { 2: [70, 314], 3: [110, 314], 4: [170, 314] }, // terraces up the cliff
+    gaps: { 3: [[16, 108]], 4: [[16, 168]] }, // open air over the terraces below
+    links: [{ f0: 4, f1: 2, x: 174, x1: 70, time: 1.3, kind: 'zip', oneWay: true }], // the zip line, top terrace to the bathhouse
+    upstairs: { robe: { f: 2, x0: 20, row: 0 }, tea: { f: 2, x0: 20, row: 1 } }, // the bathhouse, two shelves
+  },
+  // Hotel 14: the Turntable Roundhouse Inn. Three floors of rooms in old
+  // train cars, taller than usual; the signal box (timetables, lanterns) is
+  // on the top floor by the lift. A brass mail tube runs from the lobby up
+  // every floor: load a cart item a guest upstairs is waiting for, and it
+  // shoots up and serves them after tube.time seconds, one at a time.
+  roundhouse: {
+    hidden: true,
+    chapter: 2,
+    pace: 2.4,
+    fast: { bonus: 60, window: 7 },
+    large: ['101', '301', '302'],
+    weights: { family: 1.2, anglers: 1, trainspotters: 3.4, modelClub: 2, nightTrain: 3 },
+    name: 'The Turntable Roundhouse Inn',
+    kind: 'railway roundhouse inn',
+    roomsPerFloor: [3, 3, 2],
+    boarded: ['103', '203'],
+    shifts: 10,
+    length: [240, 300],
+    guests: 13,
+    stations: { signalbox: 1 },
+    specials: { 5: 'railwayFair', 8: 'nightExpress' },
+    press: true,
+    porter: true,
+    spans: { 3: [16, 266] }, // the signal box takes the top floor's end by the lift
+    upstairs: { timetable: { f: 3, x0: 268, row: 0 }, lantern: { f: 3, x0: 268, row: 1 } },
+    tube: { x0: 151, time: 4 }, // the mail tube's lobby mouth, over the bin
+  },
+  // Hotel 15, the end of the River Road and the Cup Final: the Bellwether, a
+  // grand railway hotel. Two floors of concourse, then two towers with a
+  // skybridge between their top floors, where the porter's stand (morning
+  // papers, shoe shines) is. A zip line crosses the gap between the towers
+  // on floor 3, left to right, and the mail tube runs up from the lobby.
+  railway: {
+    hidden: true,
+    chapter: 2,
+    pace: 2.4,
+    fast: { bonus: 60, window: 7 },
+    large: ['101', '201', '301', '402'],
+    weights: { family: 1.2, anglers: 1, commuters: 3.4, theatre: 2.6, cupFans: 1.6 },
+    name: 'The Bellwether',
+    kind: 'grand railway hotel',
+    roomsPerFloor: [3, 3, 2, 2],
+    boarded: ['103', '203', '301'],
+    shifts: 10,
+    length: [240, 300],
+    guests: 14,
+    stations: { porter: 1 },
+    specials: { 5: 'rushHour', 8: 'openingNight', 9: 'cupFinal' },
+    press: true,
+    porter: true,
+    spans: { 3: [[16, 140], [190, 314]], 4: [[16, 140], [190, 314]] }, // a room in each tower
+    gaps: { 3: [[140, 190]] }, // open air between the towers (the skybridge is floor 4)
+    links: [{ f0: 3, f1: 3, x: 132, x1: 198, time: 0.9, kind: 'zip', oneWay: true }], // the zip line across the gap
+    upstairs: { paper: { f: 4, x0: 143, row: 0 }, shine: { f: 4, x0: 143, row: 1 } }, // the porter's stand, on the skybridge
+    tube: { x0: 151, time: 4 },
+  },
 };
 // The hotels players can reach, in order. A hotel still being built is
 // hidden (HOTELS[k].hidden) and only the tests and tools see it, through
@@ -608,7 +845,34 @@ export const HOTEL_KEYS = ALL_HOTEL_KEYS.filter((k) => SHOW_HIDDEN || !HOTELS[k]
 export const EXTRA_STATIONS = ['desk', 'kitchen', 'coffee', 'maintenance', 'baskets', 'laundry'];
 // Stations that live upstairs (the boardwalk's beach shack), so only a
 // hotel with room for them opens them.
-export const UPSTAIRS_STATIONS = ['shack', 'cooler', 'cupboard', 'canopy', 'hut'];
+export const UPSTAIRS_STATIONS = ['shack', 'cooler', 'cupboard', 'canopy', 'hut', 'locker', 'piesafe', 'bathhouse', 'signalbox', 'porter'];
+
+// The rival (Chapter 2, December 2026): Delphine Rook, eleven-time winner of
+// the Innkeepers' Cup. In a chapter 2 hotel her shifts are 3, 6 and 9:
+// - her score climbs steadily to `share` of the way from the goal to the
+//   expert line (the Cup Final: to the goal), finishing at `finish` x the
+//   shift's length; beat it for a ribbon (the normal goal still clears);
+// - her green coach waits at the street: a party in the lobby down to
+//   `coachAt` hearts that isn't roomed within `coachWait` seconds boards it
+//   (a walkout that adds `poach` to her score);
+// - she pulls a trick at each of `trickAt` (shares of the shift), the
+//   hotel's own from `tricks`: jam (the chute or tube jams until Maggie
+//   frees it, a short hold), truck (her truck blocks the street door for
+//   `truck` seconds), cold (the hot taps of up to `cold` occupied rooms run
+//   cold: a breakdown, fixed with the toolbox).
+export const RIVAL = {
+  shifts: [3, 6, 9],
+  share: 0.35,
+  finish: 1.08,
+  coachAt: 1,
+  coachWait: 5,
+  poach: 120,
+  trickAt: [0.35, 0.7],
+  tricks: { riverboat: ['jam'], grain: ['truck'], springs: ['cold'], roundhouse: ['jam'], railway: ['truck', 'cold', 'jam'] },
+  truck: 10,
+  cold: 2,
+  unjam: 1.2,
+};
 
 // Upgrades bought between shifts. Prices and effect sizes are tuning; the doc
 // sets the kinds and tiers. Upgrades stay with their hotel; cash carries over.
