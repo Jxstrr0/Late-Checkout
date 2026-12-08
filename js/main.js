@@ -788,6 +788,14 @@ function refreshTitle() {
   $('titleDaily').classList.toggle('waiting', dailyWaiting());
   $('titleDaily').setAttribute('aria-label', dailyWaiting() ? 'Daily Shift, today’s is waiting' : 'Daily Shift');
   $('titleHoliday').hidden = !holidayOpen();
+  // The Saves button's dot: how safe the save is (the same count as the
+  // Saves card's badge). Nothing to keep safe yet on a brand-new game.
+  const places = savePlaces();
+  const dot = $('titleSavesDot');
+  dot.hidden = fresh;
+  dot.className = `sdot${places > 1 ? '' : ' warn'}`;
+  $('titleSaves').setAttribute('aria-label', fresh ? 'Saves' : `Saves, ${places > 1 ? `safe in ${places} places` : 'only on this phone'}`);
+  $('titleVersion').textContent = `A Longlight Interactive game · v${VERSION}`;
 }
 
 // The start screen's picture fits the screen, so it is drawn again when the
@@ -1420,6 +1428,11 @@ $('mapBackup').onclick = () => {
   $('btnBackup').click();
 };
 $('settingsBack').onclick = () => setState(settingsFrom);
+// The start screen's Saves button opens Settings at the saves page.
+$('titleSaves').onclick = () => {
+  openSettings();
+  showSaves('phone');
+};
 
 function paintSlider(input) {
   input.style.setProperty('--p', `${input.value}%`);
@@ -1579,11 +1592,17 @@ function refreshSettings() {
 
 // The Saves card and the fold summaries (the layout every Longlight game shares).
 const onOff = (on) => (on ? 'on' : 'off');
-function drawMenu() {
+// How many places the save is kept: this phone, a backup code from the last
+// 30 days, and a working cloud copy.
+function savePlaces() {
   const c = cloud();
   const lastOk = save.lastBackup && Date.now() - save.lastBackup < 30 * 864e5;
   const cloudOk = c.on && !!c.code && !cloudError;
-  const places = 1 + (lastOk ? 1 : 0) + (cloudOk ? 1 : 0);
+  return 1 + (lastOk ? 1 : 0) + (cloudOk ? 1 : 0);
+}
+function drawMenu() {
+  const c = cloud();
+  const places = savePlaces();
   $('savesBadge').textContent = places > 1 ? `Safe in ${places} places` : 'Only on this phone';
   $('savesBadge').className = `mbadge ${places > 1 ? 'ok' : 'warn'}`;
   const opened = Object.keys(save.hotels).length;
@@ -2087,6 +2106,8 @@ function showSupporter() {
   const yes = supporter.yes();
   $('supporterYes').hidden = !yes;
   $('supporterSignIn').hidden = yes;
+  $('titleSupYes').hidden = !yes;
+  $('titleSupIn').hidden = yes;
 }
 showSupporter();
 supporter.on((yes) => {
