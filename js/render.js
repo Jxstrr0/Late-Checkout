@@ -9,6 +9,7 @@ import { heartsShown, roomById, partyById, itemNeeded, canRoom, bigParty, guestO
 import { lookFor } from './style.js';
 import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonSky, drawSeasonRoof, drawSeasonGround, drawMaggie, drawCartBody } from './style-draw.js';
 import { createBo, drawBoPortrait, BO_SPOT } from './bo.js';
+import { supporter } from './supporter.js';
 import { GUEST_LOOKS as LOOKS_1, HONOUR_LOOKS as HONOURS_1, KID_TYPES } from './guest-looks.js';
 import { RIVER_LOOKS, RIVER_HONOUR_LOOKS } from './guest-looks-river.js';
 // Chapter 1 and Chapter 2 guest looks in one table.
@@ -1285,6 +1286,33 @@ export function createRenderer(canvas) {
     });
     if (s.rack.length > 4) text(`+${s.rack.length - 4}`, R.x1 - 2, R.y0 - 4, 12, C.ink, 'right', '700');
     drawExtraStations(s);
+    if (supporter.yes()) drawSupporterPlaque(s);
+  }
+
+  // The Longlight Supporter plaque: a little brass plate with a purple star on
+  // the lobby wall over the bin, in every hotel. Looks only.
+  function drawSupporterPlaque(s) {
+    const g = s.layout.floorY[0];
+    const x = s.layout.stations.bin.x, y = g - 78, w = 24, h = 15;
+    ctx.fillStyle = 'rgba(60,40,30,0.18)';
+    rr(x - w / 2 + 1, y + 1.5, w, h, 2.5);
+    ctx.fill();
+    ctx.fillStyle = '#8a6a2c';
+    rr(x - w / 2, y, w, h, 2.5);
+    ctx.fill();
+    ctx.fillStyle = '#d6b05a';
+    rr(x - w / 2 + 1.5, y + 1.5, w - 3, h - 3, 1.8);
+    ctx.fill();
+    ctx.fillStyle = '#7b3fc4';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 2.2 : 5;
+      ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + h / 2 + 0.6 + Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#8a6a2c';
+    for (const dx of [-w / 2 + 3.5, w / 2 - 3.5]) { circle(x + dx, y + h / 2, 0.9); ctx.fill(); }
   }
 
   // ------------------------------------------------------------ easter eggs
@@ -1424,6 +1452,7 @@ export function createRenderer(canvas) {
       hotel: s.plan?.hotel || 'starlite',
       carpet: C.carpet,
       festive,
+      bandana: supporter.yes(), // the Longlight Supporter kerchief
       watch: !!comer,
       watchSide: comer ? Math.sign(comer.x - boX(s)) : 0,
     });
@@ -4526,7 +4555,7 @@ export function createRenderer(canvas) {
       ctx.setTransform(k, 0, 0, k, 0, 0);
       const hk = type.startsWith('honour:') ? type.slice(7) : null;
       const p = hk ? { type: HONOURS[hk].look, honour: hk, colour: colourKey, size: HONOURS[hk].size[0] } : type === 'star' ? { type: 'tourist', star: true, colour: colourKey, size: 1 } : { type, colour: colourKey, size: PORTRAIT_SIZE[type] || 1 };
-      if (type === 'bo') drawBoPortrait(ctx, w / k / 2, 84); // the hotel dog's page
+      if (type === 'bo') drawBoPortrait(ctx, w / k / 2, 84, 1.9, supporter.yes()); // the hotel dog's page
       else drawParty(w / k / 2, 84, p, 1, false, 0);
       if (locked) {
         // Recolour everything just drawn into one soft shadow.

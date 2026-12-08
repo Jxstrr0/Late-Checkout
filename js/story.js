@@ -6,6 +6,7 @@
 // the picked innkeeper's name and words before they are shown.
 
 import { drawBoSvg } from './bo.js';
+import { supporter } from './supporter.js';
 import { drawKeepsake } from './keepsakes.js';
 import { chapterKeys } from './config.js';
 import { shade } from './style-draw.js';
@@ -652,7 +653,7 @@ const SCENES = {
     el('rect', { x: -14, y: 16, width: 28, height: 6, rx: 2, fill: '#9a6b4b' }, cup);
     rook(g, 100, 214, 0.82);
     maggie(g, 206, 214, 0.82, 'wow');
-    drawBoSvg(el, g, 254, 200, 0.7, { motion: false });
+    drawBoSvg(el, g, 254, 200, 0.7, { motion: false, bandana: supporter.yes() });
   },
   // Chapter 2's ending: back at the Starlite, a brass rook pin behind the desk.
   'ending-2': (g) => {
@@ -822,7 +823,7 @@ export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {
   el('rect', { x: 12, y: -37, width: 9, height: 13, rx: 2.5, fill: '#c96f5a' }, arm);
   if (motion) el('animateTransform', { attributeName: 'transform', type: 'rotate', values: '-10;16;-10', dur: '1.4s', repeatCount: 'indefinite', additive: 'sum' }, arm);
   // Bo Berry, the hotel dog (js/bo.js), sitting out in front of his hotel.
-  drawBoSvg(el, g, 203, 181, 1.12, { motion });
+  drawBoSvg(el, g, 203, 181, 1.12, { motion, bandana: supporter.yes() });
 }
 
 // Maggie's face on the results card: thrilled, pleased or worn out.

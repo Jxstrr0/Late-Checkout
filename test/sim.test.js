@@ -37,7 +37,7 @@ import { TROPHIES, TROPHY_IDS, ALL_TROPHIES, earnTrophies, trophiesEarned } from
 import { GLYPH_NAMES } from '../js/trophy-art.js';
 import { HEROES, HERO_IDS, heroOf, heroText } from '../js/hero.js';
 import { groupsOf } from '../js/style.js';
-import { STYLES, STYLE_TABS, lookFor, shopState, buyStyle, useStyle, optionOf, lockText, expertsEarned } from '../js/style.js';
+import { STYLES, STYLE_TABS, lookFor, shopState, buyStyle, useStyle, optionOf, lockText, expertsEarned, setSupporter, picked } from '../js/style.js';
 
 const DT = 1 / 60;
 const run = (s, secs, fn) => {
@@ -3067,6 +3067,23 @@ test('locked styles open with progress', () => {
   for (let n = 1; n <= crown.unlock.experts; n++) save.hotels[HOTEL_KEYS[Math.floor((n - 1) / 10)]] ||= { unlocked: 1, best: {}, expert: {}, upgrades: emptyUpgrades() }, save.hotels[HOTEL_KEYS[Math.floor((n - 1) / 10)]].expert[((n - 1) % 10) + 1] = true;
   assert.equal(expertsEarned(save), crown.unlock.experts);
   assert.equal(shopState(save, 'hat', 'crown').state, 'buy', 'gold keys earned (spent or not) count');
+});
+
+test('the Longlight cardigan is for Supporters only, free, and never stored as bought', () => {
+  const save = { ...freshSave(), cash: 5000 };
+  const opt = optionOf('top', 'longlight');
+  assert.ok(opt && opt.price === 0 && opt.unlock.supporter, 'a free Supporter look');
+  setSupporter(false);
+  assert.equal(shopState(save, 'top', 'longlight').state, 'locked');
+  assert.equal(useStyle(save, 'top', 'longlight', 'starlite').ok, false);
+  setSupporter(true);
+  assert.equal(shopState(save, 'top', 'longlight').state, 'owned');
+  const r = useStyle(save, 'top', 'longlight', 'starlite');
+  assert.ok(r.ok);
+  assert.equal(picked(r.save, 'top', 'starlite'), 'longlight');
+  assert.ok(!r.save.style.owned.length, 'nothing bought');
+  setSupporter(false);
+  assert.equal(picked(r.save, 'top', 'starlite'), 'mustard', 'a lapsed Supporter falls back to the default');
 });
 
 test('styles come back from the save check, and junk styles are dropped', () => {

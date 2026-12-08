@@ -349,9 +349,29 @@ function drawBed(ctx, kind, x, g, colour) {
 //   mouth   'smile' | 'open' (tongue out) | 'yawn'
 //   look    -1..1, the way he is glancing (shifts his face a little)
 //   twitch  -1 or 1 flicks that ear
+// The Longlight Supporter bandana: a purple kerchief with a clay hem, tied
+// round his neck so its point shows under his chin. Drawn before his face.
+function drawBandana(ctx, fx) {
+  ctx.fillStyle = '#7b3fc4';
+  ctx.beginPath();
+  ctx.moveTo(-7.6 + fx * 0.5, 4.2);
+  ctx.quadraticCurveTo(fx * 0.6, 6.4, 7.6 + fx * 0.5, 4.2);
+  ctx.lineTo(fx * 0.8, 13.4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#d97757';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(-5.2 + fx * 0.5, 7.4);
+  ctx.lineTo(fx * 0.8, 12.2);
+  ctx.lineTo(5.2 + fx * 0.5, 7.4);
+  ctx.stroke();
+}
+
 function drawHead(ctx, o) {
-  const { earUp = 1, eyes = 'open', mouth = 'smile', look = 0, twitch = 0, hat = false } = o;
+  const { earUp = 1, eyes = 'open', mouth = 'smile', look = 0, twitch = 0, hat = false, bandana = false } = o;
   const fx = look * 1.1; // his face slides a little the way he looks
+  if (bandana) drawBandana(ctx, fx);
   // Ears: big, feathered, lighter inside, with wispy ends.
   for (const s of [-1, 1]) {
     ctx.save();
@@ -705,11 +725,11 @@ export function createBo() {
     return Math.abs(p.x - x) <= 22 && p.y >= g - (tall ? 52 : 44) && p.y <= g + 8;
   }
 
-  // o: { x, g, now, motion, hotel, carpet, festive, font, dir,
+  // o: { x, g, now, motion, hotel, carpet, festive, font, dir, bandana (the Longlight Supporter kerchief),
   //      watch (a guest is coming in or going out), watchSide (-1 left,
   //      1 right: where that guest is), scale }
   function draw(ctx, o) {
-    const { x, g, now, motion = true, festive = false, dir = -1 } = o;
+    const { x, g, now, motion = true, festive = false, dir = -1, bandana = false } = o;
     const t = motion ? now / 1000 : 0;
     const dt = Math.min(0.1, Math.max(0, (now - (lastNow || now)) / 1000));
     lastNow = now;
@@ -781,7 +801,7 @@ export function createBo() {
         tailAngle: 0.25 * wagFast,
         bob: motion ? Math.abs(Math.sin(t * 12)) * 0.5 : 0,
         tilt: kind === 'wag' && motion ? Math.sin(a * 2.6) * 0.16 : 0,
-        head: { earUp: kind === 'hop' && hop > 1 ? 0.75 : 1, eyes: kind === 'hop' && hop > 2.5 ? 'happy' : 'open', mouth: 'open', hat: festive },
+        head: { earUp: kind === 'hop' && hop > 1 ? 0.75 : 1, eyes: kind === 'hop' && hop > 2.5 ? 'happy' : 'open', mouth: 'open', hat: festive, bandana },
       });
     } else if (kind === 'belly') {
       const k = motion ? Math.min(1, a / 0.2, (total - a) / 0.25) : 1;
@@ -791,7 +811,7 @@ export function createBo() {
         kick: motion ? Math.sin(t * 13) : 0.3,
         paw: motion ? Math.sin(t * 9 + 1) : 0.2,
         tilt: motion ? Math.sin(t * 4) * 0.06 : 0,
-        head: { earUp: 0.25, eyes: 'happy', mouth: 'open', hat: festive },
+        head: { earUp: 0.25, eyes: 'happy', mouth: 'open', hat: festive, bandana },
       });
     } else {
       // Tail: still while he sleeps, wagging when he is up and watching.
@@ -807,6 +827,7 @@ export function createBo() {
           look: awake ? look : 0,
           twitch: flick * dir,
           hat: festive,
+          bandana,
         },
       });
     }
@@ -847,13 +868,13 @@ export function createBo() {
 
 // His picture for the guest book: sitting up on the Starlite's cushion,
 // happy, filling a w x h box whose floor line is `g`.
-export function drawBoPortrait(ctx, cx, g, scale = 1.9) {
+export function drawBoPortrait(ctx, cx, g, scale = 1.9, bandana = false) {
   ctx.save();
   ctx.translate(cx, g);
   ctx.scale(scale, scale);
   drawBed(ctx, 'cushion', 0, 0, '#b5584b');
   ctx.translate(0, -6);
-  drawSitting(ctx, { tailAngle: 0.1, head: { earUp: 1, eyes: 'open', mouth: 'open' } });
+  drawSitting(ctx, { tailAngle: 0.1, head: { earUp: 1, eyes: 'open', mouth: 'open', bandana } });
   ctx.restore();
 }
 
@@ -916,7 +937,7 @@ function svgPen(make, parent) {
 // Bo sitting up, as SVG, with his paws at (x, y). With motion his tail
 // wags and his head tips gently from side to side.
 // make(tag, attrs, parent) creates one SVG element and returns it.
-export function drawBoSvg(make, parent, x, y, scale = 1, { dir = 1, motion = true } = {}) {
+export function drawBoSvg(make, parent, x, y, scale = 1, { dir = 1, motion = true, bandana = false } = {}) {
   const g = make('g', { transform: `translate(${x} ${y}) scale(${dir * scale} ${scale})` }, parent);
   make('ellipse', { cx: 0, cy: 0.6, rx: 11.5, ry: 2.2, fill: 'rgba(60,40,30,0.2)' }, g);
   const tail = make('g', {}, g);
@@ -925,7 +946,7 @@ export function drawBoSvg(make, parent, x, y, scale = 1, { dir = 1, motion = tru
   drawSitting(svgPen(make, g), { tail: false, head: false });
   const neck = make('g', { transform: `translate(0 ${SIT_HEAD_Y})` }, g);
   const head = make('g', {}, neck);
-  drawHead(svgPen(make, head), { earUp: 1, eyes: 'open', mouth: 'open' });
+  drawHead(svgPen(make, head), { earUp: 1, eyes: 'open', mouth: 'open', bandana });
   if (motion) make('animateTransform', { attributeName: 'transform', type: 'rotate', values: '-6;7;-6', dur: '3.4s', calcMode: 'spline', keySplines: '0.45 0 0.55 1;0.45 0 0.55 1', repeatCount: 'indefinite' }, head);
   return g;
 }

@@ -7,7 +7,7 @@
 import { HOTELS, UPGRADES } from './config.js';
 import { nextPrice, tierOf, buy, forSale } from './upgrades.js';
 import { heroOf, heroText } from './hero.js';
-import { STYLES, STYLE_TABS, groupsOf, shopState, buyStyle, useStyle, picked, lookFor, lockText, optionOf } from './style.js';
+import { STYLES, STYLE_TABS, groupsOf, shopState, buyStyle, useStyle, picked, lookFor, lockText, optionOf, supporterOnly, unlocked } from './style.js';
 import { LOOKS } from './render.js';
 import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonRoof, drawSeasonSky, drawMaggie, drawCartBody, shade } from './style-draw.js';
 import { BUILDING, SHAFT, W } from './layout.js';
@@ -285,6 +285,7 @@ export function createShop(app) {
       row.setAttribute('aria-label', def.name);
       const current = picked(sv, g, hotel());
       for (const opt of def.options) {
+        if (supporterOnly(opt) && !unlocked(sv, opt)) continue; // Supporter looks show only for Supporters
         const st = shopState(sv, g, opt.id);
         const on = opt.id === current;
         const trying = trial && trial.group === g && trial.id === opt.id;

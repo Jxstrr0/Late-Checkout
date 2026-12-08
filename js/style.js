@@ -45,6 +45,8 @@ export const STYLES = {
       { id: 'blazer', name: 'Night manager blazer', price: 900, body: '#7a3443', seam: '#d6a441', tee: '#faf1e0', kind: 'blazer', unlock: { hotel: 'grand' } },
       { id: 'cape', name: 'Velvet cape', price: 900, body: '#5c4f6e', seam: '#d6a441', tee: '#efe6d4', kind: 'cape', unlock: { hotel: 'castle' } },
       { id: 'emerald', name: 'Emerald cardigan', price: 800, body: '#2f7d5b', seam: '#25664a', tee: '#faf1e0', kind: 'cardigan', unlock: { hotel: 'railway' } },
+      // A thank-you for Longlight Supporters: free, and only in the shop for them (setSupporter).
+      { id: 'longlight', name: 'Longlight cardigan', price: 0, body: '#7b3fc4', seam: '#d97757', tee: '#faf1e0', kind: 'cardigan', unlock: { supporter: true } },
     ],
   },
   hairdo: {
@@ -326,9 +328,18 @@ const keyOf = (group, id) => `${group}:${id}`;
 export const expertsEarned = (save) =>
   Object.values(save.hotels || {}).reduce((n, h) => n + Object.keys(h?.expert || {}).length, 0);
 
+// Longlight Supporter looks (unlock: { supporter: true }) are free to wear while
+// this phone knows the player is a Supporter (js/supporter.js; main.js sets it).
+// It is never stored in the save: a Supporter look picked and later lost just
+// falls back to the default.
+let supporterOn = false;
+export function setSupporter(on) { supporterOn = !!on; }
+export const supporterOnly = (opt) => !!opt?.unlock?.supporter;
+
 export function unlocked(save, opt) {
   const u = opt.unlock;
   if (!u) return true;
+  if (u.supporter) return supporterOn;
   if (u.hotel) return !!save.hotels?.[u.hotel];
   if (u.cleared) return !!save.hotels?.[u.cleared]?.cleared;
   if (u.experts) return expertsEarned(save) >= u.experts;
@@ -341,6 +352,7 @@ export function lockText(opt, hotelNames = {}) {
   if (u.hotel) return `Reach ${hotelNames[u.hotel] || u.hotel}`;
   if (u.cleared) return `Clear ${hotelNames[u.cleared] || u.cleared}`;
   if (u.experts) return `Earn ${u.experts} gold keys`;
+  if (u.supporter) return 'Longlight Supporters';
   return '';
 }
 
