@@ -161,6 +161,10 @@ button:disabled { opacity:0.45; cursor:default; }
 .special { margin:4px 0 8px; padding:10px 12px; border-radius:12px; background:#f1e2c6; font-size:15px; }
 .special b { display:block; font-size:17px; }
 button.link { background:transparent; color:var(--ink); font-size:14px; min-height:44px; text-decoration:underline; opacity:0.7; }
+/* The quiet "Support Longlight" link on the pause and results cards. It opens
+   the studio's tip page in a new tab; nothing in the game depends on it. */
+a.supportlink { display:flex; align-items:center; justify-content:center; min-height:44px; margin-top:4px; font-size:14px; color:var(--ink); opacity:0.7; text-decoration:underline; }
+html.bigtext a.supportlink { font-size:17px; }
 /* Coach cards sit low so the hotel shows above them; story panels */
 .screen.coach { place-items:start center; padding-top:72px; background:rgba(78,61,49,0.18); }
 .coach .card { padding:20px 22px 14px; }
@@ -758,6 +762,7 @@ html.bigtext .shelf button.trophy { font-size:14px; }
       <button id="btnPauseSettings" class="alt">Settings</button>
     </div>
     <button id="btnQuit" class="link">Leave shift</button>
+    <a class="supportlink" href="https://longlight.games/support.html" target="_blank" rel="noopener">Support Longlight</a>
   </div>
 </section>
 <section class="screen" id="settings" hidden>
@@ -865,6 +870,7 @@ html.bigtext .shelf button.trophy { font-size:14px; }
     <p class="small" id="resGuests"></p>
     <p class="small resHonour" id="resHonour" hidden></p>
     <p class="small" id="resCash"></p>
+    <a class="supportlink" href="https://longlight.games/support.html" target="_blank" rel="noopener">Support Longlight</a>
     <!-- The way on sticks to the card's foot, so a tall card (a key, trophies
          and a keepsake on a small phone) never hides it below the fold. -->
     <div class="stickyfoot">
