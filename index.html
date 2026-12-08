@@ -440,6 +440,24 @@ details.fold > summary:focus-visible { outline:3px solid var(--mustard); outline
 details[open] > summary .chev::after { transform:translateY(4px) rotate(-135deg); }
 html.bigtext details.fold > summary b { font-size:18px; }
 html.bigtext details.fold > summary small { font-size:15px; }
+/* The Saves card and folds (the layout every Longlight game shares, 1.44.0.0) */
+.msaves { margin:4px 0 8px; border-radius:16px; box-shadow:inset 0 0 0 2px #e6d8c4; overflow:hidden; }
+.mhd { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px 8px; }
+.settings .mhd h3 { margin:0; }
+.mbadge { font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; box-shadow:inset 0 0 0 1.5px currentColor; }
+.mbadge.ok { color:#3f6b3a; }
+.mbadge.warn { color:#a8473d; }
+button.mrow { display:flex; align-items:center; width:100%; min-height:56px; margin:0; padding:8px 14px; border-radius:0; border-top:1px solid #e6d8c4; background:transparent; color:var(--ink); font-size:16px; text-align:left; }
+.mrow > span { flex:1; display:grid; gap:2px; }
+.mrow small { font-size:12px; font-weight:500; opacity:0.75; }
+.mrow small.warn { color:#a8473d; opacity:1; }
+.mrow::after { content:"›"; font-size:24px; opacity:0.55; padding-left:8px; }
+details.mfold > summary small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:58vw; }
+details.mfold[open] > .foldbody, details.mfold[open] > .group { padding-bottom:6px; }
+.mfold .group { border-top:0; }
+button.link.savesback { width:auto; padding:0 6px; margin:0 0 4px; text-decoration:none; opacity:0.85; font-size:16px; }
+html.bigtext .mrow small { font-size:15px; }
+.studio a.supportlink { display:flex; padding:0; margin:0 0 4px; }
 /* The studio link gets a full-height tap area without moving the line */
 .studio a { display:inline-block; padding:14px 2px; margin:-14px 0; }
 #renoBar .pick .ghost { min-width:44px; padding:0; }
@@ -769,32 +787,68 @@ html.bigtext .shelf button.trophy { font-size:14px; }
 </section>
 <section class="screen" id="settings" hidden>
   <div class="card settings">
+    <!-- The layout every Longlight game shares (Kelbo, 8 December 2026; each
+         game keeps its own look): a Saves card on top whose rows open the
+         saves page, then folds Sound, Display, Game, Help and about, one open
+         at a time, each closed fold saying what is set. Keep new settings in
+         one of those folds. -->
+    <div id="setMain">
     <h2>Settings</h2>
-    <div class="group">
-      <label class="slider"><span>Music</span><input type="range" min="0" max="100" step="5" data-vol="musicVol" aria-label="Music volume"><output></output></label>
-      <label class="slider"><span>Hotel sounds</span><input type="range" min="0" max="100" step="5" data-vol="ambVol" aria-label="Hotel sounds volume"><output></output></label>
-      <label class="slider"><span>Effects</span><input type="range" min="0" max="100" step="5" data-vol="sfxVol" aria-label="Sound effects volume"><output></output></label>
+    <div class="msaves" id="savesCard">
+      <div class="mhd"><h3>Saves</h3><span class="mbadge" id="savesBadge"></span></div>
+      <button class="mrow" data-saves="phone"><span><b>On this phone</b><small id="rowPhone"></small></span></button>
+      <button class="mrow" data-saves="code"><span><b>Backup code</b><small id="rowCode"></small></span></button>
+      <button class="mrow" data-saves="cloud"><span><b>Cloud backup</b><small id="rowCloud"></small></span></button>
     </div>
-    <div class="group">
-      <h3>Comfort</h3>
-      <label class="switch"><span>Motion<small>Score pops, bounces and pulsing hints</small></span><input type="checkbox" data-set="motion"><i></i></label>
-      <label class="switch"><span>Larger text<small>Bigger labels in the hotel and on the cards</small></span><input type="checkbox" data-set="bigText"><i></i></label>
-      <label class="switch"><span>Colour shapes<small>Each guest colour gets a shape too: ◆ ▲ ● ■</small></span><input type="checkbox" data-set="shapes"><i></i></label>
-    </div>
-    <div class="group" id="challengeGroup">
-      <h3>Challenge</h3>
-      <label class="switch"><span>Hard mode<small>Higher goals and less patient guests on hotel shifts, from the next shift</small></span><input type="checkbox" data-set="hard"><i></i></label>
-    </div>
-    <div class="group" id="heroGroup">
-      <h3>Innkeeper</h3>
-      <div class="heropick" id="heroPickSettings" role="radiogroup" aria-label="Innkeeper"></div>
-    </div>
-    <details class="group fold" id="tracksGroup">
-      <summary><span><b>Songs and sounds</b><small>Pick which songs and hotel sounds play</small></span><i class="chev" aria-hidden="true"></i></summary>
-      <p class="small">Each hotel takes turns through three songs and three sets of hotel sounds. Switch off any you'd rather not hear.</p>
-      <div class="chips" id="trackHotels" role="group" aria-label="Hotel"></div>
-      <div id="trackList"></div>
+    <details class="group fold mfold" data-fold="sound">
+      <summary><span><b>Sound</b><small data-sum="sound"></small></span><i class="chev" aria-hidden="true"></i></summary>
+      <div class="foldbody">
+        <label class="slider"><span>Music</span><input type="range" min="0" max="100" step="5" data-vol="musicVol" aria-label="Music volume"><output></output></label>
+        <label class="slider"><span>Hotel sounds</span><input type="range" min="0" max="100" step="5" data-vol="ambVol" aria-label="Hotel sounds volume"><output></output></label>
+        <label class="slider"><span>Effects</span><input type="range" min="0" max="100" step="5" data-vol="sfxVol" aria-label="Sound effects volume"><output></output></label>
+      </div>
+      <details class="group fold" id="tracksGroup">
+        <summary><span><b>Songs and sounds</b><small>Pick which songs and hotel sounds play</small></span><i class="chev" aria-hidden="true"></i></summary>
+        <p class="small">Each hotel takes turns through three songs and three sets of hotel sounds. Switch off any you'd rather not hear.</p>
+        <div class="chips" id="trackHotels" role="group" aria-label="Hotel"></div>
+        <div id="trackList"></div>
+      </details>
     </details>
+    <details class="group fold mfold" data-fold="display">
+      <summary><span><b>Display</b><small data-sum="display"></small></span><i class="chev" aria-hidden="true"></i></summary>
+      <div class="foldbody">
+        <label class="switch"><span>Motion<small>Score pops, bounces and pulsing hints</small></span><input type="checkbox" data-set="motion"><i></i></label>
+        <label class="switch"><span>Larger text<small>Bigger labels in the hotel and on the cards</small></span><input type="checkbox" data-set="bigText"><i></i></label>
+        <label class="switch"><span>Colour shapes<small>Each guest colour gets a shape too: ◆ ▲ ● ■</small></span><input type="checkbox" data-set="shapes"><i></i></label>
+      </div>
+    </details>
+    <details class="group fold mfold" data-fold="game">
+      <summary><span><b>Game</b><small data-sum="game"></small></span><i class="chev" aria-hidden="true"></i></summary>
+      <div class="group" id="challengeGroup">
+        <h3>Challenge</h3>
+        <label class="switch"><span>Hard mode<small>Higher goals and less patient guests on hotel shifts, from the next shift</small></span><input type="checkbox" data-set="hard"><i></i></label>
+      </div>
+      <div class="group" id="heroGroup">
+        <h3>Innkeeper</h3>
+        <div class="heropick" id="heroPickSettings" role="radiogroup" aria-label="Innkeeper"></div>
+      </div>
+      <div class="group" id="badgeGroup" hidden>
+        <label class="switch"><span>Daily Shift badge<small>A badge on the app icon while today’s Daily Shift is waiting</small></span><input type="checkbox" id="dailyBadge"><i></i></label>
+        <p class="small" id="dailyBadgeNote"></p>
+      </div>
+    </details>
+    <details class="group fold mfold" data-fold="help">
+      <summary><span><b>Help and about</b><small data-sum="help"></small></span><i class="chev" aria-hidden="true"></i></summary>
+      <div class="group" id="comicGroup">
+        <h3>Read again</h3>
+        <div class="chips" id="comicList"></div>
+        <button id="btnTutorialAgain" class="alt">Play the tutorial again</button>
+      </div>
+    </details>
+    </div>
+    <div id="setSaves" hidden>
+      <button id="savesBackBtn" class="link savesback">‹ Settings</button>
+      <h2>Saves</h2>
     <div class="group" id="phoneGroup">
       <h3>On this phone</h3>
       <p class="small" id="saveInfo"></p>
@@ -831,20 +885,13 @@ html.bigtext .shelf button.trophy { font-size:14px; }
         <button id="cloudLoad">Find my save</button>
       </div>
     </div>
-    <div class="group" id="badgeGroup" hidden>
-      <label class="switch"><span>Daily Shift badge<small>A badge on the app icon while today’s Daily Shift is waiting</small></span><input type="checkbox" id="dailyBadge"><i></i></label>
-      <p class="small" id="dailyBadgeNote"></p>
-    </div>
-    <div class="group" id="comicGroup">
-      <h3>Read again</h3>
-      <div class="chips" id="comicList"></div>
-      <button id="btnTutorialAgain" class="alt">Play the tutorial again</button>
-    </div>
     <div class="group" id="moreGroup">
       <h3>Start over</h3>
       <button id="btnReset" class="link danger">Reset all progress</button>
     </div>
+    </div>
     <div class="studio">
+      <a class="supportlink" href="https://longlight.games/support.html" target="_blank" rel="noopener">Support Longlight</a>
       <button id="btnPassport" class="passport" hidden>Add to Longlight Passport</button>
       <p class="small version" id="versionLine"></p>
       <!-- Longlight Supporter (js/supporter.js): a thank-you line, or a quiet way to sign in -->
