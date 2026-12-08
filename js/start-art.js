@@ -10,6 +10,7 @@
 
 import { maggie } from './story.js';
 import { drawBoSvg } from './bo.js';
+import { supporter } from './supporter.js';
 import { HOTELS } from './config.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -158,7 +159,7 @@ export function drawStartArt(svg, hotelKey = 'starlite', { motion = true, tint =
   el('rect', { x: 6, y: -40, width: 13, height: 4, rx: 2, fill: '#d6a441' }, arm);
   el('rect', { x: 12, y: -37, width: 9, height: 13, rx: 2.5, fill: '#c96f5a' }, arm);
   if (motion) el('animateTransform', { attributeName: 'transform', type: 'rotate', values: '-10;16;-10', dur: '1.4s', repeatCount: 'indefinite', additive: 'sum' }, arm);
-  drawBoSvg(el, g, ox + 292, feet - 2, 1.9, { motion, dir: -1 });
+  drawBoSvg(el, g, ox + 292, feet - 2, 1.9, { motion, dir: -1, bandana: supporter.yes() });
 
   // A dark fade at the foot so the buttons read clearly.
   const fade = el('linearGradient', { id: 'stFade', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);

@@ -25,7 +25,8 @@ import { campaignPlan, dailyPlan, endlessPlan, holidayPlan, holidaySeason, unloc
 import { startPwa } from './pwa.js';
 import { makeStamp, syncStamp, openStamp, passportSupported } from './passport.js';
 import { createShop } from './shop.js';
-import { lookFor, optionOf, emptyStyle } from './style.js';
+import { lookFor, optionOf, emptyStyle, setSupporter } from './style.js';
+import { supporter } from './supporter.js';
 import { HEROES, HERO_IDS, heroOf, heroText } from './hero.js';
 import { TROPHIES, earnTrophies, trophiesEarned } from './trophies.js';
 import { drawTrophy } from './trophy-art.js';
@@ -43,6 +44,9 @@ const canvas = $('game');
 const renderer = createRenderer(canvas);
 
 const STEP = 1 / 60;
+// Longlight Supporter looks (js/supporter.js): set before the save loads, so a
+// Supporter's Longlight cardigan survives the save's tidy-up.
+setSupporter(supporter.yes());
 let save = demo ? freshSave() : loadSave();
 let hotelKey = save.hotels[save.hotel] ? save.hotel : 'starlite'; // the hotel being played
 let shift = null;
@@ -2018,6 +2022,21 @@ if (demo) begin(1, location.hash === '#demo-all' ? 'allGuests' : 'campaign');
 requestAnimationFrame(frame);
 startPwa();
 updateBadge();
+// The Supporter answer: the studio block's line, and a redraw of anything
+// showing Bo or the Longlight cardigan when it changes.
+function showSupporter() {
+  const yes = supporter.yes();
+  $('supporterYes').hidden = !yes;
+  $('supporterSignIn').hidden = yes;
+}
+showSupporter();
+supporter.on((yes) => {
+  setSupporter(yes);
+  showSupporter();
+  if (!$('title').hidden) drawStart();
+  redraw();
+});
+if (!demo) supporter.check();
 // The canvas draws its words in Fraunces. Ask for every cut it uses up front,
 // and paint again when they arrive, so no screen is left in the stand-in font.
 if (document.fonts) {

@@ -17,7 +17,7 @@
      address must be added here in the same PR, or the browser blocks it.
      Inline style attributes are used by the markup, so styles allow them;
      scripts never run inline. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://late-checkout-saves.jxstrr0.workers.dev; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://late-checkout-saves.jxstrr0.workers.dev https://account.longlight.games/api/me; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
 <title>Late Checkout</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -342,6 +342,8 @@ button.nudge { background:#f1e2c6; color:var(--ink); font-size:13px; font-weight
 .studio { margin:16px 0 0; padding-top:12px; border-top:1px solid #e6d8c4; }
 .studio p { margin:0; font-size:12px; opacity:0.75; text-align:center; }
 .studio a { color:inherit; }
+.studio p.supporter { margin-top:6px; }
+.studio p.supporter span { color:#d97757; }
 /* Count-in after Resume and Retry: one big number over the frozen hotel */
 .screen.countdown { background:rgba(78,61,49,0.18); cursor:pointer; }
 .countnum { width:120px; height:120px; border-radius:50%; display:grid; place-items:center; background:var(--cream); color:var(--ink);
@@ -845,6 +847,10 @@ html.bigtext .shelf button.trophy { font-size:14px; }
     <div class="studio">
       <button id="btnPassport" class="passport" hidden>Add to Longlight Passport</button>
       <p class="small version" id="versionLine"></p>
+      <!-- Longlight Supporter (js/supporter.js): a thank-you line, or a quiet way to sign in -->
+      <p class="supporter" id="supporterYes" hidden><span aria-hidden="true">★</span> Longlight Supporter · thank you</p>
+      <p class="supporter" id="supporterSignIn"><a href="https://longlight.games/account.html" target="_blank" rel="noopener">Longlight Supporter? Sign in</a></p>
+      <p class="supporter">Thanks to everyone who supports Longlight.</p>
       <p>© 2026 Kelbo / <a href="https://longlight.games/" target="_blank" rel="noopener">Longlight Interactive</a></p>
     </div>
     <div class="stickyfoot"><button id="settingsBack">Done</button></div>
