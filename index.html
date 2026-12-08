@@ -793,6 +793,27 @@ html.bigtext .shelf button.trophy { font-size:14px; }
       <div class="chips" id="trackHotels" role="group" aria-label="Hotel"></div>
       <div id="trackList"></div>
     </details>
+    <div class="group" id="phoneGroup">
+      <h3>On this phone</h3>
+      <p class="small" id="saveInfo"></p>
+    </div>
+    <div class="group" id="backupGroup">
+      <h3>Backup code</h3>
+      <p class="small">A copy of your progress you keep yourself, as text or a file. Restore it here on any device.</p>
+      <div class="row2">
+        <button id="btnBackup" class="alt">Back up</button>
+        <button id="btnRestore" class="alt">Restore</button>
+      </div>
+      <div id="backupBox" hidden>
+        <textarea id="backupText" rows="4" spellcheck="false" autocomplete="off" aria-label="Backup code"></textarea>
+        <p class="small" id="backupHelp"></p>
+        <div class="row2">
+          <button id="backupCopy" class="alt">Copy</button>
+          <button id="backupSaveFile" class="alt">Save file</button>
+          <button id="backupLoad" hidden>Load this save</button>
+        </div>
+      </div>
+    </div>
     <div class="group" id="cloudGroup">
       <h3>Cloud backup</h3>
       <p class="small" id="cloudInfo"></p>
@@ -808,23 +829,6 @@ html.bigtext .shelf button.trophy { font-size:14px; }
         <button id="cloudLoad">Find my save</button>
       </div>
     </div>
-    <details class="group fold" id="backupGroup">
-      <summary><span><b>Backup code</b><small>A copy of your progress you keep yourself</small></span><i class="chev" aria-hidden="true"></i></summary>
-      <p class="small" id="saveInfo"></p>
-      <div class="row2">
-        <button id="btnBackup" class="alt">Back up</button>
-        <button id="btnRestore" class="alt">Restore</button>
-      </div>
-      <div id="backupBox" hidden>
-        <textarea id="backupText" rows="4" spellcheck="false" autocomplete="off" aria-label="Backup code"></textarea>
-        <p class="small" id="backupHelp"></p>
-        <div class="row2">
-          <button id="backupCopy" class="alt">Copy</button>
-          <button id="backupSaveFile" class="alt">Save file</button>
-          <button id="backupLoad" hidden>Load this save</button>
-        </div>
-      </div>
-    </details>
     <div class="group" id="badgeGroup" hidden>
       <label class="switch"><span>Daily Shift badge<small>A badge on the app icon while today’s Daily Shift is waiting</small></span><input type="checkbox" id="dailyBadge"><i></i></label>
       <p class="small" id="dailyBadgeNote"></p>
@@ -835,6 +839,7 @@ html.bigtext .shelf button.trophy { font-size:14px; }
       <button id="btnTutorialAgain" class="alt">Play the tutorial again</button>
     </div>
     <div class="group" id="moreGroup">
+      <h3>Start over</h3>
       <button id="btnReset" class="link danger">Reset all progress</button>
     </div>
     <div class="studio">
