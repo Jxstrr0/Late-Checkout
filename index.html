@@ -482,10 +482,7 @@ button.passport { background:transparent; color:var(--ink); box-shadow:inset 0 0
    home indicator. */
 .screen.startscreen { display:block; padding:0; background:#2c2433; overflow:hidden; }
 .startart { position:absolute; inset:0; width:100%; height:100%; display:block; }
-.starttop { position:absolute; top:calc(env(safe-area-inset-top, 0px) + 12px); left:max(12px, env(safe-area-inset-left)); right:max(12px, env(safe-area-inset-right)); display:flex; justify-content:space-between; pointer-events:none; }
-.starttop .round { pointer-events:auto; width:44px; height:44px; min-height:44px; margin:0; padding:0; border-radius:50%; background:rgba(46,36,52,0.55); color:var(--cream); display:grid; place-items:center; box-shadow:inset 0 0 0 1.5px rgba(246,239,224,0.18); }
-.starttop .round svg { width:22px; height:22px; }
-.startlogo { position:absolute; top:calc(env(safe-area-inset-top, 0px) + 56px); left:16px; right:16px; text-align:center; color:var(--cream); pointer-events:none; }
+.startlogo { position:absolute; top:calc(env(safe-area-inset-top, 0px) + 36px); left:16px; right:16px; text-align:center; color:var(--cream); pointer-events:none; }
 h1.logo { font-size:64px; line-height:0.92; margin:0; font-weight:800; letter-spacing:-0.015em; text-shadow:0 3px 0 #3c2e3f, 0 10px 30px rgba(42,32,58,0.55); }
 h1.logo span { display:block; font-style:italic; font-weight:700; font-size:40px; color:#ffb49f; text-shadow:0 2px 0 #7a3f37; transform:rotate(-6deg) translateX(-64px); margin-bottom:-2px; }
 .startlogo .tagline { margin:12px 0 0; font-size:15px; font-weight:500; opacity:0.88; text-shadow:0 1px 6px rgba(42,32,58,0.6); }
@@ -510,17 +507,35 @@ button.startplay:not(:disabled):active { transform:translateY(3px); box-shadow:0
 .startrow svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .startrow button.waiting { background:var(--mustard); color:var(--ink); }
 .startrow button.waiting::after { content:''; position:absolute; top:7px; right:calc(50% - 22px); width:10px; height:10px; border-radius:50%; background:var(--terra); box-shadow:0 0 0 2px var(--mustard); }
+/* Saves, Settings, Help: the same three, in the same order, on every Longlight game's start screen. */
+.startshared { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
+.startshared button { position:relative; display:flex; align-items:center; justify-content:center; gap:6px; min-height:50px; margin:0; padding:0 6px; border-radius:16px;
+  background:rgba(46,36,52,0.6); color:var(--cream); font-size:13px; box-shadow:inset 0 0 0 1.5px rgba(246,239,224,0.18); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+.startshared svg { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.startshared .sdot { position:absolute; top:7px; right:9px; width:10px; height:10px; border-radius:50%; background:var(--sage); box-shadow:0 0 0 2px rgba(46,36,52,0.8); }
+.startshared .sdot.warn { background:var(--mustard); }
+.startstudio { display:flex; flex-direction:column; align-items:center; gap:2px; margin-top:-2px; color:var(--cream); font-size:12px; text-shadow:0 1px 4px rgba(42,32,58,0.8); }
+.startstudio p { margin:0; opacity:0.85; }
+.startstudio p[hidden] { display:none; }
+.startstudio a { color:var(--cream); }
 button.startnudge { margin:0; min-height:44px; padding:8px 14px; border-radius:16px; background:rgba(243,220,214,0.95); color:var(--ink); font-size:13px; font-weight:500; line-height:1.3; }
 html.bigtext .startrow button { font-size:14px; }
 html.bigtext .startplay small, html.bigtext .startstats { font-size:15px; }
 /* Short phones: a smaller logo, so the hotel keeps its room. */
 @media (max-height: 700px) {
-  .startlogo { top:calc(env(safe-area-inset-top, 0px) + 40px); }
+  .startlogo { top:calc(env(safe-area-inset-top, 0px) + 18px); }
   h1.logo { font-size:50px; }
   h1.logo span { font-size:32px; transform:rotate(-6deg) translateX(-50px); }
   .startlogo .tagline { display:none; }
   button.startplay { min-height:60px; }
   .startrow button { min-height:52px; }
+  .startrow button { min-height:48px; padding:2px 0; }
+  .startshared button { min-height:44px; }
+  .startfoot { gap:8px; }
+  .startstudio #titleVersion { display:none; } /* the version is in Settings too */
+  .startfoot { padding-bottom:calc(env(safe-area-inset-bottom, 0px) + 10px); }
+  button.startnudge { min-height:38px; padding:6px 12px; }
+  .startstats span { padding:3px 10px; }
 }
 #howCard .how { margin-bottom:8px; }
 /* Results */
@@ -592,10 +607,6 @@ html.bigtext .shelf button.trophy { font-size:14px; }
   <!-- The start screen: the hotel being played fills the phone (js/start-art.js),
        the logo sits on the sky and the buttons sit at the bottom, in thumb reach. -->
   <svg class="startart" id="titleArt" role="img" aria-label="The innkeeper waving a room key outside the hotel at dusk, with Bo Berry, the hotel dog"></svg>
-  <div class="starttop">
-    <button class="round" id="btnHow" aria-label="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 9a2.9 2.9 0 1 1 4.3 2.5c-.9.5-1.5 1.1-1.5 2.1v.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18" r="1.5" fill="currentColor"/></svg></button>
-    <button class="round" data-settings aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.6 5-1.7-.5a7 7 0 0 1-.6 1.5l.9 1.6a1 1 0 0 1-.2 1.2l-1.4 1.4a1 1 0 0 1-1.2.2l-1.6-.9a7 7 0 0 1-1.5.6l-.5 1.7a1 1 0 0 1-1 .7h-2a1 1 0 0 1-1-.7l-.5-1.7a7 7 0 0 1-1.5-.6l-1.6.9a1 1 0 0 1-1.2-.2L3.6 17.5a1 1 0 0 1-.2-1.2l.9-1.6a7 7 0 0 1-.6-1.5l-1.7-.5a1 1 0 0 1-.7-1v-2a1 1 0 0 1 .7-1l1.7-.5c.1-.5.4-1 .6-1.5l-.9-1.6a1 1 0 0 1 .2-1.2L5 2.5a1 1 0 0 1 1.2-.2l1.6.9a7 7 0 0 1 1.5-.6l.5-1.7a1 1 0 0 1 1-.7h2a1 1 0 0 1 1 .7l.5 1.7c.5.1 1 .4 1.5.6l1.6-.9a1 1 0 0 1 1.2.2l1.4 1.4a1 1 0 0 1 .2 1.2l-.9 1.6c.3.5.5 1 .6 1.5l1.7.5a1 1 0 0 1 .7 1v2a1 1 0 0 1-.7 1Z"/></svg></button>
-  </div>
   <div class="startlogo" id="startLogo">
     <h1 class="logo"><span>Late</span> Checkout</h1>
     <p class="tagline" id="tagline">One innkeeper. Every room. All night.</p>
@@ -610,6 +621,17 @@ html.bigtext .shelf button.trophy { font-size:14px; }
       <button id="titleBook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Z M5 17a3 3 0 0 1 3-3h11"/></svg>Guests</button>
       <button id="titleTrophies"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z M8 6H5a3 3 0 0 0 3 4 M16 6h3a3 3 0 0 1-3 4 M12 13v4 M8 20h8"/></svg>Trophies</button>
     </nav>
+    <!-- The three every Longlight game's start screen has, in the same order: Saves, Settings, Help. -->
+    <nav class="startshared" aria-label="Saves, settings and help">
+      <button id="titleSaves"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4z M5 8l2-3h10l2 3 M10 12h4"/></svg>Saves<span class="sdot" id="titleSavesDot" hidden></span></button>
+      <button data-settings><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Settings</button>
+      <button id="btnHow"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.5v.3"/><circle cx="12" cy="16.8" r="0.6" fill="currentColor"/></svg>Help</button>
+    </nav>
+    <div class="startstudio">
+      <p id="titleSupYes" hidden><span aria-hidden="true">★</span> Longlight Supporter · thank you</p>
+      <p id="titleSupIn"><a href="https://longlight.games/account.html" target="_blank" rel="noopener">Longlight Supporter? Sign in</a></p>
+      <p id="titleVersion">A Longlight Interactive game</p>
+    </div>
   </div>
 </section>
 
