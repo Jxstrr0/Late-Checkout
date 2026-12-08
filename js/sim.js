@@ -1464,6 +1464,7 @@ function trick(s, kind) {
     s.events.push({ kind: 'trick', trick: 'truck', until: R.doorUntil });
   } else if (kind === 'cold') {
     if (!s.stations.has('maintenance')) return;
+    R.coldAt = s.t; // for the coach card: this heat went off on purpose
     const rooms = s.rooms.filter((r) => r.partyId && !r.broken && ['resting', 'request'].includes(partyById(s, r.partyId)?.state));
     for (const r of rooms.slice(0, RIVAL.cold)) {
       r.broken = 'heat';

@@ -391,10 +391,11 @@ export const SHIFT = {
 
 // Arrival curves (the doc's four). Each maps time through the shift (0 to 1)
 // to an arrival intensity: 1 is the base gap, 2 is twice as many arrivals.
-// The tour bus is a steady shift plus one coach of parties at once.
+// The tour bus is a steady shift plus one coach of parties at once. The
+// brief says "<name> arrivals", or `line` where that reads wrong.
 export const CURVES = {
   steady: { name: 'Steady', intensity: () => 1 },
-  twoRushes: { name: 'Two rushes', intensity: (x) => 0.8 + 0.85 * bump(x, 0.28, 0.1) + 0.85 * bump(x, 0.7, 0.1) },
+  twoRushes: { name: 'Two rushes', line: 'Two rushes of arrivals', intensity: (x) => 0.8 + 0.85 * bump(x, 0.28, 0.1) + 0.85 * bump(x, 0.7, 0.1) },
   lateSurge: { name: 'Late surge', intensity: (x) => (x < 0.55 ? 0.8 : 0.8 + 1.0 * Math.min(1, (x - 0.55) / 0.25)) },
   tourBus: { name: 'Tour bus', intensity: () => 0.9, bus: { at: [0.4, 0.6], parties: [3, 4], spacing: 1.5 } },
 };

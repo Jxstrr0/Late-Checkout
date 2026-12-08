@@ -3,7 +3,7 @@
 // shift stays icons-only), then leaves a pointing hand on the target until
 // the player does it. Pure functions over the sim state; main.js shows them.
 import { SHIFT } from './config.js';
-import { bigParty } from './sim.js';
+import { bigParty, tubeSend } from './sim.js';
 
 const lobbyParty = (s) => s.parties.find((p) => p.state === 'lobby' || p.state === 'arriving');
 const roomPos = (s, id) => {
@@ -333,4 +333,122 @@ COACHES.push({
   text: 'Straight out of the frozen bay. They lose hearts twice as fast until their towel comes, and they ask for it almost at once.',
   hint: () => null,
   done: (s) => s.parties.some((p) => p.type === 'plungers' && p.warm) || s.t > 240,
+});
+
+// Chapter 2, the River Road: a card for each inn's one-way shortcut and
+// supply station the first time it matters, the Storm chasers' top-floor
+// rule, and Delphine Rook's race, coach and tricks on her rival shifts.
+const linkOf = (s, kind) => (s.layout.links || []).find((l) => l.kind === kind);
+const wants = (s, items) => s.parties.find((p) => p.state === 'request' && items.includes(p.want));
+const carrying = (s, items) => s.owner.carry.some((i) => items.includes(i.kind));
+// A tap on the station for whatever the first asker wants, then on their door.
+const fetchHint = (items) => (s) => {
+  const p = wants(s, items);
+  if (!p) return null;
+  return carrying(s, [p.want]) ? { kind: 'tap', at: roomPos(s, p.roomId) } : { kind: 'tap', at: stationPos(s, p.want) };
+};
+COACHES.push({
+  id: 'chute',
+  when: (s) => !!s.chute && !s.chute.jammed && !!wants(s, s.chute.items),
+  title: 'The supply chute',
+  text: 'Life jackets and fishing rods live in the locker on the top deck. Or tap the hatch over the bin in the lobby: the supply chute drops down whichever one a guest is waiting for. It only goes down.',
+  hint: (s) => ({ kind: 'tap', at: stationPos(s, 'chute') }),
+  done: (s) => carrying(s, s.chute?.items || []) || s.t > 240,
+});
+COACHES.push({
+  id: 'spout',
+  when: (s) => !!linkOf(s, 'spout') && s.t > 3,
+  title: 'The grain spout',
+  text: 'Pie and patchwork quilts wait in the pie safe on floor 3. From the top room, the old grain spout slides Maggie down the outside of the elevator to the street door. It only goes down.',
+  hint: () => null,
+  done: (s) => s.owner.climb?.via === 'spout' || s.t > 60,
+});
+const chasers = (s) => s.parties.find((p) => p.type === 'stormChasers' && inLobby(p));
+COACHES.push({
+  id: 'storm-chasers',
+  when: (s) => !!chasers(s),
+  title: 'Storm chasers',
+  text: 'Storm chasers only take a room on the top floor, for the view. Keep it free for them. They want a patchwork quilt from the pie safe.',
+  hint: (s) => {
+    const p = chasers(s);
+    const r = p && s.rooms.find((x) => x.f === s.topFloor && x.state === 'free');
+    return r && { kind: 'drag', from: { x: p.x, y: s.layout.floorY[0] - 30 }, to: roomPos(s, r.id) };
+  },
+  done: (s) => s.parties.some((p) => p.type === 'stormChasers' && p.roomId) || s.t > 240,
+});
+COACHES.push({
+  id: 'zip',
+  when: (s) => { const z = linkOf(s, 'zip'); return !!z && z.f0 !== z.f1 && s.t > 3; },
+  title: 'The zip line',
+  text: 'Each floor steps back up the cliff. Robes and mint tea wait in the bathhouse on the floor 2 terrace, and from the top terrace a zip line whizzes Maggie straight down to it. It only goes down.',
+  hint: () => null,
+  done: (s) => s.owner.climb?.via === 'zip' || s.t > 60,
+});
+COACHES.push({
+  id: 'towers',
+  when: (s) => { const z = linkOf(s, 'zip'); return !!z && z.f0 === z.f1 && s.t > 3; },
+  title: 'Two towers',
+  text: 'Above the concourse the hotel splits into two towers. The skybridge joins them on the top floor, where the porter’s stand keeps papers and shoe shines. On floor 3 a zip line crosses from the left tower to the right, one way only.',
+  hint: () => null,
+  done: (s) => s.owner.climb?.via === 'zip' || s.t > 60,
+});
+COACHES.push({
+  id: 'signal-box',
+  when: (s) => !!s.tube && !!s.stations?.has('signalbox') && !!wants(s, ['timetable', 'lantern']),
+  title: 'The signal box',
+  text: 'Timetables and signal lanterns wait in the signal box on the top floor, beside the lift.',
+  hint: fetchHint(['timetable', 'lantern']),
+  done: (s) => carrying(s, ['timetable', 'lantern']) || s.t > 240,
+});
+COACHES.push({
+  id: 'tube',
+  when: (s) => !!s.tube && !s.tube.jammed && !s.tube.flight && !!tubeSend(s),
+  title: 'The mail tube',
+  text: 'Someone upstairs is waiting for what Maggie is carrying. Tap the brass mail tube over the bin in the lobby and it shoots up to their door in a few seconds, one thing at a time.',
+  hint: (s) => ({ kind: 'tap', at: stationPos(s, 'tube') }),
+  done: (s) => !!s.tube?.flight || s.t > 240,
+});
+COACHES.push({
+  id: 'rival',
+  when: (s) => !!s.rival && s.t > 2,
+  title: 'Delphine Rook',
+  text: 'Rook is running her own hotel tonight. Her score climbs along the top bar beside yours. Finish level with her or ahead to win a ribbon.',
+  hint: () => null,
+  done: () => true,
+});
+COACHES.push({
+  id: 'rook-coach',
+  when: (s) => !!s.rival && s.parties.some((p) => p.state === 'lobby' && p.coachSince != null),
+  title: 'Rook’s coach',
+  text: 'A guest left in the lobby on one heart gets an offer from Rook’s coach. Room them, or bring them a coffee, within five seconds, or they board it and her score goes up.',
+  hint: () => null,
+  done: () => true,
+});
+COACHES.push({
+  id: 'rook-jam',
+  when: (s) => !!s.rival && !!(s.chute?.jammed || s.tube?.jammed),
+  title: 'Jammed!',
+  text: 'Rook has jammed the shortcut over the bin. Tap it once to free it, and it works as before.',
+  hint: (s) => (s.chute?.jammed ? { kind: 'tap', at: stationPos(s, 'chute') } : s.tube?.jammed ? { kind: 'tap', at: stationPos(s, 'tube') } : null),
+  done: (s) => !(s.chute?.jammed || s.tube?.jammed),
+});
+COACHES.push({
+  id: 'rook-truck',
+  when: (s) => s.rival?.doorUntil > s.t,
+  title: 'Rook’s truck',
+  text: 'Rook’s delivery truck is parked across the street door. Nobody new can come in until it moves, in a few seconds: a good moment to catch up upstairs.',
+  hint: () => null,
+  done: () => true,
+});
+COACHES.push({
+  id: 'rook-cold',
+  when: (s) => s.rival?.coldAt != null && s.rooms.some((r) => r.broken === 'heat'),
+  title: 'The heat is off',
+  text: 'Rook has turned the heat off in a room or two. Bring the toolbox from the lobby to each one: the guests lose hearts until it is fixed.',
+  hint: (s) => {
+    const r = s.rooms.find((x) => x.broken === 'heat');
+    if (!r) return null;
+    return carrying(s, ['toolbox']) ? { kind: 'tap', at: roomPos(s, r.id) } : { kind: 'tap', at: stationPos(s, 'tools') };
+  },
+  done: (s) => !s.rooms.some((r) => r.broken === 'heat'),
 });
