@@ -1412,7 +1412,6 @@ for (const b of document.querySelectorAll('[data-settings]')) b.onclick = openSe
 $('btnPauseSettings').onclick = openSettings;
 $('mapBackup').onclick = () => {
   openSettings();
-  $('backupGroup').open = true;
   $('btnBackup').click();
   $('backupGroup').scrollIntoView({ block: 'start' });
 };
@@ -1542,7 +1541,7 @@ function refreshSettings() {
   const last = save.lastBackup ? `Last backup ${new Date(save.lastBackup).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}.` : 'No backup yet.';
   $('saveInfo').textContent = isFresh()
     ? `Nothing saved yet. Progress saves on this device as you play. ${where}`
-    : `${money(save.cash)} cash, ${keysText(keys)} earned, ${opened} of ${HOTEL_KEYS.length} hotels open. ${where} ${last} A backup code is a copy you keep yourself, as text or a file.`;
+    : `${money(save.cash)} cash, ${keysText(keys)} earned, ${opened} of ${HOTEL_KEYS.length} hotels open. ${where} ${last}`;
   $('backupBox').hidden = true;
   $('btnReset').dataset.armed = '';
   $('btnReset').textContent = 'Reset all progress';
@@ -1553,7 +1552,7 @@ function refreshSettings() {
   $('btnTutorialAgain').hidden = inShift;
   $('btnTutorialAgain').textContent = 'Play the tutorial again';
   $('btnReset').hidden ||= inShift;
-  $('moreGroup').hidden = inShift;
+  $('moreGroup').hidden = inShift || isFresh();
   $('versionLine').textContent = `Late Checkout ${VERSION}`;
   // The studio block: the Passport button shows once there's progress to stamp.
   $('btnPassport').hidden = demo || !passportSupported() || !makeStamp(save);
@@ -1562,8 +1561,8 @@ function refreshSettings() {
   // for the map (the cloud copy still runs by itself).
   $('cloudGroup').hidden = inShift;
   $('challengeGroup').hidden = inShift; // Hard mode changes the goal, so it waits for the next shift
+  $('phoneGroup').hidden = inShift;
   $('backupGroup').hidden = inShift;
-  $('backupGroup').open = false;
   $('tracksGroup').open = false;
   refreshCloud();
 }
