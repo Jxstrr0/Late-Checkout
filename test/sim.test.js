@@ -3502,8 +3502,6 @@ test('the coast road map: every hotel has a patch, in order up the map', () => {
   }
 });
 
-await Promise.all(pending);
-console.log(`${passed} tests passed`);
 
 test('Chapter 2 guest looks: every River Road guest and guest of honour has one, and each draws cleanly', () => {
   // A stand-in canvas that accepts any drawing call.
@@ -3541,3 +3539,54 @@ test('Chapter 2 fix-up: a theme for every pick, restored a step at shifts 3, 6 a
   assert.equal(look.fixup.step, 1);
   assert.equal(lookFor({ hotels: {}, style: emptyStyle() }, 'starlite').fixup, undefined);
 });
+
+test('Chapter 2 coach cards: each River Road shortcut, station and Rook trick gets one, only there', () => {
+  // Every card that would show now, in order, marking each seen (as main.js does).
+  const cards = (s) => {
+    const seen = {}, out = [];
+    for (let c = nextCoach(s, seen); c; c = nextCoach(s, seen)) {
+      seen[`coach-${c.id}`] = true;
+      out.push(c.id);
+      hintFor(c, s); // the hand's target can be worked out
+    }
+    return out;
+  };
+  const inn = (k, n = 1) => { const s = createShift(campaignPlan(k, n)); s.schedule = []; s.stats.arrivals = 0; run(s, 4); return s; };
+  // The way round each building, a few seconds in.
+  assert.ok(cards(inn('grain')).includes('spout'));
+  assert.ok(cards(inn('springs')).includes('zip'));
+  assert.ok(cards(inn('railway')).includes('towers'));
+  const RIVER_ONLY = ['chute', 'spout', 'zip', 'towers', 'tube', 'signal-box', 'storm-chasers', 'rival', 'rook-coach', 'rook-jam', 'rook-truck', 'rook-cold'];
+  for (const k of ['ice', 'treetop', 'castle', 'canyon', 'grand']) assert.deepEqual(cards(inn(k)).filter((id) => RIVER_ONLY.includes(id)), [], k);
+  // The supply chute, when a guest wants what it brings.
+  const boat = inn('riverboat');
+  assert.ok(!cards(boat).includes('chute'));
+  occupy(boat, '101', { type: 'canoeists', state: 'request', want: 'lifejacket', wantSince: boat.t });
+  assert.ok(cards(boat).includes('chute'));
+  // The mail tube, when Maggie carries what someone upstairs is waiting for.
+  const yard = inn('roundhouse');
+  occupy(yard, '201', { type: 'trainspotters', state: 'request', want: 'towel', wantSince: yard.t });
+  assert.ok(!cards(yard).includes('tube'));
+  yard.owner.carry.push({ id: 'tw', kind: 'towel' });
+  assert.ok(cards(yard).includes('tube'));
+  // Storm chasers in the lobby.
+  const elev = inn('grain');
+  guest(elev, { type: 'stormChasers' });
+  assert.ok(cards(elev).includes('storm-chasers'));
+  // Rook's shifts: the race, then each trick as it happens.
+  const race = startShift(campaignPlan('riverboat', 3));
+  race.schedule = [];
+  run(race, 3);
+  assert.deepEqual(cards(race).filter((id) => id.startsWith('r')), ['rival']);
+  race.chute.jammed = true;
+  race.rival.doorUntil = race.t + 5;
+  const r = race.rooms[0];
+  r.broken = 'heat'; // a heat breakdown of the ordinary kind isn't Rook's doing
+  assert.deepEqual(cards(race).filter((id) => id.startsWith('rook')), ['rook-jam', 'rook-truck']);
+  race.rival.coldAt = race.t;
+  assert.ok(cards(race).includes('rook-cold'));
+});
+
+// Keep this last: every test above has run (async ones too) before the count.
+await Promise.all(pending);
+console.log(`${passed} tests passed`);

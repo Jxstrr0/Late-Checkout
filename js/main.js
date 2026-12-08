@@ -184,7 +184,13 @@ function patBo(s) {
 }
 
 function show(id) {
-  for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
+  for (const el of document.querySelectorAll('.screen')) {
+    // A card that opens starts at its top: the results card is the same
+    // element every shift, and kept the last one's scroll (Retry is near
+    // the foot), so the next score opened scrolled out of sight.
+    if (el.hidden && el.id === id) for (const c of el.querySelectorAll('.card')) c.scrollTop = 0;
+    el.hidden = el.id !== id;
+  }
   $('renoBar').hidden = state !== 'renovate' || shop.open;
 }
 
@@ -211,6 +217,7 @@ function setState(next) {
 
 // Campaign shifts come from the generator: the hotel, the shift number and a
 // curve picked by the seed. The test hotel has three floors and every guest type.
+const curveLine = (k) => { const c = CURVES[k || 'steady']; return c.line || `${c.name} arrivals`; };
 function shiftPlan(n) {
   if (mode === 'daily') return dailyPlan();
   if (mode === 'holiday') return holidayPlan();
@@ -261,7 +268,7 @@ function begin(n, m = mode, quick = false) {
   }
   $('briefNote').textContent = mode === 'endless'
     ? `Guests keep coming, a little faster every minute. The shift ends at the ${WALKOUT_NTH[endlessLevel(plan.level).walkouts]} walkout.`
-    : `${plan.hard ? 'Hard mode · ' : ''}${CURVES[plan.curve || 'steady'].name} arrivals · ${clockText(shift.clock)} on the clock`;
+    : `${plan.hard ? 'Hard mode · ' : ''}${curveLine(plan.curve)} · ${clockText(shift.clock)} on the clock`;
   showCheckingIn();
   showFixPick();
   $('briefLines').hidden = mode === 'endless';
@@ -754,7 +761,7 @@ function refreshTitle() {
   const fresh = isFresh();
   const name = HOTELS[hotelKey].name;
   $('startLabel').textContent = fresh ? 'Start shift 1' : 'Continue';
-  $('startSub').textContent = fresh ? 'A run-down motel, bought on a whim' : `${name} · shift ${h.unlocked} of ${HOTELS[hotelKey].shifts}`;
+  $('startSub').textContent = fresh ? 'A run-down motel, bought on a whim' : `Shift ${h.unlocked} of ${HOTELS[hotelKey].shifts} · ${name}`; // the shift first: a long hotel name trails off, and its sign is in the picture
   // Read aloud by screen readers: who is out front, and where.
   $('titleArt').setAttribute('aria-label', `${heroOf(save).name} waving a room key outside the ${name} at dusk, with Bo Berry, the hotel dog`);
   $('btnStart').setAttribute('aria-label', fresh ? 'Start shift 1' : `Continue at the ${name}, shift ${h.unlocked}`);
@@ -1060,6 +1067,7 @@ function refreshMap() {
   $('tabCoast').setAttribute('aria-selected', String(tab === 'coast'));
   $('tabRiver').setAttribute('aria-selected', String(tab === 'river'));
   $('mapName').textContent = tab === 'river' ? 'The River Road' : 'Tamarack Coast';
+  fitMapName();
   const first = HOTEL_KEYS.indexOf(keys[0]);
   const hotels = keys.map((k, i) => ({
     key: k, name: HOTELS[k].name, open: !!save.hotels[k], here: k === hotelKey,
@@ -1108,6 +1116,25 @@ function refreshMap() {
   if (open && waiting) $('mapModes').textContent = streak > 1 ? `Today’s Daily Shift is waiting · ${streak}-day streak` : 'Today’s Daily Shift is waiting';
   else if (open && streak > 1) $('mapModes').textContent += `${bests.length ? ' · ' : ''}${streak}-day streak`;
 }
+
+// The map's heading shares its row with the cash pill, which grows as the
+// cash does: on a narrow phone the name steps down a size or two, then
+// breaks onto two lines, rather than ending in "The River R…".
+function fitMapName() {
+  const h = $('mapName');
+  if (state !== 'map') return;
+  h.classList.remove('two');
+  // Measured in fractions of a pixel: scrollWidth rounds, and a name 0.3 px
+  // too wide still gets its "…".
+  const text = document.createRange();
+  text.selectNodeContents(h);
+  for (let px = 19; px >= 15; px--) {
+    h.style.fontSize = `${px}px`;
+    if (text.getBoundingClientRect().width <= h.getBoundingClientRect().width) return;
+  }
+  h.classList.add('two');
+}
+document.fonts?.ready.then(fitMapName);
 
 // ------------------------------------------------------------ endless picker
 
@@ -1981,6 +2008,7 @@ const onResize = () => {
   if (state === 'title') drawStart();
   placeRenoBar();
   shop.place();
+  fitMapName();
   paint(0);
 };
 window.addEventListener('resize', onResize);

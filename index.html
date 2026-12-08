@@ -237,6 +237,7 @@ html:not(.inshift) .turnshift { display:none; }
 .maptop, .mapfoot { box-sizing:border-box; width:100%; max-width:560px; margin:0 auto; }
 @media (max-height: 700px) { .mapmodes, .mapfoot .holidaybtn .small { display:none; } }
 .maptop h2 { flex:1; min-width:0; font-size:19px; letter-spacing:-0.01em; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.maptop h2.two { white-space:normal; line-height:1.05; text-wrap:balance; } /* fitMapName: too long for one line */
 .maptop .round, .maptop .mapgear { position:static; flex:none; width:44px; height:44px; min-height:44px; margin:0; padding:0; border-radius:50%; background:#efe3cf; color:var(--ink); display:grid; place-items:center; }
 .maptop .round svg { width:22px; height:22px; }
 .maptabs { position:absolute; left:50%; transform:translateX(-50%); top:calc(62px + env(safe-area-inset-top, 0px)); display:flex; gap:2px; padding:3px; border-radius:99px; background:#efe3cf; box-shadow:0 2px 8px rgba(70,50,30,.18); }
@@ -509,6 +510,10 @@ html.bigtext .startplay small, html.bigtext .startstats { font-size:15px; }
 .results .meter { margin-bottom:20px; }
 .results .meter .mark span { display:none; }
 .results .kicker { font-size:12px; }
+.results .small { text-wrap:pretty; } /* no lone "x6" on the last line */
+.results .stickyfoot { margin-top:6px; }
+.results .stickyfoot .row2 > button { margin-top:10px; }
+.results .stickyfoot > button[hidden] + .row2 > button { margin-top:0; }
 .medals { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 12px; }
 .medal { display:grid; grid-template-columns:28px 1fr; grid-template-rows:auto auto; column-gap:8px; align-items:center; text-align:left; padding:8px 10px; border-radius:14px; background:#efe3cf; color:#b9a990; transition:background .3s, color .3s, transform .3s; }
 .medal svg { grid-row:span 2; width:26px; height:26px; }
@@ -860,9 +865,12 @@ html.bigtext .shelf button.trophy { font-size:14px; }
     <p class="small" id="resGuests"></p>
     <p class="small resHonour" id="resHonour" hidden></p>
     <p class="small" id="resCash"></p>
-    <button id="btnNext">Continue</button>
-    <button id="btnRetry" class="alt">Retry</button>
-    <button id="btnMenu" class="alt">Map</button>
+    <!-- The way on sticks to the card's foot, so a tall card (a key, trophies
+         and a keepsake on a small phone) never hides it below the fold. -->
+    <div class="stickyfoot">
+      <button id="btnNext">Continue</button>
+      <div class="row2"><button id="btnRetry" class="alt">Retry</button><button id="btnMenu" class="alt">Map</button></div>
+    </div>
   </div>
 </section>
 

@@ -85,9 +85,12 @@ function building(g, x, y, w, h, colour, floors, sign, roof = P.terra) {
   el('rect', { x, y, width: w, height: h, fill: colour }, g);
   el('path', { d: `M${x - 8} ${y} L${x + 18} ${y - 18} L${x + w - 18} ${y - 18} L${x + w + 8} ${y} Z`, fill: roof }, g);
   const fh = h / floors;
+  // Windows sit 10 down from each floor line; on a squat building (floors
+  // under 28 tall) they shrink to fit rather than go negative and vanish.
+  const roomy = fh - 22 >= 6, wy = roomy ? 10 : fh * 0.25, wh = roomy ? fh - 22 : fh * 0.5;
   for (let f = 0; f < floors; f++) {
     for (let i = 0; i < Math.max(2, Math.floor(w / 34)); i++) {
-      el('rect', { x: x + 10 + i * 34, y: y + 10 + f * fh, width: 18, height: fh - 22, rx: 3, fill: f === floors - 1 && i === 0 ? P.mustard : '#e6eef0' }, g);
+      el('rect', { x: x + 10 + i * 34, y: y + wy + f * fh, width: 18, height: wh, rx: 3, fill: f === floors - 1 && i === 0 ? P.mustard : '#e6eef0' }, g);
     }
   }
   if (sign) {
@@ -494,7 +497,7 @@ const SCENES = {
     el('circle', { cx: 252, cy: 140, r: 22, fill: 'none', stroke: '#c94b3d', 'stroke-width': 4 }, g);
     for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI; el('line', { x1: 252 - Math.cos(a) * 22, y1: 140 - Math.sin(a) * 22, x2: 252 + Math.cos(a) * 22, y2: 140 + Math.sin(a) * 22, stroke: '#c94b3d', 'stroke-width': 2.5 }, g); }
     nameBoard(g, 156, 92, 'The Marigold Belle', 96);
-    rook(g, 200, 120, 0.42, 'watch'); // already aboard, with a stopwatch
+    rook(g, 221, 120, 0.42, 'watch'); // already aboard (clear of the name board), with a stopwatch
     el('rect', { x: 0, y: 176, width: 92, height: 44, fill: '#9a6b4b' }, g); // the landing
     suitcase(g, 56, 184, '#c94b3d');
     maggie(g, 26, 214, 0.75, 'wow');
