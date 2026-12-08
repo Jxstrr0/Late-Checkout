@@ -1416,8 +1416,8 @@ for (const b of document.querySelectorAll('[data-settings]')) b.onclick = openSe
 $('btnPauseSettings').onclick = openSettings;
 $('mapBackup').onclick = () => {
   openSettings();
+  showSaves('code');
   $('btnBackup').click();
-  $('backupGroup').scrollIntoView({ block: 'start' });
 };
 $('settingsBack').onclick = () => setState(settingsFrom);
 
@@ -1569,7 +1569,65 @@ function refreshSettings() {
   $('backupGroup').hidden = inShift;
   $('tracksGroup').open = false;
   refreshCloud();
+  showSaves(null);
+  for (const f of document.querySelectorAll('#settings details.mfold')) f.open = false;
+  // Mid-shift the saves wait for the map, so the card goes too; a fold with nothing left in it hides.
+  $('savesCard').hidden = inShift;
+  document.querySelector('[data-fold="help"]').hidden = inShift;
+  drawMenu();
 }
+
+// The Saves card and the fold summaries (the layout every Longlight game shares).
+const onOff = (on) => (on ? 'on' : 'off');
+function drawMenu() {
+  const c = cloud();
+  const lastOk = save.lastBackup && Date.now() - save.lastBackup < 30 * 864e5;
+  const cloudOk = c.on && !!c.code && !cloudError;
+  const places = 1 + (lastOk ? 1 : 0) + (cloudOk ? 1 : 0);
+  $('savesBadge').textContent = places > 1 ? `Safe in ${places} places` : 'Only on this phone';
+  $('savesBadge').className = `mbadge ${places > 1 ? 'ok' : 'warn'}`;
+  const opened = Object.keys(save.hotels).length;
+  $('rowPhone').textContent = isFresh() ? 'Saves as you play' : `${opened} of ${HOTEL_KEYS.length} hotels open · saves as you play`;
+  $('rowCode').textContent = save.lastBackup ? `Last backup ${new Date(save.lastBackup).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}` : 'Not made yet';
+  $('rowCode').className = save.lastBackup ? '' : 'warn';
+  $('rowCloud').textContent = !c.on ? 'Off · keeps a free copy online'
+    : cloudError === 'offline' ? 'On · offline' : cloudError ? 'On · last copy didn’t go' : c.last ? `On · backed up ${ago(c.last)}` : 'On';
+  $('rowCloud').className = c.on && !cloudError ? '' : 'warn';
+  const st = settings();
+  const pct = (k) => Math.round((st[k] ?? 0) * 100);
+  const sums = {
+    sound: `music ${pct('musicVol')} · hotel ${pct('ambVol')} · effects ${pct('sfxVol')}`,
+    display: `motion ${onOff(st.motion)} · larger text ${onOff(st.bigText)} · shapes ${onOff(st.shapes)}`,
+    game: `hard mode ${onOff(st.hard)} · ${heroOf(save).name}`,
+    help: 'comics, tutorial, version',
+  };
+  for (const el of document.querySelectorAll('#settings [data-sum]')) el.textContent = sums[el.dataset.sum];
+}
+// Keep each closed fold's line true to what was just changed inside it.
+$('settings').addEventListener('input', drawMenu);
+$('settings').addEventListener('change', drawMenu);
+$('settings').addEventListener('click', (e) => { if (e.target.closest('#heroPickSettings')) setTimeout(drawMenu); });
+// One fold open at a time (toggle doesn't bubble, so listen on the way down).
+$('settings').addEventListener('toggle', (e) => {
+  const d = e.target;
+  if (!d.matches?.('details.mfold') || !d.open) return;
+  for (const f of document.querySelectorAll('#settings details.mfold')) if (f !== d) f.open = false;
+}, true);
+
+// The saves as their own page inside Settings, with ‹ Settings to come back.
+function showSaves(part) {
+  $('setMain').hidden = !!part;
+  $('setSaves').hidden = !part;
+  if (!part) return;
+  const at = { phone: 'phoneGroup', code: 'backupGroup', cloud: 'cloudGroup' }[part];
+  requestAnimationFrame(() => (part === 'phone' ? $('setSaves') : $(at)).scrollIntoView({ block: 'start' }));
+}
+for (const b of document.querySelectorAll('[data-saves]')) b.onclick = () => showSaves(b.dataset.saves);
+$('savesBackBtn').onclick = () => {
+  showSaves(null);
+  drawMenu();
+  $('setMain').scrollIntoView({ block: 'start' });
+};
 
 const today = () => new Date().toLocaleDateString('en-CA');
 $('btnBackup').onclick = async () => {
@@ -1803,6 +1861,7 @@ function refreshCloud() {
   $('cloudInfo').textContent = code
     ? `Your cloud code is below. Keep it somewhere safe, like a note or a screenshot: it’s the only way to bring this save back on a new phone. ${status}`
     : `Keeps a copy of your progress online, so it survives a lost phone or a deleted icon. Only the game's progress and settings are sent, under a private code, with nothing about you. ${status}`;
+  drawMenu();
 }
 $('cloudOn').onchange = () => {
   cloud().on = $('cloudOn').checked;
