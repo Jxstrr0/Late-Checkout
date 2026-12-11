@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import cloudWorker from '../cloud/worker.js';
 const { MAX_BYTES, NEW_CODES_PER_DAY, RATE } = cloudWorker.limits;
-import { newCloudCode, showCode, cleanCode, saveFingerprint, cloudBody, cloudCopy } from '../js/cloud.js';
+import { newCloudCode, showCode, cleanCode, saveFingerprint, cloudBody, cloudCopy, sharedCopy, CLOUD_URL, OLD_CLOUD_URL } from '../js/cloud.js';
 import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying, planPath, canWalk, canRoom, drainRate, chuteItem, tubeSend, rivalFinal } from '../js/sim.js';
 import { buildLayout, roomIdsOf } from '../js/layout.js';
 import { STORY } from '../js/story.js';
@@ -18,7 +18,7 @@ import { campaignPlan, dailyPlan, endlessPlan, unlockedGuests, unlockedStations,
 import { forSale } from '../js/upgrades.js';
 import { makeRng } from '../js/rng.js';
 import { estimateBest, botScore, goalShare } from '../js/shift.js';
-import { modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, backupCode, readBackup, readBackupCode, checkLetters, saveFromData, settingsOf } from '../js/save.js';
+import { modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, backupCode, backupCodeNow, readBackup, readBackupCode, checkLetters, saveFromData, settingsOf } from '../js/save.js';
 import { CAMPAIGN_SEEDS } from '../js/seeds.js';
 import { guestPreview } from '../js/preview.js';
 import { tidySave, recordStats, dailyStreak, STAT_KEYS, endlessBest, endlessTime, endlessBoard, endlessOpen } from '../js/save.js';
@@ -2662,16 +2662,43 @@ test('a backup code never carries the cloud code', async () => {
   }
 });
 
-test('the cloud code never leaves the device inside a cloud copy', () => {
+test('the cloud code never leaves the device inside a cloud copy', async () => {
   const save = { ...freshSave(), cash: 120, cloud: { code: 'K7QF2MXP9WCDHT4R', on: true, last: 5, sent: 'a'.repeat(32) } };
-  const sent = cloudBody(save, 1234);
-  assert.ok(!sent.includes('K7QF2MXP9WCDHT4R'), 'the code is not in what is sent');
-  assert.deepEqual(JSON.parse(sent), { savedAt: 1234, save: { ...freshSave(), cash: 120 } });
+  for (const backup of [await backupCode(save), backupCodeNow(save)]) {
+    const sent = cloudBody(backup, 1234);
+    assert.ok(!sent.includes('K7QF2MXP9WCDHT4R'), 'the code is not in what is sent');
+    const body = JSON.parse(sent);
+    assert.deepEqual(Object.keys(body), ['savedAt', 'code']);
+    assert.equal(body.savedAt, 1234);
+    // The shared saves service takes LC2: codes of these characters, up to 64 KB.
+    assert.ok(body.code.startsWith('LC2:') && /^[A-Za-z0-9+/=_.:$-]+$/.test(body.code) && body.code.length < 64 * 1024);
+    assert.equal((await readBackup(body.code)).cash, 120);
+  }
   assert.equal(save.cloud.code, 'K7QF2MXP9WCDHT4R', 'the save on the device keeps it');
   // What comes back is checked too: an odd "saved at" becomes 0 (shown as no time).
   assert.deepEqual(cloudCopy({ savedAt: 99, save: { cash: 1 } }), { savedAt: 99, save: { cash: 1 } });
   for (const t of ['<img src=x>', [5], { a: 1 }, null, -1, 1e308, NaN]) assert.equal(cloudCopy({ savedAt: t, save: {} }).savedAt, 0);
   for (const junk of [null, 'x', 5, [1]]) assert.equal(cloudCopy(junk), null);
+});
+
+test('cloud copies go to the shared saves service; the older Worker is only read (11 Dec 2026)', async () => {
+  assert.equal(CLOUD_URL, 'https://saves.longlight.games/v1/latecheckout/');
+  assert.equal(OLD_CLOUD_URL, 'https://late-checkout-saves.jxstrr0.workers.dev/v1/save/');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const policy = html.match(/connect-src ([^;]+);/)[1].split(' ');
+  for (const host of ['https://saves.longlight.games', 'https://late-checkout-saves.jxstrr0.workers.dev']) assert.ok(policy.includes(host), host);
+  // A copy from the shared service is the backup code, read and checked on the phone.
+  const save = { ...freshSave(), cash: 777, cloud: { code: 'K7QF2MXP9WCDHT4R', on: true, last: 5 } };
+  const got = await sharedCopy({ savedAt: 4321, receivedAt: 4400, code: await backupCode(save) });
+  assert.equal(got.savedAt, 4321);
+  assert.equal(got.save.cash, 777);
+  assert.equal(got.save.cloud.code, null, 'no cloud code comes back in a copy');
+  assert.equal(got.old, false);
+  for (const junk of [null, 'x', [1], {}, { code: 5 }, { code: 'LC2:pAAAA.0000000' }, { code: 'HD1:abc' }]) assert.equal(await sharedCopy(junk), null);
+  assert.equal((await sharedCopy({ savedAt: 'soon', code: await backupCode(save) })).savedAt, 0);
+  // Copies last sent to the older Worker count as changed, so they move over once.
+  const fp = saveFingerprint(save);
+  assert.match(fp, /^[0-9a-f]{32}$/);
 });
 
 test('a cloud section of the wrong shape cannot stop a save loading', () => {

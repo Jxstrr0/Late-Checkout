@@ -523,6 +523,12 @@ export async function backupCode(save) {
   }
   return `${CODE}${payload}.${checkLetters(CODE + payload)}`;
 }
+// The same code in its plain (unsquashed) form, made at once with no await:
+// for a cloud copy sent as the page is put away.
+export function backupCodeNow(save) {
+  const payload = `p${toB64(new TextEncoder().encode(JSON.stringify(withoutCloudCode(save))))}`;
+  return `${CODE}${payload}.${checkLetters(CODE + payload)}`;
+}
 
 // Reads a pasted code. Resolves to { save } when it loads, or { problem } with
 // one of: 'empty', 'not-ours' (not a Late Checkout code), 'damaged' (cut off

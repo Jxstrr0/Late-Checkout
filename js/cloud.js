@@ -1,9 +1,17 @@
 // Cloud backup: a copy of the save kept online under a private cloud code,
-// so progress survives a lost phone or a deleted home screen icon. The
-// server is cloud/worker.js. The code lives in the save (save.cloud.code);
-// on another device, typing it in fetches the copy back.
+// so progress survives a lost phone or a deleted home screen icon. The code
+// lives in the save (save.cloud.code); on another device, typing it in
+// fetches the copy back.
+//
+// Since 1.46.0.1 (Kelbo, 11 December 2026) copies go to the shared Longlight
+// saves service, as the save's backup code (js/save.js), the same as every
+// other Longlight game. The game's own older Worker (cloud/worker.js) is only
+// read now: a code with no copy on the shared service yet is looked up there,
+// and the next copy moves it over.
+import { backupCode, backupCodeNow, readBackupCode } from './save.js';
 
-export const CLOUD_URL = 'https://late-checkout-saves.jxstrr0.workers.dev/v1/save/';
+export const CLOUD_URL = 'https://saves.longlight.games/v1/latecheckout/';
+export const OLD_CLOUD_URL = 'https://late-checkout-saves.jxstrr0.workers.dev/v1/save/';
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0, 1, I, L or O to misread
 
 export function newCloudCode(random = (n) => crypto.getRandomValues(new Uint8Array(n))) {
@@ -31,7 +39,9 @@ export function cleanCode(text) {
 // security check (the server checks every save on its own).
 export function saveFingerprint(save) {
   const { cloud, ...rest } = save || {};
-  const str = JSON.stringify(rest);
+  // "shared|" marks copies sent to the shared saves service, so a save last
+  // sent to the older Worker counts as changed and goes over once.
+  const str = 'shared|' + JSON.stringify(rest);
   let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
   for (let i = 0; i < str.length; i++) {
     const k = str.charCodeAt(i);
@@ -48,20 +58,24 @@ export function saveFingerprint(save) {
   return [h1, h2, h3, h4].map((h) => (h >>> 0).toString(16).padStart(8, '0')).join('');
 }
 
-// What goes to the server: the progress and settings, never the cloud
-// section. That section holds the cloud code itself, which is the only key to
-// the copy, so it stays on the device (the server files copies under a hash).
-export function cloudBody(save, savedAt) {
-  const { cloud, ...progress } = save || {};
-  return JSON.stringify({ savedAt, save: progress });
+// What goes to the server: the save as its backup code and when it was made.
+// A backup code never carries the cloud code (only "backup is on"), and the
+// cloud code is the only key to the copy, so it stays on the device (the
+// server files copies under a hash).
+export function cloudBody(backup, savedAt) {
+  return JSON.stringify({ savedAt, code: backup });
 }
 
+// A copy sent as the page is put away has to start at once, so it uses the
+// backup code's plain form, which needs no await (still well under the
+// service's 64 KB).
 export async function cloudSave(code, save, { keepalive = false } = {}) {
   const savedAt = Date.now();
+  const body = cloudBody(keepalive ? backupCodeNow(save) : await backupCode(save), savedAt);
   const r = await fetch(CLOUD_URL + code, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: cloudBody(save, savedAt),
+    body,
     keepalive,
     cache: 'no-store',
   });
@@ -69,18 +83,32 @@ export async function cloudSave(code, save, { keepalive = false } = {}) {
   return savedAt;
 }
 
-// Resolves to { savedAt, save } or null when the code has no copy. The copy
-// is someone else's data until it checks out: savedAt comes back as a real
-// time or 0, and the save still has to pass saveFromData (js/save.js).
+// Resolves to { savedAt, save, old } or null when the code has no copy
+// anywhere. The shared service is asked first; only when it has no copy is
+// the older Worker asked (old: true). The copy is someone else's data until
+// it checks out: savedAt comes back as a real time or 0, and the save still
+// has to pass saveFromData (js/save.js).
 export async function cloudLoad(code) {
   const r = await fetch(CLOUD_URL + code, { cache: 'no-store' });
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error(`cloud ${r.status}`);
-  return cloudCopy(await r.json());
+  if (r.ok) {
+    const copy = await sharedCopy(await r.json());
+    if (copy) return copy;
+  } else if (r.status !== 404) throw new Error(`cloud ${r.status}`);
+  const o = await fetch(OLD_CLOUD_URL + code, { cache: 'no-store' });
+  if (o.status === 404) return null;
+  if (!o.ok) throw new Error(`cloud ${o.status}`);
+  const copy = cloudCopy(await o.json());
+  return copy && { ...copy, old: true };
 }
+const cleanTime = (t) => (typeof t === 'number' && Number.isFinite(t) && t > 0 && t <= 8.64e15 ? t : 0);
+// A copy from the shared service: { savedAt, code } with the backup code.
+export async function sharedCopy(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data) || typeof data.code !== 'string') return null;
+  const read = await readBackupCode(data.code);
+  return read.save ? { savedAt: cleanTime(data.savedAt), save: read.save, old: false } : null;
+}
+// A copy from the older Worker: { savedAt, save }.
 export function cloudCopy(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
-  const t = data.savedAt;
-  const savedAt = typeof t === 'number' && Number.isFinite(t) && t > 0 && t <= 8.64e15 ? t : 0;
-  return { savedAt, save: data.save };
+  return { savedAt: cleanTime(data.savedAt), save: data.save };
 }
