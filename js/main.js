@@ -1864,6 +1864,10 @@ async function cloudFlush(leaving) {
 }
 window.addEventListener('online', () => cloudFlush(false));
 cloudReady = true;
+// A save whose last copy isn't the one on the shared saves service (backed up
+// before 1.46.0.1, or changed since) sends one now, so copies move over
+// without waiting for the next shift.
+if (!demo && cloud().on && cloud().code && cloud().sent !== saveFingerprint(save)) cloudSoon();
 
 const ago = (t) => {
   const m = Math.round((Date.now() - t) / 60000);
@@ -1926,8 +1930,10 @@ $('cloudLoad').onclick = async () => {
     audio.setEnabled(settings());
     applyComfort();
     writeSave(save);
+    const moveOver = cloudFound.old; // found only on the older Worker: copy it to the shared service
     cloudFound = null;
     $('cloudRestoreBox').hidden = true;
+    if (moveOver) cloudSoon();
     refreshSettings();
     $('cloudInfo').textContent = 'Save restored from the cloud. ' + $('cloudInfo').textContent;
     return;
@@ -1946,7 +1952,7 @@ $('cloudLoad').onclick = async () => {
       b.textContent = 'Find my save';
       return;
     }
-    cloudFound = { code, save: data, savedAt: found.savedAt };
+    cloudFound = { code, save: data, savedAt: found.savedAt, old: !!found.old };
     b.dataset.armed = '1';
     b.textContent = 'Tap to load this save';
     $('cloudHelp').textContent = `Found a save${found.savedAt ? ` from ${ago(found.savedAt)}` : ''}: ${money(data.cash)} cash, ${Object.keys(data.hotels).length} hotels open. Loading it replaces the progress on this device.`;
