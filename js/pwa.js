@@ -29,9 +29,15 @@ export function startPwa() {
     reloading = true;
     location.reload();
   });
+  // Only a worker newer than the one running this page is an update. On a
+  // first visit the page starts with no controller and the first worker
+  // claims it as soon as it activates; that claim can land before its
+  // "installed" event does, so "there is a controller" alone would show the
+  // bar to someone who has never played.
+  const fresh = (w) => !!sw.controller && sw.controller !== w;
   sw.register('sw.js').then((reg) => {
-    const watch = (w) => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && sw.controller) offer(w); });
-    if (reg.waiting && sw.controller) offer(reg.waiting);
+    const watch = (w) => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && fresh(w)) offer(w); });
+    if (reg.waiting && fresh(reg.waiting)) offer(reg.waiting);
     watch(reg.installing);
     reg.addEventListener('updatefound', () => watch(reg.installing));
     // A home screen copy can stay open for days: look for a new version when
