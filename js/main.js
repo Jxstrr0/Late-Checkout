@@ -31,6 +31,7 @@ import { HEROES, HERO_IDS, heroOf, heroText } from './hero.js';
 import { TROPHIES, earnTrophies, trophiesEarned } from './trophies.js';
 import { drawTrophy } from './trophy-art.js';
 import { drawStartArt } from './start-art.js';
+import { startAnalytics, track, onItch, playCountsPref, setPlayCounts } from './analytics.js';
 
 // Open with #demo to watch the bot play (#demo-all for the all-guests hotel).
 // #all-modes opens the Daily Shift and endless mode without clearing the Starlite.
@@ -515,6 +516,8 @@ function results() {
     title = r.newBest && prev ? 'New best!' : r.newTime ? 'Longest yet!' : 'Shift over';
     note = r.newBest ? `Lasted ${clockText(s.t)}` : `Lasted ${clockText(s.t)} · best ${money(r.best)}`;
   }
+  // Play counts (js/analytics.js): plain facts about the shift, nothing typed.
+  track('shift_finished', { mode, hotel: mode === 'endless' ? plan.hotel : hotelKey, shift: mode === 'campaign' ? shiftNo : 0, met: !!met, expert: !!expert });
   let trophies = [];
   if (mode !== 'allGuests') {
     save = recordStats(save, s, dailyPlan().day);
@@ -826,10 +829,10 @@ function updateBadge() {
     p?.catch?.(() => {});
   } catch {}
 }
-$('titleDaily').onclick = () => begin(1, 'daily');
+$('titleDaily').onclick = () => { noteStart('daily'); begin(1, 'daily'); };
 $('titleBook').onclick = () => { bookFrom = 'title'; setState('book'); };
 $('titleTrophies').onclick = () => { trophiesFrom = 'title'; trophyOpen = null; setState('trophies'); };
-$('titleHoliday').onclick = () => begin(1, 'holiday');
+$('titleHoliday').onclick = () => { noteStart('holiday'); begin(1, 'holiday'); };
 $('btnPassport').onclick = () => openStamp(save);
 const keysText = (n) => `${n} gold key${n === 1 ? '' : 's'}`;
 
@@ -1468,6 +1471,7 @@ for (const input of document.querySelectorAll('[data-set]')) {
 }
 // The app icon badge needs the phone's notification permission on iPhone.
 // The game never sends a notification; it only sets the badge.
+$('playCounts').onchange = () => setPlayCounts($('playCounts').checked);
 $('dailyBadge').onchange = async () => {
   const box = $('dailyBadge');
   let on = box.checked;
@@ -1571,6 +1575,9 @@ function refreshSettings() {
   $('btnReset').hidden ||= inShift;
   $('moreGroup').hidden = inShift || isFresh();
   $('versionLine').textContent = `Late Checkout ${VERSION}`;
+  // Play counts (js/analytics.js): On unless switched off on this phone; never shown on itch.io.
+  $('playGroup').hidden = onItch(location.hostname);
+  $('playCounts').checked = playCountsPref() !== 'off';
   // The studio block: the Passport button shows once there's progress to stamp.
   $('btnPassport').hidden = demo || !passportSupported() || !makeStamp(save);
   $('cloudRestoreBox').hidden = true;
@@ -1618,7 +1625,7 @@ function drawMenu() {
     sound: `music ${pct('musicVol')} · hotel ${pct('ambVol')} · effects ${pct('sfxVol')}`,
     display: `motion ${onOff(st.motion)} · larger text ${onOff(st.bigText)} · shapes ${onOff(st.shapes)}`,
     game: `hard mode ${onOff(st.hard)} · ${heroOf(save).name}`,
-    help: 'comics, tutorial, version',
+    help: onItch(location.hostname) ? 'comics, tutorial, version' : `comics, tutorial, play counts ${onOff(playCountsPref() !== 'off')}`,
   };
   for (const el of document.querySelectorAll('#settings [data-sum]')) el.textContent = sums[el.dataset.sum];
 }
@@ -2004,7 +2011,18 @@ const attract = createShift({ seed: 'title', roomsPerFloor: HOTELS[hotelKey].roo
 for (let i = 0; i < 60 * 9; i++) step(attract, STEP);
 attract.events.length = 0;
 
-$('btnStart').onclick = () => (isFresh() ? pickHero(() => playStory('intro', () => begin(1, 'campaign'))) : enterRenovate());
+// Play counts: the first way out of the start screen into play, once a visit.
+let gameStarted = false;
+const noteStart = (how) => {
+  if (gameStarted) return;
+  gameStarted = true;
+  track('game_started', { how, first: isFresh() });
+};
+$('btnStart').onclick = () => {
+  noteStart(isFresh() ? 'new' : 'continue');
+  if (isFresh()) pickHero(() => playStory('intro', () => begin(1, 'campaign')));
+  else enterRenovate();
+};
 $('btnReno').onclick = () => enterMap();
 $('btnAll').onclick = () => begin(1, 'allGuests');
 $('mapDaily').onclick = () => begin(1, 'daily');
@@ -2095,7 +2113,9 @@ const onResize = () => {
 window.addEventListener('resize', onResize);
 new ResizeObserver(onResize).observe(canvas);
 onResize();
+if (!demo) startAnalytics(); // js/analytics.js: the $pageview, then notes as the game is played
 setState('title');
+track('game_ready', { load_s: Math.round(performance.now() / 100) / 10 }); // the start screen is up, and how long the load took
 if (demo) begin(1, location.hash === '#demo-all' ? 'allGuests' : 'campaign');
 requestAnimationFrame(frame);
 startPwa();

@@ -26,6 +26,7 @@ import { GUEST_BOOK, BO_PAGE, guestFacts, guestScript, firstHotel } from '../js/
 import { createBo, drawBoPortrait, drawBoSvg, BO_NAME, BO_SPOT, BED_OF } from '../js/bo.js';
 import { VERSION as GAME_VERSION } from '../js/version.js';
 import { stampFields, STAMP_KEY } from '../js/passport.js';
+import { clean, eventName, onItch, playCountsOn, playCountsPref, setPlayCounts, track, LIVE_HOST, PLAY_COUNTS_KEY } from '../js/analytics.js';
 import { nextStep, hintFor, STEPS, nextCoach, COACHES, handStays } from '../js/tutorial.js';
 import { SUITE, HOTEL_KEYS, TRACKS, FIXUPS, FIXUP_STEPS } from '../js/config.js';
 import { fixupOf, emptyStyle, HIDDEN_STYLES } from '../js/style.js';
@@ -2979,6 +2980,43 @@ test('the version has four numbers and a restored code goes through the save che
   assert.equal(back.extra, undefined);
   assert.deepEqual(back.hotels.starlite.best, {});
   assert.equal(back.settings.musicVol, 1);
+});
+
+test('play counts send plain facts only, from the live address, never from itch or once switched off', async () => {
+  // clean(): numbers, true or false and short plain words; anything else stays on the phone.
+  assert.deepEqual(clean({ mode: 'campaign', hotel: 'starlite', shift: 3, met: true, load_s: 1.4 }), { mode: 'campaign', hotel: 'starlite', shift: 3, met: true, load_s: 1.4 });
+  assert.deepEqual(clean({ Name: 'x', 'bad-key': 1, a_very_long_key_name_over_24: 1, n: NaN, inf: Infinity, o: {}, l: [1], f: () => 1, u: undefined, z: null }), {});
+  assert.deepEqual(clean({ code: 'LC2:zabc/def.1234567', name: '<img src=x>', text: 'x'.repeat(41), empty: '' }), {}, 'no codes, markup or long text');
+  assert.deepEqual(clean(null), {});
+  assert.deepEqual(clean('text'), {});
+  assert.ok(eventName('$pageview') && eventName('shift_finished') && !eventName('Shift') && !eventName('a-b') && !eventName('x'.repeat(33)) && !eventName(7));
+  // On only at the live address, never on itch.io, local copies or previews, and never once switched off.
+  assert.equal(LIVE_HOST, 'latecheckout.longlight.games');
+  assert.ok(playCountsOn(LIVE_HOST, 'on'));
+  assert.ok(!playCountsOn(LIVE_HOST, 'off'));
+  for (const h of ['localhost', '127.0.0.1', 'jxstrr0.github.io', 'html-classic.itch.zone', 'kelbo.itch.io', 'v6p9d9t4.ssl.hwcdn.net', 'latecheckout.longlight.games.evil.com', 'longlight.games', undefined]) assert.ok(!playCountsOn(h, 'on'), h);
+  assert.ok(onItch('html-classic.itch.zone') && onItch('kelbo.itch.io') && onItch('v6p9d9t4.ssl.hwcdn.net') && !onItch(LIVE_HOST) && !onItch('notitch.io.example'));
+  // The switch: "off" is stored only while off; switching back on removes the key.
+  const mem = new Map();
+  const store = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  assert.equal(PLAY_COUNTS_KEY, 'late-checkout-analytics');
+  assert.equal(playCountsPref(store), 'on');
+  setPlayCounts(false, store);
+  assert.equal(mem.get(PLAY_COUNTS_KEY), 'off');
+  assert.equal(playCountsPref(store), 'off');
+  setPlayCounts(true, store);
+  assert.ok(!mem.has(PLAY_COUNTS_KEY), 'nothing stored while on');
+  assert.equal(playCountsPref({ getItem: () => { throw new Error('blocked'); } }), 'on');
+  // Under Node there is no live address and no start: a note is a quiet no-op.
+  assert.doesNotThrow(() => track('shift_finished', { met: true }));
+  // Not a save key: the save, a backup code and a restore never carry it.
+  setPlayCounts(false, store);
+  mem.set('late-checkout-save-v1', JSON.stringify(freshSave()));
+  const loaded = loadSave(store);
+  assert.ok(!JSON.stringify(loaded).includes('analytics'));
+  const code = await backupCode(loaded);
+  assert.ok(!JSON.stringify(await readBackup(code)).includes('analytics'), 'a backup code leaves the switch on this phone');
+  setPlayCounts(true, store);
 });
 
 test('the Passport stamp follows the progress and keeps to its rules', () => {
