@@ -17,7 +17,7 @@
      address must be added here in the same PR, or the browser blocks it.
      Inline style attributes are used by the markup, so styles allow them;
      scripts never run inline. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://late-checkout-saves.jxstrr0.workers.dev https://account.longlight.games/api/me; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://late-checkout-saves.jxstrr0.workers.dev https://account.longlight.games/api/me https://us.i.posthog.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
 <title>Late Checkout</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -75,6 +75,7 @@ td { padding:5px 2px; text-align:left; }
 td:last-child { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; font-weight:700; }
 tr.line td { border-top:1px solid #e6d8c4; }
 .small { font-size:13px; opacity:0.7; margin:4px 0 6px; }
+.settings .small a { color:inherit; }
 .meter { position:relative; height:22px; border-radius:11px; background:#e9dcc6; margin:0 0 30px; display:flex; overflow:visible; }
 .meter .seg { height:100%; min-width:0; }
 .meter .seg:first-child { border-radius:11px 0 0 11px; }
@@ -865,6 +866,11 @@ html.bigtext .shelf button.trophy { font-size:14px; }
         <h3>Read again</h3>
         <div class="chips" id="comicList"></div>
         <button id="btnTutorialAgain" class="alt">Play the tutorial again</button>
+      </div>
+      <!-- Play counts (js/analytics.js): anonymous, cookieless notes to PostHog; hidden on itch.io -->
+      <div class="group" id="playGroup">
+        <label class="switch"><span>Play counts<small>Anonymous, no cookies</small></span><input type="checkbox" id="playCounts" checked><i></i></label>
+        <p class="small">Counts which parts of the game get played, so the next update fixes the right thing. No cookies, nothing that says who you are, and never your save, your codes or anything you type. <a href="https://longlight.games/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
       </div>
     </details>
     </div>

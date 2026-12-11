@@ -28,6 +28,7 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 | `js/style-draw.js` | The styles' art: Maggie's outfits, wallpaper, doors and decor, lobby pieces, wall art, signs, lights and seasons |
 | `js/hotel-art.js` | The buildings of hotels 2 to 5: the Marlow's brick and brass Art Deco hotel downtown, Stillwater's log lodge on the lake, Larch Ridge's snowy chalet and the Grand Tamarack's mansard roof, marble and brass lift cage |
 | `js/shop.js` | The renovate shop sheet: upgrades and styles, tile thumbnails, and the camera zoom onto what is being bought |
+| `js/analytics.js` | Anonymous play counts: short cookieless notes to PostHog from latecheckout.longlight.games only (off on itch.io and when Settings › Play counts is Off) |
 | `js/passport.js`, `js/passport-stamp.js`, `passport-stamp.html` | The Longlight Passport stamp, the studio kit and its bridge page |
 | `js/preview.js` | The brief card's "Checking in" row: who is coming this shift, from its schedule (pure, tested) |
 | `js/seeds.js`, `tools/pick-seeds.js` | The 50 campaign seeds and the tool that picks them |
@@ -63,6 +64,8 @@ All seven stages are built. The 50 campaign seeds are bot-checked; they still wa
 - Renovate shop (1.9): small "+" badges replace the price tags on the renovate screen, and a shop sheet slides up with an Upgrades tab and five style tabs (Maggie, Rooms, Walls, Lobby, Outside), 124 looks in all. Tap a look to try it on the hotel before buying it. Maggie's outfit follows her everywhere; each hotel keeps its own look, and a look bought once works in every hotel.
 - Hotel Dash comparison (1.21 to 1.28): every guest type asks for the same things in the same order, a "Checking in" row on the brief card, fast service that pays more in Hotels 2 to 5, room size and the Anglers in Hotels 3 to 5, welcome baskets in Hotels 2 to 5, the Stickler at Larch Ridge, and at the Grand the laundry press (collect a jacket, press it, bring it back), the Gala couple, the Novelist and Gala night (1.27); a guest of honour on every hotel's shift 10, with five keepsakes for the suite (1.28).
 - Quality of life (1.4 to 1.7): auto-pause on app switches, Control Centre and phone calls, with a 3-2-1 count-in on Resume; quick Retry and Restart; tap a comic to turn the page, read any seen comic again, and replay the tutorial from Settings. Comfort settings: Motion (off follows the phone's reduced-motion setting), Larger text and Colour shapes (◆ ▲ ● ■ on doors, guests and bags). Undo for a guest dropped in the wrong room or an item binned by mistake (4 seconds). A Guest book on the map with lifetime stats and a page per guest type, a Daily Shift nudge with a streak, and an optional app icon badge while today's Daily Shift waits.
+
+- Anonymous play counts (1.46): no cookies, nothing that says who you are; switch them off in Settings › Help and about › Play counts. The studio's privacy page (https://longlight.games/privacy.html) explains them.
 
 ## Backup codes
 
