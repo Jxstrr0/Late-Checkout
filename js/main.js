@@ -798,7 +798,7 @@ function refreshTitle() {
   dot.hidden = fresh;
   dot.className = `sdot${places > 1 ? '' : ' warn'}`;
   $('titleSaves').setAttribute('aria-label', fresh ? 'Saves' : `Saves, ${places > 1 ? `safe in ${places} places` : 'only on this phone'}`);
-  $('titleVersion').textContent = `A Longlight Interactive game · v${VERSION}`;
+  $('titleVer').textContent = ` \u00b7\u00a0v${VERSION}`;
 }
 
 // The start screen's picture fits the screen, so it is drawn again when the
