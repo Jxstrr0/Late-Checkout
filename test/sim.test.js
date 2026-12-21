@@ -17,7 +17,8 @@ import { HOTELS, UPGRADES, CURVES, SPECIALS, ENDLESS, HOLIDAY, SHIFT } from '../
 import { campaignPlan, dailyPlan, endlessPlan, unlockedGuests, unlockedStations, requestKinds, shiftLength, buildSchedule, endlessIntensity, holidayPlan, holidaySeason, makeArrival, scriptFor, scriptSteps } from '../js/generator.js';
 import { forSale } from '../js/upgrades.js';
 import { makeRng } from '../js/rng.js';
-import { estimateBest, botScore, goalShare } from '../js/shift.js';
+import { packShift, unpackShift, keepShift, keptShift, dropShift } from '../js/resume.js';
+import { estimateBest, botScore, goalShare, expertShare } from '../js/shift.js';
 import { modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, backupCode, backupCodeNow, readBackup, readBackupCode, checkLetters, saveFromData, settingsOf } from '../js/save.js';
 import { CAMPAIGN_SEEDS } from '../js/seeds.js';
 import { guestPreview } from '../js/preview.js';
@@ -712,6 +713,50 @@ test('endless mode keeps coming, faster, until the third walkout', () => {
   assert.ok(b.clock === b.t, 'clock counts up');
 });
 
+test('a kept shift carries on exactly where it stopped', () => {
+  // Play each shift straight through, and again packed and unpacked every few
+  // seconds: the two must end the same, to the last statistic.
+  const play = (plan, cut) => {
+    let s = createShift(plan);
+    for (let i = 1; i < 60 * 300 && s.phase === 'running'; i++) {
+      if (cut && i % 397 === 0) s = unpackShift(packShift(s));
+      if (i % 4 === 0) botTick(s);
+      step(s, 1 / 60);
+      s.events.length = 0;
+    }
+    return { score: s.score, t: s.t, stats: s.stats, rival: s.rival };
+  };
+  const plans = [dailyPlan(new Date(2026, 11, 5)), holidayPlan(), endlessPlan('starlite', undefined, 'kept', 'peak'), ...HOTEL_KEYS.map((k) => campaignPlan(k, 9))];
+  for (const p of plans) assert.deepEqual(play(p, true), play(p, false), `${p.hotel} ${p.mode}`);
+});
+
+test('a kept shift is let go when it is unreadable or from another version', () => {
+  const box = new Map();
+  const st = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v), removeItem: (k) => box.delete(k) };
+  assert.equal(keptShift(st), null);
+  keepShift(startShift(campaignPlan('marlow', 2)), { mode: 'campaign', hotel: 'marlow', shiftNo: 2 }, st);
+  const [key] = box.keys();
+  assert.ok(key.startsWith('late-checkout-'));
+  assert.equal(keptShift(st).hotel, 'marlow');
+  assert.ok(unpackShift(keptShift(st).text).goal > 0);
+  box.set(key, box.get(key).replace(/"v":"[^"]*"/, '"v":"0.0.0.0"'));
+  assert.equal(keptShift(st), null);
+  box.set(key, 'not json');
+  assert.equal(keptShift(st), null);
+  dropShift(st);
+  assert.equal(box.size, 0);
+  assert.doesNotThrow(() => keepShift(startShift(campaignPlan('starlite', 1)), {}, null), 'no storage: nothing kept, nothing broken');
+});
+
+test('Experts in a row are counted, and a lesser shift starts the count again', () => {
+  const at = (save, score) => recordShift(save, 'starlite', 1, { score, goal: 100, expert: 200 }).save;
+  let save = freshSave();
+  for (let i = 1; i <= SHIFT.hardOffer; i++) { save = at(save, 200); assert.equal(save.expertRun, i); }
+  assert.equal(tidySave(JSON.parse(JSON.stringify(save))).expertRun, SHIFT.hardOffer);
+  assert.equal(at(save, 150).expertRun, undefined);
+  assert.equal(tidySave({ expertRun: 'lots' }).expertRun, undefined);
+});
+
 test('goal estimate keeps the best of several bot habits', () => {
   const p = { ...campaignPlan('starlite', 6), upgrades: undefined };
   assert.ok(estimateBest(p) >= botScore(p));
@@ -723,6 +768,10 @@ test('campaign goals rise across each hotel, from gentle to firm; the test hotel
   assert.ok(Math.abs(shares[9] - SHIFT.campaignGoal[1]) < 1e-9);
   for (let i = 1; i < 10; i++) assert.ok(shares[i] > shares[i - 1], 'each shift asks a little more');
   assert.ok(SHIFT.expertShare > SHIFT.campaignGoal[1], 'expert always sits above the goal');
+  // The Expert line climbs too; the Daily keeps the flat one.
+  assert.equal(expertShare(campaignPlan('marlow', 1)), SHIFT.campaignExpert[0]);
+  assert.ok(Math.abs(expertShare(campaignPlan('marlow', 10)) - SHIFT.campaignExpert[1]) < 1e-9);
+  assert.equal(expertShare(dailyPlan()), SHIFT.expertShare);
   assert.equal(goalShare({ mode: 'test' }), SHIFT.testGoal);
   assert.equal(goalShare(dailyPlan()), SHIFT.goalShare);
   const s = startShift(campaignPlan('marlow', 1));
@@ -1673,9 +1722,9 @@ test('rival shifts: 3, 6 and 9 in each Chapter 2 hotel, never in Chapter 1', () 
 
 test('the rival: her line sits between the goal and expert, and climbs steadily', () => {
   const s = river('riverboat', 3);
-  s.goal = 1000; s.expert = 2000;
+  s.best = 2000; s.goal = 1000; s.expert = 2400;
   step(s, DT);
-  assert.equal(s.rival.target, 1000 + RIVAL.share * 1000);
+  assert.equal(s.rival.target, Math.round(1000 + RIVAL.share * (2000 * RIVAL.mark - 1000)));
   s.t = s.plan.length * RIVAL.finish / 2;
   step(s, DT);
   assert.ok(Math.abs(s.rival.score - s.rival.target / 2) < 5, `${s.rival.score}`);

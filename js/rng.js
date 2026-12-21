@@ -13,6 +13,9 @@ export function makeRng(seed) {
     range: (lo, hi) => lo + (hi - lo) * next(),
     int: (lo, hi) => lo + Math.floor(next() * (hi - lo + 1)),
     pick: (arr) => arr[Math.floor(next() * arr.length)],
+    // Where the draw has got to, so a kept shift carries on with the same luck (js/resume.js).
+    get state() { return a; },
+    set state(v) { a = v | 0; },
   };
 }
 

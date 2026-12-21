@@ -9,6 +9,9 @@ import { effects } from './upgrades.js';
 
 let nextId = 1;
 const uid = () => nextId++;
+// A kept shift brings its own ids back with it (js/resume.js); new ones start past them.
+export const idsUsed = () => nextId;
+export const idsFrom = (n) => { nextId = Math.max(nextId, n); };
 
 // ---------------------------------------------------------------- setup
 
@@ -189,11 +192,11 @@ function roughBest(parties) {
   return Math.round(parties * per);
 }
 
-export function goalsFromBest(best, share = SHIFT.goalShare) {
+export function goalsFromBest(best, share = SHIFT.goalShare, expertShare = SHIFT.expertShare) {
   return {
     best,
     goal: Math.round((best * share) / 10) * 10,
-    expert: Math.round((best * Math.max(SHIFT.expertShare, share + SHIFT.expertGap)) / 10) * 10,
+    expert: Math.round((best * Math.max(expertShare, share + SHIFT.expertGap)) / 10) * 10,
   };
 }
 
@@ -1446,7 +1449,10 @@ export const rivalFinal = (s) => (s.rival ? (s.rival.target ?? 0) + s.rival.poac
 function updateRival(s, dt) {
   const R = s.rival;
   if (!R) return;
-  if (R.target == null && s.goal != null) R.target = R.cup ? s.goal : Math.round(s.goal + RIVAL.share * ((s.expert ?? s.goal) - s.goal));
+  if (R.target == null && s.goal != null) {
+    const mark = Math.max(RIVAL.mark * s.best, s.goal + RIVAL.markGap * s.best);
+    R.target = R.cup ? s.goal : Math.round(s.goal + RIVAL.share * (mark - s.goal));
+  }
   const length = s.plan.length || 1;
   R.score = Math.round((R.target ?? 0) * Math.min(1, s.t / (length * RIVAL.finish))) + R.poached * RIVAL.poach;
   while (R.tricks.length && s.t >= R.tricks[0].at) trick(s, R.tricks.shift().kind);

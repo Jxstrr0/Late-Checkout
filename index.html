@@ -566,7 +566,7 @@ html.bigtext .startplay small, html.bigtext .startstats { font-size:15px; }
 .results .small { text-wrap:pretty; } /* no lone "x6" on the last line */
 .results .stickyfoot { margin-top:6px; }
 .results .stickyfoot .row2 > button { margin-top:10px; }
-.results .stickyfoot > button[hidden] + .row2 > button { margin-top:0; }
+.results #resLead > button, .results #resLead:empty + .row2 > button { margin-top:0; }
 .medals { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 12px; }
 .medal { display:grid; grid-template-columns:28px 1fr; grid-template-rows:auto auto; column-gap:8px; align-items:center; text-align:left; padding:8px 10px; border-radius:14px; background:#efe3cf; color:#b9a990; transition:background .3s, color .3s, transform .3s; }
 .medal svg { grid-row:span 2; width:26px; height:26px; }
@@ -580,6 +580,9 @@ html.bigtext .startplay small, html.bigtext .startstats { font-size:15px; }
 .keyprize svg { width:42px; height:42px; flex:none; }
 .keyprize b { display:block; font-size:18px; }
 .keyprize span { font-size:13px; opacity:0.8; }
+.hardoffer { display:flex; align-items:center; gap:12px; text-align:left; margin:0 0 12px; padding:10px 14px; border-radius:16px; background:#efe3cf; }
+.hardoffer b { display:block; font-size:16px; }
+.hardoffer span { font-size:13px; opacity:0.8; }
 .keyprize.pop { animation:keypop .7s cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes keypop { from { transform:scale(0.3) rotate(-8deg); opacity:0; } to { transform:none; opacity:1; } }
 .confetti { position:absolute; top:-12px; width:8px; height:12px; border-radius:2px; pointer-events:none; animation:fall 1.8s ease-in forwards; }
@@ -966,6 +969,7 @@ html.bigtext .shelf button.trophy { font-size:14px; }
       <div><b>Gold key earned</b><span>Spend it in the owner’s suite</span></div>
     </div>
     <div class="trophyprize" id="resTrophy" hidden aria-live="polite"><canvas width="96" height="96" aria-hidden="true"></canvas><div><b id="resTrophyHead">Trophy earned</b><span id="resTrophyName"></span></div></div>
+    <div class="hardoffer" id="resHard" hidden><div><b>Expert, three in a row</b><span>Try Hard mode? Higher goals and less patient guests. Settings turns it off.</span></div><button id="btnHard" class="buy">Turn on</button></div>
     <table><tbody id="resRows"></tbody></table>
     <p class="small" id="resGuests"></p>
     <p class="small resHonour" id="resHonour" hidden></p>
@@ -974,8 +978,8 @@ html.bigtext .shelf button.trophy { font-size:14px; }
     <!-- The way on sticks to the card's foot, so a tall card (a key, trophies
          and a keepsake on a small phone) never hides it below the fold. -->
     <div class="stickyfoot">
-      <button id="btnNext">Continue</button>
-      <div class="row2"><button id="btnRetry" class="alt">Retry</button><button id="btnMenu" class="alt">Map</button></div>
+      <div id="resLead"><button id="btnNext">Continue</button></div>
+      <div class="row2" id="resRow"><button id="btnRetry" class="alt">Retry</button><button id="btnMenu" class="alt">Map</button></div>
     </div>
   </div>
 </section>

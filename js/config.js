@@ -379,8 +379,12 @@ export const SHIFT = {
   campaignGoal: [0.5, 0.8], // a hotel's first shift, its last
   goalShare: 0.6,
   testGoal: 0.5, // the "Try every guest and station" test hotel: every guest and station at once
-  expertShare: 0.95,
+  expertShare: 0.95, // the Daily and Holiday Shifts
+  // Campaign shifts: first to last in a hotel, because upgrades pile up as it
+  // goes and a strong player was earning nearly every key.
+  campaignExpert: [0.95, 1.2],
   expertGap: 0.15, // the expert line always sits at least this share above the goal
+  hardOffer: 3, // Experts in a row before the results card offers Hard mode, once
   // Hard mode (a switch in Settings, campaign shifts only): a steeper goal
   // ramp in every hotel, the Starlite too, and guests who lose hearts faster
   // (patience is multiplied by this). The goal robot plays the same impatient
@@ -871,7 +875,9 @@ export const UPSTAIRS_STATIONS = ['shack', 'cooler', 'cupboard', 'canopy', 'hut'
 //   cold: a breakdown, fixed with the toolbox).
 export const RIVAL = {
   shifts: [3, 6, 9],
-  share: 0.35,
+  share: 0.35, // her line: this far from the goal up to the mark below
+  mark: 0.95, // as shares of the best estimate, and never less than markGap above the goal
+  markGap: 0.15,
   finish: 1.08,
   coachAt: 1,
   coachWait: 5,
