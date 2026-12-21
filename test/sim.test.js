@@ -3196,6 +3196,20 @@ test('styles are bought with cash, worn at once, and kept for every hotel', () =
   assert.equal(lookFor(save, 'starlite').hat.id, 'none');
 });
 
+test('Gold Key looks are bought with gold keys, never cash', () => {
+  const looks = Object.entries(STYLES).flatMap(([g, def]) => def.options.filter((o) => o.pay === 'keys').map((o) => [g, o]));
+  const cost = looks.reduce((t, [, o]) => t + o.price, 0) + SUITE.reduce((t, i) => t + i.keys, 0);
+  assert.ok(cost <= HOTEL_KEYS.length * 10, 'every key in the game buys everything');
+  for (const [g, o] of looks) {
+    const rich = { ...freshSave(), cash: 1e6, keys: o.price - 1 };
+    assert.equal(buyStyle(rich, g, o.id, 'starlite').reason, 'keys', `${o.name}: cash won't do`);
+    const r = buyStyle({ ...rich, cash: 5, keys: o.price }, g, o.id, 'starlite');
+    assert.ok(r.ok);
+    assert.deepEqual([r.save.cash, r.save.keys], [5, 0]);
+    assert.equal(tidySave(JSON.parse(JSON.stringify(r.save))).style.owned[0], `${g}:${o.id}`);
+  }
+});
+
 test('locked styles open with progress', () => {
   const save = { ...freshSave(), cash: 5000 };
   assert.equal(shopState(save, 'top', 'blazer').state, 'locked');

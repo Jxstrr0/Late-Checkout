@@ -667,7 +667,7 @@ function results() {
   // The prize card: a gold key, or the holiday gift.
   const prize = $('resKey');
   prize.querySelector('b').textContent = gift ? `A gift for ${heroOf(save).name}` : 'Gold key earned';
-  prize.querySelector('span').textContent = gift ? 'A Santa hat and a holiday jumper, in the shop' : 'Spend it in the owner’s suite';
+  prize.querySelector('span').textContent = gift ? 'A Santa hat and a holiday jumper, in the shop' : 'Spend it in the suite or the shop';
   showResultTrophies(trophies);
   playResults(s, { met, expert, newKey: newKey || gift, party: gift });
 }

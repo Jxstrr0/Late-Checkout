@@ -28,6 +28,8 @@ export const STYLE_TABS = [
 
 // unlock: { hotel } = that hotel is open; { experts: n } = n gold keys earned
 // in all (spent or not); { cleared } = that hotel's shift 10 cleared.
+// pay: 'keys' = the price is in gold keys, not cash (the Gold Key looks, the
+// keys' second use beside the owner's suite).
 // Colours are the Crisp Gouache palette's muted storybook tones.
 export const STYLES = {
   // ---------------------------------------------------------------- Maggie
@@ -45,6 +47,7 @@ export const STYLES = {
       { id: 'blazer', name: 'Night manager blazer', price: 900, body: '#7a3443', seam: '#d6a441', tee: '#faf1e0', kind: 'blazer', unlock: { hotel: 'grand' } },
       { id: 'cape', name: 'Velvet cape', price: 900, body: '#5c4f6e', seam: '#d6a441', tee: '#efe6d4', kind: 'cape', unlock: { hotel: 'castle' } },
       { id: 'emerald', name: 'Emerald cardigan', price: 800, body: '#2f7d5b', seam: '#25664a', tee: '#faf1e0', kind: 'cardigan', unlock: { hotel: 'railway' } },
+      { id: 'midnight', name: 'Midnight blazer', price: 8, pay: 'keys', body: '#2f3a5c', seam: '#e3b94f', tee: '#faf1e0', kind: 'blazer' },
       // A thank-you for Longlight Supporters: free, and only in the shop for them (setSupporter).
       { id: 'longlight', name: 'Longlight cardigan', price: 0, body: '#7b3fc4', seam: '#d97757', tee: '#faf1e0', kind: 'cardigan', unlock: { supporter: true } },
     ],
@@ -88,6 +91,7 @@ export const STYLES = {
       { id: 'cowboy', name: 'Cowboy hat', price: 500, colour: '#a87a52', unlock: { hotel: 'canyon' } },
       { id: 'conductor', name: 'Conductor\u2019s cap', price: 500, colour: '#2f3d55', unlock: { hotel: 'roundhouse' } },
       { id: 'crown', name: 'Paper crown', price: 600, colour: '#e3b94f', unlock: { experts: 15 } },
+      { id: 'topper', name: 'Top hat', price: 8, pay: 'keys', colour: '#2f3a5c' },
     ],
   },
   glasses: {
@@ -127,6 +131,7 @@ export const STYLES = {
       { id: 'red', name: 'Red sneakers', price: 150, colour: '#c9564c', sole: '#f6efe0' },
       { id: 'mint', name: 'Mint sneakers', price: 150, colour: '#a9d0bf', sole: '#f6efe0' },
       { id: 'boots', name: 'Brown boots', price: 250, colour: '#6e4a36', sole: '#3f2f26', kind: 'boots' },
+      { id: 'gold', name: 'Gold slippers', price: 5, pay: 'keys', colour: '#e3b94f', sole: '#a9782c' },
     ],
   },
   cart: {
@@ -136,8 +141,9 @@ export const STYLES = {
       { id: 'sage', name: 'Sage cart', price: 150, colour: '#7fa287' },
       { id: 'plum', name: 'Plum cart', price: 150, colour: '#8d6a9f' },
       { id: 'terracotta', name: 'Terracotta cart', price: 150, colour: '#cf8466' },
-      { id: 'chrome', name: 'Chrome cart', price: 300, colour: '#c3c9c2' },
+      { id: 'chrome', name: 'Chrome cart', price: 300, colour: '#c3c9c2', kind: 'shiny' },
       { id: 'wicker', name: 'Wicker cart', price: 350, colour: '#c99a72', kind: 'wicker' },
+      { id: 'gold', name: 'Gold cart', price: 8, pay: 'keys', colour: '#e3b94f', kind: 'shiny' },
     ],
   },
 
@@ -191,6 +197,7 @@ export const STYLES = {
       { id: 'flowers', name: 'Little flowers', price: 400 },
       { id: 'leaves', name: 'Ferns', price: 450, unlock: { hotel: 'stillwater' } },
       { id: 'wheat', name: 'Wheat sheaf wallpaper', price: 450, unlock: { hotel: 'grain' } },
+      { id: 'keys', name: 'Gold key wallpaper', price: 8, pay: 'keys' },
     ],
   },
   carpet: {
@@ -205,6 +212,7 @@ export const STYLES = {
       { id: 'wood', name: 'Oak boards', price: 400, colour: '#9a6b4b', kind: 'wood' },
       { id: 'moss', name: 'Moss carpet', price: 450, colour: '#6f8f5c', unlock: { hotel: 'treetop' } },
       { id: 'stones', name: 'River-stone floor', price: 450, colour: '#8a8378', kind: 'stones', unlock: { hotel: 'springs' } },
+      { id: 'gilt', name: 'Gilt tiles', price: 8, pay: 'keys', colour: '#c9a54e', kind: 'check' },
     ],
   },
 
@@ -224,6 +232,7 @@ export const STYLES = {
       { id: 'cactus', name: 'Potted cactus', price: 500, unlock: { hotel: 'canyon' } },
       { id: 'armour', name: 'Suit of armour', price: 1000, unlock: { hotel: 'castle' } },
       { id: 'wheel', name: 'Ship\u2019s wheel', price: 800, unlock: { hotel: 'riverboat' } },
+      { id: 'fountain', name: 'Marble fountain', price: 12, pay: 'keys' },
     ],
   },
   art: {
@@ -236,6 +245,7 @@ export const STYLES = {
       { id: 'clock', name: 'Wall clock', price: 300 },
       { id: 'mirror', name: 'Gilt mirror', price: 350 },
       { id: 'catportrait', name: 'Cat portrait', price: 400, unlock: { experts: 5 } },
+      { id: 'goldkey', name: 'Framed gold key', price: 5, pay: 'keys' },
     ],
   },
   lift: {
@@ -385,7 +395,8 @@ export function shopState(save, group, id) {
   if (!opt) return { state: 'missing' };
   if (owns(save, group, id)) return { state: 'owned', price: 0 };
   if (!unlocked(save, opt)) return { state: 'locked', price: opt.price };
-  return { state: save.cash >= opt.price ? 'buy' : 'cash', price: opt.price };
+  const pay = opt.pay || 'cash'; // the purse it comes out of: save.cash or save.keys
+  return { state: save[pay] >= opt.price ? 'buy' : pay, price: opt.price, pay };
 }
 
 // Buy a style (and put it on). Returns { ok, save } without mutating.
@@ -395,7 +406,7 @@ export function buyStyle(save, group, id, hotelKey) {
   if (s.state !== 'buy') return { ok: false, reason: s.state, save };
   const next = structuredClone(save);
   next.style ||= emptyStyle();
-  next.cash -= s.price;
+  next[s.pay] -= s.price;
   next.style.owned.push(keyOf(group, id));
   return useStyle(next, group, id, hotelKey, true);
 }

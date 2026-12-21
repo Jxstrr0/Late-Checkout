@@ -14,6 +14,8 @@ import { BUILDING, SHAFT, W } from './layout.js';
 
 const FONT = '"Fraunces", Georgia, "Times New Roman", serif';
 const money = (v) => (v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString('en-CA');
+// A look's price: cash, or gold keys for the Gold Key looks.
+const priceText = (st) => (st.pay === 'keys' ? `${st.price} 🔑` : money(st.price));
 const HOTEL_NAMES = Object.fromEntries(Object.entries(HOTELS).map(([k, h]) => [k, h.name]));
 
 // What each upgrade does, in the shop's words.
@@ -302,10 +304,10 @@ export function createShop(app) {
         b.appendChild(label);
         const tag = document.createElement('span');
         tag.className = 'ttag';
-        tag.textContent = on ? 'On' : st.state === 'owned' ? 'Owned' : st.state === 'locked' ? 'Locked' : money(st.price);
+        tag.textContent = on ? 'On' : st.state === 'owned' ? 'Owned' : st.state === 'locked' ? 'Locked' : priceText(st);
         if (on) tag.classList.add('onTag');
         b.appendChild(tag);
-        b.setAttribute('aria-label', `${opt.name}, ${tag.textContent}`);
+        b.setAttribute('aria-label', `${opt.name}, ${tag.textContent.replace('🔑', 'gold keys')}`);
         b.onclick = () => pickStyle(g, opt.id);
         row.appendChild(b);
         drawThumb(c, g, opt);
@@ -348,8 +350,8 @@ export function createShop(app) {
       btn.textContent = 'Locked';
       btn.disabled = true;
     } else {
-      $('footNote').textContent = st.state === 'cash' ? `Need ${money(st.price - sv.cash)} more.` : 'Trying it on. Buy it to keep it.';
-      btn.textContent = `Buy ${money(st.price)}`;
+      $('footNote').textContent = st.state === st.pay ? `Need ${priceText({ ...st, price: st.price - sv[st.pay] })} more.` : 'Trying it on. Buy it to keep it.';
+      btn.textContent = `Buy ${priceText(st)}`;
       btn.disabled = st.state !== 'buy';
     }
     btn.onclick = () => {
