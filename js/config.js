@@ -457,8 +457,6 @@ export const SPECIALS = {
 // the run. Tuned (Kelbo, 5 Dec 2026: tightened, then loosened a touch) so
 // a decent player in a renovated hotel lasts about 7, 3.5 and 2.5 minutes;
 // test/balance.js reports it.
-// Daily Shift: one shift a day from the date, the same for every player, so
-// it runs on the hotel as it starts (no upgrades).
 export const ENDLESS = {
   wave: 60,
   levels: {
@@ -469,7 +467,10 @@ export const ENDLESS = {
 };
 export const ENDLESS_LEVELS = Object.keys(ENDLESS.levels);
 export const endlessLevel = (level) => ENDLESS.levels[level] || ENDLESS.levels.high;
-export const DAILY = { hotel: 'starlite', length: 180, openAll: true };
+// Daily Shift: one shift a day from the date, in a hotel the date picks
+// (dailyPlan, js/generator.js). The same for every player, so it runs with
+// every room open and no other upgrades.
+export const DAILY = { length: 180 };
 
 // The Holiday Shift: a snowy Christmas Eve at the Starlite, open from
 // 1 December to 6 January (months count from 0). Meeting its goal gives

@@ -249,7 +249,7 @@ function setState(next) {
 // curve picked by the seed. The test hotel has three floors and every guest type.
 const curveLine = (k) => { const c = CURVES[k || 'steady']; return c.line || `${c.name} arrivals`; };
 function shiftPlan(n) {
-  if (mode === 'daily') return dailyPlan();
+  if (mode === 'daily') return dailyPlan(new Date(), Object.keys(save.hotels));
   if (mode === 'holiday') return holidayPlan();
   if (mode === 'endless') return endlessPlan(board.hotel, save.hotels[board.hotel]?.upgrades, undefined, board.level);
   if (mode === 'allGuests') return { mode: 'test', seed: `all-guests-${n}`, roomsPerFloor: [2, 2, 2], large: ['101', '201', '301'], mix: GUEST_KEYS, stations: EXTRA_STATIONS, pace: 1.5 };
@@ -502,7 +502,7 @@ function bestLine() {
   }
   if (mode === 'daily') {
     const best = save.daily[plan.day];
-    return best != null ? `Today's best: ${money(best)}` : 'Everyone plays the same shift today.';
+    return best != null ? `Today's best: ${money(best)}` : 'A different hotel every day.';
   }
   if (mode === 'holiday') {
     const h = save.holiday;
@@ -595,7 +595,7 @@ function results() {
     updateBadge();
   }
   $('resTitle').textContent = title;
-  $('resKicker').textContent = mode === 'campaign' ? `${HOTELS[hotelKey].name} · Shift ${shiftNo}` : mode === 'allGuests' ? 'Test hotel' : mode === 'endless' ? `${HOTELS[plan.hotel].name} · ${endlessLevel(plan.level).name}` : LABELS[mode];
+  $('resKicker').textContent = mode === 'campaign' ? `${HOTELS[hotelKey].name} · Shift ${shiftNo}` : mode === 'allGuests' ? 'Test hotel' : mode === 'endless' ? `${HOTELS[plan.hotel].name} · ${endlessLevel(plan.level).name}` : mode === 'daily' ? `${HOTELS[plan.hotel].name} · ${LABELS.daily}` : LABELS[mode];
   drawMaggieBadge($('resMaggie'), expert ? 'wow' : met || (mode === 'endless' && title !== 'Shift over') ? 'happy' : mode === 'daily' || mode === 'endless' ? 'calm' : 'tired', maggieTint());
   $('resKey').hidden = true;
   $('resCash').textContent = note;
@@ -640,14 +640,16 @@ function results() {
   // too, and an upgrade is often what the next try needs.
   const canShop = mode === 'campaign';
   $('btnNext').hidden = !canShop && (!met || mode !== 'allGuests');
+  $('btnShare').hidden = mode !== 'daily';
   $('btnRetry').textContent = endless ? 'Play again' : 'Retry';
   $('btnMenu').textContent = endless ? 'Endless' : 'Map';
   // A missed goal makes Retry the big button; otherwise the way on leads. The
   // other one goes beside Map.
-  const two = !$('btnNext').hidden;
-  const [lead, other] = two && met ? [$('btnNext'), $('btnRetry')] : [$('btnRetry'), $('btnNext')];
-  $(two ? 'resLead' : 'resRow').prepend(lead);
-  $('resRow').prepend(other);
+  const way = mode === 'daily' ? $('btnShare') : $('btnNext');
+  const two = !way.hidden;
+  const [lead, other] = two && met ? [way, $('btnRetry')] : [$('btnRetry'), way];
+  $('resRow').prepend($('btnNext'), $('btnShare'), $('btnRetry')); // all back in the row, then the big one out of it
+  if (two) $('resLead').append(lead);
   lead.className = '';
   other.className = 'alt';
   $('btnNext').textContent = canShop ? 'Renovate' : 'Next shift';
@@ -1218,7 +1220,8 @@ function refreshMap() {
   const waiting = open && dailyWaiting();
   $('mapDaily').classList.toggle('waiting', waiting);
   const streak = dailyStreak(save, dailyPlan().day);
-  if (open && waiting) $('mapModes').textContent = streak > 1 ? `Today’s Daily Shift is waiting · ${streak}-day streak` : 'Today’s Daily Shift is waiting';
+  const where = `Today’s Daily Shift: ${HOTELS[dailyPlan(new Date(), Object.keys(save.hotels)).hotel].name}`;
+  if (open && waiting) $('mapModes').textContent = streak > 1 ? `${where} · ${streak}-day streak` : where;
   else if (open && streak > 1) $('mapModes').textContent += `${bests.length ? ' · ' : ''}${streak}-day streak`;
 }
 
@@ -2158,6 +2161,22 @@ $('btnQuit').onclick = () => {
   dropShift();
   shift = null;
   setState(homeState());
+};
+// The Daily Shift's result as a few plain words and the game's address: the
+// phone's own share sheet, or copied where there isn't one.
+$('btnShare').onclick = async () => {
+  const s = shift;
+  const how = s.score >= s.expert ? 'Expert shift!' : s.score >= s.goal ? 'Goal met' : 'Goal missed';
+  const text = `Late Checkout · Daily Shift, ${dayText(plan.day)}\n${HOTELS[plan.hotel].name}: ${money(s.score)} · ${how}\n${s.stats.served} of ${s.stats.arrivals} guests checked out`;
+  const url = 'https://latecheckout.longlight.games/';
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) return await navigator.share({ text, url });
+    await navigator.clipboard.writeText(`${text}\n${url}`);
+    $('btnShare').textContent = 'Copied';
+  } catch (e) {
+    if (e?.name !== 'AbortError') $('btnShare').textContent = 'Couldn’t share'; // closing the sheet isn't a failure
+  }
+  setTimeout(() => ($('btnShare').textContent = 'Share'), 1600);
 };
 $('btnHard').onclick = () => {
   settings().hard = true;

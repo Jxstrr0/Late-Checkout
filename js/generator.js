@@ -83,24 +83,33 @@ export function campaignPlan(hotelKey, n, upgrades, seed = campaignSeed(hotelKey
   return plan;
 }
 
-// The Daily Shift takes the date as its seed, so every player gets the same
-// shift that day. It runs live, without special shifts, on the Starlite with
-// every room open and no other upgrades (the same for everyone).
-export function dailyPlan(date = new Date()) {
+// The Daily Shift takes the date as its seed, so every player with the same
+// hotels open gets the same shift that day. It runs live, without special
+// shifts, with every room open and no other upgrades (the same for everyone).
+// Its hotel changes with the date: each hotel draws a number for the day, and
+// the highest among those the player has reached hosts, so it never shows a
+// hotel ahead of its time.
+const dailyHotel = (day, open) => {
+  const draw = (k) => makeRng(`daily-hotel:${day}:${k}`).next();
+  return open.reduce((a, b) => (draw(b) > draw(a) ? b : a));
+};
+export function dailyPlan(date = new Date(), open = ['starlite']) {
   const day = dateKey(date);
   const seed = `daily-${day}`;
   const pick = makeRng(`curve:${seed}`);
-  const h = HOTELS[DAILY.hotel];
+  const hotel = dailyHotel(day, open);
+  const h = HOTELS[hotel];
   return {
     mode: 'daily',
     day,
     seed,
-    hotel: DAILY.hotel,
+    hotel,
     roomsPerFloor: h.roomsPerFloor,
-    upgrades: DAILY.openAll ? { stars: {}, lobby: 0, shoes: 0, cart: 0, elevator: 0, opened: [...h.boarded] } : undefined,
-    mix: unlockedGuests(DAILY.hotel, h.shifts),
-    weights: null,
-    stations: unlockedStations(DAILY.hotel, h.shifts),
+    upgrades: { stars: {}, lobby: 0, shoes: 0, cart: 0, elevator: 0, opened: [...h.boarded] },
+    mix: unlockedGuests(hotel, h.shifts),
+    weights: h.weights || null,
+    stations: unlockedStations(hotel, h.shifts),
+    pace: h.pace || 1,
     curve: pick.pick(CURVE_KEYS),
     length: DAILY.length,
     special: null,
