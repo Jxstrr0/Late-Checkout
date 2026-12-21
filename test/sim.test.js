@@ -11,7 +11,7 @@ import { STORY } from '../js/story.js';
 import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, COOLER, CUPBOARD, CANOPY, HUT, RIVAL, UPSTAIRS_ITEMS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
-import { freshSave, loadSave, writeSave, recordShift } from '../js/save.js';
+import { freshSave, loadSave, writeSave, savedElsewhere, recordShift } from '../js/save.js';
 import { startShift } from '../js/shift.js';
 import { HOTELS, UPGRADES, CURVES, SPECIALS, ENDLESS, HOLIDAY, SHIFT } from '../js/config.js';
 import { campaignPlan, dailyPlan, endlessPlan, unlockedGuests, unlockedStations, requestKinds, shiftLength, buildSchedule, endlessIntensity, holidayPlan, holidaySeason, makeArrival, scriptFor, scriptSteps } from '../js/generator.js';
@@ -576,6 +576,21 @@ test('saved progress: cash, unlocks, best scores and gold keys', () => {
   assert.equal(writeSave(r.save, broken), false);
   mem.set('late-checkout-save-v1', '{not json');
   assert.deepEqual(loadSave(store), freshSave());
+});
+
+test('a save written by another tab is noticed, so an old tab never writes over it', () => {
+  const KEY = 'late-checkout-save-v1';
+  const mem = new Map();
+  const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const mine = loadSave(store);
+  assert.equal(savedElsewhere(store), false, 'nothing saved yet');
+  writeSave(mine, store);
+  assert.equal(savedElsewhere(store), false, 'its own save');
+  mem.set(KEY, JSON.stringify({ ...mine, cash: 5000 }));
+  assert.equal(savedElsewhere(store), true, 'another tab saved');
+  assert.equal(loadSave(store).cash, 5000);
+  assert.equal(savedElsewhere(store), false, 'caught up');
+  assert.equal(savedElsewhere({ getItem: () => { throw new Error('denied'); } }), false);
 });
 
 test('goals ignore upgrades, so upgrades make a shift easier to pass', () => {

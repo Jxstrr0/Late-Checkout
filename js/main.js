@@ -8,7 +8,7 @@ import { botTick } from './bot.js';
 import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, endlessLevel, RIVAL_LINES, chapterOf, chapterKeys, FIXUPS } from './config.js';
 import { themeColours } from './hotel-art-river.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
-import { loadSave, writeSave, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackupCode, saveFromData, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest, rivalTotal } from './save.js';
+import { loadSave, writeSave, savedElsewhere, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackupCode, saveFromData, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest, rivalTotal } from './save.js';
 import { GUEST_BOOK, STAR_PAGE, BO_PAGE, firstHotel, guestFacts, guestScript, honourScript } from './guestbook.js';
 import { drawKeepsakeShelf } from './keepsakes.js';
 import { guestPreview } from './preview.js';
@@ -129,8 +129,31 @@ function keepStorage() {
   navigator.storage.persisted().then((yes) => (yes ? true : navigator.storage.persist())).then((yes) => { storageKept = !!yes; }).catch(() => {});
 }
 keepStorage();
-window.addEventListener('pagehide', () => { writeSave(save); cloudFlush(true); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && !demo) { writeSave(save); cloudFlush(true); } });
+// Not in #demo, whose save is a blank one, and not when another tab has
+// saved since: an old tab closing must never wipe newer progress.
+const saveAway = () => {
+  if (demo || savedElsewhere()) return;
+  writeSave(save);
+  cloudFlush(true);
+};
+window.addEventListener('pagehide', saveAway);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveAway(); else catchUp(); });
+window.addEventListener('pageshow', () => catchUp());
+window.addEventListener('storage', () => catchUp());
+// Another tab has played on: carry on from its save. A shift under way keeps
+// going and is banked on top of it.
+function catchUp() {
+  if (demo || !savedElsewhere()) return;
+  save = loadSave();
+  audio.setEnabled(settings());
+  applyComfort();
+  if (!save.hotels[hotelKey]) { // the other tab started over
+    hotelKey = save.hotel;
+    shift = null;
+    setState('title');
+  } else if (state === 'renovate') enterRenovate(shiftNo);
+  else if (['title', 'map', 'endless', 'suite', 'book', 'trophies', 'settings'].includes(state)) setState(state);
+}
 const BACKUP_NUDGE_DAYS = 14;
 const backupDue = () => !isFresh() && (!save.lastBackup || Date.now() - save.lastBackup > BACKUP_NUDGE_DAYS * 864e5);
 const inShift = () => shift && ['brief', 'countdown', 'playing', 'coach', 'paused', 'results'].includes(state);
@@ -517,7 +540,7 @@ function results() {
     note = r.newBest ? `Lasted ${clockText(s.t)}` : `Lasted ${clockText(s.t)} · best ${money(r.best)}`;
   }
   // Play counts (js/analytics.js): plain facts about the shift, nothing typed.
-  track('shift_finished', { mode, hotel: mode === 'endless' ? plan.hotel : hotelKey, shift: mode === 'campaign' ? shiftNo : 0, met: !!met, expert: !!expert });
+  track('shift_finished', { mode, hotel: plan.hotel || hotelKey, shift: mode === 'campaign' ? shiftNo : 0, met: !!met, expert: !!expert });
   let trophies = [];
   if (mode !== 'allGuests') {
     save = recordStats(save, s, dailyPlan().day);
@@ -1984,6 +2007,7 @@ function paint(dt) {
 }
 
 function frame(now) {
+  requestAnimationFrame(frame); // first, so an error in one frame can't freeze the game for good
   audio.setMusic(musicFor());
   audio.setScene(sceneSound());
   const dt = evenPace(Math.min(0.1, (now - last) / 1000)) * speed;
@@ -2009,7 +2033,6 @@ function frame(now) {
     if (shift.phase === 'ended') results();
   }
   if (stale || !STILL.includes(state)) paint(dt);
-  requestAnimationFrame(frame);
 }
 
 // A frozen shift drawn behind the title screen.

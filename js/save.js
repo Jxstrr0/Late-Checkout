@@ -27,9 +27,22 @@ export function freshSave() {
   };
 }
 
+// The save as this page last read or wrote it, to spot another open tab (or
+// a second window) having written a newer one since.
+let lastRaw = null;
+export function savedElsewhere(storage = globalThis.localStorage) {
+  try {
+    const raw = storage?.getItem(KEY) ?? null;
+    return raw !== null && raw !== lastRaw;
+  } catch {
+    return false;
+  }
+}
+
 export function loadSave(storage = globalThis.localStorage) {
   try {
     const raw = storage?.getItem(KEY);
+    lastRaw = raw ?? null;
     if (!raw) return freshSave();
     return tidySave(JSON.parse(raw));
   } catch {
@@ -222,7 +235,9 @@ export function tidySave(data) {
 
 export function writeSave(save, storage = globalThis.localStorage) {
   try {
-    storage?.setItem(KEY, JSON.stringify(save));
+    const raw = JSON.stringify(save);
+    storage?.setItem(KEY, raw);
+    lastRaw = raw;
     return true;
   } catch {
     return false;
