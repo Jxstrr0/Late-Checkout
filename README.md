@@ -67,6 +67,7 @@ All seven stages are built. The 50 campaign seeds are bot-checked; they still wa
 - Quality of life (1.4 to 1.7): auto-pause on app switches, Control Centre and phone calls, with a 3-2-1 count-in on Resume; quick Retry and Restart; tap a comic to turn the page, read any seen comic again, and replay the tutorial from Settings. Comfort settings: Motion (off follows the phone's reduced-motion setting), Larger text and Colour shapes (◆ ▲ ● ■ on doors, guests and bags). Undo for a guest dropped in the wrong room or an item binned by mistake (4 seconds). A Guest book on the map with lifetime stats and a page per guest type, a Daily Shift nudge with a streak, and an optional app icon badge while today's Daily Shift waits.
 
 - Continue your shift (1.47): a shift the phone closed waits on the start screen, exactly where it stopped. Expert climbs across each hotel, three Experts in a row bring one offer of Hard mode, and a missed goal's card has Renovate too.
+- Daily Shift (1.48): a different hotel each day, from the ones reached so far, and a Share button on its results.
 - Anonymous play counts (1.46): no cookies, nothing that says who you are; switch them off in Settings › Help and about › Play counts. The studio's privacy page (https://longlight.games/privacy.html) explains them.
 
 ## Backup codes

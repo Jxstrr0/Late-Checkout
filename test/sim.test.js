@@ -700,6 +700,18 @@ test('the Daily Shift is the same for everyone on a date', () => {
   assert.equal(createShift(a).rooms.filter((r) => r.state === 'boarded').length, 0, 'every room open');
 });
 
+test('the Daily Shift moves between the hotels a player has reached, and only those', () => {
+  const days = Array.from({ length: 200 }, (_, i) => new Date(2027, 0, 1 + i));
+  assert.deepEqual([...new Set(days.map((d) => dailyPlan(d, HOTEL_KEYS).hotel))].sort(), [...HOTEL_KEYS].sort(), 'every hotel gets a turn');
+  const two = new Set(days.map((d) => dailyPlan(d, ['starlite', 'marlow']).hotel));
+  assert.deepEqual([...two].sort(), ['marlow', 'starlite']);
+  assert.equal(dailyPlan(days[0], [...HOTEL_KEYS].reverse()).hotel, dailyPlan(days[0], HOTEL_KEYS).hotel, 'whatever order they opened in');
+  for (const k of HOTEL_KEYS) {
+    const s = startShift(dailyPlan(days[1], [k]));
+    assert.ok(s.goal > 0 && s.rooms.every((r) => r.state !== 'boarded'), `${k} opens every room and has a goal`);
+  }
+});
+
 test('endless mode keeps coming, faster, until the third walkout', () => {
   assert.ok(endlessIntensity(ENDLESS.wave * 4) > endlessIntensity(0));
   const s = startShift(endlessPlan('starlite', emptyUpgrades(), 'e1'));

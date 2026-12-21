@@ -120,7 +120,7 @@ Score is cash: every point earned in a shift is a dollar to spend on the hotel a
 | Welcome basket | 40, paid when the next party is roomed where it waits (Hotel 2 on) |
 | Garment collected for pressing | 20 (bringing it back pays as a request) |
 | Sandy room swept | 20, on top of the clean that follows (Hotel 6) |
-| Fast service | +10 for a request delivered within 5 seconds at the Starlite (and in the Daily and Holiday Shifts); more in the bigger hotels: Marlow +20 within 6 s, Stillwater +35 within 6 s, Larch Ridge +40 within 7 s, the Grand +50 within 7 s |
+| Fast service | +10 for a request delivered within 5 seconds at the Starlite (and in the Holiday Shift); more in the bigger hotels: Marlow +20 within 6 s, Stillwater +35 within 6 s, Larch Ridge +40 within 7 s, the Grand +50 within 7 s |
 | Chain | +20 per link when the same job repeats back to back: second +20, third +40, and so on |
 | Checkout tip | 100 x guest tip x (hearts / 5) x room multiplier |
 | Walkout | -100, and the room multiplier resets |
@@ -203,7 +203,7 @@ Every shift is built from a seed and three inputs: the hotel, the shift number a
 | Ghost tour | Ghost hunters all night (weight 24; Ravenmoor's shift 5) |
 | Jousting tournament | Knight reenactors all day (weight 26; Ravenmoor's shift 8) |
 
-The campaign uses 50 fixed seeds, picked from the generator and play-checked, so a failed shift replays exactly the same. Endless mode and the Daily Shift generate live, without special shifts. The Daily Shift takes the date as its seed, so every player gets the same shift that day.
+The campaign uses 50 fixed seeds, picked from the generator and play-checked, so a failed shift replays exactly the same. Endless mode and the Daily Shift generate live, without special shifts. The Daily Shift takes the date as its seed, and the date also picks its hotel from the ones the player has reached (since December 2026; it was always the Starlite), so everyone with the same hotels open gets the same shift that day, with every room open and no other upgrades. Its results card has a Share button: the date, hotel, score and the game's address as plain text, through the phone's share sheet or copied.
 
 ## Structure
 
