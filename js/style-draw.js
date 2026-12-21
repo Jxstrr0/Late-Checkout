@@ -149,6 +149,18 @@ function drawPaperTile(g, id, wall) {
       g.fillStyle = mix(wall, '#cf8466', 0.35);
       g.fillRect(x - 2, y + 1.4, 4, 1.2);
     }
+  } else if (id === 'keys') {
+    // Little gold keys, bow up and bow down by turns.
+    const gold = mix(wall, '#c9962f', 0.5);
+    g.strokeStyle = gold;
+    g.fillStyle = gold;
+    g.lineWidth = 1.2;
+    for (const [x, y, d] of [[6, 7, 1], [18, 17, -1]]) {
+      circle(g, x, y - 3 * d, 2.1);
+      g.stroke();
+      g.fillRect(x - 0.6, Math.min(y - d, y + 6 * d), 1.2, 7);
+      for (const u of [3.2, 5.2]) g.fillRect(x, y + u * d - 0.5, 2.6, 1);
+    }
   } else if (id === 'leaves') {
     const leaf = mix(wall, '#5f7d6b', 0.3);
     g.strokeStyle = leaf;
@@ -573,6 +585,47 @@ export function drawLobbyPiece(ctx, id, cx, g, t = 0) {
     ctx.fillStyle = '#5b4a3b';
     rr(ctx, cx - 26, g - 61, 52, 5, 2);
     ctx.fill();
+  } else if (id === 'fountain') {
+    // A two-tier marble fountain with a gold key on top; the water only
+    // moves while the picture does (t).
+    const marble = '#ece7dd', side = '#cfc8ba', water = '#9fcbd0';
+    ctx.fillStyle = side;
+    rr(ctx, cx - 22, g - 5, 44, 5, 2);
+    ctx.fill();
+    ctx.fillStyle = marble;
+    ctx.beginPath();
+    ctx.moveTo(cx - 25, g - 18);
+    ctx.lineTo(cx + 25, g - 18);
+    ctx.quadraticCurveTo(cx + 23, g - 5, cx + 14, g - 5);
+    ctx.lineTo(cx - 14, g - 5);
+    ctx.quadraticCurveTo(cx - 23, g - 5, cx - 25, g - 18);
+    ctx.fill();
+    ellipse(ctx, cx, g - 18, 25, 4, 0, side);
+    ellipse(ctx, cx, g - 18, 22, 2.8, 0, water);
+    ctx.fillStyle = marble;
+    ctx.fillRect(cx - 3, g - 38, 6, 20);
+    ellipse(ctx, cx, g - 38, 13, 5, 0, side);
+    ellipse(ctx, cx, g - 40, 13, 3, 0, marble);
+    ellipse(ctx, cx, g - 40, 10.5, 2, 0, water);
+    ctx.strokeStyle = 'rgba(190,226,230,0.95)';
+    ctx.lineWidth = 1.6;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + s * 11, g - 40);
+      ctx.quadraticCurveTo(cx + s * 17, g - 38, cx + s * 17, g - 19);
+      ctx.stroke();
+      const v = (t * 1.1 + (s > 0 ? 0.5 : 0)) % 1;
+      fillCircle(ctx, cx + s * 17, g - 36 + v * 16, 1.3, '#f4fbfb');
+      ellipse(ctx, cx + s * 17, g - 18, 2 + v * 2.5, 0.8 + v * 0.5, 0, 'rgba(255,255,255,0.55)');
+    }
+    ctx.strokeStyle = GOLD;
+    ctx.fillStyle = GOLD;
+    ctx.lineWidth = 2.4;
+    circle(ctx, cx, g - 58, 4);
+    ctx.stroke();
+    ctx.fillRect(cx - 1.2, g - 54, 2.4, 13);
+    ctx.fillRect(cx, g - 47, 5, 2);
+    ctx.fillRect(cx, g - 43.5, 4, 2);
   } else if (id === 'piano') {
     const body = '#5b3f30';
     ctx.fillStyle = body;
@@ -832,7 +885,7 @@ export function drawWallArt(ctx, id, cx, cy, w, h, t = 0) {
   ctx.fillStyle = 'rgba(60,40,30,0.13)';
   rr(ctx, x + 1.5, y + 2, w, h, 3);
   ctx.fill();
-  const frame = { lake: GOLD, sunset: WOOD, flowers: '#f3ead8', catportrait: GOLD }[id] || WOOD;
+  const frame = { lake: GOLD, sunset: WOOD, flowers: '#f3ead8', catportrait: GOLD, goldkey: '#2f3a5c' }[id] || WOOD;
   ctx.fillStyle = frame;
   rr(ctx, x, y, w, h, 3);
   ctx.fill();
@@ -841,7 +894,23 @@ export function drawWallArt(ctx, id, cx, cy, w, h, t = 0) {
   ctx.beginPath();
   ctx.rect(ix, iy, iw, ih);
   ctx.clip();
-  if (id === 'lake') {
+  if (id === 'goldkey') {
+    // The first key she ever earned, on cream velvet.
+    ctx.fillStyle = '#f3ead8';
+    ctx.fillRect(ix, iy, iw, ih);
+    const k = Math.min(iw, ih) / 32;
+    ctx.translate(cx, cy);
+    ctx.scale(k, k);
+    ctx.rotate(0.6);
+    ctx.strokeStyle = GOLD;
+    ctx.fillStyle = GOLD;
+    ctx.lineWidth = 3;
+    circle(ctx, 0, -7.5, 4.5);
+    ctx.stroke();
+    ctx.fillRect(-1.5, -3, 3, 15);
+    ctx.fillRect(0, 5, 6, 2.4);
+    ctx.fillRect(0, 9.4, 5, 2.4);
+  } else if (id === 'lake') {
     ctx.fillStyle = '#cfe0e0';
     ctx.fillRect(ix, iy, iw, ih);
     ctx.fillStyle = '#9fb39a';
@@ -1640,6 +1709,19 @@ function drawHat(ctx, hat, x, hy, facing, hairdo, hair) {
     ctx.fillRect(x - 13, hy - 9.5, 26, 2.2);
     ellipse(ctx, x + facing * 7, hy - 5.5, 10, 2.8, facing * 0.1, '#1f1a17');
     fillCircle(ctx, x + facing * 2, hy - 13.5, 2.2, '#d6a441');
+  } else if (hat.id === 'topper') {
+    // A top hat with a gold band.
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.moveTo(x - 10, hy - 8);
+    ctx.lineTo(x - 11.5, hy - 27);
+    ctx.quadraticCurveTo(x, hy - 30, x + 11.5, hy - 27);
+    ctx.lineTo(x + 10, hy - 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#e3b94f';
+    ctx.fillRect(x - 10.3, hy - 13, 20.6, 3.4);
+    ellipse(ctx, x, hy - 8, 18, 3.4, 0, shade(c, -0.15));
   } else if (hat.id === 'crown') {
     ctx.fillStyle = c;
     ctx.beginPath();
@@ -1666,7 +1748,7 @@ export function drawCartBody(ctx, cart, x, y, w, h) {
   if (cart.kind === 'wicker') {
     ctx.fillStyle = 'rgba(90,60,30,0.3)';
     for (let i = 2; i < w; i += 4) ctx.fillRect(x + i, y, 1, h);
-  } else if (cart.id === 'chrome') {
+  } else if (cart.kind === 'shiny') {
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.fillRect(x + 2, y + 1, w - 4, 1);
   }

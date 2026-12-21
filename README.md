@@ -68,6 +68,7 @@ All seven stages are built. The 50 campaign seeds are bot-checked; they still wa
 
 - Continue your shift (1.47): a shift the phone closed waits on the start screen, exactly where it stopped. Expert climbs across each hotel, three Experts in a row bring one offer of Hard mode, and a missed goal's card has Renovate too.
 - Daily Shift (1.48): a different hotel each day, from the ones reached so far, and a Share button on its results.
+- Gold Key looks (1.49): eight shop looks priced in gold keys instead of cash.
 - Anonymous play counts (1.46): no cookies, nothing that says who you are; switch them off in Settings › Help and about › Play counts. The studio's privacy page (https://longlight.games/privacy.html) explains them.
 
 ## Backup codes
