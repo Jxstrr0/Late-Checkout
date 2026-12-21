@@ -41,8 +41,22 @@ export function startShift(plan) {
   }
   // Star guests are left out of the estimate, so a star is always a bonus.
   const base = plan.mode === 'daily' ? { ...plan, stars: false } : { ...plan, upgrades: undefined, stars: false };
-  Object.assign(s, goalsFromBest(estimateBest(base), goalShare(plan)));
+  Object.assign(s, goalsFromBest(estimateBest(base), goalShare(plan), expertShare(plan)));
   return s;
+}
+
+// How far through its hotel a campaign shift is: 0 on the first, 1 on the last.
+function through(plan) {
+  const last = HOTELS[plan.hotel].shifts;
+  return (Math.min(Math.max(plan.shiftNo || 1, 1), last) - 1) / Math.max(1, last - 1);
+}
+
+// The Expert line's share of the best score: it climbs across a hotel's
+// shifts too (SHIFT.campaignExpert).
+export function expertShare(plan) {
+  if (plan.mode !== 'campaign' || !HOTELS[plan.hotel]) return SHIFT.expertShare;
+  const [a, b] = SHIFT.campaignExpert;
+  return a + (b - a) * through(plan);
 }
 
 // The goal's share of the best score. Campaign goals rise across each
@@ -53,12 +67,10 @@ export function startShift(plan) {
 export function goalShare(plan) {
   if (plan.mode === 'campaign' && HOTELS[plan.hotel]) {
     const [a, b] = plan.hard ? SHIFT.hard.goal : HOTELS[plan.hotel].goal || SHIFT.campaignGoal;
-    const last = HOTELS[plan.hotel].shifts;
-    const x = (Math.min(Math.max(plan.shiftNo || 1, 1), last) - 1) / Math.max(1, last - 1);
     // A special can ease its own shift's goal (goalEase in SPECIALS): the
     // River Road fog slows the lift for a casual player more than for the
     // goal robot.
-    return (a + (b - a) * x) * (SPECIALS[plan.special]?.goalEase ?? 1);
+    return (a + (b - a) * through(plan)) * (SPECIALS[plan.special]?.goalEase ?? 1);
   }
   if (plan.mode === 'test') return SHIFT.testGoal;
   return SHIFT.goalShare;

@@ -22,7 +22,8 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 | `js/input.js` | Tap to queue, drag to room, tap a badge to cancel |
 | `js/bot.js` | A greedy player for tests and goal estimates |
 | `js/generator.js` | Builds each shift's plan: seed, guest mix, arrival curve, length, special shift; Daily Shift and endless mode |
-| `js/shift.js` | Starts a shift; goal and expert are 60% and 85% of the bot's best score on the same seed |
+| `js/shift.js` | Starts a shift; goal and expert are shares of the bot's best score on the same seed (the shares are in `SHIFT`, `js/config.js`) |
+| `js/resume.js` | Keeps a shift under way on this phone, so the start screen can offer it back if the phone closes the game |
 | `js/upgrades.js`, `js/save.js` | Upgrade prices and effects; saved progress, checked field by field on load (`tidySave`) |
 | `js/style.js` | Styles (cosmetic looks): the catalogue, prices, unlocks, buying and wearing, and their save check |
 | `js/style-draw.js` | The styles' art: Maggie's outfits, wallpaper, doors and decor, lobby pieces, wall art, signs, lights and seasons |
@@ -65,6 +66,7 @@ All seven stages are built. The 50 campaign seeds are bot-checked; they still wa
 - Hotel Dash comparison (1.21 to 1.28): every guest type asks for the same things in the same order, a "Checking in" row on the brief card, fast service that pays more in Hotels 2 to 5, room size and the Anglers in Hotels 3 to 5, welcome baskets in Hotels 2 to 5, the Stickler at Larch Ridge, and at the Grand the laundry press (collect a jacket, press it, bring it back), the Gala couple, the Novelist and Gala night (1.27); a guest of honour on every hotel's shift 10, with five keepsakes for the suite (1.28).
 - Quality of life (1.4 to 1.7): auto-pause on app switches, Control Centre and phone calls, with a 3-2-1 count-in on Resume; quick Retry and Restart; tap a comic to turn the page, read any seen comic again, and replay the tutorial from Settings. Comfort settings: Motion (off follows the phone's reduced-motion setting), Larger text and Colour shapes (◆ ▲ ● ■ on doors, guests and bags). Undo for a guest dropped in the wrong room or an item binned by mistake (4 seconds). A Guest book on the map with lifetime stats and a page per guest type, a Daily Shift nudge with a streak, and an optional app icon badge while today's Daily Shift waits.
 
+- Continue your shift (1.47): a shift the phone closed waits on the start screen, exactly where it stopped. Expert climbs across each hotel, three Experts in a row bring one offer of Hard mode, and a missed goal's card has Renovate too.
 - Anonymous play counts (1.46): no cookies, nothing that says who you are; switch them off in Settings › Help and about › Play counts. The studio's privacy page (https://longlight.games/privacy.html) explains them.
 
 ## Backup codes

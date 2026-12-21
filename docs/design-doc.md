@@ -127,7 +127,9 @@ Score is cash: every point earned in a shift is a dollar to spend on the hotel a
 
 **Room multiplier.** Each room carries a colour tag and a multiplier that starts at x1. Rooming a party of the same colour raises it by one, up to x4. A different colour re-tags the room and resets it to x1.
 
-**Results screen.** The total breaks down into service, colour matching, fast service, tips and lost guests, set against the goal and expert lines, with Retry, Continue and Map.
+**Results screen.** The total breaks down into service, colour matching, fast service, tips and lost guests, set against the goal and expert lines, with Retry, Renovate and Map. A missed goal banks its cash too, so Renovate is there on a miss as well, with Retry leading (December 2026).
+
+**Continue your shift** (December 2026). A shift under way is kept on the phone every five seconds and at every pause. If the phone closes the game, the start screen's big button becomes "Continue your shift" and picks it up exactly where it stopped, after the 3, 2, 1. Playing another shift, leaving, or a game update lets it go. A new field on a shift must be plain data, or be rebuilt in `js/resume.js`.
 
 **Expert.** Beating the expert score earns a gold key for that shift. Keys are a second currency, spent on furnishing the owner's suite.
 
@@ -175,7 +177,7 @@ Every shift is built from a seed and three inputs: the hotel, the shift number a
 2. Lay the arrivals along a curve: steady, two rushes, late surge or tour bus.
 3. Estimate the best possible score, then set the goal at 60% of it and expert at 85%.
 
-**Goals in the campaign** (tuned December 2026). The goal rises across each hotel, from 50% of the estimate on shift 1 to 80% on shift 10 (raised from 45% to 65% after playtest feedback that the hotels were too easy). The Starlite, the learner hotel, keeps the gentler 45% to 65%. Expert is 95%, and always at least 15 points above the goal.
+**Goals in the campaign** (tuned December 2026). The goal rises across each hotel, from 50% of the estimate on shift 1 to 80% on shift 10 (raised from 45% to 65% after playtest feedback that the hotels were too easy). The Starlite, the learner hotel, keeps the gentler 45% to 65%. Expert climbs with it, from 95% to 120% (a flat 95% until December 2026, when strong players were earning nearly every key), and is always at least 15 points above the goal; Rook's line did not move with it. After three Experts in a row the results card offers Hard mode, once.
 
 **Hard mode** (December 2026). A switch in Settings, under Challenge, for players who find the campaign easy. On campaign shifts only (the Daily, Holiday and endless are unchanged), in every hotel including the Starlite: the goal rises from 75% to 100% of the estimate, and guests are 20% less patient. The estimate is played with the same impatient guests, so the goal stays fair. It can be switched between shifts, not during one, and the brief card says "Hard mode" when it is on. Gold keys and progress are the same in either mode.
 

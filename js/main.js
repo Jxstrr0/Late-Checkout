@@ -5,7 +5,7 @@ import { createShift, step, hurrying } from './sim.js';
 import { createRenderer } from './render.js';
 import { attachInput } from './input.js';
 import { botTick } from './bot.js';
-import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, endlessLevel, RIVAL_LINES, chapterOf, chapterKeys, FIXUPS } from './config.js';
+import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, endlessLevel, RIVAL_LINES, chapterOf, chapterKeys, FIXUPS, SHIFT } from './config.js';
 import { themeColours } from './hotel-art-river.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
 import { loadSave, writeSave, savedElsewhere, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackupCode, saveFromData, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest, rivalTotal } from './save.js';
@@ -13,6 +13,7 @@ import { GUEST_BOOK, STAR_PAGE, BO_PAGE, firstHotel, guestFacts, guestScript, ho
 import { drawKeepsakeShelf } from './keepsakes.js';
 import { guestPreview } from './preview.js';
 import { VERSION } from './version.js';
+import { keepShift, keptShift, dropShift, unpackShift } from './resume.js';
 import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad, saveFingerprint } from './cloud.js';
 import { drawSuite, hotelIcon } from './scenes.js';
 import { drawCoastRoad } from './coastmap.js';
@@ -230,6 +231,7 @@ function setState(next) {
   ui.renovate = next === 'renovate' ? renovateView() : null;
   show({ title: 'title', map: 'map', endless: 'endlessPick', suite: 'suiteScreen', book: 'book', trophies: 'trophies', story: 'story', hero: 'heroScreen', coach: 'coach', brief: 'brief', countdown: 'countdown', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
   if (next === 'paused') refreshPause();
+  if (next === 'paused' || next === 'coach') holdShift();
   if (next === 'settings') refreshSettings();
   if (next === 'title') refreshTitle();
   if (next === 'map') refreshMap();
@@ -264,6 +266,48 @@ const homeState = () => (mode === 'allGuests' ? 'title' : mode === 'endless' ? '
 const clockText = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
 
+// A shift under way is written to this phone every few seconds and whenever it
+// pauses (js/resume.js), so the start screen can offer it back after the phone
+// closes the game. Finishing or leaving a shift lets it go; another shift
+// writes over it once it is under way, so looking at a brief card loses nothing.
+const HOLD_EVERY = 5; // seconds
+let holdLeft = HOLD_EVERY;
+function holdShift() {
+  holdLeft = HOLD_EVERY;
+  if (demo || mode === 'allGuests' || !shift || shift.phase !== 'running' || shift.t < 1) return;
+  keepShift(shift, { mode, hotel: plan.hotel || hotelKey, shiftNo });
+}
+// The kept shift, if this save can still play it.
+function heldShift() {
+  const k = demo ? null : keptShift();
+  if (!k || !save.hotels[k.hotel]) return null;
+  return k.mode === 'campaign' && k.shiftNo > save.hotels[k.hotel].unlocked ? null : k;
+}
+const modeLabel = (m, n) => (m === 'campaign' ? `Shift ${n}` : m === 'allGuests' ? `All guests ${n}` : LABELS[m]);
+function resumeShift(k) {
+  let s;
+  try { s = unpackShift(k.text); } catch {
+    dropShift(); // unreadable: carry on as if there were none
+    return setState('title');
+  }
+  mode = k.mode;
+  shiftNo = k.shiftNo;
+  plan = s.plan;
+  if (mode === 'campaign') hotelKey = k.hotel;
+  if (mode === 'endless') Object.assign(board, { hotel: plan.hotel, level: plan.level });
+  shift = s;
+  readyShift();
+  countIn();
+}
+// What every shift needs before it is drawn, new or picked up again.
+function readyShift() {
+  coachStep = null; // a hand left up last shift doesn't follow her into this one
+  renderer.setLook(lookFn); // the Holiday Shift dresses the hotel for the season
+  ui.reset();
+  acc = 0;
+  $('shiftLabel').textContent = modeLabel(mode, shiftNo);
+}
+
 // quick: straight into the shift with a short count-in, no brief card
 // (Retry and Restart, when the goal is already known).
 function begin(n, m = mode, quick = false) {
@@ -271,12 +315,8 @@ function begin(n, m = mode, quick = false) {
   shiftNo = n;
   plan = shiftPlan(n);
   shift = startShift(plan);
-  coachStep = null; // a hand left up last shift doesn't follow her into this one
-  renderer.setLook(lookFn); // the Holiday Shift dresses the hotel for the season
-  ui.reset();
-  acc = 0;
-  const label = mode === 'campaign' ? `Shift ${n}` : mode === 'allGuests' ? `All guests ${n}` : LABELS[mode];
-  $('shiftLabel').textContent = label;
+  readyShift();
+  const label = modeLabel(mode, n);
   // Each shift shows its goal and expert score before it starts.
   const hotelName = HOTELS[plan.hotel || hotelKey].name;
   $('briefHotel').textContent = { allGuests: 'Test hotel · every guest and station', daily: `${hotelName} · ${dayText(plan.day || '')}`, holiday: `${HOTELS[HOLIDAY.hotel].name} · Christmas Eve` }[mode] || hotelName;
@@ -476,6 +516,7 @@ function bestLine() {
   return '';
 }
 
+let nextNo = 1; // the shift the results card's Renovate opens on
 // Results: the total split into the doc's five parts, set against goal and expert.
 const PARTS = [
   ['service', 'Service', '#7fa287'],
@@ -486,6 +527,7 @@ const PARTS = [
 
 function results() {
   ui.hint = null;
+  if (!demo) dropShift();
   const s = shift;
   const b = s.breakdown;
   const met0 = s.goal != null && s.score >= s.goal;
@@ -594,12 +636,31 @@ function results() {
       ? `${H.name} left with ${hon.hearts} ♥ · keepsake earned: ${KEEPSAKES[H.keepsake].name.toLowerCase()}`
       : `${H.name} left with ${hon.hearts} ♥ · ${had ? 'their keepsake is already in the suite' : 'four hearts or more earns their keepsake'}`;
   }
-  $('btnNext').hidden = !met || mode === 'daily' || mode === 'holiday' || endless;
+  // On a hotel shift the shop is always one tap away: a miss banks its cash
+  // too, and an upgrade is often what the next try needs.
+  const canShop = mode === 'campaign';
+  $('btnNext').hidden = !canShop && (!met || mode !== 'allGuests');
   $('btnRetry').textContent = endless ? 'Play again' : 'Retry';
   $('btnMenu').textContent = endless ? 'Endless' : 'Map';
-  // A missed goal makes Retry the big button; otherwise Continue leads.
-  $('btnRetry').className = $('btnNext').hidden ? '' : 'alt';
-  $('btnNext').textContent = mode === 'campaign' ? 'Renovate' : 'Next shift';
+  // A missed goal makes Retry the big button; otherwise the way on leads. The
+  // other one goes beside Map.
+  const two = !$('btnNext').hidden;
+  const [lead, other] = two && met ? [$('btnNext'), $('btnRetry')] : [$('btnRetry'), $('btnNext')];
+  $(two ? 'resLead' : 'resRow').prepend(lead);
+  $('resRow').prepend(other);
+  lead.className = '';
+  other.className = 'alt';
+  $('btnNext').textContent = canShop ? 'Renovate' : 'Next shift';
+  nextNo = met ? shiftNo + 1 : shiftNo;
+  // Three Experts in a row: offer Hard mode, once.
+  const offer = mode === 'campaign' && !s.hard && !settings().hard && save.expertRun >= SHIFT.hardOffer && !save.seen?.['coach-hard-offer'];
+  $('resHard').hidden = !offer;
+  if (offer) {
+    (save.seen ||= {})['coach-hard-offer'] = true;
+    persist();
+    $('btnHard').disabled = false;
+    $('btnHard').textContent = 'Turn on';
+  }
   setState('results');
   // The prize card: a gold key, or the holiday gift.
   const prize = $('resKey');
@@ -792,9 +853,15 @@ function refreshTitle() {
   const name = HOTELS[hotelKey].name;
   $('startLabel').textContent = fresh ? 'Start shift 1' : 'Continue';
   $('startSub').textContent = fresh ? 'A run-down motel, bought on a whim' : `Shift ${h.unlocked} of ${HOTELS[hotelKey].shifts} · ${name}`; // the shift first: a long hotel name trails off, and its sign is in the picture
+  const held = heldShift();
+  if (held) {
+    const time = held.mode === 'endless' ? `${clockText(held.left)} in` : `${clockText(Math.max(0, held.left))} left`;
+    $('startLabel').textContent = 'Continue your shift';
+    $('startSub').textContent = `${modeLabel(held.mode, held.shiftNo)} · ${time} · ${HOTELS[held.hotel].name}`;
+  }
   // Read aloud by screen readers: who is out front, and where.
   $('titleArt').setAttribute('aria-label', `${heroOf(save).name} waving a room key outside the ${name} at dusk, with Bo Berry, the hotel dog`);
-  $('btnStart').setAttribute('aria-label', fresh ? 'Start shift 1' : `Continue at the ${name}, shift ${h.unlocked}`);
+  $('btnStart').setAttribute('aria-label', held ? `Continue your shift: ${$('startSub').textContent}` : fresh ? 'Start shift 1' : `Continue at the ${name}, shift ${h.unlocked}`);
   // Cash, gold keys and trophies as little chips over the ground.
   const stats = $('titleProgress');
   stats.innerHTML = '';
@@ -1761,6 +1828,7 @@ $('backupLoad').onclick = async () => {
   // the next copy.
   const myCloud = save.cloud;
   save = data;
+  dropShift(); // the shift under way belonged to the progress just replaced
   if (myCloud?.code) save.cloud = { code: myCloud.code, on: myCloud.on, last: 0 };
   hotelKey = save.hotel && save.hotels[save.hotel] ? save.hotel : 'starlite';
   audio.setEnabled(settings());
@@ -1779,6 +1847,7 @@ $('btnReset').onclick = () => {
   }
   const keep = { ...settings() };
   save = freshSave();
+  dropShift();
   save.settings = keep;
   hotelKey = 'starlite';
   persist();
@@ -1948,6 +2017,7 @@ $('cloudLoad').onclick = async () => {
   const b = $('cloudLoad');
   if (cloudFound && b.dataset.armed) {
     save = cloudFound.save;
+    dropShift();
     save.cloud = { code: cloudFound.code, on: true, last: cloudFound.savedAt };
     hotelKey = save.hotel && save.hotels[save.hotel] ? save.hotel : 'starlite';
     audio.setEnabled(settings());
@@ -2028,6 +2098,8 @@ function frame(now) {
       shift.events.length = 0;
       if (k > 1 && !hurrying(shift)) acc = Math.min(acc, STEP); // she's needed again: back to normal time
     }
+    holdLeft -= dt;
+    if (holdLeft <= 0) holdShift();
     ui.tidy(shift);
     coachTick();
     if (shift.phase === 'ended') results();
@@ -2048,8 +2120,10 @@ const noteStart = (how) => {
   track('game_started', { how, first: isFresh() });
 };
 $('btnStart').onclick = () => {
-  noteStart(isFresh() ? 'new' : 'continue');
-  if (isFresh()) pickHero(() => playStory('intro', () => begin(1, 'campaign')));
+  const held = heldShift();
+  noteStart(isFresh() && !held ? 'new' : 'continue');
+  if (held) resumeShift(held);
+  else if (isFresh()) pickHero(() => playStory('intro', () => begin(1, 'campaign')));
   else enterRenovate();
 };
 $('btnReno').onclick = () => enterMap();
@@ -2081,11 +2155,18 @@ $('btnRestart').onclick = () => {
 $('btnQuit').onclick = () => {
   const b = $('btnQuit');
   if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to leave (this shift won’t count)'; return; }
+  dropShift();
   shift = null;
   setState(homeState());
 };
+$('btnHard').onclick = () => {
+  settings().hard = true;
+  persist();
+  $('btnHard').disabled = true;
+  $('btnHard').textContent = 'On';
+};
 $('btnRetry').onclick = () => begin(shiftNo, mode, true);
-$('btnNext').onclick = afterResults(() => (mode === 'campaign' ? enterRenovate(shiftNo + 1) : begin(shiftNo + 1)));
+$('btnNext').onclick = afterResults(() => (mode === 'campaign' ? enterRenovate(nextNo) : begin(nextNo)));
 $('btnMenu').onclick = afterResults(() => { shift = null; setState(homeState()); });
 $('renoPrev').onclick = () => { shiftNo = Math.max(1, shiftNo - 1); refreshRenoBar(); };
 $('renoNext').onclick = () => { shiftNo = Math.min(hotelSave().unlocked, shiftNo + 1); refreshRenoBar(); };

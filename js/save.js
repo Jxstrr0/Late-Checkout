@@ -206,6 +206,8 @@ export function tidySave(data) {
     if (Object.keys(fx).length) out.fixup = fx;
   }
   if (data.mapTab === 'river') out.mapTab = 'river';
+  const run = int(data.expertRun, 0, 99, 0);
+  if (run) out.expertRun = run;
   // Bo Berry, the hotel dog: how many pats he has had, and the day of the first.
   if (isObj(data.bo)) {
     const pats = int(data.bo.pats, 0, 1e7, 0);
@@ -273,6 +275,9 @@ export function recordShift(save, hotelKey, shiftNo, result, maxShifts = 10) {
       newHotel = after;
     }
   }
+  // Experts in a row, for the Hard mode offer (SHIFT.hardOffer, js/main.js).
+  if (score >= expert) next.expertRun = Math.min(99, (save.expertRun || 0) + 1);
+  else delete next.expertRun;
   let newKey = false;
   if (score >= expert && !h.expert[shiftNo]) {
     h.expert[shiftNo] = true;
