@@ -185,11 +185,16 @@ button.link { background:transparent; color:var(--ink); font-size:14px; min-heig
    the studio's tip page in a new tab; nothing in the game depends on it. */
 a.supportlink { display:flex; align-items:center; justify-content:center; min-height:44px; margin-top:4px; font-size:14px; color:var(--ink); opacity:0.7; text-decoration:underline; }
 html.bigtext a.supportlink { font-size:17px; }
-/* Coach cards sit low so the hotel shows above them; story panels */
+/* Coach cards sit high so the lobby shows below them; story panels */
 .screen.coach { place-items:start center; padding-top:72px; background:rgba(8,38,48,0.18); }
-.coach .card { padding:20px 22px 14px; }
+.coach .card { padding:20px 22px; }
 .coach h2 { font-size:24px; }
 .coach p { margin:6px 0 4px; font-size:16px; }
+/* Skip sits in the middle of the teal bar at the foot, clear of every door,
+   guest and station, so a tap meant for the hotel can't end the tutorial.
+   --px is one of the game's own pixels: the bar is the last 100 of its 844. */
+#coachSkip { --px:min(100vw / 390, 100dvh / 844); position:absolute; left:50%; bottom:calc((100dvh - 844 * var(--px)) / 2 + 50 * var(--px));
+  width:auto; min-height:44px; margin:0; padding:0 22px; font-size:16px; white-space:nowrap; translate:-50% 50%; box-shadow:inset 0 0 0 2px var(--cream); }
 .panel { width:100%; height:auto; display:block; border-radius:16px; background:#dbe9e5; }
 .caption { font-size:17px; margin:14px 0 4px; min-height:3em; text-wrap:pretty; }
 .story .row2 { align-items:center; }
@@ -444,7 +449,7 @@ html.still *, html.still *::before, html.still *::after { animation:none !import
 html.bigtext body { font-size:18px; }
 html.bigtext .small, html.bigtext .switch small, html.bigtext .slider output, html.bigtext .pausestats span { font-size:15px; opacity:0.8; }
 html.bigtext .sub, html.bigtext .how li, html.bigtext td, html.bigtext .slider, html.bigtext .switch, html.bigtext button.link, html.bigtext .chips button.chip { font-size:17px; }
-html.bigtext .caption, html.bigtext .tagline, html.bigtext .coach p { font-size:19px; }
+html.bigtext .caption, html.bigtext .tagline, html.bigtext .coach p, html.bigtext #coachSkip { font-size:19px; }
 html.bigtext .slider { grid-template-columns:128px 1fr 44px; }
 html.bigtext .hotels b { font-size:18px; }
 html.bigtext .hotels span.small { font-size:15px; }
@@ -793,8 +798,8 @@ html.bigtext .shelf button.trophy { font-size:14px; }
     <h2 id="coachTitle">A guest!</h2>
     <p id="coachText"></p>
     <button id="coachGo">Got it</button>
-    <button id="coachSkip" class="link">Skip the tutorial</button>
   </div>
+  <button id="coachSkip">Skip the tutorial</button>
 </section>
 
 <section class="screen" id="heroScreen" hidden>
