@@ -2256,7 +2256,6 @@ function showSupporter() {
   $('supporterYes').hidden = !yes;
   $('supporterSignIn').hidden = yes;
   $('titleSupYes').hidden = !yes;
-  $('titleSupIn').hidden = yes;
 }
 showSupporter();
 supporter.on((yes) => {
