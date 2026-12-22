@@ -17,14 +17,23 @@ const stationPos = (s, key) => {
 const lastRoomed = (s) => s.parties.find((p) => p.roomId && p.bagsLeft > 0);
 const asking = (s) => s.parties.find((p) => p.state === 'request');
 const leaving = (s) => s.parties.find((p) => p.state === 'checkout');
+// A lobby guest and a free room in their colour whose tips have already grown.
+const repeatRoom = (s) => {
+  for (const p of s.parties) {
+    if (p.state !== 'lobby') continue;
+    const r = s.rooms.find((x) => x.state === 'free' && x.colour === p.colour && x.mult > 1 && (x.large || !bigParty(s, p)));
+    if (r) return { p, r };
+  }
+  return null;
+};
 const dusty = (s) => s.rooms.find((r) => r.state === 'dirty');
 
 export const STEPS = [
   {
     id: 'room',
-    when: (s) => !!lobbyParty(s),
+    when: (s) => s.parties.some((p) => p.state === 'lobby'), // standing there, not still walking in
     title: 'A guest!',
-    text: 'Drag them from the lobby to a free room. A door in their colour raises that room’s tip multiplier.',
+    text: 'Drag them up to a free room. A door in their own colour means a bigger tip.',
     hint: (s) => {
       const p = lobbyParty(s);
       if (!p) return null;
@@ -35,10 +44,25 @@ export const STEPS = [
     done: (s) => s.parties.some((p) => p.roomId),
   },
   {
+    // A guest whose colour is on the door of a room that already pays extra:
+    // the core of the game. It may not come up in a first shift, so the
+    // tutorial can be over without it (tutorialOver).
+    id: 'match',
+    extra: true,
+    when: (s, seen) => seen.includes('room') && !!repeatRoom(s), // not on top of the first card
+    title: 'Same colour again!',
+    text: 'Keep giving a room the same colour and its tips grow, up to four times. A new colour starts it over.',
+    hint: (s) => {
+      const m = repeatRoom(s);
+      return m && { kind: 'drag', from: { x: m.p.x, y: s.layout.floorY[0] - 30 }, to: roomPos(s, m.r.id) };
+    },
+    done: (s) => !repeatRoom(s),
+  },
+  {
     id: 'bags',
     when: (s) => s.rack.length > 0,
     title: 'Their luggage',
-    text: 'Tap the rack to load the bag on your cart, then tap their room to deliver it. Every tap joins your job queue.',
+    text: 'Tap the luggage rack, then tap their room. {She} brings the bag up.',
     hint: (s) => {
       const p = lastRoomed(s);
       if (!p) return null;
@@ -51,7 +75,7 @@ export const STEPS = [
     id: 'request',
     when: (s) => !!asking(s),
     title: 'A request',
-    text: 'The bubble shows what they want. Tap that shelf in the linen closet, then tap their room. Quick service earns a bonus.',
+    text: 'The bubble shows what they want. Tap it on the shelf downstairs, then tap their room. Be quick for a bonus.',
     hint: (s) => {
       const p = asking(s);
       if (!p) return null;
@@ -64,7 +88,7 @@ export const STEPS = [
     id: 'checkout',
     when: (s) => !!leaving(s),
     title: 'Time to go',
-    text: 'A $ means they are ready to check out. Tap the room to collect payment. More hearts left, bigger tip.',
+    text: 'Tap the $ to collect their money. Fill the bar at the top to the goal before closing time.',
     hint: (s) => {
       const p = leaving(s);
       return p && { kind: 'tap', at: roomPos(s, p.roomId) };
@@ -74,8 +98,8 @@ export const STEPS = [
   {
     id: 'clean',
     when: (s) => !!dusty(s),
-    title: 'Turn the room',
-    text: 'A room needs cleaning before the next guest. Tap it and Maggie tidies it in three seconds.',
+    title: 'Clean up',
+    text: 'A used room can’t take a guest. Tap it and Maggie cleans it.',
     hint: (s) => {
       const r = dusty(s);
       return r && { kind: 'tap', at: roomPos(s, r.id) };
@@ -84,9 +108,9 @@ export const STEPS = [
   },
   {
     id: 'floors',
-    when: (s) => s.t > 40 && s.queue.length >= 2,
+    when: (s) => s.t > 55 && s.queue.length >= 2,
     title: 'Plan your route',
-    text: 'Maggie works the queue in order, and the elevator is slow. Group jobs by floor, and tap a numbered badge to cancel a job.',
+    text: 'Maggie does your taps in order, and the elevator is slow. Finish one floor before the next. Tap a number to cancel it.',
     hint: () => null,
     done: () => true,
   },
@@ -96,10 +120,12 @@ export const STEPS = [
 // order, since guests arrive when they like.
 export function nextStep(s, seen) {
   if (s.phase !== 'running' || s.t > SHIFT.arrivalWindow * 2) return null;
-  return STEPS.find((st) => !seen.includes(st.id) && st.when(s)) || null;
+  return STEPS.find((st) => !seen.includes(st.id) && st.when(s, seen)) || null;
 }
 
-export const tutorialOver = (seen) => STEPS.every((st) => seen.includes(st.id));
+// Every step seen. A player who has already finished this shift (past) is also
+// done without the extra step, so an older save never gets a new card.
+export const tutorialOver = (seen, past = false) => STEPS.every((st) => seen.includes(st.id) || (past && st.extra));
 
 // Kept for the renderer: a hint target in logical pixels.
 export function hintFor(step, s) {

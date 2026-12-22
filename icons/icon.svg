@@ -1,21 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Late Checkout app icon: a motel door at dusk with a hanger on the knob. -->
-  <defs><linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7d7aa0"/><stop offset="0.75" stop-color="#e7b99a"/></linearGradient></defs>
-  <rect width="512" height="512" fill="url(#dusk)"/>
-  <path d="M118 52 a44 44 0 1 0 50 64 a36 36 0 1 1 -50 -64 Z" fill="#f6e7c4"/>
-  <circle cx="380" cy="62" r="5" fill="#f6efe0"/><circle cx="436" cy="118" r="4" fill="#f6efe0"/><circle cx="60" cy="168" r="4" fill="#f6efe0"/>
-  <path d="M40 214 L256 92 L472 214 Z" fill="#c96f5a"/>
-  <rect x="72" y="206" width="368" height="306" fill="#efdfc2"/>
-  <rect x="72" y="206" width="368" height="22" fill="#d9bf98"/>
-  <rect x="0" y="470" width="512" height="42" fill="#b5584b"/>
-  <rect x="166" y="262" width="180" height="208" rx="22" fill="#7a5f8a"/>
-  <rect x="166" y="440" width="180" height="30" fill="#7a5f8a"/>
-  <rect x="190" y="288" width="132" height="70" rx="12" fill="#8e74a0"/>
-  <rect x="190" y="374" width="132" height="70" rx="12" fill="#8e74a0"/>
-  <circle cx="318" cy="368" r="11" fill="#f6efe0"/>
-    <rect x="294" y="384" width="48" height="74" rx="10" fill="#d6a441"/>
-  <circle cx="318" cy="396" r="9" fill="#efdfc2"/>
-  <path d="M324 420 a12 12 0 1 0 0 22 a9 9 0 1 1 0 -22 Z" fill="#f6efe0"/>
-  <rect x="110" y="290" width="34" height="60" rx="8" fill="#f2cf86"/>
-  <rect x="368" y="290" width="34" height="60" rx="8" fill="#f2cf86"/>
+  <!-- A motel key on its red tag, against a teal night. Drawn inside the middle 80% so round icons don't clip it. -->
+  <defs><linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f3d4c"/><stop offset=".7" stop-color="#2c7f86"/><stop offset="1" stop-color="#f2b98a"/></linearGradient></defs>
+  <rect width="512" height="512" fill="url(#n)"/>
+  <g transform="translate(14 20)">
+  <g transform="rotate(24 256 256)">
+    <!-- the key, behind the tag -->
+    <g transform="translate(212 128) rotate(38)" fill="#ffc53d" stroke="#0b2b36" stroke-width="10" stroke-linejoin="round">
+      <path d="M-15 40V212l15 16 17-16v-18h24v-26H17v-18h24v-26H17V40z"/>
+      <path fill-rule="evenodd" d="M0-52a52 52 0 1 1 0 104a52 52 0 1 1 0-104zM0-26a18 18 0 1 0 0 36a18 18 0 1 0 0-36z"/>
+    </g>
+    <!-- the tag -->
+    <path d="M256 118q22 0 36 20l70 118q12 22 0 44l-70 118q-14 20-36 20t-36-20l-70-118q-12-22 0-44l70-118q14-20 36-20z" fill="#8c1a14" transform="translate(0 12)"/>
+    <path d="M256 118q22 0 36 20l70 118q12 22 0 44l-70 118q-14 20-36 20t-36-20l-70-118q-12-22 0-44l70-118q14-20 36-20z" fill="#d9342b"/>
+    <circle cx="256" cy="162" r="19" fill="#0b2b36"/>
+    <circle cx="256" cy="150" r="42" fill="none" stroke="#ffc53d" stroke-width="13"/>
+  </g>
+  <!-- the late moon -->
+  <path d="M250 236a66 66 0 1 0 56 98a54 54 0 0 1-56-98z" fill="#fffdf4"/>
+  </g>
 </svg>

@@ -157,7 +157,7 @@ export function drawStartArt(svg, hotelKey = 'starlite', { motion = true, tint =
   el('circle', { cx: 0.5, cy: -28, r: 5, fill: tint.skin || '#f0cfb0' }, arm);
   el('circle', { cx: 4, cy: -38, r: 4.5, fill: 'none', stroke: '#d6a441', 'stroke-width': 2 }, arm);
   el('rect', { x: 6, y: -40, width: 13, height: 4, rx: 2, fill: '#d6a441' }, arm);
-  el('rect', { x: 12, y: -37, width: 9, height: 13, rx: 2.5, fill: '#c96f5a' }, arm);
+  el('rect', { x: 12, y: -37, width: 9, height: 13, rx: 2.5, fill: '#d9342b' }, arm);
   if (motion) el('animateTransform', { attributeName: 'transform', type: 'rotate', values: '-10;16;-10', dur: '1.4s', repeatCount: 'indefinite', additive: 'sum' }, arm);
   drawBoSvg(el, g, ox + 292, feet - 2, 1.9, { motion, dir: -1, bandana: supporter.yes() });
 

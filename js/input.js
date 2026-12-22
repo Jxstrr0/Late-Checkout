@@ -171,7 +171,9 @@ export function attachInput(canvas, renderer, game) {
     if (ui.drag) {
       // Drop on the room under the guest's feet (drawn just above the finger).
       const room = roomAt(s, { x: ui.drag.x, y: ui.drag.y - 14 }) || roomAt(s, ui.drag);
-      if (room) assignParty(s, press.partyId, room.id);
+      const took = room && assignParty(s, press.partyId, room.id);
+      // A room that can't take them says so: the door shakes (js/render.js).
+      if (room && !took && s.rooms.find((r) => r.id === room.id).state !== 'free') s.events.push({ kind: 'roomTaken', roomId: room.id });
     } else if (e.type === 'pointerup') {
       // With a coffee on the cart (or on its way), a tap on a waiting party
       // pours it for them; otherwise a tap selects the party for rooming.

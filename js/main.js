@@ -4,8 +4,9 @@ import { startShift } from './shift.js';
 import { createShift, step, hurrying } from './sim.js';
 import { createRenderer } from './render.js';
 import { attachInput } from './input.js';
+import { createFeel } from './feel.js';
 import { botTick } from './bot.js';
-import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, endlessLevel, RIVAL_LINES, chapterOf, chapterKeys, FIXUPS, SHIFT } from './config.js';
+import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, endlessLevel, RIVAL_LINES, chapterOf, chapterKeys, FIXUPS, SHIFT, FEEL } from './config.js';
 import { themeColours } from './hotel-art-river.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
 import { loadSave, writeSave, savedElsewhere, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackupCode, saveFromData, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest, rivalTotal } from './save.js';
@@ -21,7 +22,7 @@ import { roadTrip, travelling } from './travel.js';
 import { STORY, drawPanel, drawTitleArt, drawMaggieBadge } from './story.js';
 import { createAudio } from './audio.js';
 import { gondolaAt, GONDOLA } from './hotel-art.js';
-import { nextStep, hintFor, STEPS, nextCoach, handStays } from './tutorial.js';
+import { nextStep, tutorialOver, hintFor, STEPS, nextCoach, handStays } from './tutorial.js';
 import { campaignPlan, dailyPlan, endlessPlan, holidayPlan, holidaySeason, unlockedStations } from './generator.js';
 import { startPwa } from './pwa.js';
 import { makeStamp, syncStamp, openStamp, passportSupported } from './passport.js';
@@ -99,6 +100,7 @@ const audio = createAudio();
 // A new player whose phone asks for reduced motion starts with Motion off.
 if (!demo && !('motion' in (save.settings || {})) && matchMedia('(prefers-reduced-motion: reduce)').matches) (save.settings ||= {}).motion = false;
 const settings = () => settingsOf(save);
+const feel = createFeel({ audio, renderer, settings });
 audio.setEnabled(settings());
 window.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 
@@ -157,7 +159,7 @@ function catchUp() {
 }
 const BACKUP_NUDGE_DAYS = 14;
 const backupDue = () => !isFresh() && (!save.lastBackup || Date.now() - save.lastBackup > BACKUP_NUDGE_DAYS * 864e5);
-const inShift = () => shift && ['brief', 'countdown', 'playing', 'coach', 'paused', 'results'].includes(state);
+const inShift = () => shift && ['brief', 'countdown', 'playing', 'coach', 'paused', 'closing', 'results'].includes(state);
 // The hotel on screen, and its music: Gala night at the Grand and the Cup
 // Final at the Bellwether have their own.
 const sceneFor = () => (inShift() ? shift.plan?.hotel || 'grand' : hotelKey);
@@ -227,9 +229,9 @@ function setState(next) {
   if (next !== 'renovate') shop.close();
   state = next;
   redraw();
-  document.documentElement.classList.toggle('inshift', ['countdown', 'playing', 'coach', 'paused'].includes(next));
+  document.documentElement.classList.toggle('inshift', ['countdown', 'playing', 'coach', 'paused', 'closing'].includes(next));
   ui.renovate = next === 'renovate' ? renovateView() : null;
-  show({ title: 'title', map: 'map', endless: 'endlessPick', suite: 'suiteScreen', book: 'book', trophies: 'trophies', story: 'story', hero: 'heroScreen', coach: 'coach', brief: 'brief', countdown: 'countdown', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
+  show({ title: 'title', map: 'map', endless: 'endlessPick', suite: 'suiteScreen', book: 'book', trophies: 'trophies', story: 'story', hero: 'heroScreen', coach: 'coach', brief: 'brief', countdown: 'countdown', closing: 'closing', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
   if (next === 'paused') refreshPause();
   if (next === 'paused' || next === 'coach') holdShift();
   if (next === 'settings') refreshSettings();
@@ -304,12 +306,14 @@ function readyShift() {
   coachStep = null; // a hand left up last shift doesn't follow her into this one
   renderer.setLook(lookFn); // the Holiday Shift dresses the hotel for the season
   ui.reset();
+  feel.reset(shift);
   acc = 0;
   $('shiftLabel').textContent = modeLabel(mode, shiftNo);
 }
 
 // quick: straight into the shift with a short count-in, no brief card
-// (Retry and Restart, when the goal is already known).
+// (Retry and Restart, when the goal is already known, and a new player's
+// very first shift, where the coach cards explain it).
 function begin(n, m = mode, quick = false) {
   mode = m;
   shiftNo = n;
@@ -608,11 +612,11 @@ function results() {
   const keep = gross > 0 ? Math.max(0, s.score) / gross : 0;
   const segs = PARTS.map(([k, , c]) => `<div class="seg" style="width:${((Math.max(0, b[k]) * keep) / max) * 100}%;background:${c}"></div>`).join('');
   const mark = (v, label, c) => `<div class="mark" style="left:${(v / max) * 100}%;background:${c}"><span>${label}</span></div>`;
-  $('resMeter').innerHTML = segs + (endless ? (line > 0 ? mark(line, 'Best', '#b8862c') : '') : mark(s.goal, 'Goal', '#4e3d31') + mark(s.expert, 'Expert', '#b8862c'));
+  $('resMeter').innerHTML = segs + (endless ? (line > 0 ? mark(line, 'Best', '#9a6a00') : '') : mark(s.goal, 'Goal', '#17323b') + mark(s.expert, 'Expert', '#9a6a00'));
 
   // Only the parts that moved the score; the goal and expert lines are the medals.
   const rows = PARTS.map(([k, label, c]) => [label, b[k], c]).concat([['Lost guests', b.lost, '#d9645a']]);
-  if (b.critic) rows.push(['Critic review', b.critic, '#4e3d31']);
+  if (b.critic) rows.push(['Critic review', b.critic, '#17323b']);
   $('resRows').innerHTML = rows.filter(([, v]) => v).map(([k, v, c]) => `<tr><td><span class="dot sq" style="display:inline-block;background:${c};margin-right:8px"></span>${k}</td><td>${money(v)}</td></tr>`).join('');
   $('resMedals').hidden = endless || s.goal == null;
   $('medGoalV').textContent = money(s.goal ?? 0);
@@ -663,6 +667,15 @@ function results() {
     $('btnHard').disabled = false;
     $('btnHard').textContent = 'Turn on';
   }
+  // Everything is saved by now. The hotel stays up for a beat, so the last
+  // guest is seen off and a tap meant for the shift can't land on a button.
+  endLeft = demo ? 0 : FEEL.endHold;
+  afterEnd = () => showResults(s, { met, expert, gift, newKey, trophies });
+  setState('closing');
+}
+let endLeft = 0;
+let afterEnd = null;
+function showResults(s, { met, expert, gift, newKey, trophies }) {
   setState('results');
   // The prize card: a gold key, or the holiday gift.
   const prize = $('resKey');
@@ -1042,7 +1055,7 @@ $('heroGo').onclick = () => {
 // shown with the shift paused, then a pointing hand until it is done.
 let coachStep = null;
 const tutorialSeen = () => ((save.seen ||= {}).tutorial ||= []);
-const tutorialOn = () => !demo && mode === 'campaign' && hotelKey === 'starlite' && shiftNo === 1 && tutorialSeen().length < STEPS.length;
+const tutorialOn = () => !demo && mode === 'campaign' && hotelKey === 'starlite' && shiftNo === 1 && !tutorialOver(tutorialSeen(), hotelSave().unlocked > 1);
 function coachTick() {
   if (!shift) return void (ui.hint = null);
   if (!tutorialOn()) {
@@ -1413,7 +1426,7 @@ function awardTrophies() {
 let toastTimer = 0;
 function showToast() {
   const el = $('toast');
-  if (!toasts.length || !el.hidden || ['countdown', 'playing', 'coach', 'paused', 'results', 'story'].includes(state)) return;
+  if (!toasts.length || !el.hidden || ['countdown', 'playing', 'coach', 'paused', 'closing', 'results', 'story'].includes(state)) return;
   const t = toasts.shift();
   drawTrophy(el.querySelector('canvas'), t, 'earned');
   $('toastName').textContent = heroText(t.name, heroOf(save));
@@ -2073,7 +2086,7 @@ function evenPace(dt) {
 // Paint the canvas: the renovation preview, the shift, or the title's hotel.
 function paint(dt) {
   if (state === 'renovate' && preview) renderer.draw(preview, ui, 0);
-  else if (shift) renderer.draw(shift, ui, state === 'playing' ? dt : 0);
+  else if (shift) renderer.draw(shift, ui, state === 'playing' || state === 'closing' ? dt : 0);
   else if (state === 'story' && preview) renderer.draw(preview, { hud: false }, 0); // a hotel's comic, over that hotel
   else renderer.draw(attract, { hud: false }, 0);
   stale = false;
@@ -2086,6 +2099,7 @@ function frame(now) {
   const dt = evenPace(Math.min(0.1, (now - last) / 1000)) * speed;
   last = now;
   if (state === 'countdown') tickCount(dt / speed);
+  if (state === 'closing' && (endLeft -= dt / speed) <= 0) afterEnd();
   if (shift && state === 'playing') {
     // Fast finish: while nobody needs her at the end of a shift, time runs
     // faster (the same sim steps, more of them per frame).
@@ -2098,11 +2112,13 @@ function frame(now) {
       acc -= STEP;
       renderer.takeEvents(shift, shift.events);
       audio.events(shift.events);
+      feel.events(shift.events);
       shift.events.length = 0;
       if (k > 1 && !hurrying(shift)) acc = Math.min(acc, STEP); // she's needed again: back to normal time
     }
     holdLeft -= dt;
     if (holdLeft <= 0) holdShift();
+    feel.tick(shift);
     ui.tidy(shift);
     coachTick();
     if (shift.phase === 'ended') results();
@@ -2126,7 +2142,7 @@ $('btnStart').onclick = () => {
   const held = heldShift();
   noteStart(isFresh() && !held ? 'new' : 'continue');
   if (held) resumeShift(held);
-  else if (isFresh()) pickHero(() => playStory('intro', () => begin(1, 'campaign')));
+  else if (isFresh()) pickHero(() => playStory('intro', () => begin(1, 'campaign', true)));
   else enterRenovate();
 };
 $('btnReno').onclick = () => enterMap();
