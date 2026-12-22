@@ -481,7 +481,7 @@ export function drawLobbyPiece(ctx, id, cx, g, t = 0) {
       const z = (t * 0.6) % 1;
       ctx.globalAlpha = 1 - z;
       ctx.fillStyle = INK;
-      ctx.font = `italic 700 ${8 + z * 4}px Fraunces, Georgia, serif`;
+      ctx.font = `italic 700 ${8 + z * 4}px Jost, "Century Gothic", sans-serif`;
       ctx.fillText('z', cx + 16 + z * 6, g - 24 - z * 14);
       ctx.globalAlpha = 1;
     }

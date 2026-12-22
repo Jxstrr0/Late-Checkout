@@ -3,14 +3,12 @@
 // their contents. A new version installs in the background and waits; the
 // page shows "New version ready" and sends SKIP_WAITING when it is tapped.
 // Music and ambience in audio/ are kept as they are fetched, and stay kept
-// from release to release. So are the Google fonts. Only "lc-" caches are ever deleted.
+// from release to release. Only "lc-" caches are ever deleted.
 'use strict';
-const CACHE = 'lc-shell-6aba1d3428';
+const CACHE = 'lc-shell-849a6f5e4e';
 const MEDIA = 'lc-sounds';
-const FONTS = 'lc-fonts-v1';
-const PRECACHE = ["index.html","manifest.webmanifest","js/analytics.js","js/audio.js","js/bo.js","js/bot.js","js/cloud.js","js/coastmap.js","js/config.js","js/feel.js","js/generator.js","js/guest-looks-river.js","js/guest-looks.js","js/guestbook.js","js/hero.js","js/hotel-art-ice.js","js/hotel-art-inland.js","js/hotel-art-north.js","js/hotel-art-river.js","js/hotel-art.js","js/input.js","js/keepsakes.js","js/layout.js","js/main.js","js/passport-stamp.js","js/passport.js","js/preview.js","js/pwa.js","js/render.js","js/resume.js","js/rng.js","js/save.js","js/scenes.js","js/seeds.js","js/shift.js","js/shop.js","js/sim.js","js/special-sky.js","js/start-art.js","js/story.js","js/style-draw.js","js/style.js","js/supporter.js","js/travel.js","js/trophies.js","js/trophy-art.js","js/tutorial.js","js/upgrades.js","js/version.js","icons/apple-touch-icon.png","icons/favicon-32.png","icons/icon-192.png","icons/icon-512.png","icons/icon.svg"];
+const PRECACHE = ["index.html","manifest.webmanifest","js/analytics.js","js/audio.js","js/bo.js","js/bot.js","js/cloud.js","js/coastmap.js","js/config.js","js/feel.js","js/generator.js","js/guest-looks-river.js","js/guest-looks.js","js/guestbook.js","js/hero.js","js/hotel-art-ice.js","js/hotel-art-inland.js","js/hotel-art-north.js","js/hotel-art-river.js","js/hotel-art.js","js/input.js","js/keepsakes.js","js/layout.js","js/main.js","js/passport-stamp.js","js/passport.js","js/preview.js","js/pwa.js","js/render.js","js/resume.js","js/rng.js","js/save.js","js/scenes.js","js/seeds.js","js/shift.js","js/shop.js","js/sim.js","js/special-sky.js","js/start-art.js","js/story.js","js/style-draw.js","js/style.js","js/supporter.js","js/travel.js","js/trophies.js","js/trophy-art.js","js/tutorial.js","js/upgrades.js","js/version.js","icons/apple-touch-icon.png","icons/favicon-32.png","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","fonts/jost.woff2","fonts/yellowtail.woff2"];
 const SOUNDS = {"amb-boardwalk-2.mp3":"9deb7a67","amb-boardwalk-3.mp3":"4f371f39","amb-boardwalk.mp3":"39524ca1","amb-canyon-2.mp3":"7c375a0a","amb-canyon-3.mp3":"860887f6","amb-canyon.mp3":"1a3f4771","amb-castle-2.mp3":"88ad32f0","amb-castle-3.mp3":"471395db","amb-castle.mp3":"2e148e2a","amb-gala.mp3":"c55cd927","amb-grain-2.mp3":"6a6aae63","amb-grain-3.mp3":"590f7ac2","amb-grain.mp3":"97273b98","amb-grand-2.mp3":"68ac61fe","amb-grand-3.mp3":"ab9b3cef","amb-grand.mp3":"d8f0c868","amb-ice-2.mp3":"1c460a9d","amb-ice-3.mp3":"cc9bf874","amb-ice.mp3":"dd53f5fd","amb-larch-2.mp3":"50135b1c","amb-larch-3.mp3":"ab861582","amb-larch.mp3":"4a41d15b","amb-marlow-2.mp3":"61eb3456","amb-marlow-3.mp3":"c3a49193","amb-marlow.mp3":"00a55a30","amb-railway-2.mp3":"db2cc637","amb-railway-3.mp3":"8d7858ba","amb-railway.mp3":"8b7b6902","amb-riverboat-2.mp3":"f57accc2","amb-riverboat-3.mp3":"91a8a739","amb-riverboat.mp3":"4f3cab8b","amb-rook.mp3":"1381b31d","amb-roundhouse-2.mp3":"34899eb7","amb-roundhouse-3.mp3":"200c6840","amb-roundhouse.mp3":"8d9832c6","amb-springs-2.mp3":"9f81d9f0","amb-springs-3.mp3":"0f1ad909","amb-springs.mp3":"d62ada47","amb-starlite-2.mp3":"9d71adf4","amb-starlite-3.mp3":"8074e03e","amb-starlite.mp3":"62ec412c","amb-stillwater-2.mp3":"8c9753fb","amb-stillwater-3.mp3":"05e8afa2","amb-stillwater.mp3":"f31ebcc4","amb-treetop-2.mp3":"db2719ee","amb-treetop-3.mp3":"f57ffcdc","amb-treetop.mp3":"c61b874d","loop-boardwalk-fireworks.mp3":"d8bdb1d8","loop-canyon-rally.mp3":"d0d2efa8","loop-castle-joust.mp3":"87d09c66","loop-grain-harvest.mp3":"539d5b99","loop-ice-festival.mp3":"7822d095","loop-larch-fire.mp3":"610b6606","loop-larch-gondola.mp3":"ad7950a2","loop-riverboat-regatta.mp3":"63f7c7c2","loop-roundhouse-fair.mp3":"f9c543e0","loop-springs-mud.mp3":"07fa6f93","loop-treetop-windstorm.mp3":"0084f8af","music-boardwalk-2.mp3":"12df9990","music-boardwalk-3.mp3":"060c6884","music-boardwalk.mp3":"1f04382c","music-canyon-2.mp3":"b96e3bc6","music-canyon-3.mp3":"b014fceb","music-canyon.mp3":"a7212c35","music-castle-2.mp3":"5948d9fa","music-castle-3.mp3":"726a6266","music-castle.mp3":"539a9e71","music-gala-2.mp3":"4cab8e39","music-gala.mp3":"9c2e7ce3","music-grain-2.mp3":"f1e2f000","music-grain-3.mp3":"7ad4e358","music-grain.mp3":"d9aa84f3","music-grand-2.mp3":"670c2291","music-grand-3.mp3":"4d5dccf5","music-grand.mp3":"b97e3a1a","music-ice-2.mp3":"e63bb75b","music-ice-3.mp3":"f32de9a2","music-ice.mp3":"1f795df2","music-larch-2.mp3":"155dd92c","music-larch-3.mp3":"48d237ac","music-larch.mp3":"a2114094","music-marlow-2.mp3":"a0f9e091","music-marlow-3.mp3":"2405b622","music-marlow.mp3":"c968fa24","music-railway-2.mp3":"2ae1d48b","music-railway-3.mp3":"5c0708be","music-railway.mp3":"445f78d2","music-riverboat-2.mp3":"00d23b10","music-riverboat-3.mp3":"06e10338","music-riverboat.mp3":"c7b4c833","music-rook.mp3":"cccb6d2f","music-roundhouse-2.mp3":"3eeea6b0","music-roundhouse-3.mp3":"8f727330","music-roundhouse.mp3":"4e84df1e","music-springs-2.mp3":"e3124ac7","music-springs-3.mp3":"dc84dca4","music-springs.mp3":"2b67f624","music-starlite-2.mp3":"70d9c315","music-starlite-3.mp3":"37861f3c","music-starlite.mp3":"e4801b84","music-stillwater-2.mp3":"bd2581a9","music-stillwater-3.mp3":"48a452a6","music-stillwater.mp3":"c8f74e95","music-treetop-2.mp3":"ad4e44ce","music-treetop-3.mp3":"924124c4","music-treetop.mp3":"7e727b16","sfx-boardwalk-sweep.mp3":"bb130c4e","sfx-boardwalk-whistle.mp3":"7eb4d36b","sfx-canyon-nugget.mp3":"f9cfd9a5","sfx-canyon-star.mp3":"c87c0e1c","sfx-castle-ghost.mp3":"274edeb9","sfx-grain-bell.mp3":"73acd5c2","sfx-grain-spout.mp3":"73b1e266","sfx-grand-ding.mp3":"9edaaad9","sfx-grand-fanfare.mp3":"9c3c97f0","sfx-grand-flash.mp3":"0a9fcb39","sfx-grand-gate.mp3":"7164440b","sfx-ice-globe.mp3":"bc6ff7f7","sfx-ice-whoosh.mp3":"2a3790e7","sfx-larch-bell.mp3":"9fca51a8","sfx-larch-clunk.mp3":"49a4cd55","sfx-marlow-bell.mp3":"c725591c","sfx-riverboat-chute.mp3":"737b9861","sfx-riverboat-whistle.mp3":"de6d87ad","sfx-rook-horn.mp3":"d11700d5","sfx-rook-trick.mp3":"e3b90621","sfx-roundhouse-tube.mp3":"7af60763","sfx-roundhouse-whistle.mp3":"ba47f83d","sfx-springs-stones.mp3":"1e73f3fe","sfx-springs-zip.mp3":"3df00dbc","sfx-starlite-neon.mp3":"c7052506","sfx-stillwater-reel.mp3":"bc89cb09","sfx-treetop-creak.mp3":"a4c65cf7","sfx-treetop-owl.mp3":"e3a57810"}; // file name -> hash of its contents
-const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 const BASE = new URL('./', self.location).pathname;
 // Where a sound's copy is filed, or null for a file that isn't one of ours.
 function soundKey(url) {
@@ -33,7 +31,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     try { await tidySounds(); } catch (_) {}
-    for (const k of await caches.keys()) if (k.startsWith('lc-') && k !== CACHE && k !== MEDIA && k !== FONTS) await caches.delete(k);
+    for (const k of await caches.keys()) if (k.startsWith('lc-') && k !== CACHE && k !== MEDIA) await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -98,14 +96,6 @@ self.addEventListener('fetch', (e) => {
         if (q.mode === 'navigate') { const h = await (await caches.open(CACHE)).match('index.html'); if (h) return h; }
         throw err;
       }
-    })());
-  } else if (FONT_HOSTS.includes(u.hostname)) {
-    e.respondWith((async () => {
-      const hit = await (await caches.open(FONTS)).match(q);
-      if (hit) return hit;
-      const r = await fetch(q);
-      if (r.ok || r.type === 'opaque') e.waitUntil(put(FONTS, q, r.clone()));
-      return r;
     })());
   }
 });

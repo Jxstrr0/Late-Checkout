@@ -96,14 +96,14 @@ function building(g, x, y, w, h, colour, floors, sign, roof = P.terra) {
   }
   if (sign) {
     el('rect', { x: x + w / 2 - 50, y: y - 15, width: 100, height: 13, rx: 5, fill: P.cream }, g);
-    const t = el('text', { x: x + w / 2, y: y - 5, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic', 'font-weight': 700, fill: P.ink, 'font-family': 'Fraunces, Georgia, serif' }, g);
+    const t = el('text', { x: x + w / 2, y: y - 5, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic', 'font-weight': 700, fill: P.ink, 'font-family': 'Jost, "Century Gothic", sans-serif' }, g);
     t.textContent = sign;
   }
 }
 // A small cream name board, centred on cx with its baseline at y.
 function nameBoard(g, cx, y, name, w = 100) {
   el('rect', { x: cx - w / 2, y: y - 10, width: w, height: 13, rx: 5, fill: P.cream }, g);
-  const t = el('text', { x: cx, y, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic', 'font-weight': 700, fill: P.ink, 'font-family': 'Fraunces, Georgia, serif' }, g);
+  const t = el('text', { x: cx, y, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic', 'font-weight': 700, fill: P.ink, 'font-family': 'Jost, "Century Gothic", sans-serif' }, g);
   t.textContent = name;
 }
 function suitcase(g, x, y, c = P.terra) {
@@ -176,7 +176,7 @@ const SCENES = {
     for (const [x, y] of [[60, 104], [130, 136]]) el('rect', { x, y, width: 26, height: 10, fill: '#8c6b52', transform: `rotate(-8 ${x} ${y})` }, g);
     el('rect', { x: 206, y: 120, width: 6, height: 60, fill: P.wood }, g);
     el('rect', { x: 186, y: 104, width: 64, height: 30, rx: 4, fill: P.cream }, g);
-    const t = el('text', { x: 218, y: 124, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 800, fill: P.terra, 'font-family': 'Fraunces, Georgia, serif' }, g);
+    const t = el('text', { x: 218, y: 124, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 800, fill: P.terra, 'font-family': 'Jost, "Century Gothic", sans-serif' }, g);
     t.textContent = 'FOR SALE';
     maggie(g, 262, 214, 0.8, 'wow');
   },
@@ -253,7 +253,7 @@ const SCENES = {
     el('rect', { x: 66, y: 60, width: 130, height: 4, rx: 1.5, fill: '#fbf7ee' }, g);
     el('rect', { x: 68, y: 60, width: 3, height: 24, fill: '#fbf7ee' }, g);
     el('rect', { x: 82, y: 46, width: 100, height: 13, rx: 5, fill: P.cream }, g);
-    const t = el('text', { x: 132, y: 56, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic', 'font-weight': 700, fill: P.ink, 'font-family': 'Fraunces, Georgia, serif' }, g);
+    const t = el('text', { x: 132, y: 56, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic', 'font-weight': 700, fill: P.ink, 'font-family': 'Jost, "Century Gothic", sans-serif' }, g);
     t.textContent = 'The Sandpiper';
     // The lighthouse.
     el('path', { d: 'M206 30 L120 14 L120 40 Z', fill: '#fff3c4', opacity: 0.45 }, g);
@@ -686,7 +686,7 @@ export const STORY = {
     { scene: 'forSale', text: 'One rainy Tuesday {she} cashes out {her} savings and buys a roadside motel {she} has seen exactly once.' },
     { scene: 'arrive', text: 'The Starlite Motel. Two floors, a wheezing elevator and nobody else on staff. How hard can it be?' },
   ],
-  marlow: [{ scene: 'city', text: 'Word travels down the coast. The owner of the Hotel Marlow is retiring and wants someone who actually likes guests.' }],
+  marlow: [{ scene: 'city', text: 'Word travels down the coast. The owner of the Hotel Marlow is retiring, and he wants someone who likes guests.' }],
   stillwater: [{ scene: 'lake', text: 'Stillwater Lodge sits on a lake so calm it feels rude to be busy. The coffee bar helps with that.' }],
   larch: [{ scene: 'mountain', text: 'Up at Larch Ridge the taps freeze, the TVs sulk and the guests can tell. Maggie hires a porter. Just the one.' }],
   grand: [{ scene: 'grand', text: 'The Grand Tamarack. Chandeliers, VIPs and a critic who never takes their sunglasses off. Deep breath.' }],
@@ -704,8 +704,8 @@ export const STORY = {
   'honour-grand': [{ scene: 'honour-grand', text: 'Cornelius Vane never once took off the sunglasses. A week later the review arrives, framed: five stars, and one line. I would check in again.' }],
   'honour-boardwalk': [{ scene: 'honour-boardwalk', text: 'Ida Wren has watched this beach for forty summers. Tonight somebody watched out for her. She leaves her whistle on the desk: Your shift now, Maggie.' }],
   'honour-canyon': [{ scene: 'honour-canyon', text: 'June Castillo spotted her first comet from this roof in 1971. Tonight she shows Maggie where to look. She leaves a sliver of meteorite on the desk: Keep looking up.' }],
-  'honour-castle': [{ scene: 'honour-castle', text: 'For three hundred years Sir Percival haunted every room in the castle. Tonight he finally got one of his own. He leaves a silver candlestick on the desk: Leave a light on, Maggie.' }],
-  'honour-treetop': [{ scene: 'honour-treetop', text: 'Hazel Fairweather kept the fire lookout above these trees for fifty years. Tonight she finally sleeps up in one. She leaves a carved wooden owl on the desk: Keep watch, Maggie.' }],
+  'honour-castle': [{ scene: 'honour-castle', text: 'For three hundred years Sir Percival haunted every room in the castle. Tonight he finally got one of his own. He leaves a silver candlestick on the desk: Leave a light on.' }],
+  'honour-treetop': [{ scene: 'honour-treetop', text: 'Hazel Fairweather kept the fire lookout above these trees for fifty years. Tonight she finally sleeps up in one. She leaves a carved wooden owl on the desk: Somebody has to stay up.' }],
   'honour-ice': [{ scene: 'honour-ice', text: 'Eli Northcott has carved this hotel out of the frozen bay every winter for thirty years. Tonight he finally gets to stay in it. He leaves a snow globe of the Starlite on the desk: Every road leads home, Maggie.' }],
   // Chapter 1's ending, after its last hotel: the count of Coast Road hotels
   // leads the caption.
@@ -716,9 +716,9 @@ export const STORY = {
   springs: [{ scene: 'springs', text: 'The road climbs into the hills, where the creek runs warm. Kettle Creek\u2019s rooms step up the cliff above the steaming pools, and the quickest way down is the zip line. Rook has already booked the best robe.' }],
   roundhouse: [{ scene: 'roundhouse', text: 'Down on the flats sits an old railway roundhouse, its engine stalls turned into rooms in vintage train cars. A brass mail tube runs up through every floor. Rook calls it a museum. The guests call it home.' }],
   railway: [{ scene: 'railway', text: 'The River Road ends in the city, at the Bellwether: a grand railway hotel with two copper-roofed towers. Maggie runs one, Rook runs the other, and the Cup goes to whoever runs it best.' }],
-  'honour-riverboat': [{ scene: 'honour-riverboat', text: 'Captain Ruby Lafleur piloted the Marigold Belle up and down this river for forty-four years. Tonight she sleeps aboard as a passenger. She leaves her captain\u2019s cap on the desk: Steady as she goes, Maggie.' }],
-  'honour-grain': [{ scene: 'honour-grain', text: 'Arnie Lund weighed every load of wheat at this elevator for forty-one years. Tonight he sleeps at the top of it. He leaves a jar of wheat on the desk: Good harvest, Maggie.' }],
-  'honour-springs': [{ scene: 'honour-springs', text: 'Opal Strand has soaked in Kettle Creek every morning for sixty years, rain or snow. Tonight she gets the room over the pools. She leaves a smooth river stone on the desk: Take it slow, Maggie.' }],
+  'honour-riverboat': [{ scene: 'honour-riverboat', text: 'Captain Ruby Lafleur piloted the Marigold Belle up and down this river for forty-four years. Tonight she sleeps aboard as a passenger. She leaves her captain\u2019s cap on the desk: Steady as she goes.' }],
+  'honour-grain': [{ scene: 'honour-grain', text: 'Arnie Lund weighed every load of wheat at this elevator for forty-one years. Tonight he sleeps at the top of it. He leaves a jar of wheat on the desk: A good year, this one.' }],
+  'honour-springs': [{ scene: 'honour-springs', text: 'Opal Strand has soaked in Kettle Creek every morning for sixty years, rain or snow. Tonight she gets the room over the pools. She leaves a smooth river stone on the desk: You sit down too, sometime.' }],
   'honour-roundhouse': [{ scene: 'honour-roundhouse', text: 'Ezra Okafor fired the night express out of this roundhouse for thirty-eight years. Tonight he sleeps in a train car that isn\u2019t moving. He leaves his pocket watch on the desk: Right on time, Maggie.' }],
   'honour-railway': [{ scene: 'honour-railway', text: 'For eleven years Delphine Rook never lost the Cup. Tonight she is just a guest. She leaves her brass rook pin on the desk: Same time next year, Maggie.' }],
   letter: [{ scene: 'letter', text: 'A letter waits on the Snowglass desk, sealed in green wax with a rook. Ten hotels? Charming. The Innkeepers\u2019 Cup starts at the thaw: five inns down the River Road, and the best innkeeper takes each one. I have won it eleven years running. D. Rook.' }],
@@ -794,7 +794,7 @@ export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {
   // A long name widens the board, up to the roof's ridge, and past that the
   // letters shrink to fit (Red Mesa Motor Lodge, Ravenmoor Castle Inn).
   const board = el('rect', { x: hx + 26, y: hy - 33, width: hw - 52, height: 25, rx: 8, fill: '#f6efe0' }, g);
-  const t = el('text', { x: hx + hw / 2, y: hy - 20.5, 'text-anchor': 'middle', 'font-family': 'Fraunces, Georgia, serif', 'font-style': 'italic', 'font-weight': 700, 'font-size': 11, fill: P.ink }, g);
+  const t = el('text', { x: hx + hw / 2, y: hy - 20.5, 'text-anchor': 'middle', 'font-family': 'Jost, "Century Gothic", sans-serif', 'font-style': 'italic', 'font-weight': 700, 'font-size': 11, fill: P.ink }, g);
   t.textContent = f.name;
   // The text's real width when the picture is on screen; an estimate when
   // it isn't laid out yet (about 0.55 of the size per letter, in italics).
@@ -805,12 +805,12 @@ export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {
   board.setAttribute('x', hx + (hw - boardW) / 2);
   board.setAttribute('width', boardW);
   if (len > boardW - 10) t.setAttribute('font-size', (11 * (boardW - 10) / len).toFixed(2));
-  const est = el('text', { x: hx + hw / 2, y: hy - 12, 'text-anchor': 'middle', 'font-family': 'Fraunces, Georgia, serif', 'font-weight': 700, 'font-size': 6.5, 'letter-spacing': 0.6, fill: '#b5584b' }, g);
+  const est = el('text', { x: hx + hw / 2, y: hy - 12, 'text-anchor': 'middle', 'font-family': 'Jost, "Century Gothic", sans-serif', 'font-weight': 700, 'font-size': 6.5, 'letter-spacing': 0.6, fill: '#b5584b' }, g);
   est.textContent = '❤ est. 2019';
   // Neon VACANCY sign on a pole, flickering now and then.
   el('rect', { x: 104, y: 96, width: 3, height: 74, fill: '#5b4a3b' }, g);
   el('rect', { x: 72, y: 82, width: 68, height: 20, rx: 6, fill: '#4e3d31' }, g);
-  const neon = el('text', { x: 106, y: 96.5, 'text-anchor': 'middle', 'font-family': 'Fraunces, Georgia, serif', 'font-weight': 800, 'font-size': 11, 'letter-spacing': 1.2, fill: '#ff9b8a' }, g);
+  const neon = el('text', { x: 106, y: 96.5, 'text-anchor': 'middle', 'font-family': 'Jost, "Century Gothic", sans-serif', 'font-weight': 800, 'font-size': 11, 'letter-spacing': 1.2, fill: '#ff9b8a' }, g);
   neon.textContent = 'VACANCY';
   if (motion) el('animate', { attributeName: 'opacity', values: '1;1;0.35;1;1;0.5;1', keyTimes: '0;0.7;0.72;0.75;0.9;0.92;1', dur: '4s', repeatCount: 'indefinite' }, neon);
   // Maggie, waving a room key.

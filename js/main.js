@@ -612,11 +612,11 @@ function results() {
   const keep = gross > 0 ? Math.max(0, s.score) / gross : 0;
   const segs = PARTS.map(([k, , c]) => `<div class="seg" style="width:${((Math.max(0, b[k]) * keep) / max) * 100}%;background:${c}"></div>`).join('');
   const mark = (v, label, c) => `<div class="mark" style="left:${(v / max) * 100}%;background:${c}"><span>${label}</span></div>`;
-  $('resMeter').innerHTML = segs + (endless ? (line > 0 ? mark(line, 'Best', '#b8862c') : '') : mark(s.goal, 'Goal', '#4e3d31') + mark(s.expert, 'Expert', '#b8862c'));
+  $('resMeter').innerHTML = segs + (endless ? (line > 0 ? mark(line, 'Best', '#9a6a00') : '') : mark(s.goal, 'Goal', '#17323b') + mark(s.expert, 'Expert', '#9a6a00'));
 
   // Only the parts that moved the score; the goal and expert lines are the medals.
   const rows = PARTS.map(([k, label, c]) => [label, b[k], c]).concat([['Lost guests', b.lost, '#d9645a']]);
-  if (b.critic) rows.push(['Critic review', b.critic, '#4e3d31']);
+  if (b.critic) rows.push(['Critic review', b.critic, '#17323b']);
   $('resRows').innerHTML = rows.filter(([, v]) => v).map(([k, v, c]) => `<tr><td><span class="dot sq" style="display:inline-block;background:${c};margin-right:8px"></span>${k}</td><td>${money(v)}</td></tr>`).join('');
   $('resMedals').hidden = endless || s.goal == null;
   $('medGoalV').textContent = money(s.goal ?? 0);
@@ -2272,7 +2272,6 @@ function showSupporter() {
   $('supporterYes').hidden = !yes;
   $('supporterSignIn').hidden = yes;
   $('titleSupYes').hidden = !yes;
-  $('titleSupIn').hidden = yes;
 }
 showSupporter();
 supporter.on((yes) => {
@@ -2282,9 +2281,9 @@ supporter.on((yes) => {
   redraw();
 });
 if (!demo) supporter.check();
-// The canvas draws its words in Fraunces. Ask for every cut it uses up front,
+// The canvas draws its words in Jost. Ask for every cut it uses up front,
 // and paint again when they arrive, so no screen is left in the stand-in font.
 if (document.fonts) {
-  for (const cut of ['700', '800', 'italic 700']) document.fonts.load(`${cut} 20px Fraunces`).then(redraw).catch(() => {});
+  for (const cut of ['700', '800']) document.fonts.load(`${cut} 20px Jost`).then(redraw).catch(() => {});
   document.fonts.ready.then(redraw).catch(() => {});
 }

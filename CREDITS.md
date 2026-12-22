@@ -2,6 +2,11 @@
 
 Late Checkout by Kelbo / Longlight Interactive.
 
+## Fonts
+
+- **Jost** (`fonts/jost.woff2`, Latin letters only): Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type). SIL Open Font License 1.1.
+- **Yellowtail** (`fonts/yellowtail.woff2`, Latin letters only): Astigmatic (https://fonts.google.com/specimen/Yellowtail). Apache License 2.0.
+
 ## Audio
 
 Music and ambience in `audio/` were generated with ElevenLabs on Longlight's

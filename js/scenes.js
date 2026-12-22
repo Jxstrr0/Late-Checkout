@@ -300,7 +300,7 @@ export function drawSuite(svg, owned) {
   el('rect', { x: 0, y: 108, width: 300, height: 4, fill: '#e2d2b8' }, svg); // dado rail
   el('rect', { x: 0, y: 170, width: 300, height: 30, fill: '#c9a98a' }, svg); // floor
   if (!owned.length) {
-    const t = el('text', { x: 150, y: 96, 'text-anchor': 'middle', 'font-size': 13, fill: '#7a6858', 'font-family': 'Fraunces, Georgia, serif' }, svg);
+    const t = el('text', { x: 150, y: 96, 'text-anchor': 'middle', 'font-size': 13, fill: '#7a6858', 'font-family': 'Jost, "Century Gothic", sans-serif' }, svg);
     t.textContent = 'An empty room, waiting to be furnished';
   }
   const g = el('g', {}, svg);

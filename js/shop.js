@@ -12,7 +12,7 @@ import { LOOKS } from './render.js';
 import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonRoof, drawSeasonSky, drawMaggie, drawCartBody, shade } from './style-draw.js';
 import { BUILDING, SHAFT, W } from './layout.js';
 
-const FONT = '"Fraunces", Georgia, "Times New Roman", serif';
+const FONT = 'Jost, "Century Gothic", sans-serif';
 const money = (v) => (v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString('en-CA');
 // A look's price: cash, or gold keys for the Gold Key looks.
 const priceText = (st) => (st.pay === 'keys' ? `${st.price} 🔑` : money(st.price));

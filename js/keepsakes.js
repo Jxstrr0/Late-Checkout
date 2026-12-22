@@ -22,7 +22,7 @@ const ART = {
   vacancy: (g) => {
     el('rect', { x: -28, y: -10, width: 56, height: 22, rx: 5, fill: '#3b2f3a' }, g);
     el('rect', { x: -26, y: -8, width: 52, height: 18, rx: 4, fill: 'none', stroke: '#e8708a', 'stroke-width': 1.4, opacity: 0.85 }, g);
-    const t = el('text', { x: 0, y: 5, 'text-anchor': 'middle', 'font-size': 8.5, 'font-weight': 800, 'letter-spacing': 0.3, fill: '#ff9db2', 'font-family': 'Fraunces, Georgia, serif' }, g);
+    const t = el('text', { x: 0, y: 5, 'text-anchor': 'middle', 'font-size': 8.5, 'font-weight': 800, 'letter-spacing': 0.3, fill: '#ff9db2', 'font-family': 'Jost, "Century Gothic", sans-serif' }, g);
     t.textContent = 'VACANCY';
     el('rect', { x: -2, y: 12, width: 4, height: 14, fill: '#6f6a6a' }, g);
     el('rect', { x: -12, y: 25, width: 24, height: 4, rx: 2, fill: '#6f6a6a' }, g);

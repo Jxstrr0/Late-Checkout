@@ -58,7 +58,7 @@ function cactus(g, x, y, s = 1) {
 }
 // The river through a River Road patch, bending one way or the other.
 const label = (g, x, y, text, size, attrs = {}) => {
-  const t = el('text', { x, y, 'font-size': size, 'font-family': 'Fraunces, Georgia, serif', fill: '#4e3d31', ...attrs }, g);
+  const t = el('text', { x, y, 'font-size': size, 'font-family': 'Jost, "Century Gothic", sans-serif', fill: '#4e3d31', ...attrs }, g);
   t.textContent = text;
   return t;
 };

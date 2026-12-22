@@ -68,7 +68,7 @@ export function drawTrophy(canvas, trophy, state = 'earned') {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   if (state === 'secret') {
-    ctx.font = '800 30px Fraunces, Georgia, serif';
+    ctx.font = '800 30px Jost, "Century Gothic", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('?', 0, 11);
   } else (GLYPHS[trophy.icon] || GLYPHS.star)(ctx, inner);
@@ -163,7 +163,7 @@ const GLYPHS = {
   match: (c, bg) => {
     rr(c, -15, -13, 13, 26, 3);
     c.fill();
-    c.font = '800 15px Fraunces, Georgia, serif';
+    c.font = '800 15px Jost, "Century Gothic", sans-serif';
     c.textAlign = 'center';
     c.fillText('×4', 8, 6);
     c.fillStyle = bg;
@@ -421,7 +421,7 @@ const GLYPHS = {
     circle(c, 0, 0, 14);
     c.fill();
     c.fillStyle = bg;
-    c.font = '800 19px Fraunces, Georgia, serif';
+    c.font = '800 19px Jost, "Century Gothic", sans-serif';
     c.textAlign = 'center';
     c.fillText('$', 0, 7);
   },
