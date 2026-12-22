@@ -40,7 +40,7 @@ import { startAnalytics, track, onItch, playCountsPref, setPlayCounts } from './
 const demo = location.hash.startsWith('#demo');
 const allModes = location.hash === '#all-modes';
 // ?speed=8 runs shifts faster, for testing.
-const speed = Math.max(1, Number(new URLSearchParams(location.search).get('speed')) || 1);
+const speed = Math.min(100, Math.max(1, Number(new URLSearchParams(location.search).get('speed')) || 1));
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -282,7 +282,8 @@ function holdShift() {
 // The kept shift, if this save can still play it.
 function heldShift() {
   const k = demo ? null : keptShift();
-  if (!k || !save.hotels[k.hotel]) return null;
+  if (!k || typeof k.hotel !== 'string' || !Object.hasOwn(save.hotels, k.hotel) || !Number.isInteger(k.shiftNo) || !Number.isFinite(k.left)) return null;
+  if (k.mode !== 'campaign' && !(typeof k.mode === 'string' && Object.hasOwn(LABELS, k.mode))) return null;
   return k.mode === 'campaign' && k.shiftNo > save.hotels[k.hotel].unlocked ? null : k;
 }
 const modeLabel = (m, n) => (m === 'campaign' ? `Shift ${n}` : m === 'allGuests' ? `All guests ${n}` : LABELS[m]);
