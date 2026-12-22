@@ -2265,9 +2265,9 @@ supporter.on((yes) => {
   redraw();
 });
 if (!demo) supporter.check();
-// The canvas draws its words in Fraunces. Ask for every cut it uses up front,
+// The canvas draws its words in Jost. Ask for every cut it uses up front,
 // and paint again when they arrive, so no screen is left in the stand-in font.
 if (document.fonts) {
-  for (const cut of ['700', '800', 'italic 700']) document.fonts.load(`${cut} 20px Fraunces`).then(redraw).catch(() => {});
+  for (const cut of ['700', '800']) document.fonts.load(`${cut} 20px Jost`).then(redraw).catch(() => {});
   document.fonts.ready.then(redraw).catch(() => {});
 }

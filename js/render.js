@@ -47,7 +47,10 @@ const C = {
   bin: '#8a8f86',
   car: '#e9e4d8',
 };
-const FONT = '"Fraunces", Georgia, "Times New Roman", serif';
+// The buttons, clock and scores drawn over the hotel wear the menus' colours
+// (index.html :root), not the painted hotel's.
+const U = { ink: '#17323b', cream: '#fffdf4', bar: '#0f4a55', barSoft: '#3f7680', mustard: '#ffc53d', heart: '#d9342b' };
+const FONT = 'Jost, "Century Gothic", sans-serif';
 
 // Each hotel's own colours: walls, roof, floors and carpet. The Starlite is
 // the plain building; from the Marlow on, each hotel also has its own
@@ -3267,18 +3270,18 @@ export function createRenderer(canvas) {
   function plusBadge(x, y, state) {
     const pulse = state === 'afford' && motion() ? 1 + 0.08 * Math.sin(performance.now() / 260) : 1;
     const r = 11 * pulse;
-    ctx.fillStyle = 'rgba(60,40,30,0.22)';
+    ctx.fillStyle = 'rgba(8,38,48,0.22)';
     circle(x + 0.5, y + 1.5, r);
     ctx.fill();
     if (state === 'afford') {
-      ctx.fillStyle = 'rgba(214,164,65,0.35)';
+      ctx.fillStyle = 'rgba(255,197,61,0.35)';
       circle(x, y, r + 4);
       ctx.fill();
     }
-    ctx.fillStyle = state === 'afford' ? C.mustard : state === 'done' ? '#ece2d0' : C.cream;
+    ctx.fillStyle = state === 'afford' ? U.mustard : state === 'done' ? '#dfebe7' : U.cream;
     circle(x, y, r);
     ctx.fill();
-    ctx.strokeStyle = state === 'done' ? C.barSoft : C.ink;
+    ctx.strokeStyle = state === 'done' ? U.barSoft : U.ink;
     ctx.lineWidth = 2.4;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -3304,7 +3307,7 @@ export function createRenderer(canvas) {
       const lr = (t.kind === 'star' || t.kind === 'room') && L.rooms.find((r) => r.id === t.id);
       if (lr) {
         const d = lr.door;
-        ctx.strokeStyle = C.mustard;
+        ctx.strokeStyle = U.mustard;
         ctx.lineWidth = 3;
         ctx.globalAlpha = 0.65 + 0.35 * Math.sin(performance.now() / 300);
         rr(d.x0 - 6, d.y0 - 6, d.x1 - d.x0 + 12, d.y1 - d.y0 + 6, 13);
@@ -3314,35 +3317,35 @@ export function createRenderer(canvas) {
       return;
     }
     // Cash, gold keys and the Shop button.
-    ctx.fillStyle = C.cream;
+    ctx.fillStyle = U.cream;
     rr(10, 12, 150, 40, 20);
     ctx.fill();
-    text(`$${R.cash.toLocaleString('en-CA')}`, 85, 39, 20, C.ink, 'center', '800');
-    ctx.fillStyle = C.cream;
+    text(`$${R.cash.toLocaleString('en-CA')}`, 85, 39, 20, U.ink, 'center', '800');
+    ctx.fillStyle = U.cream;
     rr(166, 12, 92, 40, 20);
     ctx.fill();
-    keyGlyph(190, 32, '#b8862c');
-    text(String(R.keys), 220, 39, 19, C.ink, 'center', '800');
-    ctx.fillStyle = C.mustard;
+    keyGlyph(190, 32, '#9a6a00');
+    text(String(R.keys), 220, 39, 19, U.ink, 'center', '800');
+    ctx.fillStyle = U.mustard;
     rr(264, 12, 116, 40, 20);
     ctx.fill();
     shopIcon(290, 32);
-    text('Shop', 334, 39, 18, C.ink, 'center', '800');
+    text('Shop', 334, 39, 18, U.ink, 'center', '800');
     for (const sp of renoSpots(s)) plusBadge(sp.x, sp.y, R.badge(sp.target));
-    ctx.fillStyle = C.bar;
+    ctx.fillStyle = U.bar;
     ctx.fillRect(0, H - BOTTOM_BAR, W, BOTTOM_BAR);
   }
 
   // A little shop awning.
   function shopIcon(x, y) {
-    ctx.fillStyle = C.ink;
+    ctx.fillStyle = U.ink;
     rr(x - 9, y - 2, 18, 11, 2);
     ctx.fill();
-    ctx.fillStyle = C.mustard;
+    ctx.fillStyle = U.mustard;
     rr(x - 3, y + 2, 6, 7, 1);
     ctx.fill();
     for (let i = 0; i < 4; i++) {
-      ctx.fillStyle = i % 2 ? C.cream : C.heart;
+      ctx.fillStyle = i % 2 ? U.cream : U.heart;
       ctx.beginPath();
       ctx.moveTo(x - 11 + i * 5.5, y - 3);
       ctx.lineTo(x - 11 + (i + 1) * 5.5, y - 3);
@@ -3361,17 +3364,17 @@ export function createRenderer(canvas) {
   function drawTopBar(s, dt) {
     if (bar.shift !== s) Object.assign(bar, { shift: s, tier: s.goal && s.score >= s.goal ? (s.score >= s.expert ? 2 : 1) : 0, bump: 0, shown: s.score });
     // Pause.
-    ctx.fillStyle = C.cream;
+    ctx.fillStyle = U.cream;
     circle(30, 32, 22);
     ctx.fill();
-    ctx.fillStyle = C.ink;
+    ctx.fillStyle = U.ink;
     rr(22, 22, 6, 20, 2.5);
     ctx.fill();
     rr(32, 22, 6, 20, 2.5);
     ctx.fill();
 
     // Clock.
-    ctx.fillStyle = C.cream;
+    ctx.fillStyle = U.cream;
     rr(58, 10, 92, 44, 22);
     ctx.fill();
     const late = !s.endless && s.clock < 15 && s.clock > 0;
@@ -3379,12 +3382,12 @@ export function createRenderer(canvas) {
     const left = s.endless ? 1 : total > 0 ? Math.max(0, Math.min(1, s.clock / total)) : 1;
     ctx.lineWidth = 5;
     ctx.lineCap = 'round';
-    ctx.strokeStyle = '#e6d8c4';
+    ctx.strokeStyle = '#d5e4e0';
     ctx.beginPath();
     ctx.arc(80, 32, 11, 0, Math.PI * 2);
     ctx.stroke();
     if (left > 0.002) {
-      ctx.strokeStyle = late ? C.heart : C.mustard;
+      ctx.strokeStyle = late ? U.heart : U.mustard;
       ctx.beginPath();
       ctx.arc(80, 32, 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left);
       ctx.stroke();
@@ -3397,14 +3400,14 @@ export function createRenderer(canvas) {
     ctx.save();
     ctx.translate(120, 33);
     ctx.scale(pulse, pulse);
-    text(`${m}:${String(sec).padStart(2, '0')}`, 0, 7, 20, late ? C.heart : C.ink, 'center', '800');
+    text(`${m}:${String(sec).padStart(2, '0')}`, 0, 7, 20, late ? U.heart : U.ink, 'center', '800');
     ctx.restore();
 
     // Score: the number rolls toward the real score.
     bar.shown += (s.score - bar.shown) * Math.min(1, (dt || 1) * 10);
     if (Math.abs(s.score - bar.shown) < 1) bar.shown = s.score;
     const x0 = 158, x1 = 382;
-    ctx.fillStyle = C.cream;
+    ctx.fillStyle = U.cream;
     rr(x0, 10, x1 - x0, 44, 22);
     ctx.fill();
     bar.bump = Math.max(0, bar.bump - (dt || 0) * 2.5);
@@ -3413,7 +3416,7 @@ export function createRenderer(canvas) {
     ctx.translate(172, 29);
     ctx.scale(swell, swell);
     const v = Math.round(Math.max(bar.shown, -99999));
-    text(`${v < 0 ? '−' : ''}$${Math.abs(v).toLocaleString('en-CA')}`, 0, 0, 18, s.score < 0 ? C.heart : C.ink, 'left', '800');
+    text(`${v < 0 ? '−' : ''}$${Math.abs(v).toLocaleString('en-CA')}`, 0, 0, 18, s.score < 0 ? U.heart : U.ink, 'left', '800');
     ctx.restore();
     if (s.endless) {
       drawLives(s);
@@ -3423,19 +3426,19 @@ export function createRenderer(canvas) {
     const tier = s.score >= s.expert ? 2 : s.score >= s.goal ? 1 : 0;
     if (tier > bar.tier) {
       bar.bump = 1;
-      pops.push({ x: 270, y: 96, pts: 0, age: -0.05, big: true, label: tier === 2 ? 'Expert score!' : 'Goal reached!', colour: tier === 2 ? '#b8862c' : C.money });
+      pops.push({ x: 270, y: 96, pts: 0, age: -0.05, big: true, label: tier === 2 ? 'Expert score!' : 'Goal reached!', colour: tier === 2 ? '#9a6a00' : C.money });
       const sx = markX(s, tier === 2 ? s.expert : s.goal);
-      for (let i = 0; i < 12; i++) sparks.push({ x: sx, y: 41.5, a: (i / 12) * Math.PI * 2, age: 0, colour: tier === 2 ? C.mustard : C.money });
+      for (let i = 0; i < 12; i++) sparks.push({ x: sx, y: 41.5, a: (i / 12) * Math.PI * 2, age: 0, colour: tier === 2 ? U.mustard : C.money });
     }
     bar.tier = tier;
     if (s.rival) {
       // A rival shift: Rook's running total in her green, instead of the
       // next line (the flag and key on the track still show the goal).
       const ahead = s.score >= s.rival.score;
-      text(`Rook $${Math.round(s.rival.score).toLocaleString('en-CA')}`, 368, 27, 11, ahead ? C.barSoft : '#2f7d5b', 'right', '800');
+      text(`Rook $${Math.round(s.rival.score).toLocaleString('en-CA')}`, 368, 27, 11, ahead ? U.barSoft : '#2f7d5b', 'right', '800');
     } else {
       const next = tier === 0 ? `goal $${s.goal.toLocaleString('en-CA')}` : tier === 1 ? `expert $${s.expert.toLocaleString('en-CA')}` : 'expert ✓';
-      text(next, 368, 27, 11, tier === 2 ? '#b8862c' : C.barSoft, 'right', '700');
+      text(next, 368, 27, 11, tier === 2 ? '#9a6a00' : U.barSoft, 'right', '700');
     }
     drawScoreBar(s, 172, 196, 37, 9);
     // Her marker rides along the track under it.
@@ -3474,19 +3477,19 @@ export function createRenderer(canvas) {
     const n = s.endless.walkouts;
     const step = n > 3 ? 18 : 20;
     const x0 = 358 - (n - 1) * step;
-    text(endlessLevel(s.endless.level).name, 371, 27, 11, C.barSoft, 'right', '700');
-    text('walkouts', x0 - 6, 46, 11, C.barSoft, 'right', '700');
+    text(endlessLevel(s.endless.level).name, 371, 27, 11, U.barSoft, 'right', '700');
+    text('walkouts', x0 - 6, 46, 11, U.barSoft, 'right', '700');
     for (let i = 0; i < n; i++) {
       const x = x0 + i * step, y = 34;
       const open = i < s.endless.lives;
-      ctx.fillStyle = open ? C.heart : '#d8cab4';
+      ctx.fillStyle = open ? U.heart : '#c6dad5';
       rr(x, y, 13, 17, 3);
       ctx.fill();
-      ctx.fillStyle = open ? C.cream : '#b9a990';
+      ctx.fillStyle = open ? U.cream : '#6d868c';
       circle(x + 10, y + 9, 1.4);
       ctx.fill();
       if (!open) {
-        ctx.strokeStyle = C.ink;
+        ctx.strokeStyle = U.ink;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(x + 2, y + 3);
@@ -3502,12 +3505,12 @@ export function createRenderer(canvas) {
   // light up when they are passed.
   function drawScoreBar(s, bx, bw, by, bh) {
     const max = s.expert * 1.12;
-    ctx.fillStyle = '#e9dcc6';
+    ctx.fillStyle = '#dbe9e5';
     rr(bx, by, bw, bh, bh / 2);
     ctx.fill();
     const fill = Math.max(0, Math.min(1, bar.shown / max));
     if (fill > 0) {
-      ctx.fillStyle = s.score >= s.expert ? C.mustard : s.score >= s.goal ? C.money : '#93b39a';
+      ctx.fillStyle = s.score >= s.expert ? U.mustard : s.score >= s.goal ? C.money : '#63b3a6';
       rr(bx, by, Math.max(bh, bw * fill), bh, bh / 2);
       ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,0.3)';
@@ -3517,13 +3520,13 @@ export function createRenderer(canvas) {
     const cy = by + bh / 2;
     // Goal flag.
     const gx = bx + (bw * s.goal) / max, got = s.score >= s.goal;
-    ctx.fillStyle = got ? C.money : C.cream;
+    ctx.fillStyle = got ? C.money : U.cream;
     circle(gx, cy, 9);
     ctx.fill();
-    ctx.strokeStyle = got ? C.money : '#cdbfa9';
+    ctx.strokeStyle = got ? C.money : '#a9c6c0';
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.fillStyle = got ? C.cream : C.ink;
+    ctx.fillStyle = got ? U.cream : U.ink;
     ctx.fillRect(gx - 3.5, cy - 5, 1.6, 10);
     ctx.beginPath();
     ctx.moveTo(gx - 2, cy - 5);
@@ -3533,21 +3536,21 @@ export function createRenderer(canvas) {
     ctx.fill();
     // Expert key.
     const ex = bx + (bw * s.expert) / max, ok = s.score >= s.expert;
-    ctx.fillStyle = ok ? C.mustard : C.cream;
+    ctx.fillStyle = ok ? U.mustard : U.cream;
     circle(ex, cy, 9);
     ctx.fill();
-    ctx.strokeStyle = ok ? '#b8862c' : '#cdbfa9';
+    ctx.strokeStyle = ok ? '#9a6a00' : '#a9c6c0';
     ctx.stroke();
-    keyGlyph(ex, cy, ok ? C.ink : '#b8862c');
+    keyGlyph(ex, cy, ok ? U.ink : '#9a6a00');
   }
 
   // Two mustard chevrons on a cream disc, nudging forward with Motion on.
   function fastMark(x, y) {
-    ctx.fillStyle = C.mustard;
+    ctx.fillStyle = U.mustard;
     circle(x, y, 13.5);
     ctx.fill();
     const nudge = motion() ? ((performance.now() / 420) % 1) * 2 : 0;
-    ctx.fillStyle = C.ink;
+    ctx.fillStyle = U.ink;
     for (const dx of [-6, 1]) {
       ctx.beginPath();
       ctx.moveTo(x + dx + nudge, y - 6);
@@ -3596,15 +3599,15 @@ export function createRenderer(canvas) {
     if (!u) return;
     const left = 1 - (s.t - u.at) / RULES.undoWindow;
     const { x, y, r } = UNDO;
-    ctx.fillStyle = 'rgba(60,40,28,0.18)';
+    ctx.fillStyle = 'rgba(8,38,48,0.18)';
     circle(x, y + 2, r);
     ctx.fill();
-    ctx.fillStyle = C.cream;
+    ctx.fillStyle = U.cream;
     circle(x, y, r);
     ctx.fill();
-    ring(x, y, r - 3, left, C.mustard);
+    ring(x, y, r - 3, left, U.mustard);
     // The undo arrow: a hook that comes back round, its head pointing left.
-    ctx.strokeStyle = C.ink;
+    ctx.strokeStyle = U.ink;
     ctx.lineWidth = 3;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -3614,7 +3617,7 @@ export function createRenderer(canvas) {
     ctx.arc(x + 1, y + 2, 7, -Math.PI / 2, Math.PI / 2);
     ctx.lineTo(x - 5, y + 9);
     ctx.stroke();
-    ctx.fillStyle = C.ink;
+    ctx.fillStyle = U.ink;
     ctx.beginPath();
     ctx.moveTo(x - 12, y - 5);
     ctx.lineTo(x - 5, y - 11);
@@ -3626,22 +3629,22 @@ export function createRenderer(canvas) {
 
   function drawBottomBar(s, dt) {
     const y0 = H - BOTTOM_BAR;
-    ctx.fillStyle = C.bar;
+    ctx.fillStyle = U.bar;
     ctx.fillRect(0, y0, W, BOTTOM_BAR);
     // Cart slots.
     lastSlots = s.rules.cartSlots;
     cartSlots(lastSlots).forEach((c, i) => {
       const b = s.owner.carry[i];
       const k = c.size / 62;
-      ctx.fillStyle = b ? C.cream : C.barSoft;
+      ctx.fillStyle = b ? U.cream : U.barSoft;
       rr(c.x, c.y, c.size, c.size, 16 * k);
       ctx.fill();
       if (b) {
         item(b.kind, c.x + 15 * k, c.y + 12 * k, 32 * k, b.colour);
-        if (b.kind === 'bag' && k === 1) text(b.roomId, c.x + 31, c.y + 58, 11, C.ink, 'center', '700');
+        if (b.kind === 'bag' && k === 1) text(b.roomId, c.x + 31, c.y + 58, 11, U.ink, 'center', '700');
         if (!itemNeeded(s, b)) {
           // Nobody needs it: it is waiting for the bin.
-          ctx.strokeStyle = C.heart;
+          ctx.strokeStyle = U.heart;
           ctx.lineWidth = 3;
           ctx.beginPath();
           ctx.moveTo(c.x + c.size - 18, c.y + 8);
@@ -3657,13 +3660,13 @@ export function createRenderer(canvas) {
     for (const c of chipSpots()) {
       const j = s.queue[c.i];
       if (!j) {
-        ctx.strokeStyle = flash > 0 ? C.heart : C.barSoft;
+        ctx.strokeStyle = flash > 0 ? U.heart : U.barSoft;
         ctx.lineWidth = 2;
         circle(c.x, c.y, 15);
         ctx.stroke();
         continue;
       }
-      ctx.fillStyle = c.i === 0 ? C.mustard : C.cream;
+      ctx.fillStyle = c.i === 0 ? U.mustard : U.cream;
       circle(c.x, c.y, 16);
       ctx.fill();
       const t = j.target;
@@ -3671,7 +3674,7 @@ export function createRenderer(canvas) {
       ctx.fillStyle = colour;
       circle(c.x, c.y - 16, 6);
       ctx.fill();
-      text(String(c.i + 1), c.x, c.y + 6, 15, C.ink, 'center', '800');
+      text(String(c.i + 1), c.x, c.y + 6, 15, U.ink, 'center', '800');
     }
   }
 
@@ -3688,7 +3691,7 @@ export function createRenderer(canvas) {
       press = t > 0.2 && t < 1.5;
       ctx.save();
       ctx.globalAlpha = 0.35;
-      ctx.strokeStyle = C.ink;
+      ctx.strokeStyle = U.ink;
       ctx.lineWidth = 3;
       ctx.setLineDash([6, 7]);
       ctx.beginPath();
@@ -3701,7 +3704,7 @@ export function createRenderer(canvas) {
       press = t % 0.9 < 0.3;
       ctx.save();
       ctx.globalAlpha = motion() ? 0.5 * (1 - (t % 0.9) / 0.9) : 0;
-      ctx.strokeStyle = C.mustard;
+      ctx.strokeStyle = U.mustard;
       ctx.lineWidth = 4;
       circle(x, y, 14 + 22 * ((t % 0.9) / 0.9));
       ctx.stroke();
@@ -3712,8 +3715,8 @@ export function createRenderer(canvas) {
     ctx.save();
     ctx.translate(x, y + (press ? 2 : 8));
     ctx.scale(k, k);
-    ctx.fillStyle = C.cream;
-    ctx.strokeStyle = C.ink;
+    ctx.fillStyle = U.cream;
+    ctx.strokeStyle = U.ink;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(-5, 0);
@@ -3745,18 +3748,18 @@ export function createRenderer(canvas) {
       let label = p.label || (p.pts > 0 ? `+${p.pts}` : `${p.pts}`);
       if (p.chain) label = `x${p.chain} ${label}`;
       if (p.star) label = `\u2605 ${label}`;
-      const colour = p.colour || (p.star ? '#b8862c' : p.pts < 0 ? C.heart : p.chain ? C.ink : p.fast ? '#4f86a0' : C.money);
+      const colour = p.colour || (p.star ? '#9a6a00' : p.pts < 0 ? U.heart : p.chain ? U.ink : p.fast ? '#4f86a0' : C.money);
       const lift = motion() ? p.age * 30 : 0;
       const pop = motion() && p.age < 0.15 ? 0.7 + 2 * p.age : 1;
       ctx.translate(p.x, p.y - lift);
       ctx.scale(pop, pop);
       if (p.icon) {
         // An item sign (the broom a sandy room needs) on a cream disc.
-        ctx.fillStyle = C.cream;
+        ctx.fillStyle = U.cream;
         circle(0, -8, 17);
         ctx.fill();
         item(p.icon, -12, -20, 24);
-      } else text(label, 0, 0, size, colour, 'center', '800', C.cream);
+      } else text(label, 0, 0, size, colour, 'center', '800', U.cream);
       ctx.restore();
     }
   }

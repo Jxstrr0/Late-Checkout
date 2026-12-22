@@ -2,14 +2,12 @@
 // The game's files are served cache-first from a cache named for a hash of
 // their contents. A new version installs in the background and waits; the
 // page shows "New version ready" and sends SKIP_WAITING when it is tapped.
-// Music and ambience in audio/ are kept as they are fetched. The Google
-// fonts are kept in a long-lived cache. Only "lc-" caches are ever deleted.
+// Music and ambience in audio/ are kept as they are fetched. Only
+// "lc-" caches are ever deleted.
 'use strict';
-const CACHE = 'lc-shell-259c42bdf5';
+const CACHE = 'lc-shell-7a807650df';
 const MEDIA = 'lc-media-98cad5d2';
-const FONTS = 'lc-fonts-v1';
-const PRECACHE = ["index.html","manifest.webmanifest","js/analytics.js","js/audio.js","js/bo.js","js/bot.js","js/cloud.js","js/coastmap.js","js/config.js","js/generator.js","js/guest-looks-river.js","js/guest-looks.js","js/guestbook.js","js/hero.js","js/hotel-art-ice.js","js/hotel-art-inland.js","js/hotel-art-north.js","js/hotel-art-river.js","js/hotel-art.js","js/input.js","js/keepsakes.js","js/layout.js","js/main.js","js/passport-stamp.js","js/passport.js","js/preview.js","js/pwa.js","js/render.js","js/resume.js","js/rng.js","js/save.js","js/scenes.js","js/seeds.js","js/shift.js","js/shop.js","js/sim.js","js/special-sky.js","js/start-art.js","js/story.js","js/style-draw.js","js/style.js","js/supporter.js","js/travel.js","js/trophies.js","js/trophy-art.js","js/tutorial.js","js/upgrades.js","js/version.js","icons/apple-touch-icon.png","icons/favicon-32.png","icons/icon-192.png","icons/icon-512.png","icons/icon.svg"];
-const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+const PRECACHE = ["index.html","manifest.webmanifest","js/analytics.js","js/audio.js","js/bo.js","js/bot.js","js/cloud.js","js/coastmap.js","js/config.js","js/generator.js","js/guest-looks-river.js","js/guest-looks.js","js/guestbook.js","js/hero.js","js/hotel-art-ice.js","js/hotel-art-inland.js","js/hotel-art-north.js","js/hotel-art-river.js","js/hotel-art.js","js/input.js","js/keepsakes.js","js/layout.js","js/main.js","js/passport-stamp.js","js/passport.js","js/preview.js","js/pwa.js","js/render.js","js/resume.js","js/rng.js","js/save.js","js/scenes.js","js/seeds.js","js/shift.js","js/shop.js","js/sim.js","js/special-sky.js","js/start-art.js","js/story.js","js/style-draw.js","js/style.js","js/supporter.js","js/travel.js","js/trophies.js","js/trophy-art.js","js/tutorial.js","js/upgrades.js","js/version.js","icons/apple-touch-icon.png","icons/favicon-32.png","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","fonts/jost.woff2","fonts/yellowtail.woff2"];
 const BASE = new URL('./', self.location).pathname;
 
 self.addEventListener('install', (e) => {
@@ -25,7 +23,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k.startsWith('lc-') && k !== CACHE && k !== MEDIA && k !== FONTS) await caches.delete(k);
+    for (const k of await caches.keys()) if (k.startsWith('lc-') && k !== CACHE && k !== MEDIA) await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -54,14 +52,6 @@ self.addEventListener('fetch', (e) => {
         if (q.mode === 'navigate') { const h = await (await caches.open(CACHE)).match('index.html'); if (h) return h; }
         throw err;
       }
-    })());
-  } else if (FONT_HOSTS.includes(u.hostname)) {
-    e.respondWith((async () => {
-      const hit = await (await caches.open(FONTS)).match(q);
-      if (hit) return hit;
-      const r = await fetch(q);
-      if (r.ok || r.type === 'opaque') e.waitUntil(put(FONTS, q, r.clone()));
-      return r;
     })());
   }
 });

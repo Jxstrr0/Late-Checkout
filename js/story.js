@@ -96,14 +96,14 @@ function building(g, x, y, w, h, colour, floors, sign, roof = P.terra) {
   }
   if (sign) {
     el('rect', { x: x + w / 2 - 50, y: y - 15, width: 100, height: 13, rx: 5, fill: P.cream }, g);
-    const t = el('text', { x: x + w / 2, y: y - 5, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic', 'font-weight': 700, fill: P.ink, 'font-family': 'Fraunces, Georgia, serif' }, g);
+    const t = el('text', { x: x + w / 2, y: y - 5, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic', 'font-weight': 700, fill: P.ink, 'font-family': 'Jost, "Century Gothic", sans-serif' }, g);
     t.textContent = sign;
   }
 }
 // A small cream name board, centred on cx with its baseline at y.
 function nameBoard(g, cx, y, name, w = 100) {
   el('rect', { x: cx - w / 2, y: y - 10, width: w, height: 13, rx: 5, fill: P.cream }, g);
-  const t = el('text', { x: cx, y, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic', 'font-weight': 700, fill: P.ink, 'font-family': 'Fraunces, Georgia, serif' }, g);
+  const t = el('text', { x: cx, y, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic', 'font-weight': 700, fill: P.ink, 'font-family': 'Jost, "Century Gothic", sans-serif' }, g);
   t.textContent = name;
 }
 function suitcase(g, x, y, c = P.terra) {
@@ -176,7 +176,7 @@ const SCENES = {
     for (const [x, y] of [[60, 104], [130, 136]]) el('rect', { x, y, width: 26, height: 10, fill: '#8c6b52', transform: `rotate(-8 ${x} ${y})` }, g);
     el('rect', { x: 206, y: 120, width: 6, height: 60, fill: P.wood }, g);
     el('rect', { x: 186, y: 104, width: 64, height: 30, rx: 4, fill: P.cream }, g);
-    const t = el('text', { x: 218, y: 124, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 800, fill: P.terra, 'font-family': 'Fraunces, Georgia, serif' }, g);
+    const t = el('text', { x: 218, y: 124, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 800, fill: P.terra, 'font-family': 'Jost, "Century Gothic", sans-serif' }, g);
     t.textContent = 'FOR SALE';
     maggie(g, 262, 214, 0.8, 'wow');
   },
@@ -253,7 +253,7 @@ const SCENES = {
     el('rect', { x: 66, y: 60, width: 130, height: 4, rx: 1.5, fill: '#fbf7ee' }, g);
     el('rect', { x: 68, y: 60, width: 3, height: 24, fill: '#fbf7ee' }, g);
     el('rect', { x: 82, y: 46, width: 100, height: 13, rx: 5, fill: P.cream }, g);
-    const t = el('text', { x: 132, y: 56, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic', 'font-weight': 700, fill: P.ink, 'font-family': 'Fraunces, Georgia, serif' }, g);
+    const t = el('text', { x: 132, y: 56, 'text-anchor': 'middle', 'font-size': 9, 'font-style': 'italic', 'font-weight': 700, fill: P.ink, 'font-family': 'Jost, "Century Gothic", sans-serif' }, g);
     t.textContent = 'The Sandpiper';
     // The lighthouse.
     el('path', { d: 'M206 30 L120 14 L120 40 Z', fill: '#fff3c4', opacity: 0.45 }, g);
@@ -794,7 +794,7 @@ export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {
   // A long name widens the board, up to the roof's ridge, and past that the
   // letters shrink to fit (Red Mesa Motor Lodge, Ravenmoor Castle Inn).
   const board = el('rect', { x: hx + 26, y: hy - 33, width: hw - 52, height: 25, rx: 8, fill: '#f6efe0' }, g);
-  const t = el('text', { x: hx + hw / 2, y: hy - 20.5, 'text-anchor': 'middle', 'font-family': 'Fraunces, Georgia, serif', 'font-style': 'italic', 'font-weight': 700, 'font-size': 11, fill: P.ink }, g);
+  const t = el('text', { x: hx + hw / 2, y: hy - 20.5, 'text-anchor': 'middle', 'font-family': 'Jost, "Century Gothic", sans-serif', 'font-style': 'italic', 'font-weight': 700, 'font-size': 11, fill: P.ink }, g);
   t.textContent = f.name;
   // The text's real width when the picture is on screen; an estimate when
   // it isn't laid out yet (about 0.55 of the size per letter, in italics).
@@ -805,12 +805,12 @@ export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {
   board.setAttribute('x', hx + (hw - boardW) / 2);
   board.setAttribute('width', boardW);
   if (len > boardW - 10) t.setAttribute('font-size', (11 * (boardW - 10) / len).toFixed(2));
-  const est = el('text', { x: hx + hw / 2, y: hy - 12, 'text-anchor': 'middle', 'font-family': 'Fraunces, Georgia, serif', 'font-weight': 700, 'font-size': 6.5, 'letter-spacing': 0.6, fill: '#b5584b' }, g);
+  const est = el('text', { x: hx + hw / 2, y: hy - 12, 'text-anchor': 'middle', 'font-family': 'Jost, "Century Gothic", sans-serif', 'font-weight': 700, 'font-size': 6.5, 'letter-spacing': 0.6, fill: '#b5584b' }, g);
   est.textContent = '❤ est. 2019';
   // Neon VACANCY sign on a pole, flickering now and then.
   el('rect', { x: 104, y: 96, width: 3, height: 74, fill: '#5b4a3b' }, g);
   el('rect', { x: 72, y: 82, width: 68, height: 20, rx: 6, fill: '#4e3d31' }, g);
-  const neon = el('text', { x: 106, y: 96.5, 'text-anchor': 'middle', 'font-family': 'Fraunces, Georgia, serif', 'font-weight': 800, 'font-size': 11, 'letter-spacing': 1.2, fill: '#ff9b8a' }, g);
+  const neon = el('text', { x: 106, y: 96.5, 'text-anchor': 'middle', 'font-family': 'Jost, "Century Gothic", sans-serif', 'font-weight': 800, 'font-size': 11, 'letter-spacing': 1.2, fill: '#ff9b8a' }, g);
   neon.textContent = 'VACANCY';
   if (motion) el('animate', { attributeName: 'opacity', values: '1;1;0.35;1;1;0.5;1', keyTimes: '0;0.7;0.72;0.75;0.9;0.92;1', dur: '4s', repeatCount: 'indefinite' }, neon);
   // Maggie, waving a room key.

@@ -20,7 +20,7 @@ const el = (tag, attrs, parent) => {
   parent.appendChild(e);
   return e;
 };
-const FONT = 'Fraunces, Georgia, serif';
+const FONT = 'Jost, "Century Gothic", sans-serif';
 const INK = '#4e3d31';
 
 // Each hotel's look from the outside. sky: top and horizon colours;
@@ -96,9 +96,9 @@ export function drawStartArt(svg, hotelKey = 'starlite', { motion = true, tint =
   const g = el('g', {}, svg);
 
   // Sky: dusk, deepening upward.
-  const sky = L.sky || ['#4d4a78', '#8a76a0', '#dba38c'];
+  const sky = L.sky || ['#0f3d4c', '#2c7f86', '#f2b98a'];
   const sg = el('linearGradient', { id: 'stSky', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-  [[0, sky[0]], [0.5, sky[1]], [0.86, sky[2]], [1, '#f3cda4']].forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, sg));
+  [[0, sky[0]], [0.5, sky[1]], [0.86, sky[2]], [1, '#ffdca3']].forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, sg));
   const glow = el('radialGradient', { id: 'stGlow' }, defs);
   el('stop', { offset: 0, 'stop-color': '#fbe3a6', 'stop-opacity': 0.85 }, glow);
   el('stop', { offset: 1, 'stop-color': '#fbe3a6', 'stop-opacity': 0 }, glow);
@@ -163,13 +163,13 @@ export function drawStartArt(svg, hotelKey = 'starlite', { motion = true, tint =
 
   // A dark fade at the foot so the buttons read clearly.
   const fade = el('linearGradient', { id: 'stFade', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-  el('stop', { offset: 0, 'stop-color': '#2c2433', 'stop-opacity': 0 }, fade);
-  el('stop', { offset: 1, 'stop-color': '#2c2433', 'stop-opacity': 0.88 }, fade);
+  el('stop', { offset: 0, 'stop-color': '#0b2b36', 'stop-opacity': 0 }, fade);
+  el('stop', { offset: 1, 'stop-color': '#0b2b36', 'stop-opacity': 0.88 }, fade);
   el('rect', { x: 0, y: feet - 50, width: vw, height: vh - feet + 50, fill: 'url(#stFade)' }, g);
   // And a soft one at the top, under the logo.
   const tf = el('linearGradient', { id: 'stTop', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-  el('stop', { offset: 0, 'stop-color': '#231d33', 'stop-opacity': 0.45 }, tf);
-  el('stop', { offset: 1, 'stop-color': '#231d33', 'stop-opacity': 0 }, tf);
+  el('stop', { offset: 0, 'stop-color': '#0b2b36', 'stop-opacity': 0.45 }, tf);
+  el('stop', { offset: 1, 'stop-color': '#0b2b36', 'stop-opacity': 0 }, tf);
   el('rect', { x: 0, y: 0, width: vw, height: toScene(top) + 30, fill: 'url(#stTop)' }, g);
 }
 
