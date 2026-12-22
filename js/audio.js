@@ -123,7 +123,7 @@ const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 
 export function createAudio() {
   let ctx = null;
-  let master, musicBus, ambBus, synthBus, sfxBus;
+  let master, under, musicBus, ambBus, synthBus, sfxBus;
   const loops = { music: null, amb: null }; // the playing file loops
   const buffers = new Map(); // file path -> Promise of AudioBuffer (or null)
   const tokens = { music: 0, amb: 0 }; // bump on every restart, so slow loads can't start late
@@ -148,9 +148,10 @@ export function createAudio() {
       master = ctx.createGain();
       master.gain.value = LEVELS.master;
       master.connect(ctx.destination);
-      musicBus = bus(0);
+      under = bus(1); // the music goes through here, so duck() can dip it
+      musicBus = bus(0, under);
       ambBus = bus(0);
-      synthBus = bus(0);
+      synthBus = bus(0, under);
       sfxBus = bus(0);
       setEnabled(on);
       if (trackKey) startHotel(trackKey);
@@ -170,13 +171,13 @@ export function createAudio() {
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.hidden) ctx.suspend();
-    else ctx.resume();
+    else ctx.resume().catch(() => {});
   });
 
-  function bus(level) {
+  function bus(level, to = master) {
     const g = ctx.createGain();
     g.gain.value = level;
-    g.connect(master);
+    g.connect(to);
     return g;
   }
 
@@ -594,6 +595,12 @@ export function createAudio() {
     critic: (e) => (e.swing >= 0 ? SFX.match() : SFX.walkout()),
     delight: () => [988, 1319, 1568].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.06, dur: 0.3, vol: 0.1 })),
     end: () => [523, 659, 784, 1047].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.12, dur: 0.5, type: 'triangle', vol: 0.14 })),
+    // The score passing the goal, then expert: a rising run that lands on a
+    // held chord, with a low note under it.
+    goal: () => { [523, 659, 784].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.08, dur: 0.25, type: 'triangle', vol: 0.15 })); [262, 1047, 1319].forEach((f) => tone(sfxBus, { f, t: ctx.currentTime + 0.26, dur: 0.9, type: 'triangle', vol: 0.12 })); },
+    expert: () => { [659, 784, 988, 1175].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.07, dur: 0.25, type: 'triangle', vol: 0.15 })); [196, 1319, 1568, 1976].forEach((f) => tone(sfxBus, { f, t: ctx.currentTime + 0.3, dur: 1.3, type: 'triangle', vol: 0.11 })); [2637, 3136].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + 0.42 + i * 0.1, dur: 0.6, vol: 0.05 })); },
+    tick: () => tone(sfxBus, { f: 1046, dur: 0.05, type: 'triangle', vol: 0.1 }), // the last seconds
+    roomTaken: () => SFX.fizzle(), // a guest dropped on a room that can't take them
     tap: () => tone(sfxBus, { f: 1200, dur: 0.04, type: 'sine', vol: 0.05 }),
     // Bo Berry, the hotel dog, when he is patted: two small rising yips.
     bo: () => [740, 932].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.12, dur: 0.09, type: 'triangle', vol: 0.13, slide: 1.35 })),
@@ -699,6 +706,15 @@ export function createAudio() {
     sfxBus.gain.setTargetAtTime(LEVELS.sfx * v(on.sfxVol), ctx.currentTime, 0.05);
   }
 
-  const api = { unlock, setMusic, setScene, sfx, events, setEnabled, nowPlaying, state: on, onInterrupt: null };
+  // Dip the music under a big moment for a while, then let it back up.
+  function duck(secs) {
+    if (!ctx) return;
+    const g = under.gain, t = ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(0.35, t, 0.04);
+    g.setTargetAtTime(1, t + secs, 0.35);
+  }
+
+  const api = { unlock, duck, setMusic, setScene, sfx, events, setEnabled, nowPlaying, state: on, onInterrupt: null };
   return api;
 }
