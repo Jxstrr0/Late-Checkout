@@ -2,7 +2,7 @@
 // so if the phone closes the game, the start screen offers it back
 // ("Continue your shift", js/main.js). It is a note of its own, never part of
 // the save, so it isn't in a backup code or the cloud copy.
-import { createShift, idsUsed, idsFrom } from './sim.js';
+import { createShift, step, idsUsed, idsFrom } from './sim.js';
 import { VERSION } from './version.js';
 
 const KEY = 'late-checkout-shift-v1';
@@ -22,12 +22,37 @@ export function packShift(s) {
   return JSON.stringify({ ids: idsUsed(), rng: s.rng.state, starRng: s.starRng?.state, shift: kept }, pack);
 }
 
-export function unpackShift(text) {
-  const d = JSON.parse(text, unpack);
+// Is a kept value the same kind of thing the game itself puts there? A note
+// on the phone can be bent, and a bent shift would freeze the game on every
+// "Continue". null stands for "nothing just now" in many places.
+const kind = (v) => (v === null || v === undefined ? 'none' : Array.isArray(v) ? 'list' : typeof v);
+const LISTS_OF_THINGS = ['rooms', 'parties', 'schedule', 'rack'];
+const MAX_LENGTH = 3600; // seconds, far past the longest shift
+
+function build(d) {
+  const { length } = d.shift.plan;
+  if (length !== undefined && !(Number.isFinite(length) && length >= 0 && length <= MAX_LENGTH)) throw new Error('shift length');
   const s = createShift(d.shift.plan);
+  for (const [k, v] of Object.entries(s)) {
+    if (REBUILT.includes(k) || kind(v) === 'none') continue;
+    if (kind(d.shift[k]) !== kind(v)) throw new Error(`shift ${k}`);
+    if (typeof v === 'number' && Number.isNaN(d.shift[k])) throw new Error(`shift ${k}`);
+  }
+  if (d.shift.rooms.length !== s.rooms.length) throw new Error('shift rooms');
+  for (const k of LISTS_OF_THINGS) if (d.shift[k].some((x) => kind(x) !== 'object')) throw new Error(`shift ${k}`);
   Object.assign(s, d.shift);
   s.rng.state = d.rng;
   if (s.starRng) s.starRng.state = d.starRng;
+  return s;
+}
+
+// Throws on a note the game can't play, after trying it for a moment on a copy.
+export function unpackShift(text) {
+  const read = () => JSON.parse(text, unpack);
+  const trial = build(read());
+  for (let i = 0; i < 30; i++) step(trial, 1 / 60);
+  const d = read();
+  const s = build(d);
   idsFrom(d.ids);
   return s;
 }

@@ -762,6 +762,18 @@ test('a kept shift is let go when it is unreadable or from another version', () 
   assert.doesNotThrow(() => keepShift(startShift(campaignPlan('starlite', 1)), {}, null), 'no storage: nothing kept, nothing broken');
 });
 
+test('a bent kept shift is refused, so Continue can never freeze on it', () => {
+  const good = packShift(startShift(campaignPlan('marlow', 2)));
+  assert.ok(unpackShift(good));
+  const bend = (fn) => { const d = JSON.parse(good); fn(d.shift, d); return JSON.stringify(d); };
+  for (const [name, fn] of Object.entries({
+    'no parties': (s) => { s.parties = null; }, 'a party of nothing': (s) => { s.parties = [null]; },
+    'no rooms': (s) => { s.rooms = []; }, 'no schedule': (s) => { s.schedule = null; },
+    'no innkeeper': (s) => { s.owner = null; }, 'an endless plan': (s) => { s.plan.length = 1e12; },
+    'a clock of text': (s) => { s.clock = 'x'; }, 'no plan': (s) => { delete s.plan; },
+  })) assert.throws(() => unpackShift(bend(fn)), undefined, name);
+});
+
 test('Experts in a row are counted, and a lesser shift starts the count again', () => {
   const at = (save, score) => recordShift(save, 'starlite', 1, { score, goal: 100, expert: 200 }).save;
   let save = freshSave();
