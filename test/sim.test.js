@@ -28,7 +28,9 @@ import { createBo, drawBoPortrait, drawBoSvg, BO_NAME, BO_SPOT, BED_OF } from '.
 import { VERSION as GAME_VERSION } from '../js/version.js';
 import { stampFields, STAMP_KEY } from '../js/passport.js';
 import { clean, eventName, onItch, playCountsOn, playCountsPref, setPlayCounts, track, LIVE_HOST, PLAY_COUNTS_KEY } from '../js/analytics.js';
-import { nextStep, hintFor, STEPS, nextCoach, COACHES, handStays } from '../js/tutorial.js';
+import { nextStep, hintFor, STEPS, nextCoach, COACHES, handStays, tutorialOver } from '../js/tutorial.js';
+import { createFeel } from '../js/feel.js';
+import { makeHuman } from '../tools/human-bot.js';
 import { SUITE, HOTEL_KEYS, TRACKS, FIXUPS, FIXUP_STEPS } from '../js/config.js';
 import { fixupOf, emptyStyle, HIDDEN_STYLES } from '../js/style.js';
 import { themeColours } from '../js/hotel-art-river.js';
@@ -2441,19 +2443,68 @@ test('the campaign plays fixed, picked seeds (ten a hotel)', () => {
 
 test('the tutorial coaches each first moment, then lets go', () => {
   const s = createShift(campaignPlan('starlite', 1));
+  const player = makeHuman('casual', 1); // takes a moment, like a person; the bot rooms guests at the door
   const seen = [];
   const order = [];
   run(s, 400, (x) => {
     const st = nextStep(x, seen);
     if (st) { seen.push(st.id); order.push(st.id); assert.ok(st.text.length < 160, 'cards stay short'); }
-    botTick(x);
+    player.tick(x);
   });
   assert.equal(order[0], 'room', 'rooming comes first');
-  for (const id of ['room', 'bags', 'request', 'checkout', 'clean']) assert.ok(order.includes(id), `${id} was coached`);
+  for (const id of ['room', 'bags', 'request', 'checkout', 'clean', 'match']) assert.ok(order.includes(id), `${id} was coached`);
   const fresh = createShift(campaignPlan('starlite', 1));
   runUntil(fresh, () => fresh.parties.some((p) => p.state === 'lobby'), 30);
   const hint = hintFor(STEPS[0], fresh);
   assert.equal(hint.kind, 'drag');
+});
+
+test('the colour card waits for a room that already pays extra, and an old save never gets it', () => {
+  const s = createShift({ seed: 'match-card', stations: [], roomsPerFloor: [2, 2] });
+  s.schedule = [];
+  run(s, 1);
+  const p = guest(s);
+  const r = s.rooms.find((x) => x.id === '101');
+  r.colour = p.colour;
+  const card = STEPS.find((x) => x.id === 'match');
+  runUntil(s, () => p.state === 'lobby', 30);
+  assert.ok(!card.when(s, ['room']), "an ordinary match is the first card's job");
+  r.mult = 2;
+  assert.ok(!card.when(s, []), 'never before the first card');
+  assert.ok(card.when(s, ['room']));
+  assert.equal(hintFor(card, s).kind, 'drag');
+  const old = ['room', 'bags', 'request', 'checkout', 'clean', 'floors'];
+  assert.ok(tutorialOver(old, true), 'finished before the card existed');
+  assert.ok(!tutorialOver(old, false), 'still on the first shift');
+  assert.ok(!tutorialOver([], true), 'asked to play the tutorial again');
+});
+
+test('big moments: the goal and expert once each, ticks at the end, nothing felt with Motion off', () => {
+  const log = [];
+  const set = { motion: true, sfxVol: 1 };
+  const feel = createFeel({
+    audio: { sfx: (n) => log.push(n), duck: () => log.push('duck') },
+    renderer: { shake: () => log.push('shake') },
+    settings: () => set, buzz: () => log.push('buzz'),
+  });
+  const s = { phase: 'running', goal: 100, expert: 200, score: 0, clock: 60 };
+  feel.reset(s);
+  feel.tick(s);
+  assert.deepEqual(log, []);
+  s.score = 100; feel.tick(s); s.score = 90; feel.tick(s); s.score = 120; feel.tick(s);
+  assert.deepEqual(log.splice(0), ['goal', 'duck', 'shake', 'buzz'], 'once, even if the score dips back');
+  s.score = 250; feel.tick(s);
+  assert.equal(log.splice(0)[0], 'expert');
+  s.clock = 9.5; feel.tick(s); s.clock = 9.2; feel.tick(s); s.clock = 8.9; feel.tick(s);
+  assert.deepEqual(log.splice(0), ['tick', 'tick']);
+  set.sfxVol = 0; feel.events([{ kind: 'walkout' }]);
+  assert.deepEqual(log.splice(0), ['duck', 'shake'], 'muted: no buzz');
+  set.motion = false; feel.events([{ kind: 'walkout' }, { kind: 'tap' }]);
+  assert.deepEqual(log.splice(0), ['duck']);
+  feel.reset(s); feel.tick(s);
+  assert.deepEqual(log, [], 'a shift picked up again does not repeat its goal');
+  feel.tick({ endless: true, phase: 'running', goal: null, score: 9999, clock: 3 });
+  assert.deepEqual(log, [], 'endless has no goal and no closing time');
 });
 
 test('a coach hand lets go once the thing is done, even if the moment comes back', () => {

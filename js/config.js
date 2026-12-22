@@ -970,3 +970,21 @@ export const TRACKS = {
   // over the crowd at the Cup.
   rook: { music: ["Rook's theme"], amb: ['Cup Final crowd'] },
 };
+
+// How the big moments feel (js/feel.js). Shakes are in game pixels, buzzes in
+// milliseconds (on, off, on; Android only), duck is seconds the music dips.
+export const FEEL = {
+  endHold: 1.1, // seconds the hotel stays on screen before the results card
+  lastSeconds: 10, // a soft tick for each of these
+  moments: {
+    match: { buzz: 18 },
+    goal: { sound: 'goal', shake: 4, buzz: [30, 50, 60], duck: 1.4 },
+    expert: { sound: 'expert', shake: 6, buzz: [30, 40, 30, 40, 90], duck: 2 },
+    star: { shake: 3, buzz: [20, 40, 40], duck: 0.8 },
+    walkout: { shake: 6, buzz: 140, duck: 0.8 },
+    poached: { shake: 4, buzz: 100, duck: 0.8 },
+    roomTaken: { buzz: 25 },
+    tooSmall: { buzz: 25 },
+    end: { buzz: 40, duck: 1.6 },
+  },
+};

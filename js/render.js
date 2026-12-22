@@ -246,6 +246,15 @@ export function createRenderer(canvas) {
 
   const toLogical = (cx, cy) => ({ x: (cx - view.ox) / view.scale, y: (cy - view.oy) / view.scale });
 
+  // A small shake of the whole picture on a big moment (js/feel.js).
+  const SHAKE = 0.35; // seconds
+  let jolt = { px: 0, at: 0 };
+  function shake(px) { jolt = { px, at: performance.now() }; }
+  function joltY() {
+    const age = (performance.now() - jolt.at) / 1000;
+    return motion() && age < SHAKE ? Math.sin(age * 60) * jolt.px * (1 - age / SHAKE) : 0;
+  }
+
   const shakes = new Map(); // roomId -> when its door started shaking
   function takeEvents(s, events) {
     for (const e of events) {
@@ -263,6 +272,7 @@ export function createRenderer(canvas) {
         shakes.set(e.roomId, performance.now());
         pops.push({ ...e, pts: 0, label: `${RULES.bigParty}+`, colour: C.ink, y: s.layout.floorY[e.f] - 128, age: 0, big: true });
       }
+      if (e.kind === 'roomTaken') shakes.set(e.roomId, performance.now()); // dropped on a room in use, dirty or shut
       if (e.kind === 'needBroom') {
         // A sandy room tapped with no broom on the way: the door shakes and
         // a broom flashes over it.
@@ -292,7 +302,7 @@ export function createRenderer(canvas) {
     const barTop = Math.floor(view.dpr * (view.oy + (H - BOTTOM_BAR) * view.scale));
     ctx.fillStyle = C.bar;
     ctx.fillRect(0, barTop, canvas.width, canvas.height - barTop);
-    ctx.setTransform(k, 0, 0, k, view.dpr * view.ox, view.dpr * view.oy);
+    ctx.setTransform(k, 0, 0, k, view.dpr * view.ox, view.dpr * view.oy + k * joltY());
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, W, H);
@@ -4617,7 +4627,7 @@ export function createRenderer(canvas) {
 
   return {
     portrait, itemIcon,
-    resize, draw, takeEvents, toLogical, badgeSpots, chipSpots, cartSlotAt, undoAt, posOf, view, TOP_BAR, eggAt, eggPop,
+    resize, draw, takeEvents, shake, toLogical, badgeSpots, chipSpots, cartSlotAt, undoAt, posOf, view, TOP_BAR, eggAt, eggPop,
     baseView: base, focus, renoSpots,
     // Styles: fn(hotelKey) -> look (js/style.js lookFor). Call again whenever
     // the look changes; lookVersion counts the calls.

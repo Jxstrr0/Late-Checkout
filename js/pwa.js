@@ -24,6 +24,12 @@ export function startPwa() {
   const local = /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?|0\.0\.0\.0)$/.test(location.hostname);
   if (!('serviceWorker' in navigator) || !web || (local && !/[?&]sw=1(&|$)/.test(location.search))) return;
   const sw = navigator.serviceWorker;
+  // First visit: the music starts loading before the worker is running, so
+  // hand it the list and next time nothing is downloaded twice.
+  if (!sw.controller) sw.addEventListener('controllerchange', () => {
+    const urls = performance.getEntriesByType('resource').map((r) => r.name).filter((n) => n.includes('/audio/'));
+    if (urls.length) sw.controller?.postMessage({ type: 'KEEP_SOUNDS', urls });
+  }, { once: true });
   sw.addEventListener('controllerchange', () => {
     if (reloading || !waiting) return;
     reloading = true;
