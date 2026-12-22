@@ -303,7 +303,7 @@ export function createRenderer(canvas) {
     // beside or below the scene. Run the bottom bar's colour through them so
     // the bar reaches the edges of the screen instead of stopping short.
     const barTop = Math.floor(view.dpr * (view.oy + (H - BOTTOM_BAR) * view.scale));
-    ctx.fillStyle = C.bar;
+    ctx.fillStyle = U.bar;
     ctx.fillRect(0, barTop, canvas.width, canvas.height - barTop);
     ctx.setTransform(k, 0, 0, k, view.dpr * view.ox, view.dpr * view.oy + k * joltY());
     ctx.save();
