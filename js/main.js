@@ -158,7 +158,9 @@ function catchUp() {
   else if (['title', 'map', 'endless', 'suite', 'book', 'trophies', 'settings'].includes(state)) setState(state);
 }
 const BACKUP_NUDGE_DAYS = 14;
-const backupDue = () => !isFresh() && (!save.lastBackup || Date.now() - save.lastBackup > BACKUP_NUDGE_DAYS * 864e5);
+// Never backed up: only once there is something to lose, not on a first evening's second shift.
+const BACKUP_FIRST_SHIFTS = 5;
+const backupDue = () => !isFresh() && (!save.lastBackup ? (save.stats?.shifts || 0) >= BACKUP_FIRST_SHIFTS || Object.keys(save.hotels).length > 1 : Date.now() - save.lastBackup > BACKUP_NUDGE_DAYS * 864e5);
 const inShift = () => shift && ['brief', 'countdown', 'playing', 'coach', 'paused', 'closing', 'results'].includes(state);
 // The hotel on screen, and its music: Gala night at the Grand and the Cup
 // Final at the Bellwether have their own.
@@ -674,8 +676,9 @@ function results() {
   if (two) $('resLead').append(lead);
   lead.className = '';
   other.className = 'alt';
-  $('btnNext').textContent = canShop ? 'Renovate' : 'Next shift';
   nextNo = met ? shiftNo + 1 : shiftNo;
+  // A win names the shift that comes next; the shop is on the way to it.
+  $('btnNext').textContent = !canShop ? 'Next shift' : met && nextNo <= HOTELS[hotelKey].shifts ? `Renovate for shift ${nextNo}` : 'Renovate';
   // Three Experts in a row: offer Hard mode, once.
   const offer = mode === 'campaign' && !s.hard && !settings().hard && save.expertRun >= SHIFT.hardOffer && !save.seen?.['coach-hard-offer'];
   $('resHard').hidden = !offer;
@@ -1194,6 +1197,7 @@ function refreshMap() {
   $('mapTrophies').setAttribute('aria-label', `Trophy shelf, ${trophiesEarned(save)} of ${TROPHIES.length}`);
   drawTrophy($('mapTrophies').querySelector('canvas'), { colour: 'gold', icon: 'star' }, trophiesEarned(save) ? 'earned' : 'locked');
   $('mapBackup').hidden = !backupDue();
+  $('mapBackupText').textContent = save.lastBackup ? 'It’s been a while since your last backup.' : 'You haven’t made a backup yet.';
   keepStorage();
   // The map itself, with a just-opened hotel's road paving itself.
   // A just-opened hotel shows on its own tab.

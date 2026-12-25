@@ -134,6 +134,7 @@ export function createShop(app) {
     requestAnimationFrame(() => sheet.classList.add('open'));
     app.onOpen?.(true);
     render();
+    $('sheetBody').scrollTop = 0; // what was tapped is the first card, not wherever the list was left
     aim();
     pushLook();
   }
