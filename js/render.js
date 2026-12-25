@@ -3434,6 +3434,7 @@ export function createRenderer(canvas) {
     ctx.scale(swell, swell);
     const v = Math.round(Math.max(bar.shown, -99999));
     text(`${v < 0 ? '−' : ''}$${Math.abs(v).toLocaleString('en-CA')}`, 0, 0, 18, s.score < 0 ? U.heart : U.ink, 'left', '800');
+    const scoreW = ctx.measureText(`$${Math.abs(v).toLocaleString('en-CA')}${v < 0 ? '−' : ''}`).width; // in the font just used
     ctx.restore();
     if (s.endless) {
       drawLives(s);
@@ -3455,7 +3456,10 @@ export function createRenderer(canvas) {
       text(`Rook $${Math.round(s.rival.score).toLocaleString('en-CA')}`, 368, 27, 11, ahead ? U.barSoft : '#2f7d5b', 'right', '800');
     } else {
       const next = tier === 0 ? `goal $${s.goal.toLocaleString('en-CA')}` : tier === 1 ? `expert $${s.expert.toLocaleString('en-CA')}` : 'expert ✓';
-      text(next, 368, 27, 11, tier === 2 ? '#9a6a00' : U.barSoft, 'right', '700');
+      // The goal's amount starts over its flag (clear of a long score), and
+      // expert's ends over its key, so each number is beside its own mark.
+      if (tier === 0) text(next, Math.max(markX(s, s.goal) - 9, 172 + scoreW + 8), 27, 11, U.barSoft, 'left', '700');
+      else text(next, 368, 27, 11, tier === 2 ? '#9a6a00' : U.barSoft, 'right', '700');
     }
     drawScoreBar(s, 172, 196, 37, 9);
     // Her marker rides along the track under it.
