@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import cloudWorker from '../cloud/worker.js';
 const { MAX_BYTES, NEW_CODES_PER_DAY, RATE } = cloudWorker.limits;
 import { newCloudCode, showCode, cleanCode, saveFingerprint, cloudBody, cloudCopy, sharedCopy, CLOUD_URL, OLD_CLOUD_URL } from '../js/cloud.js';
-import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying, planPath, canWalk, canRoom, drainRate, chuteItem, tubeSend, rivalFinal } from '../js/sim.js';
+import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying, planPath, canWalk, canRoom, drainRate, chuteItem, tubeSend, rivalFinal, guestsLeft } from '../js/sim.js';
 import { buildLayout, roomIdsOf } from '../js/layout.js';
 import { STORY } from '../js/story.js';
 import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, COOLER, CUPBOARD, CANOPY, HUT, RIVAL, UPSTAIRS_ITEMS } from '../js/config.js';
@@ -162,6 +162,17 @@ test('a tap on a clean, empty room is turned away; a dusty one queues', () => {
   const p = guest(s);
   assignParty(s, p.id, '202');
   assert.ok(queueJob(s, { kind: 'room', id: '202' }), 'an occupied room queues');
+});
+
+test('the clock running out leaves the last guests to see off, counted down', () => {
+  const s = startShift(campaignPlan('starlite', 1));
+  assert.equal(guestsLeft(s), s.schedule.length, 'everyone is still to come');
+  while (s.clock > 0) step(s, 0.1);
+  const n = guestsLeft(s);
+  assert.ok(n > 0 && s.phase === 'running', 'the shift goes on');
+  while (s.phase === 'running' && s.t < 400) step(s, 0.1);
+  assert.equal(guestsLeft(s), 0);
+  assert.equal(s.phase, 'ended');
 });
 
 test('fast finish: the quiet end of a shift runs fast, and closes once the last guest leaves', () => {

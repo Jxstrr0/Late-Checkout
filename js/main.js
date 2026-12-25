@@ -625,6 +625,13 @@ function results() {
   const chain = s.stats.bestChain > 1 ? ` · best chain x${s.stats.bestChain}` : '';
   const star = s.stats.stars ? ` · ★ a star guest stayed` : '';
   $('resGuests').textContent = `${s.stats.served} of ${s.stats.arrivals} guests checked out · ${s.stats.walkouts} walked out${chain}${star}`;
+  // A missed goal says what the walkouts did to it.
+  const lost = s.stats.walkouts;
+  $('resWhy').hidden = endless || s.goal == null || met0 || !lost;
+  if (!$('resWhy').hidden) {
+    const who = `${lost} guest${lost > 1 ? 's' : ''} walked out and took ${money(-b.lost)}`;
+    $('resWhy').textContent = s.score - b.lost >= s.goal ? `You earned enough for the goal, but ${who} back.` : `${who} with them.`;
+  }
   // A guest of honour's line: their hearts, and the keepsake.
   const hon = s.stats.honour;
   $('resHonour').hidden = !hon && !rivalResult;

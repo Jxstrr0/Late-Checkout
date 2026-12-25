@@ -88,7 +88,7 @@ export const STEPS = [
     id: 'checkout',
     when: (s) => !!leaving(s),
     title: 'Time to go',
-    text: 'Tap the $ to collect their money. Fill the bar at the top to the goal before closing time.',
+    text: 'Tap the $ to collect their money and fill the bar at the top to the goal. When the clock runs out, see the last guests out: each one who walks out costs $100.',
     hint: (s) => {
       const p = leaving(s);
       return p && { kind: 'tap', at: roomPos(s, p.roomId) };
