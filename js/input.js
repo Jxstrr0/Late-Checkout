@@ -100,7 +100,7 @@ export function attachInput(canvas, renderer, game) {
   canvas.addEventListener('pointerdown', (e) => {
     if (game.renovating()) return renovateTap(point(e));
     const s = game.shift();
-    if (!s || !game.playing()) return;
+    if (!s || !(game.playing() || game.coachPass(point(e)))) return;
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
     const p = point(e);

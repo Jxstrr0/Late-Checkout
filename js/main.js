@@ -184,6 +184,15 @@ const game = {
   shift: () => shift,
   preview: () => preview,
   playing: () => state === 'playing',
+  // Doing what a coach card's hand shows is as good as "Got it": the card
+  // goes and the touch counts. Only on the spot the hand starts from, and
+  // not in the first moment, so a tap already on its way can't skip a card.
+  coachPass: (p) => {
+    const at = ui.hint && (ui.hint.from || ui.hint.at);
+    if (state !== 'coach' || !at || performance.now() - coachSince < 500 || Math.hypot(p.x - at.x, p.y - at.y) > 45) return false;
+    setState('playing');
+    return true;
+  },
   renovating: () => state === 'renovate',
   pause: () => setState('paused'),
   shop: (target) => shop.show(target),
@@ -234,6 +243,7 @@ function setState(next) {
   show({ title: 'title', map: 'map', endless: 'endlessPick', suite: 'suiteScreen', book: 'book', trophies: 'trophies', story: 'story', hero: 'heroScreen', coach: 'coach', brief: 'brief', countdown: 'countdown', closing: 'closing', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
   if (next === 'paused') refreshPause();
   if (next === 'paused' || next === 'coach') holdShift();
+  if (next === 'coach') coachSince = performance.now();
   if (next === 'settings') refreshSettings();
   if (next === 'title') refreshTitle();
   if (next === 'map') refreshMap();
@@ -1062,6 +1072,7 @@ $('heroGo').onclick = () => {
 // Coach cards on the Starlite's first shift: one short card per new thing,
 // shown with the shift paused, then a pointing hand until it is done.
 let coachStep = null;
+let coachSince = 0; // when the card on screen went up
 const tutorialSeen = () => ((save.seen ||= {}).tutorial ||= []);
 const tutorialOn = () => !demo && mode === 'campaign' && hotelKey === 'starlite' && shiftNo === 1 && !tutorialOver(tutorialSeen(), hotelSave().unlocked > 1);
 function coachTick() {
