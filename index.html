@@ -186,7 +186,8 @@ button.link { background:transparent; color:var(--ink); font-size:14px; min-heig
 a.supportlink { display:flex; align-items:center; justify-content:center; min-height:44px; margin-top:4px; font-size:14px; color:var(--ink); opacity:0.7; text-decoration:underline; }
 html.bigtext a.supportlink { font-size:17px; }
 /* Coach cards sit high so the lobby shows below them; story panels */
-.screen.coach { place-items:start center; padding-top:72px; background:rgba(8,38,48,0.18); }
+.screen.coach { place-items:start center; padding-top:72px; background:rgba(8,38,48,0.18); pointer-events:none; } /* the hotel under it takes the touch its hand shows (coachPass) */
+.coach .card, #coachSkip { pointer-events:auto; }
 .coach .card { padding:20px 22px; }
 .coach h2 { font-size:24px; }
 .coach p { margin:6px 0 4px; font-size:16px; }
