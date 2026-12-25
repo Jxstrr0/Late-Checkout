@@ -5,7 +5,7 @@
 import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT as RIGHT_SHAFT, levelOf, levelY } from './layout.js';
 import { drawSpecialBack, drawSpecialFront } from './special-sky.js';
 import { COLOURS, RULES, endlessLevel, HOTELS, HONOURS, COOLER, CUPBOARD, CANOPY, HUT, UPSTAIRS_ITEMS, RIVAL } from './config.js';
-import { heartsShown, roomById, partyById, itemNeeded, canRoom, bigParty, guestOf, isNoisy, deskCallers, undoOffer, hurrying } from './sim.js';
+import { heartsShown, roomById, partyById, itemNeeded, canRoom, bigParty, guestOf, isNoisy, deskCallers, undoOffer, hurrying, guestsLeft } from './sim.js';
 import { lookFor } from './style.js';
 import { wallColours, paperPattern, drawFloorStrip, doorPath, doorDetail, doorDecor, drawLobbyPiece, drawWallArt, drawSign, drawStringLights, drawSeasonSky, drawSeasonRoof, drawSeasonGround, drawMaggie, drawCartBody } from './style-draw.js';
 import { createBo, drawBoPortrait, BO_SPOT } from './bo.js';
@@ -3370,9 +3370,9 @@ export function createRenderer(canvas) {
 
   // Top bar: a pause button, the clock with a ring that drains, and the
   // score with a track that fills toward a goal flag and an expert key.
-  const bar = { tier: 0, bump: 0, shown: 0, shift: null };
+  const bar = { tier: 0, bump: 0, shown: 0, shift: null, over: false };
   function drawTopBar(s, dt) {
-    if (bar.shift !== s) Object.assign(bar, { shift: s, tier: s.goal && s.score >= s.goal ? (s.score >= s.expert ? 2 : 1) : 0, bump: 0, shown: s.score });
+    if (bar.shift !== s) Object.assign(bar, { shift: s, tier: s.goal && s.score >= s.goal ? (s.score >= s.expert ? 2 : 1) : 0, bump: 0, shown: s.score, over: s.clock <= 0 });
     // Pause.
     ctx.fillStyle = U.cream;
     circle(30, 32, 22);
@@ -3410,8 +3410,15 @@ export function createRenderer(canvas) {
     ctx.save();
     ctx.translate(120, 33);
     ctx.scale(pulse, pulse);
-    text(`${m}:${String(sec).padStart(2, '0')}`, 0, 7, 20, late ? U.heart : U.ink, 'center', '800');
+    // The clock running out doesn't end the shift: the guests still here can
+    // pay, or walk out. So 0:00 gives way to how many are left.
+    const over = !s.endless && s.clock <= 0;
+    const last = over ? guestsLeft(s) : 0;
+    if (last) text(`${last} left`, 0, 6, 17, U.ink, 'center', '800');
+    else text(`${m}:${String(sec).padStart(2, '0')}`, 0, 7, 20, late ? U.heart : U.ink, 'center', '800');
     ctx.restore();
+    if (over && !bar.over && last) pops.push({ x: 195, y: 106, pts: 0, age: 0, hold: 2.3, label: 'See the last guests out!', colour: U.ink });
+    bar.over = over;
 
     // Score: the number rolls toward the real score.
     bar.shown += (s.score - bar.shown) * Math.min(1, (dt || 1) * 10);
@@ -3747,19 +3754,20 @@ export function createRenderer(canvas) {
     for (let i = pops.length - 1; i >= 0; i--) {
       const p = pops[i];
       p.age += dt;
-      if (p.age > 1.2) {
+      const end = 1.2 + (p.hold || 0); // hold: a sentence, up long enough to read, on a card of its own
+      if (p.age > end) {
         pops.splice(i, 1);
         continue;
       }
       ctx.save();
       if (p.age < 0) { ctx.restore(); continue; }
-      ctx.globalAlpha = Math.min(1, 2 * (1.2 - p.age));
-      const size = p.big || p.star ? 24 : p.tip ? 22 : p.chain ? 18 : 16;
+      ctx.globalAlpha = Math.min(1, 2 * (end - p.age));
+      const size = p.big || p.star ? 24 : p.hold ? 20 : p.tip ? 22 : p.chain ? 18 : 16;
       let label = p.label || (p.pts > 0 ? `+${p.pts}` : `${p.pts}`);
       if (p.chain) label = `x${p.chain} ${label}`;
       if (p.star) label = `\u2605 ${label}`;
       const colour = p.colour || (p.star ? '#9a6a00' : p.pts < 0 ? U.heart : p.chain ? U.ink : p.fast ? '#4f86a0' : C.money);
-      const lift = motion() ? p.age * 30 : 0;
+      const lift = motion() && !p.hold ? p.age * 30 : 0;
       const pop = motion() && p.age < 0.15 ? 0.7 + 2 * p.age : 1;
       ctx.translate(p.x, p.y - lift);
       ctx.scale(pop, pop);
@@ -3769,7 +3777,14 @@ export function createRenderer(canvas) {
         circle(0, -8, 17);
         ctx.fill();
         item(p.icon, -12, -20, 24);
-      } else text(label, 0, 0, size, colour, 'center', '800', U.cream);
+      } else {
+        if (p.hold) {
+          ctx.fillStyle = U.cream;
+          rr(-134, -25, 268, 36, 18);
+          ctx.fill();
+        }
+        text(label, 0, 0, size, colour, 'center', '800', U.cream);
+      }
       ctx.restore();
     }
   }

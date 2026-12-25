@@ -1543,6 +1543,10 @@ export function hurrying(s) {
 
 const arrivalsOver = (s) => s.nextArrival >= s.schedule.length && s.waitingOutside.length === 0;
 
+// Parties still to be seen off: everyone here and anyone yet to come in. The
+// top bar counts them down once the clock has run out.
+export const guestsLeft = (s) => s.schedule.length - s.nextArrival + s.waitingOutside.length + s.parties.filter((p) => p.state !== 'leaving').length;
+
 function checkEnd(s) {
   // Endless mode closes on the third walkout.
   if (s.endless) {
