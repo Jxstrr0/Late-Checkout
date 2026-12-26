@@ -39,8 +39,16 @@ export function cleanCode(text) {
 // security check (the server checks every save on its own). Tidied first, so
 // the same progress gives the same fingerprint before and after a reload
 // (play adds fields at the end, loading puts them in a fixed order).
-export function saveFingerprint(save) {
-  const { cloud, ...rest } = tidySave(save);
+export const saveFingerprint = (save) => fingerprint(tidySave(save));
+
+// Up to 1.51.2.0 the mark on a sent copy was taken without tidying. The text
+// on the phone still has that version's order, so this tells whether its save
+// had gone up as it stands: then only the mark is old, not the copy.
+export function sentAsItStands(text, sent) {
+  try { return !!sent && fingerprint(JSON.parse(text)) === sent; } catch { return false; }
+}
+
+function fingerprint({ cloud, ...rest }) {
   // "shared|" marks copies sent to the shared saves service, so a save last
   // sent to the older Worker counts as changed and goes over once.
   const str = 'shared|' + JSON.stringify(rest);

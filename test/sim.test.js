@@ -4,14 +4,14 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import cloudWorker from '../cloud/worker.js';
 const { MAX_BYTES, NEW_CODES_PER_DAY, RATE } = cloudWorker.limits;
-import { newCloudCode, showCode, cleanCode, saveFingerprint, copyIsAhead, cloudBody, cloudCopy, sharedCopy, CLOUD_URL, OLD_CLOUD_URL } from '../js/cloud.js';
+import { newCloudCode, showCode, cleanCode, saveFingerprint, sentAsItStands, copyIsAhead, cloudBody, cloudCopy, sharedCopy, CLOUD_URL, OLD_CLOUD_URL } from '../js/cloud.js';
 import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying, planPath, canWalk, canRoom, drainRate, chuteItem, tubeSend, rivalFinal, guestsLeft } from '../js/sim.js';
 import { buildLayout, roomIdsOf, cartSlots } from '../js/layout.js';
 import { STORY, storiesDue } from '../js/story.js';
 import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, COOLER, CUPBOARD, CANOPY, HUT, RIVAL, UPSTAIRS_ITEMS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
-import { deviceStorage, freshSave, loadSave, unreadSave, asideSave, writeSave, savedElsewhere, recordShift } from '../js/save.js';
+import { freshSave, loadSave, unreadSave, asideSave, writeSave, savedElsewhere, recordShift } from '../js/save.js';
 import { startShift } from '../js/shift.js';
 import { HOTELS, UPGRADES, CURVES, SPECIALS, ENDLESS, HOLIDAY, SHIFT } from '../js/config.js';
 import { campaignPlan, dailyPlan, endlessPlan, unlockedGuests, unlockedStations, requestKinds, shiftLength, buildSchedule, endlessIntensity, holidayPlan, holidaySeason, makeArrival, scriptFor, scriptSteps } from '../js/generator.js';
@@ -799,11 +799,39 @@ test('a kept shift is let go when it is unreadable or from another version', () 
   assert.ok(unpackShift(keptShift(st).text).goal > 0);
   box.set(key, box.get(key).replace(/"v":"[^"]*"/, '"v":"0.0.0.0"'));
   assert.equal(keptShift(st), null);
+  // One left by 1.51.2.0 plays on: nothing in a shift under way has changed since.
+  box.set(key, box.get(key).replace('"v":"0.0.0.0"', '"v":"1.51.2.0"'));
+  assert.equal(keptShift(st).hotel, 'marlow');
   box.set(key, 'not json');
   assert.equal(keptShift(st), null);
   dropShift(st);
   assert.equal(box.size, 0);
+  // Endless mode, set up the way the game does it: no goal, no expert line.
+  for (const level of ENDLESS_LEVELS) {
+    const run0 = startShift(endlessPlan('starlite', undefined, 'kept', level));
+    run(run0, 5);
+    assert.ok(run0.goal === null && run0.expert === null);
+    keepShift(run0, { mode: 'endless', hotel: 'starlite', shiftNo: 1 }, st);
+    const back = unpackShift(keptShift(st).text);
+    assert.ok(back.goal === null && back.t === run0.t, level);
+  }
   assert.doesNotThrow(() => keepShift(startShift(campaignPlan('starlite', 1)), {}, null), 'no storage: nothing kept, nothing broken');
+});
+
+test('with site data blocked the game still runs, it just forgets', () => {
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  for (const get of [() => { throw new Error('blocked'); }, () => null]) {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get });
+    try {
+      assert.deepEqual(loadSave(), freshSave());
+      assert.doesNotThrow(() => writeSave(freshSave()));
+      assert.equal(savedElsewhere(), false);
+      assert.equal(keptShift(), null);
+      assert.doesNotThrow(() => { keepShift(startShift(campaignPlan('starlite', 1)), {}); dropShift(); });
+    } finally {
+      if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage;
+    }
+  }
 });
 
 test('a bent kept shift is refused, so Continue can never freeze on it', () => {
@@ -814,7 +842,7 @@ test('a bent kept shift is refused, so Continue can never freeze on it', () => {
     'no parties': (s) => { s.parties = null; }, 'a party of nothing': (s) => { s.parties = [null]; },
     'no rooms': (s) => { s.rooms = []; }, 'no schedule': (s) => { s.schedule = null; },
     'no innkeeper': (s) => { s.owner = null; }, 'an endless plan': (s) => { s.plan.length = 1e12; },
-    'a clock of text': (s) => { s.clock = 'x'; }, 'no plan': (s) => { delete s.plan; },
+    'a clock of text': (s) => { s.clock = 'x'; }, 'no plan': (s) => { delete s.plan; }, 'no goal': (s) => { s.goal = null; },
   })) assert.throws(() => unpackShift(bend(fn)), undefined, name);
 });
 
@@ -1446,36 +1474,6 @@ test('Cedar Hollow: one trunk below, two crowns above, the rope bridge on floor 
   assert.ok(!HOTELS.treetop.hidden && HOTEL_KEYS[HOTEL_KEYS.indexOf('castle') + 1] === 'treetop');
 });
 
-test('every room in every hotel can be reached, by Maggie and by guests', () => {
-  for (const k of ALL_HOTEL_KEYS) {
-    const s = createShift(campaignPlan(k, 1, emptyUpgrades()));
-    const from = { f: 0, x: 140 };
-    for (const r of s.layout.rooms) for (const mode of ['lift', 'climb']) for (const back of [false, true]) {
-      const [a, b] = back ? [r, from] : [from, r];
-      const path = planPath(s.layout, a, b, mode, s.rules);
-      let f = a.f;
-      for (const seg of path) if (seg.k !== 'walk') f = seg.to;
-      assert.ok(f === b.f && path.at(-1).x === b.x, `${k} ${r.id} ${mode}${back ? ' back' : ''}: ends on floor ${f}`);
-    }
-  }
-});
-
-test('the Bellwether: 301 is over the skybridge and down the stairs from 401', () => {
-  const s = createShift(campaignPlan('railway', 1, { ...emptyUpgrades(), opened: ['301'] }));
-  s.schedule = [];
-  s.stats.arrivals = 0;
-  roomById(s, '301').state = 'dirty';
-  queueJob(s, { kind: 'room', id: '301' });
-  let stairs = false;
-  runUntil(s, () => {
-    if (s.owner.climb?.via === 'stairs') stairs = true;
-    return s.queue.length === 0;
-  }, 40);
-  assert.ok(stairs, 'she took the stairs');
-  assert.equal(s.owner.f, 3);
-  assert.equal(roomById(s, '301').state, 'free');
-});
-
 test('Cedar Hollow: the top of the left crown is over the bridge and up the ladder', () => {
   const s = tree();
   roomById(s, '401').state = 'dirty';
@@ -1791,6 +1789,46 @@ test('Kettle Creek: the zip line runs from the top terrace down to the bathhouse
   const path = planPath(s.layout, { f: 4, x: 260 }, { f: 2, x: 30 }, 'lift', s.rules);
   assert.ok(path.some((seg) => seg.via === 'zip' && seg.from === 4 && seg.to === 2), JSON.stringify(path));
   assert.ok(!planPath(s.layout, { f: 2, x: 30 }, { f: 4, x: 260 }, 'lift', s.rules).some((seg) => seg.via === 'zip'));
+});
+
+test('every room in every hotel can be walked to, by Maggie and by guests', () => {
+  // Where a path really ends, following each leg.
+  const endOf = (from, path) => path.reduce((at, seg) => ({
+    f: seg.k === 'walk' ? at.f : seg.to,
+    x: seg.k === 'walk' ? seg.x : seg.x1 ?? at.x,
+  }), from);
+  for (const k of ALL_HOTEL_KEYS) {
+    const { layout: L, rules } = river(k, 10);
+    const spots = [{ id: 'the front door', f: 0, x: L.entranceX }, ...L.rooms];
+    for (const a of spots) for (const b of spots) for (const how of ['lift', 'climb']) {
+      if (a === b) continue;
+      const end = endOf(a, planPath(L, a, b, how, rules));
+      assert.ok(end.f === b.f && Math.abs(end.x - b.x) < 0.1, `${k}: ${a.id} to ${b.id} by ${how} ends at floor ${end.f}, x ${end.x}`);
+    }
+  }
+});
+
+test('the Bellwether: Maggie reaches 301, and a new job halfway across the zip line still works', () => {
+  const s = river('railway');
+  const at = (id) => { const r = roomById(s, id); return s.owner.f === r.f && Math.abs(s.owner.x - r.x) < 3; };
+  roomById(s, '301').state = 'dirty';
+  queueJob(s, { kind: 'room', id: '301' });
+  runUntil(s, () => s.queue.length === 0, 40);
+  assert.ok(at('301') && roomById(s, '301').state === 'free');
+  // Off along the zip line to 302; while she hangs on it, 302 is called off
+  // and 301 wants her back.
+  for (const id of ['302', '301']) roomById(s, id).state = 'dirty';
+  queueJob(s, { kind: 'room', id: '302' });
+  runUntil(s, () => s.owner.climb?.via === 'zip', 10);
+  cancelJob(s, 0);
+  queueJob(s, { kind: 'room', id: '301' });
+  const [g0, g1] = s.layout.gaps[3][0];
+  runUntil(s, () => {
+    const o = s.owner;
+    assert.ok(o.f !== 3 || o.climb || o.x <= g0 || o.x >= g1, `she walks on air at x ${o.x}`);
+    return s.queue.length === 0;
+  }, 40);
+  assert.ok(at('301') && roomById(s, '301').state === 'free', `at floor ${s.owner.f}, x ${s.owner.x}`);
 });
 
 test('Turntable: the mail tube sends a carried item up to the guest who wants it', () => {
@@ -2198,6 +2236,23 @@ test('laundry: a walkout takes the garment from the cart, the press or the rail'
   assert.equal(t.stats.walkouts, 2);
   assert.equal(t.laundry.rail.length, 0);
   assert.equal(t.owner.carry.length, 0, 'never left on the cart as junk');
+});
+
+test('laundry: Maggie stops waiting at the press when the garment leaves with its guest', () => {
+  const s = createShift({ seed: 'lp', stations: ['laundry'], roomsPerFloor: [2, 2], hotel: 'grand', upgrades: undefined });
+  s.schedule = [];
+  s.stats.arrivals = 0;
+  const p = occupy(s, '101', { type: 'galaCouple', patience: 9, state: 'request', want: 'pressing', wantSince: 0, hearts: 4 });
+  queueJob(s, { kind: 'room', id: '101' });
+  queueJob(s, { kind: 'press' });
+  queueJob(s, { kind: 'press' });
+  runUntil(s, () => s.owner.action?.kind === 'waitPress');
+  roomById(s, '201').state = 'dirty';
+  queueJob(s, { kind: 'room', id: '201' });
+  Object.assign(p, { state: 'request', want: 'towel', wantSince: s.t, hearts: 0.001 }); // out of patience
+  runUntil(s, () => s.stats.walkouts === 1, 5);
+  runUntil(s, () => s.queue.length === 0, 30);
+  assert.equal(roomById(s, '201').state, 'free', 'she goes on to her next job');
 });
 
 test('laundry: the press waits for a garment, the rail holds two, and the press upgrade and backlog change the time', () => {
@@ -4003,20 +4058,6 @@ test('a match that is taken back leaves no Perfect match behind', () => {
   assert.equal(s.stats.bestMult, 3);
 });
 
-test('Maggie stops waiting at the press when its guests walk out', () => {
-  const s = createShift({ ...campaignPlan('grand', 9), stations: ['laundry'] });
-  s.schedule = [];
-  s.parties = [];
-  s.laundry.pressing = { partyId: 5, t: 0, total: 99 };
-  queueJob(s, { kind: 'press' });
-  queueJob(s, { kind: 'linen', item: 'towel' });
-  runUntil(s, () => s.owner.action?.kind === 'waitPress', 20);
-  assert.equal(s.owner.action?.kind, 'waitPress');
-  s.laundry.pressing = null; // they left, and took it along
-  runUntil(s, () => !s.queue.length, 20);
-  assert.equal(s.owner.carry[0]?.kind, 'towel', 'on to the next job');
-});
-
 test('guests in a hurry ask soon after their bag comes, not only without one', () => {
   for (const type of GUEST_KEYS.filter((k) => GUESTS[k].firstRest != null)) for (const by of ['Maggie', 'porter']) {
     const s = createShift({ seed: `quick-${type}`, porter: by === 'porter', upgrades: { ...emptyUpgrades(), porter: by === 'porter' ? 1 : 0 } });
@@ -4044,6 +4085,15 @@ test('the same progress has the same cloud fingerprint before and after a reload
   assert.equal(saveFingerprint(tidySave(JSON.parse(JSON.stringify(save)))), saveFingerprint(save));
 });
 
+test('a copy sent by 1.51.2.0 still counts as sent after the update', () => {
+  // As that version left it: played, so its fields are out of order, and the mark taken over them as they were.
+  const text = '{"cash":900,"keys":2,"hotel":"starlite","suite":[],"seen":{},"daily":{},"endless":{},"hotels":{"starlite":{"unlocked":2,"best":{"1":900},"expert":{"1":true},"upgrades":{}}},"stats":{"shifts":1,"served":6},"expertRun":1,"cloud":{"code":"K7QF2MXP9WCDHT4R","on":true,"last":1,"sent":"MARK"}}';
+  const mark = '1cfc2d49b2f3df69608903039c9ed905';
+  assert.ok(sentAsItStands(text.replace('MARK', mark), mark));
+  assert.ok(!sentAsItStands(text.replace('MARK', mark).replace('"cash":900', '"cash":800'), mark), 'changed since');
+  assert.ok(!sentAsItStands(text, undefined) && !sentAsItStands(null, mark) && !sentAsItStands('not json', mark));
+});
+
 test('a cloud copy another phone has played on with is never sent over', () => {
   const mine = { ...freshSave(), stats: { shifts: 3, served: 20 }, cloud: { code: 'K7QF2MXP9WCDHT4R', on: true, last: 1000 } };
   const copy = (savedAt, stats) => ({ savedAt, save: { ...freshSave(), stats } });
@@ -4051,39 +4101,6 @@ test('a cloud copy another phone has played on with is never sent over', () => {
   assert.equal(copyIsAhead(copy(2000, { shifts: 2, served: 12 }), mine), false, 'this phone’s own copy, sent as the page closed');
   assert.equal(copyIsAhead(copy(1000, { shifts: 8, served: 60 }), mine), false, 'the copy this phone last sent or restored');
   assert.equal(copyIsAhead(null, mine), false, 'no copy yet');
-});
-
-test('an endless run under way is kept, though it has no goal', () => {
-  const box = new Map();
-  const st = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v), removeItem: (k) => box.delete(k) };
-  const s = startShift(endlessPlan('starlite', undefined, 'kept', 'peak'));
-  run(s, 20, botTick);
-  assert.equal(s.goal, null);
-  keepShift(s, { mode: 'endless', hotel: 'starlite', shiftNo: null }, st);
-  const back = unpackShift(keptShift(st).text);
-  assert.equal(back.goal, null);
-  assert.equal(back.expert, null);
-  assert.equal(back.score, s.score);
-  // Any other shift without a goal is still a bent one.
-  const d = JSON.parse(packShift(startShift(campaignPlan('marlow', 2))));
-  d.shift.goal = null;
-  assert.throws(() => unpackShift(JSON.stringify(d)));
-});
-
-test('a phone that blocks storage still plays', () => {
-  const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('blocked'); } });
-  try {
-    assert.equal(deviceStorage(), null);
-    assert.deepEqual(loadSave(), freshSave());
-    assert.equal(savedElsewhere(), false);
-    assert.doesNotThrow(() => writeSave(freshSave()));
-    assert.equal(keptShift(), null);
-    assert.doesNotThrow(() => { keepShift(startShift(campaignPlan('starlite', 1)), {}); dropShift(); });
-  } finally {
-    if (had) Object.defineProperty(globalThis, 'localStorage', had);
-    else delete globalThis.localStorage;
-  }
 });
 
 test('a cart full of things nobody asked for: the hand shows how to clear it first', () => {
@@ -4158,6 +4175,22 @@ test('today’s Daily stays at its hotel once it has been played', () => {
   assert.deepEqual(dailyHotels(save, day), ['starlite'], 'opening another hotel doesn’t move it');
   assert.deepEqual(dailyHotels(save, '2026-12-06'), ['starlite', 'marlow'], 'the next day it can be anywhere again');
   for (const bad of ['x', { day }, { day: 5, hotel: 'starlite' }, { day, hotel: 'grand' }, { day, hotel: { toString: 1 } }]) assert.equal(tidySave({ dailyAt: bad }).dailyAt, undefined);
+});
+
+test('a guest roomed again while on the zip line goes on from its far end', () => {
+  const s = river('railway');
+  const p = guest(s);
+  Object.assign(p, { f: 3, x: 132, slot: null, state: 'arriving', back: true });
+  p.climb = { from: 3, to: 3, t: 0.1, total: 0.9, via: 'zip', x0: 132, x1: 198 };
+  p.path = [{ k: 'climb', from: 3, to: 3, time: 0.9, via: 'zip', x0: 132, x1: 198 }];
+  roomById(s, '401').state = 'free';
+  assert.ok(assignParty(s, p.id, '401'));
+  const [g0, g1] = s.layout.gaps[3][0];
+  runUntil(s, () => {
+    assert.ok(p.f !== 3 || p.climb || p.x <= g0 || p.x >= g1, `they walk on air at x ${p.x}`);
+    return p.state !== 'toRoom';
+  }, 60);
+  assert.equal(p.f, 4);
 });
 
 test('a guest roomed again while still on the stairs after an undo keeps the whole climb', () => {

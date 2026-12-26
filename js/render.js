@@ -407,14 +407,14 @@ export function createRenderer(canvas) {
   // The roof, walls, lobby window, doorways and the paintings over the doors only
   // change with the hotel, its look, its rooms or the screen, but they are
   // hundreds of little shapes. They are painted once into a still picture
-  // and copied in each frame. While the shop's camera glides they are drawn
-  // directly, so a moving view never rebuilds the picture.
+  // and copied in each frame. The shop's camera has a picture too, painted
+  // again as it glides and kept once it rests. Never paint these straight onto
+  // the canvas: some hotels cut their roof line out of the sky (clearRect),
+  // and on the canvas that cuts through to black.
   let still = null, stillKey = '';
   const skyOf = {}; // per house: where the season's flakes may fall
   function drawStill(s) {
     const k = view.dpr * view.scale;
-    const moving = view.scale !== base.scale || view.ox !== base.ox || view.oy !== base.oy;
-    if (moving) return paintStill(s);
     const L = s.layout;
     const key = [s.plan?.hotel, lookVersion, look.paper.id, look.door.id, look.carpet.id, C.roof, C.wall, C.lobbyWall, C.carpet, (s.upgrades?.elevator || 0) >= 1, canvas.width, canvas.height, k, view.ox, view.oy,
       L.floors, L.floorTop.join(), L.floorY.join(), !!(s.stations?.has('desk') || s.stations?.has('coffee')),
@@ -423,7 +423,7 @@ export function createRenderer(canvas) {
     if (key !== stillKey) {
       stillKey = key;
       if (!still) still = document.createElement('canvas');
-      still.width = canvas.width;
+      still.width = canvas.width; // wipes it as well
       still.height = canvas.height;
       const c = still.getContext('2d');
       c.setTransform(k, 0, 0, k, view.dpr * view.ox, view.dpr * view.oy);
@@ -2425,11 +2425,10 @@ export function createRenderer(canvas) {
       const lowToHigh = m.climb.from % 2 === 1; // odd half floors are the low halves, left of the steps
       return { x: m.x + (u - 0.5) * (b - a) * 0.5 * (lowToHigh ? 1 : -1), y: L.floorY[m.climb.from] + (L.floorY[m.climb.to] - L.floorY[m.climb.from]) * u, up };
     }
-    // A ladder (the treetop lodge), a tower's stairs (the Bellwether) or an
-    // ice slide is in sight too: straight
+    // A ladder (the treetop lodge) or an ice slide is in sight too: straight
     // up or down at the link's own x. A slide runs down the outside of the
     // wall, so she goes out to it at the start and back in at the foot.
-    if (['ladder', 'stairs', 'slide'].includes(m.climb?.via)) {
+    if (m.climb?.via === 'ladder' || m.climb?.via === 'slide') {
       const u = Math.min(1, m.climb.t / m.climb.total);
       let x = m.x;
       if (m.climb.via === 'slide') {
@@ -3169,7 +3168,7 @@ export function createRenderer(canvas) {
         circle(x, y - 75, 3.5);
         ctx.fill();
       }
-      drawMaggie(ctx, x, y, look, { facing: pos.facing ?? o.facing, bob: 0, step: pos.onLink === 'ladder' || pos.onLink === 'stairs' ? Math.sin(s.t * 12) * 1.5 : 0 });
+      drawMaggie(ctx, x, y, look, { facing: pos.facing ?? o.facing, bob: 0, step: pos.onLink === 'ladder' ? Math.sin(s.t * 12) * 1.5 : 0 });
       return;
     }
     const bob = walking ? Math.abs(Math.sin(s.t * 10)) * 1.5 : 0;

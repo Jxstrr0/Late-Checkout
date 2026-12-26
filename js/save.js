@@ -9,6 +9,12 @@ import { TROPHY_IDS } from './trophies.js';
 
 const KEY = 'late-checkout-save-v1';
 
+// This phone's storage, or null. A browser told to block site data throws at
+// the mention of localStorage, which stopped the game before it drew anything.
+export function deviceStorage() {
+  try { return globalThis.localStorage; } catch { return null; }
+}
+
 export const hotelEntry = () => ({ unlocked: 1, best: {}, expert: {}, upgrades: emptyUpgrades() });
 
 export function freshSave() {
@@ -27,19 +33,10 @@ export function freshSave() {
   };
 }
 
-// A phone that blocks storage throws as soon as it is asked for, so every
-// default below comes through here.
-export function deviceStorage() {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
-
 // The save as this page last read or wrote it, to spot another open tab (or
 // a second window) having written a newer one since.
 let lastRaw = null;
+export const savedText = () => lastRaw;
 export function savedElsewhere(storage = deviceStorage()) {
   try {
     const raw = storage?.getItem(KEY) ?? null;

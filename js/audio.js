@@ -347,19 +347,14 @@ export function createAudio() {
     };
   }
 
-  // Keep only this hotel's files in memory: a decoded track is ~25 MB.
-  // (The hotel on screen keeps its layers and effects too: on Gala night
-  // the music is the gala's, the lift is still the Grand's.) The music and
-  // the screen change one after the other, so each of them calls this.
-  function forget() {
-    const ours = new RegExp(`-(${[trackKey, sceneHotel].filter(Boolean).join('|')})(-\\w+)?\\.mp3$`);
-    for (const path of buffers.keys()) if (!trackKey || !ours.test(path)) buffers.delete(path);
-  }
-
   // Swap to a hotel's music and ambience, fading the old ones out.
   function startHotel(key) {
     stopSynth();
-    forget();
+    // Keep only this hotel's files in memory: a decoded track is ~25 MB.
+    // (The hotel on screen keeps its layers and effects too: on Gala night
+    // the music is the gala's, the lift is still the Grand's.)
+    const ours = new RegExp(`-(${[key, sceneHotel].filter(Boolean).join('|')})(-\\w+)?\\.mp3$`);
+    for (const path of buffers.keys()) if (!key || !ours.test(path)) buffers.delete(path);
     for (const kind of ['music', 'amb']) startKind(kind, key);
   }
 
@@ -507,7 +502,6 @@ export function createAudio() {
   // The hotel on screen changed: let its layers go and load the new one's
   // recorded effects.
   function startScene(hotel) {
-    forget();
     if (layersFor !== hotel) {
       for (const name of Object.keys(layers)) {
         layers[name].loop?.stop(1.5);

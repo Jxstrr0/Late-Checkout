@@ -989,17 +989,20 @@ const EXTRAS = {
       box(ctx, a, fy - 4, b - a, 3, shade(STONE, -0.1));
       for (let x = a + 3; x < b - 2; x += 6) rr(ctx, x, fy - 18, 3.4, 14, 1.6, shade(STONE, -0.04));
     }
-    // The left tower's iron stairs, from 401 down to 301, seen from the front:
-    // broad treads between brass handrails, up through a hatch in the floor.
-    const st = L.links?.find((k) => k.kind === 'stairs');
-    if (st) {
-      const ya = L.floorY[st.f1], yb = L.floorY[st.f0], l = st.x - 8, w = 17;
-      box(ctx, l, ya - 2, w, 9, '#3a2f2a');
-      for (let y = yb - 6; y > ya; y -= 8) {
-        box(ctx, l, y, w, 6, shade(IRON, -0.1)); // the riser
-        box(ctx, l, y, w, 2.2, shade(IRON, 0.35)); // the tread's edge
+    // The ladder between the left tower's top two floors, through a hatch:
+    // iron rails like the skybridge's, brass rungs.
+    const lk = L.links?.find((k) => k.kind === 'ladder');
+    if (lk) {
+      const lx = lk.x, ya = L.floorY[lk.f1], yb = L.floorY[lk.f0];
+      box(ctx, lx - 8, ya - 2, 16, 9, '#3a2c24');
+      for (let y = ya + 6; y < yb - 4; y += 10) {
+        rr(ctx, lx - 5, y, 10, 2.4, 1.2, GOLD);
+        box(ctx, lx - 5, y + 1.6, 10, 0.8, shade(GOLD, -0.2));
       }
-      for (const x of [l, l + w - 1.8]) box(ctx, x, ya - 12, 1.8, yb - ya + 12, GOLD);
+      for (const dx of [-5.5, 5.5]) {
+        rr(ctx, lx + dx - 1.3, ya - 8, 2.6, yb - ya + 8, 1.2, IRON);
+        box(ctx, lx + dx - 1.3, ya - 7, 0.8, yb - ya + 6, shade(IRON, 0.25));
+      }
     }
     // Stone quoins up the towers' inner corners.
     const sp = h.spans?.[3];
