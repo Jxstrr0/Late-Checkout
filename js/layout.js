@@ -8,6 +8,12 @@ export const TOP_BAR = 64;
 export const BOTTOM_BAR = 100;
 export const BUILDING = { x0: 16, x1: 374, top: 112, ground: 724 };
 export const SHAFT = { x0: 314, x1: 374, cx: 344 };
+// Cart slots in the bottom bar: two big tiles, or a 2 x 2 grid of 44 px tiles once upgraded.
+export function cartSlots(n) {
+  const y0 = H - BOTTOM_BAR;
+  if (n <= 2) return Array.from({ length: n }, (_, i) => ({ x: 16 + i * 70, y: y0 + 18, size: 62 }));
+  return Array.from({ length: n }, (_, i) => ({ x: 16 + (i % 2) * 50, y: y0 + 4 + Math.floor(i / 2) * 48, size: 44 }));
+}
 export const LOBBY_H = 210;
 
 // large = ids of large rooms (Hotels 3 to 5, for parties of three or

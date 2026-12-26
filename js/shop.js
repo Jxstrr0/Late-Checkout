@@ -69,6 +69,7 @@ export function createShop(app) {
   let tab = 'upgrades';
   let trial = null; // { group, id } shown on the hotel, not yet bought
   let flash = null; // the tile or row just bought, for its little pop
+  let last = { row: null, at: 0 }; // the last upgrade bought, and when
 
   const save = () => app.save();
   const hotel = () => app.hotelKey();
@@ -199,8 +200,9 @@ export function createShop(app) {
     const def = UPGRADES[r.kind];
     const tier = tierOf(u, r.kind, r.id);
     const price = nextPrice(u, r.kind, r.id, hotel());
+    const key = `u:${r.kind}:${r.id || ''}`;
     const row = document.createElement('div');
-    row.className = 'uprow' + (featured ? ' featured' : '') + (flash === `u:${r.kind}:${r.id || ''}` ? ' pop' : '');
+    row.className = 'uprow' + (featured ? ' featured' : '') + (flash === key ? ' pop' : '');
     const pips = r.kind === 'room' ? '' : `<span class="pips" aria-label="${tier} of ${def.tiers}">${'<i class="on"></i>'.repeat(tier)}${'<i></i>'.repeat(def.tiers - tier)}</span>`;
     const tx = UPGRADE_TEXT[r.kind];
     row.innerHTML = `<span class="uicon">${icon(r.kind)}</span><div class="utext"><b>${tx.label(r.id)}</b>${pips}<span class="small">${heroText(tx.note, heroOf(save()))}</span></div>`;
@@ -215,11 +217,16 @@ export function createShop(app) {
       if (sv.cash < price) btn.title = `Need ${money(price - sv.cash)} more`;
     }
     btn.onclick = () => {
-      const res = buy(sv.cash, u, r.kind, r.id, hotel());
-      if (!res.ok) return;
+      // The next tier's button comes up under the same thumb: a double tap buys one.
+      if (last.row === key && performance.now() - last.at < 500) return;
+      // Bought since in another tab, or the price moved on: show it as it is now.
+      if (nextPrice(app.upgrades(), r.kind, r.id, hotel()) !== price) return render();
+      const res = buy(save().cash, app.upgrades(), r.kind, r.id, hotel());
+      if (!res.ok) return render();
+      last = { row: key, at: performance.now() };
       app.setCash(res.cash);
       app.setUpgrades(res.upgrades);
-      flash = `u:${r.kind}:${r.id || ''}`;
+      flash = key;
       app.audio?.sfx('delight');
       app.changed();
       render();
@@ -275,7 +282,7 @@ export function createShop(app) {
     const groups = groupsOf(tab, sv);
     const note = document.createElement('p');
     note.className = 'small sheetHint';
-    note.textContent = tab === 'maggie' ? heroText('Maggie wears {her} look in every hotel. Tap anything to try it on.', heroOf(sv)) : `Styles bought once can be used in every hotel. This look is for the ${HOTELS[hotel()].name}.`;
+    note.textContent = tab === 'maggie' ? heroText('Maggie wears {her} look in every hotel. Tap anything to try it on.', heroOf(sv)) : `Styles bought once can be used in every hotel. This look is for ${HOTELS[hotel()].name.replace(/^(The )?/, 'the ')}.`;
     body.appendChild(note);
     for (const g of groups) {
       const def = STYLES[g];
@@ -534,5 +541,6 @@ export function createShop(app) {
     target: () => (open ? target : null),
     get trial() { return open ? trial : null; },
     refreshLook: pushLook,
+    redraw: () => { if (open) render(); }, // the save changed under it
   };
 }

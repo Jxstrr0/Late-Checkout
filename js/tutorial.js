@@ -3,6 +3,7 @@
 // shift stays icons-only), then leaves a pointing hand on the target until
 // the player does it. Pure functions over the sim state; main.js shows them.
 import { SHIFT } from './config.js';
+import { cartSlots } from './layout.js';
 import { bigParty, tubeSend } from './sim.js';
 
 const lobbyParty = (s) => s.parties.find((p) => p.state === 'lobby' || p.state === 'arriving');
@@ -26,6 +27,17 @@ const repeatRoom = (s) => {
   }
   return null;
 };
+// Her cart is full of things nobody has asked for: tapping one drops it. The
+// hand points there first, since a rack or shelf tap does nothing till then.
+const dropFirst = (s) => {
+  const dropping = (i) => s.queue.some((j) => j.target.kind === 'bin' && j.target.itemId === i.id);
+  if (s.owner.carry.filter((i) => !dropping(i)).length < s.rules.cartSlots) return null;
+  const n = s.owner.carry.findIndex((i) => i.kind !== 'bag' && !s.parties.some((p) => p.state === 'request' && p.want === i.kind));
+  if (n < 0) return null;
+  const c = cartSlots(s.rules.cartSlots)[n];
+  return { kind: 'tap', at: { x: c.x + c.size / 2, y: c.y + c.size / 2 } };
+};
+const heldUp = (s) => STEPS.find((x) => x.id === (lastRoomed(s) ? 'bags' : 'request')).hint(s);
 const dusty = (s) => s.rooms.find((r) => r.state === 'dirty');
 
 export const STEPS = [
@@ -67,7 +79,7 @@ export const STEPS = [
       const p = lastRoomed(s);
       if (!p) return null;
       const loaded = s.owner.carry.some((i) => i.kind === 'bag' && i.partyId === p.id) || s.queue.some((j) => j.target.kind === 'rack');
-      return loaded ? { kind: 'tap', at: roomPos(s, p.roomId) } : { kind: 'tap', at: stationPos(s, 'rack') };
+      return loaded ? { kind: 'tap', at: roomPos(s, p.roomId) } : dropFirst(s) || { kind: 'tap', at: stationPos(s, 'rack') };
     },
     done: (s) => !lastRoomed(s),
   },
@@ -80,9 +92,20 @@ export const STEPS = [
       const p = asking(s);
       if (!p) return null;
       const have = s.owner.carry.some((i) => i.kind === p.want) || s.queue.some((j) => j.target.kind === 'linen' && j.target.item === p.want);
-      return have ? { kind: 'tap', at: roomPos(s, p.roomId) } : { kind: 'tap', at: stationPos(s, p.want) };
+      return have ? { kind: 'tap', at: roomPos(s, p.roomId) } : dropFirst(s) || { kind: 'tap', at: stationPos(s, p.want) };
     },
     done: (s) => !asking(s),
+  },
+  {
+    // Only for a player who has filled the cart on their own.
+    id: 'full-cart',
+    extra: true,
+    when: (s, seen) => seen.includes(lastRoomed(s) ? 'bags' : 'request') && !!dropFirst(s) && heldUp(s)?.at.y === dropFirst(s).at.y,
+    title: 'The cart is full',
+    text: 'There’s no room for anything else. Tap something nobody has asked for and {she} drops it in the bin.',
+    // Their own hands know when to point at the cart, then carry on from there.
+    hint: heldUp,
+    done: (s) => !lastRoomed(s) && !asking(s),
   },
   {
     id: 'checkout',

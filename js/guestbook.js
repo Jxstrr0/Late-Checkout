@@ -72,7 +72,11 @@ export function guestFacts(type) {
 // stay. icons = one per step, for the row of pictures; words = the same in
 // a sentence ("A towel, then maybe a pillow."). A fallback for shifts
 // without the station is left out: the page shows the guest at their best.
-export const guestScript = (type) => scriptWords(scriptSteps(type));
+// The brief card is about one shift, so it passes the request kinds open on
+// it (requestKinds) and gets what the guest can ask for there, as scriptFor does.
+export const guestScript = (type, kinds = null) => scriptWords(!kinds ? scriptSteps(type) : scriptSteps(type)
+  .map((st) => ({ ...st, item: kinds.includes(st.item) ? st.item : kinds.includes(st.alt) ? st.alt : null }))
+  .filter((st) => st.item));
 // A guest of honour's script (config.js HONOURS), the same way.
 export const honourScript = (hotelKey) => scriptWords((HONOURS[hotelKey]?.script || []).map((item) => ({ item, maybe: null })));
 function scriptWords(steps) {

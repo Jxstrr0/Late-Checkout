@@ -84,6 +84,16 @@ export function attachInput(canvas, renderer, game) {
     return null;
   }
 
+  // A job's number can sit on the station next door. A tap inside that
+  // station's own box is for the station; the chips along the bottom still
+  // cancel the job.
+  function otherStation(s, p, target) {
+    const st = stationAt(s, p);
+    if (!st || (st.kind === target?.kind && st.item === target.item)) return false;
+    const R = s.layout.stations[st.item || st.kind].rect;
+    return inRect(p, R.x0, R.y0, R.x1, R.y1);
+  }
+
   function partyAt(s, p) {
     const y = s.layout.floorY[0];
     let best = null;
@@ -125,11 +135,11 @@ export function attachInput(canvas, renderer, game) {
     const chip = renderer.chipSpots().find((c) => near(c, p, 19));
     if (chip) return void cancelJob(s, chip.i);
     const badge = renderer.badgeSpots(s).find((b) => near(b, p, 18));
-    if (badge) return void cancelJob(s, badge.i);
+    if (badge && !otherStation(s, p, s.queue[badge.i]?.target)) return void cancelJob(s, badge.i);
 
     const party = partyAt(s, p);
     if (party) {
-      if (press && !e.isPrimary) return; // a second finger never takes over from the one dragging
+      if (press && press.id !== e.pointerId) return; // another finger already has a guest
       press = { partyId: party.id, sx: p.x, sy: p.y, id: e.pointerId };
       return;
     }
@@ -169,16 +179,13 @@ export function attachInput(canvas, renderer, game) {
   const end = (e) => {
     if (!press || e.pointerId !== press.id) return;
     const s = game.shift();
-    if (ui.drag && e.type !== 'pointerup') {
-      // The phone took the touch away (a call, a swipe from the edge): she
-      // never let go over a door, so the guest stays in the lobby.
-    } else if (ui.drag) {
+    if (ui.drag) {
       // Drop on the room under the guest's feet (drawn just above the finger).
       const room = roomAt(s, { x: ui.drag.x, y: ui.drag.y - 14 }) || roomAt(s, ui.drag);
       const took = room && assignParty(s, press.partyId, room.id);
       // A room that can't take them says so: the door shakes (js/render.js).
       if (room && !took && s.rooms.find((r) => r.id === room.id).state !== 'free') s.events.push({ kind: 'roomTaken', roomId: room.id });
-    } else if (e.type === 'pointerup') {
+    } else {
       // With a coffee on the cart (or on its way), a tap on a waiting party
       // pours it for them; otherwise a tap selects the party for rooming.
       const cup = s.owner.carry.some((i) => i.kind === 'coffee') || s.queue.some((j) => j.target.kind === 'coffee');
@@ -190,7 +197,9 @@ export function attachInput(canvas, renderer, game) {
     press = null;
   };
   canvas.addEventListener('pointerup', end);
-  canvas.addEventListener('pointercancel', end);
+  const lost = (e) => { if (press && e.pointerId === press.id) ui.letGo(); };
+  canvas.addEventListener('pointercancel', lost);
+  canvas.addEventListener('lostpointercapture', lost); // (after a lift too, when it has nothing left to do)
 
   // Forget a selection once that party has left the lobby.
   ui.tidy = (s) => {
@@ -202,10 +211,15 @@ export function attachInput(canvas, renderer, game) {
       press = null;
     }
   };
-  ui.reset = () => {
+  // The phone took the touch away, or the shift paused under it: the player
+  // never let go, so the guest goes back in line.
+  ui.letGo = () => {
     ui.drag = null;
-    ui.selected = null;
     press = null;
+  };
+  ui.reset = () => {
+    ui.letGo();
+    ui.selected = null;
   };
   return ui;
 }

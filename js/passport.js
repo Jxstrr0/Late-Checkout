@@ -64,7 +64,12 @@ export function makeStamp(save) {
 export function syncStamp(save) {
   try {
     const s = makeStamp(save);
-    if (!s) return;
+    if (!s) {
+      // Started over: the old career's stamp goes with it.
+      if (kit()) localStorage.removeItem(STAMP_KEY);
+      last = '';
+      return;
+    }
     const j = JSON.stringify(s);
     if (j !== last && kit().save(STAMP_KEY, s)) last = j;
   } catch { /* play on */ }

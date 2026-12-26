@@ -2,7 +2,7 @@
 // storybook palette, soft rounded shapes with no outlines, crisp edges and a
 // faint paper grain, all drawn in code. Draws from sim state only.
 
-import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT as RIGHT_SHAFT, levelOf, levelY } from './layout.js';
+import { W, H, TOP_BAR, BOTTOM_BAR, cartSlots, BUILDING, SHAFT as RIGHT_SHAFT, levelOf, levelY } from './layout.js';
 import { drawSpecialBack, drawSpecialFront } from './special-sky.js';
 import { COLOURS, RULES, endlessLevel, HOTELS, HONOURS, COOLER, CUPBOARD, CANOPY, HUT, UPSTAIRS_ITEMS, RIVAL } from './config.js';
 import { heartsShown, roomById, partyById, itemNeeded, canRoom, bigParty, guestOf, isNoisy, deskCallers, undoOffer, hurrying, guestsLeft } from './sim.js';
@@ -3593,13 +3593,6 @@ export function createRenderer(canvas) {
     ctx.fillRect(x + 3.5, y, 1.6, 3);
   }
 
-  // Cart slots: two big tiles, or a 2 x 2 grid of 44 px tiles once upgraded.
-  function cartSlots(n) {
-    const y0 = H - BOTTOM_BAR;
-    if (n <= 2) return Array.from({ length: n }, (_, i) => ({ x: 16 + i * 70, y: y0 + 18, size: 62 }));
-    return Array.from({ length: n }, (_, i) => ({ x: 16 + (i % 2) * 50, y: y0 + 4 + Math.floor(i / 2) * 48, size: 44 }));
-  }
-
   let lastSlots = 2;
   function cartSlotAt(p) {
     const i = cartSlots(lastSlots).findIndex((c) => p.x >= c.x && p.x <= c.x + c.size && p.y >= c.y && p.y <= c.y + c.size);
@@ -3773,7 +3766,10 @@ export function createRenderer(canvas) {
       const colour = p.colour || (p.star ? '#9a6a00' : p.pts < 0 ? U.heart : p.chain ? U.ink : p.fast ? '#4f86a0' : C.money);
       const lift = motion() && !p.hold ? p.age * 30 : 0;
       const pop = motion() && p.age < 0.15 ? 0.7 + 2 * p.age : 1;
-      ctx.translate(p.x, p.y - lift);
+      // A sentence near an edge moves in until all of it is on the screen.
+      ctx.font = `800 ${size}px ${FONT}`;
+      const half = Math.min(W / 2, ctx.measureText(p.icon ? '' : label).width / 2 + 6);
+      ctx.translate(Math.min(W - half, Math.max(half, p.x)), p.y - lift);
       ctx.scale(pop, pop);
       if (p.icon) {
         // An item sign (the broom a sandy room needs) on a cream disc.

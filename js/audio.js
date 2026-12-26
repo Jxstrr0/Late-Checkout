@@ -57,6 +57,8 @@ export const LAYERS = {
   springs: { mud: 'audio/loop-springs-mud.mp3' }, // Mud bath day only
   roundhouse: { fair: 'audio/loop-roundhouse-fair.mp3' }, // Railway fair only
 };
+// The special day a layer belongs to. The Larch's two play every day.
+export const LAYER_DAY = { fireworks: 'fireworks', rally: 'carRally', joust: 'jousting', windstorm: 'windstorm', festival: 'iceFestival', regatta: 'regatta', harvest: 'harvest', mud: 'mudBath', fair: 'railwayFair' };
 // Recorded short effects, by name: the file and its level against the
 // synthesised effects (the files peak at -3 dBFS).
 export const SAMPLES = {
@@ -362,7 +364,8 @@ export function createAudio() {
     loops[kind]?.stop();
     loops[kind] = null;
     if (kind === 'music') stopSynth();
-    if (!key) return;
+    silent[kind] = !on[VOLUME[kind]];
+    if (!key || silent[kind]) return; // nothing is fetched for a sound that is off
     const ids = allowed(kind, key); // version numbers, 1 to 3
     playingFor[kind] = ids.join('');
     const paths = ids.map((n) => fileFor(kind, key, n));
@@ -393,7 +396,7 @@ export function createAudio() {
     if (!trackKey) return;
     for (const kind of ['music', 'amb']) {
       const ids = allowed(kind, trackKey);
-      if (!playingFor[kind] || ids.join('') === playingFor[kind]) continue; // not started, or no change
+      if (silent[kind] || !playingFor[kind] || ids.join('') === playingFor[kind]) continue; // not started, or no change
       playingFor[kind] = ids.join('');
       const loop = loops[kind];
       const paths = ids.map((n) => fileFor(kind, trackKey, n));
@@ -411,6 +414,8 @@ export function createAudio() {
     return left.length ? left : all;
   }
   const playingFor = { music: '', amb: '' }; // allowed versions when each started
+  const VOLUME = { music: 'musicVol', amb: 'ambVol' };
+  const silent = { music: false, amb: false }; // not started, as its volume was 0
 
   // Which version of each is playing now (1 to 3, or null), for Settings.
   function nowPlaying() {
@@ -437,6 +442,7 @@ export function createAudio() {
       if (ctx) startScene(hotel);
     }
     if (!ctx || ctx.state !== 'running') return;
+    startLayers(sc.special);
     const now = ctx.currentTime;
     if (layers.fire) {
       // The lobby fire: low when the lobby is quiet, up to full as it fills.
@@ -474,8 +480,27 @@ export function createAudio() {
     }
   }
 
-  // Start the hotel's layers (silent until setScene raises them) and load
-  // its recorded effects.
+  // Start the layers the hotel on screen needs now, silent until setScene
+  // raises them: a special day's only on that day, and none with Hotel
+  // sounds at 0.
+  function startLayers(special) {
+    if (!on.ambVol) return;
+    for (const [name, path] of Object.entries(LAYERS[layersFor] || {})) {
+      if (layers[name] || (LAYER_DAY[name] && LAYER_DAY[name] !== special)) continue;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      gain.connect(ambBus);
+      const layer = (layers[name] = { gain, loop: null });
+      load(path).then((b) => {
+        if (!b || layers[name] !== layer) return; // failed, or the hotel changed meanwhile
+        layer.loop = loopVersions([path], [1], 0, gain, { xf: XFADE.amb, flip: FLIP_FADE.amb, passes: Infinity });
+        layer.loop.begin(b);
+      });
+    }
+  }
+
+  // The hotel on screen changed: let its layers go and load the new one's
+  // recorded effects.
   function startScene(hotel) {
     if (layersFor !== hotel) {
       for (const name of Object.keys(layers)) {
@@ -483,17 +508,6 @@ export function createAudio() {
         delete layers[name];
       }
       layersFor = hotel;
-      for (const [name, path] of Object.entries(LAYERS[hotel] || {})) {
-        const gain = ctx.createGain();
-        gain.gain.value = 0;
-        gain.connect(ambBus);
-        const layer = (layers[name] = { gain, loop: null });
-        load(path).then((b) => {
-          if (!b || layers[name] !== layer) return; // failed, or the hotel changed meanwhile
-          layer.loop = loopVersions([path], [1], 0, gain, { xf: XFADE.amb, flip: FLIP_FADE.amb, passes: Infinity });
-          layer.loop.begin(b);
-        });
-      }
     }
     for (const name of SAMPLES_OF[hotel] || []) {
       if (samples[name]) continue;
@@ -682,7 +696,7 @@ export function createAudio() {
       else if (SFX[e.kind]) name = e.kind;
       else if (e.kind === 'served' || e.kind === 'garment') name = 'pop';
       else if (e.kind === 'undo') name = 'tap';
-      else if (e.kind === 'refuse') name = 'fizzle'; // the bin won't take a garment
+      else if (e.kind === 'refuse') name = 'fizzle'; // the bin won't take a guest's garment or bag
       if (name) {
         sfx(name, e);
         n++;
@@ -698,6 +712,7 @@ export function createAudio() {
     // A version was switched on or off for the hotel playing: start it again
     // with the new set (it fades over, so turning off the one playing works).
     retune();
+    for (const kind of ['music', 'amb']) if (silent[kind] && on[VOLUME[kind]]) startKind(kind, trackKey); // turned up from 0
     // Volumes are heard on a curve, so the slider's middle sounds like the middle.
     const v = (x) => Math.max(0, Math.min(1, x)) ** 2;
     musicBus.gain.setTargetAtTime(LEVELS.music * v(on.musicVol), ctx.currentTime, 0.1);

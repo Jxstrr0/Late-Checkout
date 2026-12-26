@@ -232,7 +232,7 @@ export function isNoisy(s, roomId) {
 // How fast a waiting party loses hearts, with noise from next door.
 export function drainRate(s, p) {
   let rate = 1 / p.patience;
-  if (p.state === 'lobby') rate *= s.rules.lobbyDrain;
+  if (p.state === 'lobby' || p.back) rate *= s.rules.lobbyDrain;
   else if (p.roomId) rate *= s.rules.roomDrain(p.roomId);
   if (p.roomId && p.state !== 'lobby' && s.neighbours[p.roomId].some((id) => isNoisy(s, id))) {
     rate *= guestOf(p).lightSleeper ? QUIRKS.lightSleeperDrain : QUIRKS.noiseDrain;
@@ -507,7 +507,8 @@ export function assignParty(s, partyId, roomId) {
     if (r.state === 'free' && bigParty(s, p) && !r.large) s.events.push({ kind: 'tooSmall', roomId: r.id, f: r.f, x: r.x });
     return false;
   }
-  s.undo = { kind: 'room', at: s.t, partyId: p.id, roomId: r.id, colour: r.colour, mult: r.mult };
+  s.undo = { kind: 'room', at: s.t, partyId: p.id, roomId: r.id, colour: r.colour, mult: r.mult, bestMult: s.stats.bestMult };
+  if (p.back) p.back = false;
   r.state = 'occupied';
   r.partyId = p.id;
   if (r.colour === p.colour) {
@@ -522,7 +523,7 @@ export function assignParty(s, partyId, roomId) {
   p.multAtRooming = r.mult;
   p.state = 'toRoom';
   p.slot = null;
-  p.path = planPath(s.layout, p, { f: r.f, x: r.x }, 'climb');
+  p.path = pathFrom(s, p, { f: r.f, x: r.x });
   for (let i = 0; i < p.bags; i++) {
     s.rack.push({ id: uid(), kind: 'bag', partyId: p.id, roomId: r.id, colour: p.colour });
   }
@@ -538,6 +539,10 @@ export function assignParty(s, partyId, roomId) {
   reflowLobby(s);
   return true;
 }
+
+// What the bin refuses: a garment, or a bag while its guest is still waiting
+// for it. Binning either would leave them waiting until they walk out.
+const guestWaitsFor = (s, item) => item?.kind === 'garment' || (item?.kind === 'bag' && itemNeeded(s, item));
 
 // Add a job for a room or station. Returns true if it was queued.
 // Targets: { kind: 'room', id } | { kind: 'rack' } | { kind: 'linen', item }
@@ -565,8 +570,7 @@ export function queueJob(s, target) {
       return false;
     }
   }
-  // The bin refuses a garment: it belongs to a guest who is waiting for it.
-  if (target.kind === 'bin' && target.itemId != null && s.owner.carry.find((i) => i.id === target.itemId)?.kind === 'garment') {
+  if (target.kind === 'bin' && target.itemId != null && guestWaitsFor(s, s.owner.carry.find((i) => i.id === target.itemId))) {
     s.events.push({ kind: 'refuse', itemId: target.itemId });
     return false;
   }
@@ -634,6 +638,7 @@ export function undoLast(s) {
   r.partyId = null;
   r.colour = u.colour;
   r.mult = u.mult;
+  s.stats.bestMult = u.bestMult ?? s.stats.bestMult; // a match taken back earns no trophy
   s.score -= POINTS.room;
   s.breakdown.service -= POINTS.room;
   if (u.basket) {
@@ -650,12 +655,16 @@ export function undoLast(s) {
   const climb = p.climb;
   p.state = 'arriving';
   p.slot = null;
-  reflowLobby(s);
-  const slotX = s.layout.lobbySlots[p.slot];
+  // They were waiting all along: the time since the drop costs them the
+  // hearts it would have in the lobby, and so does the walk back (draining).
+  p.back = true;
+  p.hearts -= (s.t - u.at) * drainRate(s, p);
+  p.minHearts = Math.min(p.minHearts, p.hearts);
   if (climb) {
     p.climb = { from: climb.to, to: climb.from, t: climb.total - climb.t, total: climb.total, ...(climb.via ? { via: climb.via } : {}) };
-    p.path = [{ k: 'climb', from: climb.to, to: climb.from }, ...planPath(s.layout, { f: climb.from, x: p.x }, { f: 0, x: slotX }, 'climb')];
-  } else if (p.f !== 0) p.path = planPath(s.layout, p, { f: 0, x: slotX }, 'climb');
+    p.path = [{ k: 'climb', from: climb.to, to: climb.from, time: climb.total }]; // the walk to their place is added by reflowLobby
+  }
+  reflowLobby(s);
   s.events.push({ kind: 'undo', f: r.f, x: r.x });
   return true;
 }
@@ -792,12 +801,19 @@ const inLobby = (p) => p.state === 'arriving' || p.state === 'lobby';
 const lobbyCount = (s) => s.parties.filter(inLobby).length;
 
 // Parties in the lobby fill slots front first, in arrival order.
+// A guest's way from where they are. After an undo that can be on the stairs:
+// they finish the climb under way, then go on from its far end.
+const pathFrom = (s, p, to) => (p.climb
+  ? [p.path[0], ...planPath(s.layout, { f: p.climb.to, x: p.climb.x1 ?? p.x }, to, 'climb')]
+  : planPath(s.layout, p, to, 'climb'));
+
 function reflowLobby(s) {
   const lobby = s.parties.filter(inLobby);
   lobby.forEach((p, i) => {
     if (p.slot !== i) {
       p.slot = i;
-      p.path = [{ k: 'walk', x: s.layout.lobbySlots[i] }];
+      const spot = { f: 0, x: s.layout.lobbySlots[i] };
+      p.path = !p.climb && p.f === 0 ? [{ k: 'walk', x: spot.x }] : pathFrom(s, p, spot);
     }
   });
 }
@@ -810,7 +826,7 @@ const IN_ROOM = new Set(['awaitBags', 'resting', 'request', 'checkout', 'laundry
 // pressed, except once the clock has run out, so a garment kept on the cart
 // can never hold the shift open.
 const draining = (s, p) =>
-  DRAINS.has(p.state) || (IN_ROOM.has(p.state) && !!roomById(s, p.roomId)?.broken) || (p.state === 'laundry' && !s.endless && s.clock <= 0 && arrivalsOver(s));
+  DRAINS.has(p.state) || (p.state === 'arriving' && !!p.back) || (IN_ROOM.has(p.state) && !!roomById(s, p.roomId)?.broken) || (p.state === 'laundry' && !s.endless && s.clock <= 0 && arrivalsOver(s));
 
 function updateParties(s, dt) {
   for (const p of s.parties) {
@@ -820,7 +836,7 @@ function updateParties(s, dt) {
     if (draining(s, p)) {
       p.hearts -= dt * drainRate(s, p);
       p.minHearts = Math.min(p.minHearts, p.hearts);
-      if (p.hearts <= 0) {
+      if (p.hearts <= 0 && !p.climb) { // (sent back by an undo: off the stairs first)
         walkout(s, p);
         continue;
       }
@@ -829,7 +845,10 @@ function updateParties(s, dt) {
 
     switch (p.state) {
       case 'arriving':
-        if (!p.path.length) p.state = 'lobby';
+        if (!p.path.length) {
+          p.state = 'lobby';
+          if (p.back) p.back = false;
+        }
         break;
       case 'toRoom':
         if (!p.path.length) {
@@ -1143,7 +1162,7 @@ export const deskCallers = (s) =>
 // The bin takes the item named by the job, else the first item nobody
 // needs, else the oldest item on the cart.
 function pickDiscard(s, itemId) {
-  const c = s.owner.carry.filter((i) => i.kind !== 'garment'); // the bin refuses garments
+  const c = s.owner.carry.filter((i) => !guestWaitsFor(s, i));
   if (itemId != null) return c.find((i) => i.id === itemId) || null;
   return c.find((i) => !itemNeeded(s, i)) || c[0] || null;
 }
@@ -1165,7 +1184,9 @@ function criticVerdict(s, hearts, at, mul = 1, honour = null) {
   s.criticSwing += swing;
   s.stats.critics++;
   if (hearts >= RULES.hearts) s.stats.raves++;
-  s.events.push({ kind: 'critic', swing, hearts, honour, ...at });
+  // Endless closes on its last walkout with no swing (checkEnd), so it never
+  // shows one either.
+  if (!s.endless) s.events.push({ kind: 'critic', swing, hearts, honour, ...at });
 }
 
 function finishAction(s, a) {

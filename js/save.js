@@ -36,6 +36,7 @@ export function freshSave() {
 // The save as this page last read or wrote it, to spot another open tab (or
 // a second window) having written a newer one since.
 let lastRaw = null;
+export const savedText = () => lastRaw;
 export function savedElsewhere(storage = deviceStorage()) {
   try {
     const raw = storage?.getItem(KEY) ?? null;
@@ -46,14 +47,39 @@ export function savedElsewhere(storage = deviceStorage()) {
 }
 
 export function loadSave(storage = deviceStorage()) {
+  let raw = null;
+  unread = null;
   try {
-    const raw = storage?.getItem(KEY);
-    lastRaw = raw ?? null;
+    raw = storage?.getItem(KEY) ?? null;
+    lastRaw = raw;
     if (!raw) return freshSave();
-    return tidySave(JSON.parse(raw));
+    const data = JSON.parse(raw);
+    if (isObj(data)) return tidySave(data);
+  } catch {}
+  if (raw) putAside(raw, storage);
+  return freshSave();
+}
+
+// A save that can't be read is put aside as it is, before a blank one takes
+// its place. Its text stays on this phone, under a key of its own: never in
+// the save, so never in a backup code or the cloud copy. An older one is
+// never lost to a newer one: the newer text goes under it.
+const ASIDE = 'late-checkout-save-unread';
+let unread = null; // the text the last load couldn't read, to tell the player
+export const unreadSave = () => unread;
+export function asideSave(storage = deviceStorage()) {
+  try {
+    return storage?.getItem(ASIDE) || null;
   } catch {
-    return freshSave();
+    return null;
   }
+}
+function putAside(raw, storage) {
+  if (!/[^\s\0]/.test(raw)) return; // nothing in it to keep
+  unread = raw;
+  const older = asideSave(storage);
+  if (older?.includes(raw)) return;
+  try { storage.setItem(ASIDE, older ? `${older}\n\n${raw}` : raw); } catch {} // no room: it can still be copied now
 }
 
 // A save can come from anyone (a hand-edited phone, a pasted copy), so every
@@ -133,6 +159,8 @@ export function tidySave(data) {
   if (isObj(data.daily)) for (const d of Object.keys(data.daily).sort().slice(-30)) {
     if (DAY.test(d) && typeof data.daily[d] === 'number' && Number.isFinite(data.daily[d])) out.daily[d] = num(data.daily[d], -MAX_MONEY, MAX_MONEY, 0);
   }
+  // Where the last Daily Shift was played (dailyHotels).
+  if (isObj(data.dailyAt) && typeof data.dailyAt.day === 'string' && DAY.test(data.dailyAt.day) && typeof data.dailyAt.hotel === 'string' && own(out.hotels, data.dailyAt.hotel)) out.dailyAt = { day: data.dailyAt.day, hotel: data.dailyAt.hotel };
   // The Holiday Shift: best score, and whether its gift was given.
   if (isObj(data.holiday)) {
     const hb = data.holiday.best;
@@ -330,8 +358,9 @@ export const endlessTime = (save) => Math.max(0, ...boards(save).map((b) => b.ti
 
 // The Daily Shift and endless mode keep a best score but pay no cash, so the
 // campaign's upgrade economy stays as tuned.
-export function recordDaily(save, day, score) {
+export function recordDaily(save, day, score, hotel) {
   const next = structuredClone(save);
+  if (hotel) next.dailyAt = { day, hotel };
   const prev = next.daily[day];
   const newBest = prev == null || score > prev;
   if (newBest) next.daily[day] = score;
@@ -339,6 +368,14 @@ export function recordDaily(save, day, score) {
   const days = Object.keys(next.daily).sort();
   for (const d of days.slice(0, Math.max(0, days.length - 30))) delete next.daily[d];
   return { save: next, best: next.daily[day], newBest };
+}
+
+// The hotels today's Daily Shift may be held at: any that are open, until it
+// has been played. Then it stays where it was, so opening another hotel
+// doesn't move it and leave a best score from somewhere else.
+export function dailyHotels(save, day) {
+  const at = save.dailyAt;
+  return at?.day === day && save.hotels[at.hotel] ? [at.hotel] : Object.keys(save.hotels);
 }
 
 // Endless keeps a best score and a longest time for each board. Every run

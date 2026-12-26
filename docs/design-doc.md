@@ -28,7 +28,7 @@ Arrivals stop when the clock runs out, and the shift ends when the last party le
 Three rules create the pressure:
 
 - **Queue.** Every tap adds a job to a queue of up to six. The owner walks them in order, so route planning is the skill. A tap on a clean, empty room is turned away, since there is nothing to do there.
-- **Cart.** The cart carries two items at first. A wrong pickup costs a trip to the discard bin.
+- **Cart.** The cart carries two items at first. A wrong pickup costs a trip to the discard bin. The bin refuses a guest's bag while they are still waiting for it.
 - **Floors.** The elevator takes time, so grouping jobs by floor beats bouncing between them.
 
 ## Guests
@@ -230,13 +230,13 @@ Ten hotels of ten shifts each (the last five opened in December 2026: the Sandpi
 | 12 | The Prairie Rose Elevator Inn (grain elevator) | 4 | 8 | Pie safe | Grain spout (Maggie slides down) | Harvest crew, Curling team, Storm chasers |
 | 13 | Kettle Creek Hot Springs (hot springs) | 4 over terraced pools | 8 | Bathhouse | Zip line (Maggie rides down) | Spa weekenders, Trail hikers, Yoga retreat |
 | 14 | The Turntable Roundhouse Inn (roundhouse) | 3, rooms in train cars | 8 | Signal box | Mail tube (items up) | Trainspotters, Model railway club, Night-train travellers |
-| 15 | The Bellwether (railway hotel) | 4 | 10 | Porter's stand | Zip line across the gap on floor 3 | Commuters, Theatre-goers, Cup fans |
+| 15 | The Bellwether (railway hotel) | 4 | 10 | Porter's stand | Zip line across the gap on floor 3 (301, in the left tower, is reached by a ladder from 401) | Commuters, Theatre-goers, Cup fans |
 
 A hotel still being built is hidden from players (HOTELS[k].hidden: off the map, out of saves and the next-hotel unlock) until its art and sounds are in; the balance tools play it with LC_SHOW_HIDDEN=1. The ending follows the last open hotel, its caption counting the hotels. When a new hotel opens, a save that has already cleared the hotel before it gets it at once.
 
 Each hotel includes one or two special shifts, placed after shift 3. Endless mode and the Daily Shift unlock once the Starlite Motel is cleared.
 
-**Endless boards** (added December 2026). Every hotel has its own endless board, opened by clearing that hotel's shift 10, in three difficulties, each board with its own best score and longest time. A board plays the hotel's layout and pace, every guest and station unlocked through that hotel (room size, baskets and laundry where the hotel has them) and the player's own upgrades for that hotel. Star guests can turn up in any wave; there are no special shifts and no guest of honour. Arrivals come in 60-second waves, each busier, until the pace reaches its top and holds; the run ends at the level's last walkout. Guests who arrive while the lobby is full wait outside and lose hearts twice as fast as normal (endless only), so a pace the owner can't keep up with ends in walkouts rather than a queue on the street. Endless pays no cash.
+**Endless boards** (added December 2026). Every hotel has its own endless board, opened by clearing that hotel's shift 10, in three difficulties, each board with its own best score and longest time. A board plays the hotel's layout and pace, every guest and station unlocked through that hotel (room size, baskets and laundry where the hotel has them) and the player's own upgrades for that hotel. Star guests can turn up in any wave; there are no special shifts and no guest of honour, and a Critic's hearts don't swing the score, so no +10% or -10% shows over the door. Arrivals come in 60-second waves, each busier, until the pace reaches its top and holds; the run ends at the level's last walkout. Guests who arrive while the lobby is full wait outside and lose hearts twice as fast as normal (endless only), so a pace the owner can't keep up with ends in walkouts rather than a queue on the street. Endless pays no cash.
 
 | | Off-season | High season | Peak week |
 | --- | --- | --- | --- |
@@ -260,7 +260,7 @@ The game plays in portrait with one thumb. The hotel is a cutaway building: lobb
 - **Icons only** during a shift: request bubbles over doors, hearts over parties, no text to read.
 - **Tap targets** are at least 44 px, so rooms are drawn as wide tiles.
 
-The art style is Crisp Gouache (board B1 on the art style canvas): a muted storybook palette, soft rounded shapes with no outlines, crisp edges, a faint paper grain and an original cast, drawn as vector art in code (SVG). Room colour tags are plum, terracotta, sage and dusty blue, with mustard kept for Maggie alone so she never blends into a door. Audio is three music tracks and three quiet ambience loops per hotel, taking turns (each can be switched off in Settings), plus sound effects, with no voices. The game is built in plain HTML, canvas and SVG with no game engine. Progress saves on the device.
+The art style is Crisp Gouache (board B1 on the art style canvas): a muted storybook palette, soft rounded shapes with no outlines, crisp edges, a faint paper grain and an original cast, drawn as vector art in code (SVG). Room colour tags are plum, terracotta, sage and dusty blue, with mustard kept for Maggie alone so she never blends into a door. Audio is three music tracks and three quiet ambience loops per hotel, taking turns (each can be switched off in Settings), plus sound effects, with no voices. The game is built in plain HTML, canvas and SVG with no game engine. Progress saves on the device. A save that can't be read is put aside, not lost: the game starts fresh, says so once, and its text can be copied out from there or from Settings, under Saves.
 
 ## Build stages
 

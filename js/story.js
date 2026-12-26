@@ -8,7 +8,7 @@
 import { drawBoSvg } from './bo.js';
 import { supporter } from './supporter.js';
 import { drawKeepsake } from './keepsakes.js';
-import { chapterKeys } from './config.js';
+import { chapterKeys, HOTELS, HOTEL_KEYS, HONOURS } from './config.js';
 import { shade } from './style-draw.js';
 
 const COUNT = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
@@ -827,6 +827,21 @@ export function drawTitleArt(svg, hotelKey = 'starlite', motion = true, tint = {
 }
 
 // Maggie's face on the results card: thrilled, pleased or worn out.
+// The closing comics a save has earned and not seen yet, in order: the Cup,
+// a keepsake's, then the end of a chapter after its last hotel. Worked out
+// from the save, so closing the game on the results card doesn't lose them.
+export function storiesDue(save) {
+  const wonCup = (k) => Object.entries(HOTELS[k].specials || {}).some(([n, sp]) => sp === 'cupFinal' && save.ribbons?.[k]?.[n]);
+  const cleared = (ch) => !!save.hotels[chapterKeys(ch).at(-1)]?.cleared;
+  const due = [
+    HOTEL_KEYS.some(wonCup) && 'cup',
+    ...HOTEL_KEYS.map((k) => save.keepsakes?.[HONOURS[k]?.keepsake] && `honour-${k}`),
+    cleared(1) && 'ending',
+    cleared(2) && 'ending-2',
+  ];
+  return due.filter((key) => key && STORY[key] && !save.seen?.[`story-${key}`]);
+}
+
 export function drawMaggieBadge(svg, mood = 'happy', tint = {}) {
   svg.innerHTML = '';
   const g = el('g', {}, svg);

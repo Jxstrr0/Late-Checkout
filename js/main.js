@@ -9,24 +9,25 @@ import { botTick } from './bot.js';
 import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, endlessLevel, RIVAL_LINES, chapterOf, chapterKeys, FIXUPS, SHIFT, FEEL } from './config.js';
 import { themeColours } from './hotel-art-river.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
-import { loadSave, writeSave, savedElsewhere, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackupCode, saveFromData, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest, rivalTotal } from './save.js';
+import { loadSave, savedText, unreadSave, asideSave, writeSave, savedElsewhere, recordShift, freshSave, modesUnlocked, recordDaily, dailyHotels, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackupCode, saveFromData, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest, rivalTotal } from './save.js';
 import { GUEST_BOOK, STAR_PAGE, BO_PAGE, firstHotel, guestFacts, guestScript, honourScript } from './guestbook.js';
 import { drawKeepsakeShelf } from './keepsakes.js';
 import { guestPreview } from './preview.js';
 import { VERSION } from './version.js';
 import { keepShift, keptShift, dropShift, unpackShift } from './resume.js';
-import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad, saveFingerprint } from './cloud.js';
+import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad, sharedLoad, copyIsAhead, saveFingerprint, sentAsItStands } from './cloud.js';
 import { drawSuite, hotelIcon } from './scenes.js';
 import { drawCoastRoad } from './coastmap.js';
 import { roadTrip, travelling } from './travel.js';
-import { STORY, drawPanel, drawTitleArt, drawMaggieBadge } from './story.js';
+import { STORY, storiesDue, drawPanel, drawTitleArt, drawMaggieBadge } from './story.js';
 import { createAudio } from './audio.js';
 import { gondolaAt, GONDOLA } from './hotel-art.js';
 import { nextStep, tutorialOver, hintFor, STEPS, nextCoach, handStays } from './tutorial.js';
-import { campaignPlan, dailyPlan, endlessPlan, holidayPlan, holidaySeason, unlockedStations } from './generator.js';
+import { campaignPlan, dailyPlan, endlessPlan, holidayPlan, holidaySeason, unlockedStations, requestKinds } from './generator.js';
 import { startPwa } from './pwa.js';
 import { makeStamp, syncStamp, openStamp, passportSupported } from './passport.js';
 import { createShop } from './shop.js';
+import { calmSliders } from './slider.js';
 import { lookFor, optionOf, emptyStyle, setSupporter } from './style.js';
 import { supporter } from './supporter.js';
 import { HEROES, HERO_IDS, heroOf, heroText } from './hero.js';
@@ -51,6 +52,7 @@ const STEP = 1 / 60;
 // Supporter's Longlight cardigan survives the save's tidy-up.
 setSupporter(supporter.yes());
 let save = demo ? freshSave() : loadSave();
+if (sentAsItStands(savedText(), save.cloud?.sent)) save.cloud.sent = saveFingerprint(save);
 let hotelKey = save.hotels[save.hotel] ? save.hotel : 'starlite'; // the hotel being played
 let shift = null;
 let preview = null; // the hotel drawn while renovating
@@ -154,14 +156,16 @@ function catchUp() {
     hotelKey = save.hotel;
     shift = null;
     setState('title');
-  } else if (state === 'renovate') enterRenovate(shiftNo);
-  else if (['title', 'map', 'endless', 'suite', 'book', 'trophies', 'settings'].includes(state)) setState(state);
+  } else if (state === 'renovate') {
+    enterRenovate(shiftNo);
+    shop.redraw();
+  } else if (['title', 'map', 'endless', 'suite', 'book', 'trophies', 'settings'].includes(state)) setState(state);
 }
 const BACKUP_NUDGE_DAYS = 14;
 // Never backed up: only once there is something to lose, not on a first evening's second shift.
 const BACKUP_FIRST_SHIFTS = 5;
 const backupDue = () => !isFresh() && (!save.lastBackup ? (save.stats?.shifts || 0) >= BACKUP_FIRST_SHIFTS || Object.keys(save.hotels).length > 1 : Date.now() - save.lastBackup > BACKUP_NUDGE_DAYS * 864e5);
-const inShift = () => shift && ['brief', 'countdown', 'playing', 'coach', 'paused', 'closing', 'results'].includes(state);
+const inShift = () => shift && (['brief', 'countdown', 'playing', 'coach', 'paused', 'closing', 'results'].includes(state) || (state === 'settings' && settingsFrom === 'paused'));
 // The hotel on screen, and its music: Gala night at the Grand and the Cup
 // Final at the Bellwether have their own.
 const sceneFor = () => (inShift() ? shift.plan?.hotel || 'grand' : hotelKey);
@@ -244,7 +248,10 @@ function setState(next) {
   document.documentElement.classList.toggle('inshift', ['countdown', 'playing', 'coach', 'paused', 'closing'].includes(next));
   ui.renovate = next === 'renovate' ? renovateView() : null;
   show({ title: 'title', map: 'map', endless: 'endlessPick', suite: 'suiteScreen', book: 'book', trophies: 'trophies', story: 'story', hero: 'heroScreen', coach: 'coach', brief: 'brief', countdown: 'countdown', closing: 'closing', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
-  if (next === 'paused') refreshPause();
+  if (next === 'paused') {
+    ui.letGo();
+    refreshPause();
+  }
   if (next === 'paused' || next === 'coach') holdShift();
   if (next === 'coach') coachSince = performance.now();
   if (next === 'settings') refreshSettings();
@@ -263,8 +270,9 @@ function setState(next) {
 // Campaign shifts come from the generator: the hotel, the shift number and a
 // curve picked by the seed. The test hotel has three floors and every guest type.
 const curveLine = (k) => { const c = CURVES[k || 'steady']; return c.line || `${c.name} arrivals`; };
+const todaysDaily = () => dailyPlan(new Date(), dailyHotels(save, dailyPlan().day));
 function shiftPlan(n) {
-  if (mode === 'daily') return dailyPlan(new Date(), Object.keys(save.hotels));
+  if (mode === 'daily') return todaysDaily();
   if (mode === 'holiday') return holidayPlan();
   if (mode === 'endless') return endlessPlan(board.hotel, save.hotels[board.hotel]?.upgrades, undefined, board.level);
   if (mode === 'allGuests') return { mode: 'test', seed: `all-guests-${n}`, roomsPerFloor: [2, 2, 2], large: ['101', '201', '301'], mix: GUEST_KEYS, stations: EXTRA_STATIONS, pace: 1.5 };
@@ -475,13 +483,13 @@ function pickBriefGuest(type) {
   if (briefPick.startsWith('honour:')) {
     const key = briefPick.slice(7);
     const H = HONOURS[key];
-    const rule = H.size[0] >= RULES.bigParty ? ' A party of three, so a large room.' : H.lightSleeper ? ' A light sleeper, so a quiet room.' : H.topFloor ? ' Top floor only, and their review counts double.' : H.high ? ' A room on the high half only, for the view.' : H.low ? ' A room in the crypt only.' : '';
+    const rule = H.size[0] >= RULES.bigParty ? ' A party of three, so a large room.' : H.lightSleeper ? ' A light sleeper, so a quiet room.' : H.topFloor ? (H.criticMul > 1 ? ' Top floor only, and their review counts double.' : ' Top floor only.') : H.high ? ' A room on the high half only, for the view.' : H.low ? ' A room in the crypt only.' : '';
     el.innerHTML = `<h3>${H.name}</h3>${scriptRow(briefPick)}<p class="small">Guest of honour: ${heroText(H.who, heroOf(save))}. Tips double.${rule} Four hearts or more earns ${KEEPSAKES[H.keepsake].name.toLowerCase()}.</p>`;
     fillIcons(el);
     return;
   }
   const page = GUEST_BOOK.find((x) => x.type === briefPick);
-  el.innerHTML = `<h3>${page.name}</h3>${scriptRow(briefPick)}<p class="small">${page.quirk}</p>`;
+  el.innerHTML = `<h3>${page.name}</h3>${scriptRow(briefPick, requestKinds(plan.stations))}<p class="small">${page.quirk}</p>`;
   fillIcons(el);
 }
 
@@ -568,22 +576,14 @@ function results() {
       title = met0 ? 'Rook took the Cup' : 'Goal missed';
     }
     if (s.rival?.cup && r.met) title = 'Cup winner!';
-    if (s.rival?.cup && r.beat && !save.seen?.['story-cup']) storyDue.push('cup');
     note = `Cash to spend: ${money(save.cash)}`;
     if (r.newHotel) {
       note += ` · ${HOTELS[r.newHotel].name} is open on the map.`;
       mapReveal = r.newHotel; // its road paves itself next time the map opens
     }
     if (r.newHotel && hotelKey === 'starlite') note += ' So are the Daily Shift and endless mode.';
-    // A first keepsake from a guest of honour: its closing panel after the results.
-    if (r.newKeepsake && !save.seen?.[`story-honour-${hotelKey}`]) storyDue.push(`honour-${hotelKey}`);
-    // Each chapter ends after its last open hotel: Chapter 1 at the end of
-    // the Coast Road, Chapter 2 after the Bellwether.
-    const ch = chapterOf(hotelKey), inChapter = chapterKeys(ch), last = inChapter[inChapter.length - 1];
-    const ending = ch === 1 ? 'ending' : 'ending-2';
-    if (hotelKey === last && r.save.hotels[last]?.cleared && !save.seen?.[`story-${ending}`]) storyDue.push(ending);
   } else if (mode === 'daily') {
-    const r = recordDaily(save, plan.day, s.score);
+    const r = recordDaily(save, plan.day, s.score, plan.hotel);
     save = r.save;
     note = r.newBest ? `Today's best: ${money(r.best)}` : `Today's best is still ${money(r.best)}`;
   } else if (mode === 'holiday') {
@@ -967,7 +967,6 @@ const keysText = (n) => `${n} gold key${n === 1 ? '' : 's'}`;
 
 // Comic panels open the game and each hotel, once each.
 let story = null;
-let storyDue = []; // closing panels to show after the results card (a keepsake's, the ending)
 function playStory(key, then, again = false) {
   const seen = (save.seen ||= {});
   if (demo || (!again && seen[`story-${key}`]) || !STORY[key]) return then();
@@ -996,14 +995,15 @@ $('storyNext').onclick = () => {
 };
 $('storySkip').onclick = () => endStory();
 $('storyArt').onclick = () => $('storyNext').click(); // tap the picture to turn the page
+// The closing comics the save is owed (a keepsake's, the Cup's, a chapter's
+// ending), after the results card or, if the game was closed on it, on the
+// next visit to the map.
 const afterResults = (go) => () => {
-  if (!storyDue.length) return go();
-  const key = storyDue.shift();
+  const key = demo ? null : storiesDue(save)[0];
+  if (!key) return go();
   if (key === 'ending' || key === 'ending-2') {
-    storyDue = [];
     shift = null;
-    // After Chapter 1's ending, Rook's letter, if the River Road is open.
-    return playStory(key, () => (key === 'ending' ? letterThen(() => setState('map')) : setState('map')));
+    return playStory(key, enterMap); // after Chapter 1's, with Rook's letter if the River Road is open
   }
   playStory(key, afterResults(go));
 };
@@ -1019,14 +1019,10 @@ function letterThen(then) {
     then();
   });
 }
-function enterMap() {
+const enterMap = afterResults(() => {
   if (chapterKeys(2).length && save.seen?.['story-ending'] && !save.seen?.['story-letter'] && STORY.letter) return letterThen(() => setState('map'));
-  // A keepsake whose closing panel never showed, because the game was closed
-  // on the results card: it plays now, one a visit.
-  const missed = HOTEL_KEYS.find((k) => save.keepsakes?.[HONOURS[k]?.keepsake] && !save.seen?.[`story-honour-${k}`] && STORY[`honour-${k}`]);
-  if (missed) return playStory(`honour-${missed}`, () => setState('map'));
   setState('map');
-}
+});
 
 // ------------------------------------------------------------ innkeeper
 
@@ -1060,6 +1056,8 @@ function fillHeroPick(box, current, onPick, own = false) {
 }
 // Before the opening story: pick, then go. A save that already picked skips it.
 let heroThen = null, heroChoice = 'maggie';
+// A new game: the innkeeper, the opening comic, then the first shift.
+const startFresh = () => pickHero(() => playStory('intro', () => begin(1, 'campaign', true)));
 function pickHero(then) {
   if (demo || save.hero) return then();
   heroThen = then;
@@ -1084,11 +1082,11 @@ let coachSince = 0; // when the card on screen went up
 const tutorialSeen = () => ((save.seen ||= {}).tutorial ||= []);
 const tutorialOn = () => !demo && mode === 'campaign' && hotelKey === 'starlite' && shiftNo === 1 && !tutorialOver(tutorialSeen(), hotelSave().unlocked > 1);
 // A card counts as seen once it is put away, not when it goes up: if the game
-// closes under one, Continue shows it again.
+// closes under one, Continue shows it again. The tutorial's own cards wait
+// longer, until their thing is done (coachTick).
 function coachRead() {
-  if (!coachStep) return; // skipped
-  if (!STEPS.includes(coachStep)) (save.seen ||= {})[`coach-${coachStep.id}`] = true;
-  else if (!tutorialSeen().includes(coachStep.id)) tutorialSeen().push(coachStep.id);
+  if (!coachStep || STEPS.includes(coachStep)) return; // skipped, or the tutorial's
+  (save.seen ||= {})[`coach-${coachStep.id}`] = true;
   persist();
 }
 // The card sits high, over the top floors. When the hand points up there, it
@@ -1120,7 +1118,15 @@ function coachTick() {
     return;
   }
   $('coachSkip').hidden = false;
-  const st = nextStep(shift, tutorialSeen());
+  // A card counts as seen once its thing is done (or another card takes its
+  // place), so leaving, restarting or closing the game first brings it back.
+  const seen = tutorialSeen();
+  const pending = STEPS.includes(coachStep) ? coachStep : null;
+  const st = nextStep(shift, pending ? [...seen, pending.id] : seen);
+  if (pending && (st || !handStays(pending, shift))) {
+    seen.push(pending.id);
+    persist();
+  }
   if (st) {
     coachStep = st;
     $('coachTitle').textContent = st.title;
@@ -1273,7 +1279,7 @@ function refreshMap() {
   const waiting = open && dailyWaiting();
   $('mapDaily').classList.toggle('waiting', waiting);
   const streak = dailyStreak(save, dailyPlan().day);
-  const where = `Today’s Daily Shift: ${HOTELS[dailyPlan(new Date(), Object.keys(save.hotels)).hotel].name}`;
+  const where = `Today’s Daily Shift: ${HOTELS[todaysDaily().hotel].name}`;
   if (open && waiting) $('mapModes').textContent = streak > 1 ? `${where} · ${streak}-day streak` : where;
   else if (open && streak > 1) $('mapModes').textContent += `${bests.length ? ' · ' : ''}${streak}-day streak`;
 }
@@ -1318,7 +1324,11 @@ function refreshEndless() {
     btn.innerHTML = `<svg class="hicon" viewBox="-16 -32 32 36" aria-hidden="true"></svg><span class="hinfo"><b>${HOTELS[k].name}</b><span class="small">${status}</span></span>`;
     btn.setAttribute('aria-pressed', String(k === board.hotel && ok));
     hotelIcon(btn.querySelector('svg'), k, 0, 0, 1, !ok);
-    btn.onclick = () => { board.hotel = k; refreshEndless(); };
+    btn.onclick = () => {
+      board.hotel = k;
+      refreshEndless();
+      $('endlessFor').scrollIntoView({ block: 'start', behavior: settings().motion ? 'smooth' : 'auto' }); // the seasons are under a long list
+    };
     li.appendChild(btn);
     list.appendChild(li);
   }
@@ -1386,7 +1396,7 @@ function refreshBook() {
     [n(st.fast), 'Fast deliveries'],
     [st.bestChain > 1 ? `x${st.bestChain}` : '–', 'Best chain'],
     [n(st.walkouts), 'Walkouts'],
-    [money(st.earned || 0), 'Cash earned'],
+    [st.earned >= 1e6 ? `$${(Math.floor(st.earned / 1e4) / 100).toLocaleString('en-CA')}M` : money(st.earned || 0), 'Cash earned'], // a full sum is too wide for its tile
     [hours ? `${hours}h ${mins}m` : `${mins}m`, 'On shift'],
     [n(dailyStreak(save, dailyPlan().day)), 'Daily streak'],
   ];
@@ -1442,8 +1452,8 @@ function refreshBook() {
 // A guest's script as a row of item pictures with the words beside them
 // (the guest book page and the brief card's guest sheet). The canvases are
 // drawn by fillIcons once the row is on the page.
-function scriptRow(type) {
-  const { icons, words } = type.startsWith('honour:') ? honourScript(type.slice(7)) : guestScript(type);
+function scriptRow(type, kinds) {
+  const { icons, words } = type.startsWith('honour:') ? honourScript(type.slice(7)) : guestScript(type, kinds);
   const pics = icons.map((st) => `<canvas width="80" height="80" data-icon="${st.item}"${st.maybe ? ' data-maybe="1"' : ''} aria-hidden="true"></canvas>`).join('');
   return `<div class="script"><span class="pics">${pics}</span><span class="words"><b>Asks for</b> ${words}</span></div>`;
 }
@@ -1464,10 +1474,17 @@ function awardTrophies() {
   setTimeout(showToast, 0);
 }
 let toastTimer = 0;
+let toastUp = null; // the trophy on it
 function showToast() {
   const el = $('toast');
-  if (!toasts.length || !el.hidden || ['countdown', 'playing', 'coach', 'paused', 'closing', 'results', 'story'].includes(state)) return;
-  const t = toasts.shift();
+  const busy = ['countdown', 'playing', 'coach', 'paused', 'closing', 'results', 'story'].includes(state);
+  if (busy && !el.hidden) { // a shift opened under it: it waits its turn again
+    clearTimeout(toastTimer);
+    el.hidden = true;
+    toasts.unshift(toastUp);
+  }
+  if (!toasts.length || !el.hidden || busy) return;
+  const t = (toastUp = toasts.shift());
   drawTrophy(el.querySelector('canvas'), t, 'earned');
   $('toastName').textContent = heroText(t.name, heroOf(save));
   el.hidden = false;
@@ -1583,6 +1600,7 @@ $('titleSaves').onclick = () => {
   showSaves('phone');
 };
 
+calmSliders();
 function paintSlider(input) {
   input.style.setProperty('--p', `${input.value}%`);
   input.parentElement.querySelector('output').textContent = Number(input.value) === 0 ? 'Off' : `${input.value}`;
@@ -1709,6 +1727,7 @@ function refreshSettings() {
   $('saveInfo').textContent = isFresh()
     ? `Nothing saved yet. Progress saves on this device as you play. ${where}`
     : `${money(save.cash)} cash, ${keysText(keys)} earned, ${opened} of ${HOTEL_KEYS.length} hotels open. ${where} ${last}`;
+  $('asideCopy').hidden = !asideSave();
   $('backupBox').hidden = true;
   $('btnReset').dataset.armed = '';
   $('btnReset').textContent = 'Reset all progress';
@@ -1750,7 +1769,7 @@ const onOff = (on) => (on ? 'on' : 'off');
 function savePlaces() {
   const c = cloud();
   const lastOk = save.lastBackup && Date.now() - save.lastBackup < 30 * 864e5;
-  const cloudOk = c.on && !!c.code && !cloudError;
+  const cloudOk = c.on && !!c.code && !cloudError && !cloudAhead;
   return 1 + (lastOk ? 1 : 0) + (cloudOk ? 1 : 0);
 }
 function drawMenu() {
@@ -1763,8 +1782,8 @@ function drawMenu() {
   $('rowCode').textContent = save.lastBackup ? `Last backup ${new Date(save.lastBackup).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}` : 'Not made yet';
   $('rowCode').className = save.lastBackup ? '' : 'warn';
   $('rowCloud').textContent = !c.on ? 'Off · keeps a free copy online'
-    : cloudError === 'offline' ? 'On · offline' : cloudError ? 'On · last copy didn’t go' : c.last ? `On · backed up ${ago(c.last)}` : 'On';
-  $('rowCloud').className = c.on && !cloudError ? '' : 'warn';
+    : cloudError === 'offline' ? 'On · offline' : cloudError ? 'On · last copy didn’t go' : cloudAhead ? 'On · another phone is ahead' : c.last ? `On · backed up ${ago(c.last)}` : 'On';
+  $('rowCloud').className = c.on && !cloudError && !cloudAhead ? '' : 'warn';
   const st = settings();
   const pct = (k) => Math.round((st[k] ?? 0) * 100);
   const sums = {
@@ -1802,6 +1821,18 @@ $('savesBackBtn').onclick = () => {
 };
 
 const today = () => new Date().toLocaleDateString('en-CA');
+// A button that asks twice: the first tap arms it, and only a tap a moment
+// later goes ahead, so the second half of a double tap never does.
+const SURE = 600; // ms
+function sure(b, text) {
+  if (!b.dataset.armed) {
+    b.dataset.armed = performance.now();
+    b.textContent = text;
+    return false;
+  }
+  return performance.now() - b.dataset.armed > SURE;
+}
+
 $('btnBackup').onclick = async () => {
   $('backupBox').hidden = false;
   $('backupText').value = '';
@@ -1864,7 +1895,9 @@ const CODE_PROBLEMS = {
 };
 $('backupLoad').onclick = async () => {
   const b = $('backupLoad');
-  const read = await readBackupCode($('backupText').value);
+  const typed = $('backupText').value;
+  const read = await readBackupCode(typed);
+  if ($('backupText').value !== typed) return; // changed while it was being read
   const data = read.save;
   if (!data) {
     $('backupHelp').textContent = CODE_PROBLEMS[read.problem] || CODE_PROBLEMS['not-a-save'];
@@ -1872,10 +1905,9 @@ $('backupLoad').onclick = async () => {
     b.textContent = 'Load this save';
     return;
   }
-  if (!b.dataset.armed) {
-    b.dataset.armed = '1';
-    b.textContent = 'Tap again to replace';
-    $('backupHelp').textContent = `This backup has ${money(data.cash)} cash and ${Object.keys(data.hotels).length} hotels open.`;
+  const armed = !!b.dataset.armed;
+  if (!sure(b, 'Tap again to replace')) {
+    if (!armed) $('backupHelp').textContent = `This backup has ${money(data.cash)} cash and ${Object.keys(data.hotels).length} hotels open.`;
     return;
   }
   // The progress comes from the code; a cloud code never does. A device
@@ -1885,22 +1917,23 @@ $('backupLoad').onclick = async () => {
   const myCloud = save.cloud;
   save = data;
   dropShift(); // the shift under way belonged to the progress just replaced
-  if (myCloud?.code) save.cloud = { code: myCloud.code, on: myCloud.on, last: 0 };
+  if (myCloud?.code) save.cloud = { code: myCloud.code, on: myCloud.on, last: myCloud.last };
   hotelKey = save.hotel && save.hotels[save.hotel] ? save.hotel : 'starlite';
   audio.setEnabled(settings());
   applyComfort();
   persist();
   refreshSettings();
+  showSaves('phone'); // stay on the saves page, where the message is
   $('backupHelp').textContent = '';
   $('saveInfo').textContent = 'Backup restored. ' + $('saveInfo').textContent;
 };
+// Another code in the box: it has to be read, and asked about, again.
+$('backupText').oninput = () => {
+  $('backupLoad').dataset.armed = '';
+  $('backupLoad').textContent = 'Load this save';
+};
 $('btnReset').onclick = () => {
-  const b = $('btnReset');
-  if (!b.dataset.armed) {
-    b.dataset.armed = '1';
-    b.textContent = 'Tap again to erase all progress';
-    return;
-  }
+  if (!sure($('btnReset'), 'Tap again to erase all progress')) return;
   const keep = { ...settings() };
   save = freshSave();
   dropShift();
@@ -1959,6 +1992,7 @@ function refreshComics(inShift) {
 $('btnTutorialAgain').onclick = () => {
   (save.seen ||= {}).tutorial = [];
   coachStep = null;
+  if (isFresh()) return startFresh();
   hotelKey = 'starlite';
   save.hotel = 'starlite';
   persist();
@@ -1978,6 +2012,8 @@ let cloudDirty = false;
 let cloudBusy = false;
 let cloudError = '';
 let cloudForce = false; // "Back up now" sends even an unchanged save
+let cloudLooked = false; // seen the copy online this visit
+let cloudAhead = false; // another phone has played on under this code: nothing is sent over its copy
 function cloudSoon() {
   if (!cloudReady || demo || isFresh() || !cloud().on) return;
   if (!cloud().code) cloud().code = newCloudCode();
@@ -1989,17 +2025,29 @@ async function cloudFlush(leaving) {
   clearTimeout(cloudTimer);
   if (!cloudDirty || !cloud().code || !cloud().on || demo) return;
   if (cloudBusy && !leaving) return void (cloudTimer = setTimeout(() => cloudFlush(false), 3000));
+  if (leaving && (!cloudLooked || cloudAhead)) return; // no time to look: the next visit sends it
   cloudDirty = false;
   cloudBusy = true;
   try {
     // Skip the send when nothing changed since the last copy that went
     // through: it saves the server a write and the phone a request.
     const sent = saveFingerprint(save);
-    if (sent === cloud().sent && !cloudForce) return;
-    cloudForce = false;
+    const changed = sent !== cloud().sent || cloudForce;
+    // Look before sending, and once a visit: another phone on the same code
+    // may have a newer copy up. "Back up now" is the player's say to replace it.
+    if (!leaving && !cloudForce && (changed || !cloudLooked)) {
+      try {
+        cloudAhead = copyIsAhead(await sharedLoad(cloud().code), save);
+        cloudLooked = true;
+      } catch (e) {
+        if (changed) throw e;
+      }
+    }
+    if (!changed || (cloudAhead && !cloudForce)) return void (cloudError = '');
     cloud().last = await cloudSave(cloud().code, save, { keepalive: leaving });
     cloud().sent = sent;
     cloudError = '';
+    cloudForce = cloudAhead = false;
     writeSave(save);
   } catch {
     cloudDirty = true;
@@ -2012,10 +2060,9 @@ async function cloudFlush(leaving) {
 }
 window.addEventListener('online', () => cloudFlush(false));
 cloudReady = true;
-// A save whose last copy isn't the one on the shared saves service (backed up
-// before 1.46.0.1, or changed since) sends one now, so copies move over
-// without waiting for the next shift.
-if (!demo && cloud().on && cloud().code && cloud().sent !== saveFingerprint(save)) cloudSoon();
+// Look at the copy online as the game opens, and send one if this save has
+// changed since the last (or that went to the older Worker, before 1.46.0.1).
+if (!demo && cloud().on && cloud().code) cloudSoon();
 
 const ago = (t) => {
   const m = Math.round((Date.now() - t) / 60000);
@@ -2035,6 +2082,7 @@ function refreshCloud() {
   const status = !c.on ? (code ? 'Automatic backup is off.' : 'It’s off until you switch it on.')
     : cloudError === 'offline' ? 'Offline: it will back up when you’re connected again.'
     : cloudError ? 'The last backup didn’t go through. It will try again.'
+    : cloudAhead ? 'Another phone has saved a newer game under this code, so this one isn’t being sent. Restore gets the newer game. Back up now replaces it with this one.'
     : c.last ? `Last backed up ${ago(c.last)}.` : isFresh() ? 'It starts once you’ve played a shift.' : 'Backing up…';
   $('cloudInfo').textContent = code
     ? `Your cloud code is below. Keep it somewhere safe, like a note or a screenshot: it’s the only way to bring this save back on a new phone. ${status}`
@@ -2069,12 +2117,19 @@ $('cloudRestore').onclick = () => {
   $('cloudInput').focus();
 };
 let cloudFound = null;
+$('cloudInput').oninput = () => {
+  cloudFound = null;
+  $('cloudLoad').dataset.armed = '';
+  $('cloudLoad').textContent = 'Find my save';
+};
 $('cloudLoad').onclick = async () => {
   const b = $('cloudLoad');
   if (cloudFound && b.dataset.armed) {
+    if (!sure(b)) return;
     save = cloudFound.save;
     dropShift();
     save.cloud = { code: cloudFound.code, on: true, last: cloudFound.savedAt };
+    cloudAhead = false;
     // This is the copy in the cloud, so there is nothing to send until she
     // plays here. Without this, only opening the game sent it back again, over
     // whatever the other device had saved since.
@@ -2088,10 +2143,12 @@ $('cloudLoad').onclick = async () => {
     $('cloudRestoreBox').hidden = true;
     if (moveOver) cloudSoon();
     refreshSettings();
+    showSaves('cloud');
     $('cloudInfo').textContent = 'Save restored from the cloud. ' + $('cloudInfo').textContent;
     return;
   }
-  const code = cleanCode($('cloudInput').value);
+  const typed = $('cloudInput').value;
+  const code = cleanCode(typed);
   if (!code) {
     $('cloudHelp').textContent = 'A cloud code has 16 letters and numbers, like K7QF-2MXP-9WCD-HT4R.';
     return;
@@ -2099,6 +2156,7 @@ $('cloudLoad').onclick = async () => {
   b.textContent = 'Looking…';
   try {
     const found = await cloudLoad(code);
+    if ($('cloudInput').value !== typed) return; // changed while it was being looked up
     const data = found && saveFromData(found.save);
     if (!data) {
       $('cloudHelp').textContent = 'No save was found for that code. Check each character.';
@@ -2106,8 +2164,7 @@ $('cloudLoad').onclick = async () => {
       return;
     }
     cloudFound = { code, save: data, savedAt: found.savedAt, old: !!found.old };
-    b.dataset.armed = '1';
-    b.textContent = 'Tap to load this save';
+    sure(b, 'Tap to load this save');
     $('cloudHelp').textContent = `Found a save${found.savedAt ? ` from ${ago(found.savedAt)}` : ''}: ${money(data.cash)} cash, ${Object.keys(data.hotels).length} hotels open. Loading it replaces the progress on this device.`;
   } catch {
     $('cloudHelp').textContent = 'Couldn’t reach the cloud. Check the connection and try again.';
@@ -2186,7 +2243,7 @@ $('btnStart').onclick = () => {
   const held = heldShift();
   noteStart(isFresh() && !held ? 'new' : 'continue');
   if (held) resumeShift(held);
-  else if (isFresh()) pickHero(() => playStory('intro', () => begin(1, 'campaign', true)));
+  else if (isFresh()) startFresh();
   else enterRenovate();
 };
 $('btnReno').onclick = () => enterMap();
@@ -2203,6 +2260,22 @@ $('mapTitle').onclick = () => setState('title');
 $('suiteBack').onclick = () => setState(suiteFrom);
 $('btnHow').onclick = () => { $('howCard').hidden = false; };
 $('howClose').onclick = () => { $('howCard').hidden = true; };
+// A save that couldn't be read: said once, over the start screen. OK writes
+// the blank save, so the next visit has nothing to say.
+$('unreadOk').onclick = () => {
+  $('unreadCard').hidden = true;
+  persist();
+};
+async function copyDamaged(b) {
+  try {
+    await navigator.clipboard.writeText(asideSave() || unreadSave());
+    b.textContent = 'Copied';
+  } catch {
+    b.textContent = 'Couldn’t copy';
+  }
+  setTimeout(() => (b.textContent = 'Copy the damaged save'), 1600);
+}
+for (const id of ['unreadCopy', 'asideCopy']) $(id).onclick = () => copyDamaged($(id));
 $('btnGo').onclick = () => {
   keepFixChoice();
   setState('playing');
@@ -2212,12 +2285,12 @@ $('btnResume').onclick = () => countIn();
 // Restart sits beside Settings, so a shift already under way asks twice.
 $('btnRestart').onclick = () => {
   const b = $('btnRestart');
-  if (shift && shift.t > 10 && !b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again'; return; }
+  if (shift && shift.t > 10 && !sure(b, 'Tap again')) return;
   begin(shiftNo, mode, true);
 };
 $('btnQuit').onclick = () => {
   const b = $('btnQuit');
-  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to leave (this shift won’t count)'; return; }
+  if (!sure(b, 'Tap again to leave (this shift won’t count)')) return;
   dropShift();
   shift = null;
   setState(homeState());
@@ -2304,6 +2377,7 @@ new ResizeObserver(onResize).observe(canvas);
 onResize();
 if (!demo) startAnalytics(); // js/analytics.js: the $pageview, then notes as the game is played
 setState('title');
+if (!demo && unreadSave()) $('unreadCard').hidden = false;
 track('game_ready', { load_s: Math.round(performance.now() / 100) / 10 }); // the start screen is up, and how long the load took
 if (demo) begin(1, location.hash === '#demo-all' ? 'allGuests' : 'campaign');
 requestAnimationFrame(frame);

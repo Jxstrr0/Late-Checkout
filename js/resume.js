@@ -61,7 +61,10 @@ export function unpackShift(text) {
 
 // about: { mode, hotel, shiftNo }, what main.js needs to pick it up again.
 // The game's version goes with it: after an update the rules may have
-// changed, so an older version's shift is let go.
+// changed, so an older version's shift is let go, unless it is listed here:
+// these rules play its shifts on as they are. Empty the list when a release
+// changes a building or what a shift holds.
+const PLAYS_ON = ['1.51.2.0'];
 export function keepShift(s, about, storage = deviceStorage()) {
   try {
     storage.setItem(KEY, JSON.stringify({ v: VERSION, ...about, left: s.clock, text: packShift(s) }));
@@ -72,7 +75,7 @@ export function keepShift(s, about, storage = deviceStorage()) {
 export function keptShift(storage = deviceStorage()) {
   try {
     const k = JSON.parse(storage.getItem(KEY));
-    return k?.v === VERSION && typeof k.text === 'string' ? k : null;
+    return (k?.v === VERSION || PLAYS_ON.includes(k?.v)) && typeof k.text === 'string' ? k : null;
   } catch {
     return null;
   }
