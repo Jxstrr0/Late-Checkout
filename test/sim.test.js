@@ -2202,6 +2202,23 @@ test('laundry: a walkout takes the garment from the cart, the press or the rail'
   assert.equal(t.owner.carry.length, 0, 'never left on the cart as junk');
 });
 
+test('laundry: Maggie stops waiting at the press when the garment leaves with its guest', () => {
+  const s = createShift({ seed: 'lp', stations: ['laundry'], roomsPerFloor: [2, 2], hotel: 'grand', upgrades: undefined });
+  s.schedule = [];
+  s.stats.arrivals = 0;
+  const p = occupy(s, '101', { type: 'galaCouple', patience: 9, state: 'request', want: 'pressing', wantSince: 0, hearts: 4 });
+  queueJob(s, { kind: 'room', id: '101' });
+  queueJob(s, { kind: 'press' });
+  queueJob(s, { kind: 'press' });
+  runUntil(s, () => s.owner.action?.kind === 'waitPress');
+  roomById(s, '201').state = 'dirty';
+  queueJob(s, { kind: 'room', id: '201' });
+  Object.assign(p, { state: 'request', want: 'towel', wantSince: s.t, hearts: 0.001 }); // out of patience
+  runUntil(s, () => s.stats.walkouts === 1, 5);
+  runUntil(s, () => s.queue.length === 0, 30);
+  assert.equal(roomById(s, '201').state, 'free', 'she goes on to her next job');
+});
+
 test('laundry: the press waits for a garment, the rail holds two, and the press upgrade and backlog change the time', () => {
   const s = createShift({ seed: 'lr', stations: ['laundry'], roomsPerFloor: [2, 2], hotel: 'grand' });
   s.schedule = [];
