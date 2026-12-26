@@ -245,7 +245,10 @@ function setState(next) {
   document.documentElement.classList.toggle('inshift', ['countdown', 'playing', 'coach', 'paused', 'closing'].includes(next));
   ui.renovate = next === 'renovate' ? renovateView() : null;
   show({ title: 'title', map: 'map', endless: 'endlessPick', suite: 'suiteScreen', book: 'book', trophies: 'trophies', story: 'story', hero: 'heroScreen', coach: 'coach', brief: 'brief', countdown: 'countdown', closing: 'closing', paused: 'pause', results: 'results', settings: 'settings' }[next] || null);
-  if (next === 'paused') refreshPause();
+  if (next === 'paused') {
+    ui.letGo();
+    refreshPause();
+  }
   if (next === 'paused' || next === 'coach') holdShift();
   if (next === 'coach') coachSince = performance.now();
   if (next === 'settings') refreshSettings();
