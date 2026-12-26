@@ -1185,7 +1185,9 @@ function criticVerdict(s, hearts, at, mul = 1, honour = null) {
   s.criticSwing += swing;
   s.stats.critics++;
   if (hearts >= RULES.hearts) s.stats.raves++;
-  s.events.push({ kind: 'critic', swing, hearts, honour, ...at });
+  // Endless closes on its last walkout with no swing (checkEnd), so it never
+  // shows one either.
+  if (!s.endless) s.events.push({ kind: 'critic', swing, hearts, honour, ...at });
 }
 
 function finishAction(s, a) {

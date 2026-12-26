@@ -2956,6 +2956,19 @@ test('undo runs out: after the window, or once a bag is picked up', () => {
   assert.equal(undoLast(s2), false);
 });
 
+test('critic: endless shows no verdict, since it never counts there; other modes do', () => {
+  for (const [plan, shown] of [[endlessPlan('larch', emptyUpgrades(), 'critic-end', 'high'), 0], [campaignPlan('larch', 2, emptyUpgrades()), 1]]) {
+    const s = createShift(plan);
+    s.nextArrival = s.schedule.length;
+    const p = occupy(s, '101', { type: 'critic', state: 'checkout', hearts: 5 });
+    queueJob(s, { kind: 'room', id: '101' });
+    let signs = 0;
+    for (let t = 0; t < 30 && p.state === 'checkout'; t += DT) { step(s, DT); signs += s.events.filter((e) => e.kind === 'critic').length; s.events.length = 0; }
+    assert.equal(s.stats.critics, 1, plan.mode);
+    assert.equal(signs, shown, plan.mode);
+  }
+});
+
 test('undo puts a binned item back on the cart', () => {
   const s = quiet('undo-bin');
   s.owner.carry.push({ id: 991, kind: 'towel' });
