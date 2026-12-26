@@ -782,6 +782,22 @@ test('a kept shift is let go when it is unreadable or from another version', () 
   assert.doesNotThrow(() => keepShift(startShift(campaignPlan('starlite', 1)), {}, null), 'no storage: nothing kept, nothing broken');
 });
 
+test('with site data blocked the game still runs, it just forgets', () => {
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  for (const get of [() => { throw new Error('blocked'); }, () => null]) {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get });
+    try {
+      assert.deepEqual(loadSave(), freshSave());
+      assert.doesNotThrow(() => writeSave(freshSave()));
+      assert.equal(savedElsewhere(), false);
+      assert.equal(keptShift(), null);
+      assert.doesNotThrow(() => { keepShift(startShift(campaignPlan('starlite', 1)), {}); dropShift(); });
+    } finally {
+      if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage;
+    }
+  }
+});
+
 test('a bent kept shift is refused, so Continue can never freeze on it', () => {
   const good = packShift(startShift(campaignPlan('marlow', 2)));
   assert.ok(unpackShift(good));
