@@ -129,6 +129,7 @@ export function attachInput(canvas, renderer, game) {
 
     const party = partyAt(s, p);
     if (party) {
+      if (press && !e.isPrimary) return; // a second finger never takes over from the one dragging
       press = { partyId: party.id, sx: p.x, sy: p.y, id: e.pointerId };
       return;
     }
@@ -168,7 +169,10 @@ export function attachInput(canvas, renderer, game) {
   const end = (e) => {
     if (!press || e.pointerId !== press.id) return;
     const s = game.shift();
-    if (ui.drag) {
+    if (ui.drag && e.type !== 'pointerup') {
+      // The phone took the touch away (a call, a swipe from the edge): she
+      // never let go over a door, so the guest stays in the lobby.
+    } else if (ui.drag) {
       // Drop on the room under the guest's feet (drawn just above the finger).
       const room = roomAt(s, { x: ui.drag.x, y: ui.drag.y - 14 }) || roomAt(s, ui.drag);
       const took = room && assignParty(s, press.partyId, room.id);

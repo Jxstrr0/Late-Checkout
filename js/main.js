@@ -66,7 +66,7 @@ let last = performance.now();
 // Behind these screens the hotel stands still under a card, so it is painted
 // once and left alone, which saves the phone's battery in menus. Any other
 // screen (a shift, the tutorial, renovating) is painted every frame.
-const STILL = ['title', 'map', 'suite', 'book', 'trophies', 'story', 'brief', 'paused', 'results', 'settings'];
+const STILL = ['title', 'map', 'endless', 'hero', 'suite', 'book', 'trophies', 'story', 'brief', 'paused', 'results', 'settings'];
 let stale = true; // the canvas needs painting
 const redraw = () => { stale = true; };
 
@@ -238,6 +238,7 @@ function show(id) {
 
 function setState(next) {
   if (next !== 'renovate') shop.close();
+  if (state === 'coach' && next === 'playing') coachRead();
   state = next;
   redraw();
   document.documentElement.classList.toggle('inshift', ['countdown', 'playing', 'coach', 'paused', 'closing'].includes(next));
@@ -1020,6 +1021,10 @@ function letterThen(then) {
 }
 function enterMap() {
   if (chapterKeys(2).length && save.seen?.['story-ending'] && !save.seen?.['story-letter'] && STORY.letter) return letterThen(() => setState('map'));
+  // A keepsake whose closing panel never showed, because the game was closed
+  // on the results card: it plays now, one a visit.
+  const missed = HOTEL_KEYS.find((k) => save.keepsakes?.[HONOURS[k]?.keepsake] && !save.seen?.[`story-honour-${k}`] && STORY[`honour-${k}`]);
+  if (missed) return playStory(`honour-${missed}`, () => setState('map'));
   setState('map');
 }
 
@@ -1078,6 +1083,22 @@ let coachStep = null;
 let coachSince = 0; // when the card on screen went up
 const tutorialSeen = () => ((save.seen ||= {}).tutorial ||= []);
 const tutorialOn = () => !demo && mode === 'campaign' && hotelKey === 'starlite' && shiftNo === 1 && !tutorialOver(tutorialSeen(), hotelSave().unlocked > 1);
+// A card counts as seen once it is put away, not when it goes up: if the game
+// closes under one, Continue shows it again.
+function coachRead() {
+  if (!coachStep) return; // skipped
+  if (!STEPS.includes(coachStep)) (save.seen ||= {})[`coach-${coachStep.id}`] = true;
+  else if (!tutorialSeen().includes(coachStep.id)) tutorialSeen().push(coachStep.id);
+  persist();
+}
+// The card sits high, over the top floors. When the hand points up there, it
+// goes to the foot of the hotel instead, so it never hides the door it means.
+const COACH_LOW = 400; // logical px: a hand above this would be under the card
+function coachUp() {
+  const at = ui.hint?.at;
+  $('coach').classList.toggle('low', !!at && at.y < COACH_LOW);
+  setState('coach');
+}
 function coachTick() {
   if (!shift) return void (ui.hint = null);
   if (!tutorialOn()) {
@@ -1085,14 +1106,12 @@ function coachTick() {
     // (a big party in a hotel with large rooms...).
     const c = !demo && mode !== 'allGuests' ? nextCoach(shift, save.seen || {}) : null;
     if (c) {
-      (save.seen ||= {})[`coach-${c.id}`] = true;
-      persist();
       coachStep = c;
       $('coachTitle').textContent = c.title;
       $('coachText').textContent = heroText(c.text, heroOf(save));
       $('coachSkip').hidden = true;
       ui.hint = hintFor(c, shift);
-      setState('coach');
+      coachUp();
       return;
     }
     if (STEPS.includes(coachStep)) coachStep = null; // the tutorial is over
@@ -1103,13 +1122,11 @@ function coachTick() {
   $('coachSkip').hidden = false;
   const st = nextStep(shift, tutorialSeen());
   if (st) {
-    tutorialSeen().push(st.id);
-    persist();
     coachStep = st;
     $('coachTitle').textContent = st.title;
     $('coachText').textContent = heroText(st.text, heroOf(save));
     ui.hint = hintFor(st, shift);
-    setState('coach');
+    coachUp();
     return;
   }
   coachStep = handStays(coachStep, shift);
@@ -2058,6 +2075,10 @@ $('cloudLoad').onclick = async () => {
     save = cloudFound.save;
     dropShift();
     save.cloud = { code: cloudFound.code, on: true, last: cloudFound.savedAt };
+    // This is the copy in the cloud, so there is nothing to send until she
+    // plays here. Without this, only opening the game sent it back again, over
+    // whatever the other device had saved since.
+    if (!cloudFound.old) save.cloud.sent = saveFingerprint(save);
     hotelKey = save.hotel && save.hotels[save.hotel] ? save.hotel : 'starlite';
     audio.setEnabled(settings());
     applyComfort();
@@ -2117,8 +2138,8 @@ function paint(dt) {
 
 function frame(now) {
   requestAnimationFrame(frame); // first, so an error in one frame can't freeze the game for good
+  audio.setScene(sceneSound()); // before the music, which keeps the files of the hotel on screen and lets the rest go
   audio.setMusic(musicFor());
-  audio.setScene(sceneSound());
   const dt = evenPace(Math.min(0.1, (now - last) / 1000)) * speed;
   last = now;
   if (state === 'countdown') tickCount(dt / speed);

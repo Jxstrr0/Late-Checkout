@@ -770,7 +770,32 @@ test('a kept shift is let go when it is unreadable or from another version', () 
   assert.equal(keptShift(st), null);
   dropShift(st);
   assert.equal(box.size, 0);
+  // Endless mode, set up the way the game does it: no goal, no expert line.
+  for (const level of ENDLESS_LEVELS) {
+    const run0 = startShift(endlessPlan('starlite', undefined, 'kept', level));
+    run(run0, 5);
+    assert.ok(run0.goal === null && run0.expert === null);
+    keepShift(run0, { mode: 'endless', hotel: 'starlite', shiftNo: 1 }, st);
+    const back = unpackShift(keptShift(st).text);
+    assert.ok(back.goal === null && back.t === run0.t, level);
+  }
   assert.doesNotThrow(() => keepShift(startShift(campaignPlan('starlite', 1)), {}, null), 'no storage: nothing kept, nothing broken');
+});
+
+test('with site data blocked the game still runs, it just forgets', () => {
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  for (const get of [() => { throw new Error('blocked'); }, () => null]) {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get });
+    try {
+      assert.deepEqual(loadSave(), freshSave());
+      assert.doesNotThrow(() => writeSave(freshSave()));
+      assert.equal(savedElsewhere(), false);
+      assert.equal(keptShift(), null);
+      assert.doesNotThrow(() => { keepShift(startShift(campaignPlan('starlite', 1)), {}); dropShift(); });
+    } finally {
+      if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage;
+    }
+  }
 });
 
 test('a bent kept shift is refused, so Continue can never freeze on it', () => {
@@ -781,7 +806,7 @@ test('a bent kept shift is refused, so Continue can never freeze on it', () => {
     'no parties': (s) => { s.parties = null; }, 'a party of nothing': (s) => { s.parties = [null]; },
     'no rooms': (s) => { s.rooms = []; }, 'no schedule': (s) => { s.schedule = null; },
     'no innkeeper': (s) => { s.owner = null; }, 'an endless plan': (s) => { s.plan.length = 1e12; },
-    'a clock of text': (s) => { s.clock = 'x'; }, 'no plan': (s) => { delete s.plan; },
+    'a clock of text': (s) => { s.clock = 'x'; }, 'no plan': (s) => { delete s.plan; }, 'no goal': (s) => { s.goal = null; },
   })) assert.throws(() => unpackShift(bend(fn)), undefined, name);
 });
 
@@ -1730,6 +1755,46 @@ test('Kettle Creek: the zip line runs from the top terrace down to the bathhouse
   assert.ok(!planPath(s.layout, { f: 2, x: 30 }, { f: 4, x: 260 }, 'lift', s.rules).some((seg) => seg.via === 'zip'));
 });
 
+test('every room in every hotel can be walked to, by Maggie and by guests', () => {
+  // Where a path really ends, following each leg.
+  const endOf = (from, path) => path.reduce((at, seg) => ({
+    f: seg.k === 'walk' ? at.f : seg.to,
+    x: seg.k === 'walk' ? seg.x : seg.x1 ?? at.x,
+  }), from);
+  for (const k of ALL_HOTEL_KEYS) {
+    const { layout: L, rules } = river(k, 10);
+    const spots = [{ id: 'the front door', f: 0, x: L.entranceX }, ...L.rooms];
+    for (const a of spots) for (const b of spots) for (const how of ['lift', 'climb']) {
+      if (a === b) continue;
+      const end = endOf(a, planPath(L, a, b, how, rules));
+      assert.ok(end.f === b.f && Math.abs(end.x - b.x) < 0.1, `${k}: ${a.id} to ${b.id} by ${how} ends at floor ${end.f}, x ${end.x}`);
+    }
+  }
+});
+
+test('the Bellwether: Maggie reaches 301, and a new job halfway across the zip line still works', () => {
+  const s = river('railway');
+  const at = (id) => { const r = roomById(s, id); return s.owner.f === r.f && Math.abs(s.owner.x - r.x) < 3; };
+  roomById(s, '301').state = 'dirty';
+  queueJob(s, { kind: 'room', id: '301' });
+  runUntil(s, () => s.queue.length === 0, 40);
+  assert.ok(at('301') && roomById(s, '301').state === 'free');
+  // Off along the zip line to 302; while she hangs on it, 302 is called off
+  // and 301 wants her back.
+  for (const id of ['302', '301']) roomById(s, id).state = 'dirty';
+  queueJob(s, { kind: 'room', id: '302' });
+  runUntil(s, () => s.owner.climb?.via === 'zip', 10);
+  cancelJob(s, 0);
+  queueJob(s, { kind: 'room', id: '301' });
+  const [g0, g1] = s.layout.gaps[3][0];
+  runUntil(s, () => {
+    const o = s.owner;
+    assert.ok(o.f !== 3 || o.climb || o.x <= g0 || o.x >= g1, `she walks on air at x ${o.x}`);
+    return s.queue.length === 0;
+  }, 40);
+  assert.ok(at('301') && roomById(s, '301').state === 'free', `at floor ${s.owner.f}, x ${s.owner.x}`);
+});
+
 test('Turntable: the mail tube sends a carried item up to the guest who wants it', () => {
   const s = river('roundhouse', 2);
   assert.ok(s.tube && !s.chute);
@@ -2135,6 +2200,23 @@ test('laundry: a walkout takes the garment from the cart, the press or the rail'
   assert.equal(t.stats.walkouts, 2);
   assert.equal(t.laundry.rail.length, 0);
   assert.equal(t.owner.carry.length, 0, 'never left on the cart as junk');
+});
+
+test('laundry: Maggie stops waiting at the press when the garment leaves with its guest', () => {
+  const s = createShift({ seed: 'lp', stations: ['laundry'], roomsPerFloor: [2, 2], hotel: 'grand', upgrades: undefined });
+  s.schedule = [];
+  s.stats.arrivals = 0;
+  const p = occupy(s, '101', { type: 'galaCouple', patience: 9, state: 'request', want: 'pressing', wantSince: 0, hearts: 4 });
+  queueJob(s, { kind: 'room', id: '101' });
+  queueJob(s, { kind: 'press' });
+  queueJob(s, { kind: 'press' });
+  runUntil(s, () => s.owner.action?.kind === 'waitPress');
+  roomById(s, '201').state = 'dirty';
+  queueJob(s, { kind: 'room', id: '201' });
+  Object.assign(p, { state: 'request', want: 'towel', wantSince: s.t, hearts: 0.001 }); // out of patience
+  runUntil(s, () => s.stats.walkouts === 1, 5);
+  runUntil(s, () => s.queue.length === 0, 30);
+  assert.equal(roomById(s, '201').state, 'free', 'she goes on to her next job');
 });
 
 test('laundry: the press waits for a garment, the rail holds two, and the press upgrade and backlog change the time', () => {

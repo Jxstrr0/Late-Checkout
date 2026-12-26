@@ -4,6 +4,7 @@
 // the save, so it isn't in a backup code or the cloud copy.
 import { createShift, step, idsUsed, idsFrom } from './sim.js';
 import { VERSION } from './version.js';
+import { deviceStorage } from './save.js';
 
 const KEY = 'late-checkout-shift-v1';
 
@@ -35,6 +36,7 @@ function build(d) {
   const s = createShift(d.shift.plan);
   for (const [k, v] of Object.entries(s)) {
     if (REBUILT.includes(k) || kind(v) === 'none') continue;
+    if (d.shift.plan.endless && (k === 'goal' || k === 'expert') && d.shift[k] === null) continue; // an endless run has neither
     if (kind(d.shift[k]) !== kind(v)) throw new Error(`shift ${k}`);
     if (typeof v === 'number' && Number.isNaN(d.shift[k])) throw new Error(`shift ${k}`);
   }
@@ -60,14 +62,14 @@ export function unpackShift(text) {
 // about: { mode, hotel, shiftNo }, what main.js needs to pick it up again.
 // The game's version goes with it: after an update the rules may have
 // changed, so an older version's shift is let go.
-export function keepShift(s, about, storage = globalThis.localStorage) {
+export function keepShift(s, about, storage = deviceStorage()) {
   try {
     storage.setItem(KEY, JSON.stringify({ v: VERSION, ...about, left: s.clock, text: packShift(s) }));
   } catch {} // no room or no storage: the shift just isn't kept
 }
 
 // What is kept, or null: { mode, hotel, shiftNo, left, text }.
-export function keptShift(storage = globalThis.localStorage) {
+export function keptShift(storage = deviceStorage()) {
   try {
     const k = JSON.parse(storage.getItem(KEY));
     return k?.v === VERSION && typeof k.text === 'string' ? k : null;
@@ -76,6 +78,6 @@ export function keptShift(storage = globalThis.localStorage) {
   }
 }
 
-export function dropShift(storage = globalThis.localStorage) {
+export function dropShift(storage = deviceStorage()) {
   try { storage.removeItem(KEY); } catch {}
 }
