@@ -43,8 +43,8 @@ export const GUESTS = {
   novelist:     { patience: 15, tip: 1.1, script: ['coffee', 'coffee', 'late'], bags: 1, stay: [26, 34], size: [1, 1], weight: 1.2 },
   // The boardwalk (Hotel 6). A Sunburnt tourist travels light and asks for
   // aloe almost as soon as they reach the room (firstRest seconds). firstRest
-  // only counts for a party with no bags: once a bag has to come up, the first
-  // ask follows the usual rest after it (kept on purpose, design-doc.md). The
+  // only counts when no bag is still to come as they reach the room: if one is,
+  // the first ask follows the usual rest after it (on purpose, design-doc.md). The
   // Sandcastle family asks for the beach shack's buckets and a towel in turn,
   // and doubles the tip if every one comes fast (allFast). Surfers leave
   // their room sandy (sandy): it needs the beach shack's broom before it can

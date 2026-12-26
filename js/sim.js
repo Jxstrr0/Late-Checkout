@@ -853,8 +853,9 @@ function updateParties(s, dt) {
       case 'toRoom':
         if (!p.path.length) {
           p.state = p.bagsLeft > 0 ? 'awaitBags' : 'resting';
-          // A Sunburnt tourist asks for the aloe almost at once. A party with
-          // a bag has the usual rest after it comes (on purpose, design-doc.md).
+          // A Sunburnt tourist asks for the aloe almost at once. So does a party
+          // with a firstRest whose bag got here first. If the bag is still to
+          // come, they have the usual rest after it (on purpose, design-doc.md).
           const quick = guestOf(p).firstRest;
           p.timer = quick != null && p.state === 'resting' ? Math.max(0, p.rest - quick) : 0;
         }
