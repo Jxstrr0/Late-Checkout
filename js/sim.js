@@ -1030,6 +1030,13 @@ function updateOwner(s, dt) {
   if (o.action?.kind === 'waitPress' && s.laundry?.rail.length) {
     o.action = { kind: 'pressOut', t: 0, total: RULES.pressLoad };
   }
+  // The guests walked out and took their laundry: nothing is coming off.
+  if (o.action?.kind === 'waitPress' && !s.laundry?.pressing) {
+    s.events.push({ kind: 'fizzle', ...targetPos(s, s.queue[0].target) });
+    o.action = null;
+    s.queue.shift();
+    return;
+  }
   if (o.action) {
     o.action.t += dt;
     if (o.action.t >= o.action.total) {

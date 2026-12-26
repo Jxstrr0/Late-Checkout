@@ -3909,6 +3909,20 @@ test('a match that is taken back leaves no Perfect match behind', () => {
   assert.equal(s.stats.bestMult, 3);
 });
 
+test('Maggie stops waiting at the press when its guests walk out', () => {
+  const s = createShift({ ...campaignPlan('grand', 9), stations: ['laundry'] });
+  s.schedule = [];
+  s.parties = [];
+  s.laundry.pressing = { partyId: 5, t: 0, total: 99 };
+  queueJob(s, { kind: 'press' });
+  queueJob(s, { kind: 'linen', item: 'towel' });
+  runUntil(s, () => s.owner.action?.kind === 'waitPress', 20);
+  assert.equal(s.owner.action?.kind, 'waitPress');
+  s.laundry.pressing = null; // they left, and took it along
+  runUntil(s, () => !s.queue.length, 20);
+  assert.equal(s.owner.carry[0]?.kind, 'towel', 'on to the next job');
+});
+
 // Keep this last: every test above has run (async ones too) before the count.
 await Promise.all(pending);
 console.log(`${passed} tests passed`);
