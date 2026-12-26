@@ -7,7 +7,7 @@ const { MAX_BYTES, NEW_CODES_PER_DAY, RATE } = cloudWorker.limits;
 import { newCloudCode, showCode, cleanCode, saveFingerprint, copyIsAhead, cloudBody, cloudCopy, sharedCopy, CLOUD_URL, OLD_CLOUD_URL } from '../js/cloud.js';
 import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying, planPath, canWalk, canRoom, drainRate, chuteItem, tubeSend, rivalFinal, guestsLeft } from '../js/sim.js';
 import { buildLayout, roomIdsOf, cartSlots } from '../js/layout.js';
-import { STORY } from '../js/story.js';
+import { STORY, storiesDue } from '../js/story.js';
 import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, COOLER, CUPBOARD, CANOPY, HUT, RIVAL, UPSTAIRS_ITEMS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
@@ -4023,6 +4023,26 @@ test('every loop for one special day belongs to a hotel that has that day', asyn
     if (k === 'larch') assert.equal(LAYER_DAY[name], undefined, 'the fire and the gondola are heard every day');
     else assert.ok(Object.values(HOTELS[k].specials).includes(LAYER_DAY[name]), `${k} ${name}`);
   }
+});
+
+test('the closing comics are owed by the save until they are seen', () => {
+  let save = freshSave();
+  assert.deepEqual(storiesDue(save), []);
+  const last = chapterKeys(1).at(-1);
+  save.hotels[last] = { unlocked: 10, best: {}, expert: {}, upgrades: emptyUpgrades() };
+  save = recordShift(save, last, 10, { score: 900, goal: 300, expert: 700, stats: { honour: { hotel: last, keepsake: true } } }).save;
+  save = tidySave(JSON.parse(JSON.stringify(save))); // closed on the results card, and opened again
+  assert.deepEqual(storiesDue(save), [`honour-${last}`, 'ending']);
+  save.seen[`story-honour-${last}`] = true;
+  assert.deepEqual(storiesDue(save), ['ending']);
+  save.seen['story-ending'] = true;
+  assert.deepEqual(storiesDue(save), []);
+  // The Cup, and the end of Chapter 2.
+  save.hotels.railway = { unlocked: 10, best: {}, expert: {}, upgrades: emptyUpgrades(), cleared: true };
+  save.ribbons = { railway: { 3: true } };
+  assert.deepEqual(storiesDue(save), ['ending-2']);
+  save.ribbons.railway[9] = true;
+  assert.deepEqual(storiesDue(save), ['cup', 'ending-2']);
 });
 
 // Keep this last: every test above has run (async ones too) before the count.

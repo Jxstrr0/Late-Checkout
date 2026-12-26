@@ -19,7 +19,7 @@ import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad, sharedLoad, co
 import { drawSuite, hotelIcon } from './scenes.js';
 import { drawCoastRoad } from './coastmap.js';
 import { roadTrip, travelling } from './travel.js';
-import { STORY, drawPanel, drawTitleArt, drawMaggieBadge } from './story.js';
+import { STORY, storiesDue, drawPanel, drawTitleArt, drawMaggieBadge } from './story.js';
 import { createAudio } from './audio.js';
 import { gondolaAt, GONDOLA } from './hotel-art.js';
 import { nextStep, tutorialOver, hintFor, STEPS, nextCoach, handStays } from './tutorial.js';
@@ -572,20 +572,12 @@ function results() {
       title = met0 ? 'Rook took the Cup' : 'Goal missed';
     }
     if (s.rival?.cup && r.met) title = 'Cup winner!';
-    if (s.rival?.cup && r.beat && !save.seen?.['story-cup']) storyDue.push('cup');
     note = `Cash to spend: ${money(save.cash)}`;
     if (r.newHotel) {
       note += ` · ${HOTELS[r.newHotel].name} is open on the map.`;
       mapReveal = r.newHotel; // its road paves itself next time the map opens
     }
     if (r.newHotel && hotelKey === 'starlite') note += ' So are the Daily Shift and endless mode.';
-    // A first keepsake from a guest of honour: its closing panel after the results.
-    if (r.newKeepsake && !save.seen?.[`story-honour-${hotelKey}`]) storyDue.push(`honour-${hotelKey}`);
-    // Each chapter ends after its last open hotel: Chapter 1 at the end of
-    // the Coast Road, Chapter 2 after the Bellwether.
-    const ch = chapterOf(hotelKey), inChapter = chapterKeys(ch), last = inChapter[inChapter.length - 1];
-    const ending = ch === 1 ? 'ending' : 'ending-2';
-    if (hotelKey === last && r.save.hotels[last]?.cleared && !save.seen?.[`story-${ending}`]) storyDue.push(ending);
   } else if (mode === 'daily') {
     const r = recordDaily(save, plan.day, s.score);
     save = r.save;
@@ -971,7 +963,6 @@ const keysText = (n) => `${n} gold key${n === 1 ? '' : 's'}`;
 
 // Comic panels open the game and each hotel, once each.
 let story = null;
-let storyDue = []; // closing panels to show after the results card (a keepsake's, the ending)
 function playStory(key, then, again = false) {
   const seen = (save.seen ||= {});
   if (demo || (!again && seen[`story-${key}`]) || !STORY[key]) return then();
@@ -1000,14 +991,15 @@ $('storyNext').onclick = () => {
 };
 $('storySkip').onclick = () => endStory();
 $('storyArt').onclick = () => $('storyNext').click(); // tap the picture to turn the page
+// The closing comics the save is owed (a keepsake's, the Cup's, a chapter's
+// ending), after the results card or, if the game was closed on it, on the
+// next visit to the map.
 const afterResults = (go) => () => {
-  if (!storyDue.length) return go();
-  const key = storyDue.shift();
+  const key = demo ? null : storiesDue(save)[0];
+  if (!key) return go();
   if (key === 'ending' || key === 'ending-2') {
-    storyDue = [];
     shift = null;
-    // After Chapter 1's ending, Rook's letter, if the River Road is open.
-    return playStory(key, () => (key === 'ending' ? letterThen(() => setState('map')) : setState('map')));
+    return playStory(key, enterMap); // after Chapter 1's, with Rook's letter if the River Road is open
   }
   playStory(key, afterResults(go));
 };
@@ -1023,10 +1015,10 @@ function letterThen(then) {
     then();
   });
 }
-function enterMap() {
+const enterMap = afterResults(() => {
   if (chapterKeys(2).length && save.seen?.['story-ending'] && !save.seen?.['story-letter'] && STORY.letter) return letterThen(() => setState('map'));
   setState('map');
-}
+});
 
 // ------------------------------------------------------------ innkeeper
 
