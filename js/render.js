@@ -407,14 +407,14 @@ export function createRenderer(canvas) {
   // The roof, walls, lobby window, doorways and the paintings over the doors only
   // change with the hotel, its look, its rooms or the screen, but they are
   // hundreds of little shapes. They are painted once into a still picture
-  // and copied in each frame. While the shop's camera glides they are drawn
-  // directly, so a moving view never rebuilds the picture.
+  // and copied in each frame. The shop's camera has a picture too, painted
+  // again as it glides and kept once it rests. Never paint these straight onto
+  // the canvas: some hotels cut their roof line out of the sky (clearRect),
+  // and on the canvas that cuts through to black.
   let still = null, stillKey = '';
   const skyOf = {}; // per house: where the season's flakes may fall
   function drawStill(s) {
     const k = view.dpr * view.scale;
-    const moving = view.scale !== base.scale || view.ox !== base.ox || view.oy !== base.oy;
-    if (moving) return paintStill(s);
     const L = s.layout;
     const key = [s.plan?.hotel, lookVersion, look.paper.id, look.door.id, look.carpet.id, C.roof, C.wall, C.lobbyWall, C.carpet, (s.upgrades?.elevator || 0) >= 1, canvas.width, canvas.height, k, view.ox, view.oy,
       L.floors, L.floorTop.join(), L.floorY.join(), !!(s.stations?.has('desk') || s.stations?.has('coffee')),
@@ -423,7 +423,7 @@ export function createRenderer(canvas) {
     if (key !== stillKey) {
       stillKey = key;
       if (!still) still = document.createElement('canvas');
-      still.width = canvas.width;
+      still.width = canvas.width; // wipes it as well
       still.height = canvas.height;
       const c = still.getContext('2d');
       c.setTransform(k, 0, 0, k, view.dpr * view.ox, view.dpr * view.oy);
