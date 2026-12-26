@@ -11,7 +11,7 @@ import { STORY } from '../js/story.js';
 import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, COOLER, CUPBOARD, CANOPY, HUT, RIVAL, UPSTAIRS_ITEMS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
-import { freshSave, loadSave, writeSave, savedElsewhere, recordShift } from '../js/save.js';
+import { deviceStorage, freshSave, loadSave, writeSave, savedElsewhere, recordShift } from '../js/save.js';
 import { startShift } from '../js/shift.js';
 import { HOTELS, UPGRADES, CURVES, SPECIALS, ENDLESS, HOLIDAY, SHIFT } from '../js/config.js';
 import { campaignPlan, dailyPlan, endlessPlan, unlockedGuests, unlockedStations, requestKinds, shiftLength, buildSchedule, endlessIntensity, holidayPlan, holidaySeason, makeArrival, scriptFor, scriptSteps } from '../js/generator.js';
@@ -3957,6 +3957,39 @@ test('a cloud copy another phone has played on with is never sent over', () => {
   assert.equal(copyIsAhead(copy(2000, { shifts: 2, served: 12 }), mine), false, 'this phone’s own copy, sent as the page closed');
   assert.equal(copyIsAhead(copy(1000, { shifts: 8, served: 60 }), mine), false, 'the copy this phone last sent or restored');
   assert.equal(copyIsAhead(null, mine), false, 'no copy yet');
+});
+
+test('an endless run under way is kept, though it has no goal', () => {
+  const box = new Map();
+  const st = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v), removeItem: (k) => box.delete(k) };
+  const s = startShift(endlessPlan('starlite', undefined, 'kept', 'peak'));
+  run(s, 20, botTick);
+  assert.equal(s.goal, null);
+  keepShift(s, { mode: 'endless', hotel: 'starlite', shiftNo: null }, st);
+  const back = unpackShift(keptShift(st).text);
+  assert.equal(back.goal, null);
+  assert.equal(back.expert, null);
+  assert.equal(back.score, s.score);
+  // Any other shift without a goal is still a bent one.
+  const d = JSON.parse(packShift(startShift(campaignPlan('marlow', 2))));
+  d.shift.goal = null;
+  assert.throws(() => unpackShift(JSON.stringify(d)));
+});
+
+test('a phone that blocks storage still plays', () => {
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('blocked'); } });
+  try {
+    assert.equal(deviceStorage(), null);
+    assert.deepEqual(loadSave(), freshSave());
+    assert.equal(savedElsewhere(), false);
+    assert.doesNotThrow(() => writeSave(freshSave()));
+    assert.equal(keptShift(), null);
+    assert.doesNotThrow(() => { keepShift(startShift(campaignPlan('starlite', 1)), {}); dropShift(); });
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'localStorage', had);
+    else delete globalThis.localStorage;
+  }
 });
 
 // Keep this last: every test above has run (async ones too) before the count.

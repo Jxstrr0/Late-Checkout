@@ -27,10 +27,20 @@ export function freshSave() {
   };
 }
 
+// A phone that blocks storage throws as soon as it is asked for, so every
+// default below comes through here.
+export function deviceStorage() {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // The save as this page last read or wrote it, to spot another open tab (or
 // a second window) having written a newer one since.
 let lastRaw = null;
-export function savedElsewhere(storage = globalThis.localStorage) {
+export function savedElsewhere(storage = deviceStorage()) {
   try {
     const raw = storage?.getItem(KEY) ?? null;
     return raw !== null && raw !== lastRaw;
@@ -39,7 +49,7 @@ export function savedElsewhere(storage = globalThis.localStorage) {
   }
 }
 
-export function loadSave(storage = globalThis.localStorage) {
+export function loadSave(storage = deviceStorage()) {
   try {
     const raw = storage?.getItem(KEY);
     lastRaw = raw ?? null;
@@ -235,7 +245,7 @@ export function tidySave(data) {
   return out;
 }
 
-export function writeSave(save, storage = globalThis.localStorage) {
+export function writeSave(save, storage = deviceStorage()) {
   try {
     const raw = JSON.stringify(save);
     storage?.setItem(KEY, raw);
