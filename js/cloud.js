@@ -93,17 +93,18 @@ export function copyIsAhead(copy, save) {
   return STAT_KEYS.some((k) => (copy.save.stats?.[k] || 0) > (save.stats?.[k] || 0));
 }
 
-// Resolves to { savedAt, save, old } or null when the code has no copy
-// anywhere. The shared service is asked first; only when it has no copy is
-// the older Worker asked (old: true). The copy is someone else's data until
-// it checks out: savedAt comes back as a real time or 0, and the save still
-// has to pass saveFromData (js/save.js).
+// The copy on the shared service, or null when it has none.
 export async function sharedLoad(code) {
   const r = await fetch(CLOUD_URL + code, { cache: 'no-store' });
   if (r.ok) return sharedCopy(await r.json());
   if (r.status !== 404) throw new Error(`cloud ${r.status}`);
   return null;
 }
+// Resolves to { savedAt, save, old } or null when the code has no copy
+// anywhere. The shared service is asked first; only when it has no copy is
+// the older Worker asked (old: true). The copy is someone else's data until
+// it checks out: savedAt comes back as a real time or 0, and the save still
+// has to pass saveFromData (js/save.js).
 export async function cloudLoad(code) {
   const shared = await sharedLoad(code);
   if (shared) return shared;

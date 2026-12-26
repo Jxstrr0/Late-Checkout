@@ -1785,6 +1785,18 @@ $('savesBackBtn').onclick = () => {
 };
 
 const today = () => new Date().toLocaleDateString('en-CA');
+// A button that asks twice: the first tap arms it, and only a tap a moment
+// later goes ahead, so the second half of a double tap never does.
+const SURE = 600; // ms
+function sure(b, text) {
+  if (!b.dataset.armed) {
+    b.dataset.armed = performance.now();
+    b.textContent = text;
+    return false;
+  }
+  return performance.now() - b.dataset.armed > SURE;
+}
+
 $('btnBackup').onclick = async () => {
   $('backupBox').hidden = false;
   $('backupText').value = '';
@@ -1847,7 +1859,9 @@ const CODE_PROBLEMS = {
 };
 $('backupLoad').onclick = async () => {
   const b = $('backupLoad');
-  const read = await readBackupCode($('backupText').value);
+  const typed = $('backupText').value;
+  const read = await readBackupCode(typed);
+  if ($('backupText').value !== typed) return; // changed while it was being read
   const data = read.save;
   if (!data) {
     $('backupHelp').textContent = CODE_PROBLEMS[read.problem] || CODE_PROBLEMS['not-a-save'];
@@ -1855,10 +1869,9 @@ $('backupLoad').onclick = async () => {
     b.textContent = 'Load this save';
     return;
   }
-  if (!b.dataset.armed) {
-    b.dataset.armed = '1';
-    b.textContent = 'Tap again to replace';
-    $('backupHelp').textContent = `This backup has ${money(data.cash)} cash and ${Object.keys(data.hotels).length} hotels open.`;
+  const armed = !!b.dataset.armed;
+  if (!sure(b, 'Tap again to replace')) {
+    if (!armed) $('backupHelp').textContent = `This backup has ${money(data.cash)} cash and ${Object.keys(data.hotels).length} hotels open.`;
     return;
   }
   // The progress comes from the code; a cloud code never does. A device
@@ -1874,16 +1887,17 @@ $('backupLoad').onclick = async () => {
   applyComfort();
   persist();
   refreshSettings();
+  showSaves('phone'); // stay on the saves page, where the message is
   $('backupHelp').textContent = '';
   $('saveInfo').textContent = 'Backup restored. ' + $('saveInfo').textContent;
 };
+// Another code in the box: it has to be read, and asked about, again.
+$('backupText').oninput = () => {
+  $('backupLoad').dataset.armed = '';
+  $('backupLoad').textContent = 'Load this save';
+};
 $('btnReset').onclick = () => {
-  const b = $('btnReset');
-  if (!b.dataset.armed) {
-    b.dataset.armed = '1';
-    b.textContent = 'Tap again to erase all progress';
-    return;
-  }
+  if (!sure($('btnReset'), 'Tap again to erase all progress')) return;
   const keep = { ...settings() };
   save = freshSave();
   dropShift();
@@ -2066,9 +2080,15 @@ $('cloudRestore').onclick = () => {
   $('cloudInput').focus();
 };
 let cloudFound = null;
+$('cloudInput').oninput = () => {
+  cloudFound = null;
+  $('cloudLoad').dataset.armed = '';
+  $('cloudLoad').textContent = 'Find my save';
+};
 $('cloudLoad').onclick = async () => {
   const b = $('cloudLoad');
   if (cloudFound && b.dataset.armed) {
+    if (!sure(b)) return;
     save = cloudFound.save;
     dropShift();
     save.cloud = { code: cloudFound.code, on: true, last: cloudFound.savedAt };
@@ -2082,10 +2102,12 @@ $('cloudLoad').onclick = async () => {
     $('cloudRestoreBox').hidden = true;
     if (moveOver) cloudSoon();
     refreshSettings();
+    showSaves('cloud');
     $('cloudInfo').textContent = 'Save restored from the cloud. ' + $('cloudInfo').textContent;
     return;
   }
-  const code = cleanCode($('cloudInput').value);
+  const typed = $('cloudInput').value;
+  const code = cleanCode(typed);
   if (!code) {
     $('cloudHelp').textContent = 'A cloud code has 16 letters and numbers, like K7QF-2MXP-9WCD-HT4R.';
     return;
@@ -2093,6 +2115,7 @@ $('cloudLoad').onclick = async () => {
   b.textContent = 'Looking…';
   try {
     const found = await cloudLoad(code);
+    if ($('cloudInput').value !== typed) return; // changed while it was being looked up
     const data = found && saveFromData(found.save);
     if (!data) {
       $('cloudHelp').textContent = 'No save was found for that code. Check each character.';
@@ -2100,8 +2123,7 @@ $('cloudLoad').onclick = async () => {
       return;
     }
     cloudFound = { code, save: data, savedAt: found.savedAt, old: !!found.old };
-    b.dataset.armed = '1';
-    b.textContent = 'Tap to load this save';
+    sure(b, 'Tap to load this save');
     $('cloudHelp').textContent = `Found a save${found.savedAt ? ` from ${ago(found.savedAt)}` : ''}: ${money(data.cash)} cash, ${Object.keys(data.hotels).length} hotels open. Loading it replaces the progress on this device.`;
   } catch {
     $('cloudHelp').textContent = 'Couldn’t reach the cloud. Check the connection and try again.';
@@ -2206,12 +2228,12 @@ $('btnResume').onclick = () => countIn();
 // Restart sits beside Settings, so a shift already under way asks twice.
 $('btnRestart').onclick = () => {
   const b = $('btnRestart');
-  if (shift && shift.t > 10 && !b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again'; return; }
+  if (shift && shift.t > 10 && !sure(b, 'Tap again')) return;
   begin(shiftNo, mode, true);
 };
 $('btnQuit').onclick = () => {
   const b = $('btnQuit');
-  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to leave (this shift won’t count)'; return; }
+  if (!sure(b, 'Tap again to leave (this shift won’t count)')) return;
   dropShift();
   shift = null;
   setState(homeState());
