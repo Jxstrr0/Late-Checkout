@@ -8,7 +8,7 @@
 // other Longlight game. The game's own older Worker (cloud/worker.js) is only
 // read now: a code with no copy on the shared service yet is looked up there,
 // and the next copy moves it over.
-import { backupCode, backupCodeNow, readBackupCode } from './save.js';
+import { backupCode, backupCodeNow, readBackupCode, tidySave, STAT_KEYS } from './save.js';
 
 export const CLOUD_URL = 'https://saves.longlight.games/v1/latecheckout/';
 export const OLD_CLOUD_URL = 'https://late-checkout-saves.jxstrr0.workers.dev/v1/save/';
@@ -36,9 +36,11 @@ export function cleanCode(text) {
 // hold the same progress, so the second needn't be sent. It is worked out
 // at once (no await), so a copy sent as the page closes still goes out.
 // cyrb128, a fast 128-bit string hash: fine for spotting a change, not a
-// security check (the server checks every save on its own).
+// security check (the server checks every save on its own). Tidied first, so
+// the same progress gives the same fingerprint before and after a reload
+// (play adds fields at the end, loading puts them in a fixed order).
 export function saveFingerprint(save) {
-  const { cloud, ...rest } = save || {};
+  const { cloud, ...rest } = tidySave(save);
   // "shared|" marks copies sent to the shared saves service, so a save last
   // sent to the older Worker counts as changed and goes over once.
   const str = 'shared|' + JSON.stringify(rest);
@@ -83,17 +85,28 @@ export async function cloudSave(code, save, { keepalive = false } = {}) {
   return savedAt;
 }
 
+// Does the copy online hold play this phone doesn't have? Then another phone
+// with the same cloud code has played on, and sending would wipe it. A newer
+// time alone isn't enough: a copy sent as this page closed can be one too.
+export function copyIsAhead(copy, save) {
+  if (!copy || copy.savedAt <= (save.cloud?.last || 0)) return false;
+  return STAT_KEYS.some((k) => (copy.save.stats?.[k] || 0) > (save.stats?.[k] || 0));
+}
+
 // Resolves to { savedAt, save, old } or null when the code has no copy
 // anywhere. The shared service is asked first; only when it has no copy is
 // the older Worker asked (old: true). The copy is someone else's data until
 // it checks out: savedAt comes back as a real time or 0, and the save still
 // has to pass saveFromData (js/save.js).
-export async function cloudLoad(code) {
+export async function sharedLoad(code) {
   const r = await fetch(CLOUD_URL + code, { cache: 'no-store' });
-  if (r.ok) {
-    const copy = await sharedCopy(await r.json());
-    if (copy) return copy;
-  } else if (r.status !== 404) throw new Error(`cloud ${r.status}`);
+  if (r.ok) return sharedCopy(await r.json());
+  if (r.status !== 404) throw new Error(`cloud ${r.status}`);
+  return null;
+}
+export async function cloudLoad(code) {
+  const shared = await sharedLoad(code);
+  if (shared) return shared;
   const o = await fetch(OLD_CLOUD_URL + code, { cache: 'no-store' });
   if (o.status === 404) return null;
   if (!o.ok) throw new Error(`cloud ${o.status}`);

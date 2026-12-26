@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import cloudWorker from '../cloud/worker.js';
 const { MAX_BYTES, NEW_CODES_PER_DAY, RATE } = cloudWorker.limits;
-import { newCloudCode, showCode, cleanCode, saveFingerprint, cloudBody, cloudCopy, sharedCopy, CLOUD_URL, OLD_CLOUD_URL } from '../js/cloud.js';
+import { newCloudCode, showCode, cleanCode, saveFingerprint, copyIsAhead, cloudBody, cloudCopy, sharedCopy, CLOUD_URL, OLD_CLOUD_URL } from '../js/cloud.js';
 import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying, planPath, canWalk, canRoom, drainRate, chuteItem, tubeSend, rivalFinal, guestsLeft } from '../js/sim.js';
 import { buildLayout, roomIdsOf } from '../js/layout.js';
 import { STORY } from '../js/story.js';
@@ -2866,12 +2866,12 @@ test('a cloud section of the wrong shape cannot stop a save loading', () => {
 });
 
 test('an unchanged save has the same fingerprint, so it is not sent to the cloud again', () => {
-  const a = { cash: 120, hotels: { starlite: { best: [0, 3] } }, cloud: { code: 'K7QF2MXP9WCDHT4R', on: true, last: 1 } };
+  const a = { cash: 120, hotels: { starlite: { best: { 1: 3 } } }, cloud: { code: 'K7QF2MXP9WCDHT4R', on: true, last: 1 } };
   const fp = saveFingerprint(a);
   assert.match(fp, /^[0-9a-f]{32}$/);
   assert.equal(saveFingerprint({ ...a, cloud: { ...a.cloud, last: 999, sent: fp } }), fp, 'the cloud settings are left out');
   assert.notEqual(saveFingerprint({ ...a, cash: 121 }), fp, 'any progress changes it');
-  assert.notEqual(saveFingerprint({ ...a, hotels: { starlite: { best: [0, 4] } } }), fp);
+  assert.notEqual(saveFingerprint({ ...a, hotels: { starlite: { best: { 1: 4 } } } }), fp);
 });
 
 test('undo takes a guest back out of the wrong room', () => {
@@ -3937,6 +3937,26 @@ test('guests in a hurry ask soon after their bag comes, not only without one', (
     const wait = runUntil(s, () => p.state === 'request', 20);
     assert.ok(wait <= GUESTS[type].firstRest + 0.05, `${type}, bag from ${by}: asked after ${wait.toFixed(1)} s`);
   }
+});
+
+test('the same progress has the same cloud fingerprint before and after a reload', () => {
+  let save = freshSave();
+  settingsOf(save);
+  for (const n of [1, 2]) {
+    save = recordShift(save, 'starlite', n, { score: 900, goal: 300, expert: 700 }).save;
+    save = recordStats(save, { stats: { served: 6, walkouts: 0, fastServes: 1, bestChain: 1, guests: { tourist: { served: 6, five: 2 } } }, score: 900, t: 120, goal: 300, expert: 700 }, '2026-12-20');
+  }
+  save.seen = { 'story-marlow': true, tutorial: ['match', 'drag'] };
+  assert.equal(saveFingerprint(tidySave(JSON.parse(JSON.stringify(save)))), saveFingerprint(save));
+});
+
+test('a cloud copy another phone has played on with is never sent over', () => {
+  const mine = { ...freshSave(), stats: { shifts: 3, served: 20 }, cloud: { code: 'K7QF2MXP9WCDHT4R', on: true, last: 1000 } };
+  const copy = (savedAt, stats) => ({ savedAt, save: { ...freshSave(), stats } });
+  assert.equal(copyIsAhead(copy(2000, { shifts: 8, served: 60 }), mine), true);
+  assert.equal(copyIsAhead(copy(2000, { shifts: 2, served: 12 }), mine), false, 'this phone’s own copy, sent as the page closed');
+  assert.equal(copyIsAhead(copy(1000, { shifts: 8, served: 60 }), mine), false, 'the copy this phone last sent or restored');
+  assert.equal(copyIsAhead(null, mine), false, 'no copy yet');
 });
 
 // Keep this last: every test above has run (async ones too) before the count.

@@ -15,7 +15,7 @@ import { drawKeepsakeShelf } from './keepsakes.js';
 import { guestPreview } from './preview.js';
 import { VERSION } from './version.js';
 import { keepShift, keptShift, dropShift, unpackShift } from './resume.js';
-import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad, saveFingerprint } from './cloud.js';
+import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad, sharedLoad, copyIsAhead, saveFingerprint } from './cloud.js';
 import { drawSuite, hotelIcon } from './scenes.js';
 import { drawCoastRoad } from './coastmap.js';
 import { roadTrip, travelling } from './travel.js';
@@ -1733,7 +1733,7 @@ const onOff = (on) => (on ? 'on' : 'off');
 function savePlaces() {
   const c = cloud();
   const lastOk = save.lastBackup && Date.now() - save.lastBackup < 30 * 864e5;
-  const cloudOk = c.on && !!c.code && !cloudError;
+  const cloudOk = c.on && !!c.code && !cloudError && !cloudAhead;
   return 1 + (lastOk ? 1 : 0) + (cloudOk ? 1 : 0);
 }
 function drawMenu() {
@@ -1746,8 +1746,8 @@ function drawMenu() {
   $('rowCode').textContent = save.lastBackup ? `Last backup ${new Date(save.lastBackup).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}` : 'Not made yet';
   $('rowCode').className = save.lastBackup ? '' : 'warn';
   $('rowCloud').textContent = !c.on ? 'Off · keeps a free copy online'
-    : cloudError === 'offline' ? 'On · offline' : cloudError ? 'On · last copy didn’t go' : c.last ? `On · backed up ${ago(c.last)}` : 'On';
-  $('rowCloud').className = c.on && !cloudError ? '' : 'warn';
+    : cloudError === 'offline' ? 'On · offline' : cloudError ? 'On · last copy didn’t go' : cloudAhead ? 'On · another phone is ahead' : c.last ? `On · backed up ${ago(c.last)}` : 'On';
+  $('rowCloud').className = c.on && !cloudError && !cloudAhead ? '' : 'warn';
   const st = settings();
   const pct = (k) => Math.round((st[k] ?? 0) * 100);
   const sums = {
@@ -1868,7 +1868,7 @@ $('backupLoad').onclick = async () => {
   const myCloud = save.cloud;
   save = data;
   dropShift(); // the shift under way belonged to the progress just replaced
-  if (myCloud?.code) save.cloud = { code: myCloud.code, on: myCloud.on, last: 0 };
+  if (myCloud?.code) save.cloud = { code: myCloud.code, on: myCloud.on, last: myCloud.last };
   hotelKey = save.hotel && save.hotels[save.hotel] ? save.hotel : 'starlite';
   audio.setEnabled(settings());
   applyComfort();
@@ -1961,6 +1961,8 @@ let cloudDirty = false;
 let cloudBusy = false;
 let cloudError = '';
 let cloudForce = false; // "Back up now" sends even an unchanged save
+let cloudLooked = false; // seen the copy online this visit
+let cloudAhead = false; // another phone has played on under this code: nothing is sent over its copy
 function cloudSoon() {
   if (!cloudReady || demo || isFresh() || !cloud().on) return;
   if (!cloud().code) cloud().code = newCloudCode();
@@ -1972,17 +1974,29 @@ async function cloudFlush(leaving) {
   clearTimeout(cloudTimer);
   if (!cloudDirty || !cloud().code || !cloud().on || demo) return;
   if (cloudBusy && !leaving) return void (cloudTimer = setTimeout(() => cloudFlush(false), 3000));
+  if (leaving && (!cloudLooked || cloudAhead)) return; // no time to look: the next visit sends it
   cloudDirty = false;
   cloudBusy = true;
   try {
     // Skip the send when nothing changed since the last copy that went
     // through: it saves the server a write and the phone a request.
     const sent = saveFingerprint(save);
-    if (sent === cloud().sent && !cloudForce) return;
-    cloudForce = false;
+    const changed = sent !== cloud().sent || cloudForce;
+    // Look before sending, and once a visit: another phone on the same code
+    // may have a newer copy up. "Back up now" is the player's say to replace it.
+    if (!leaving && !cloudForce && (changed || !cloudLooked)) {
+      try {
+        cloudAhead = copyIsAhead(await sharedLoad(cloud().code), save);
+        cloudLooked = true;
+      } catch (e) {
+        if (changed) throw e;
+      }
+    }
+    if (!changed || (cloudAhead && !cloudForce)) return void (cloudError = '');
     cloud().last = await cloudSave(cloud().code, save, { keepalive: leaving });
     cloud().sent = sent;
     cloudError = '';
+    cloudForce = cloudAhead = false;
     writeSave(save);
   } catch {
     cloudDirty = true;
@@ -1995,10 +2009,9 @@ async function cloudFlush(leaving) {
 }
 window.addEventListener('online', () => cloudFlush(false));
 cloudReady = true;
-// A save whose last copy isn't the one on the shared saves service (backed up
-// before 1.46.0.1, or changed since) sends one now, so copies move over
-// without waiting for the next shift.
-if (!demo && cloud().on && cloud().code && cloud().sent !== saveFingerprint(save)) cloudSoon();
+// Look at the copy online as the game opens, and send one if this save has
+// changed since the last (or that went to the older Worker, before 1.46.0.1).
+if (!demo && cloud().on && cloud().code) cloudSoon();
 
 const ago = (t) => {
   const m = Math.round((Date.now() - t) / 60000);
@@ -2018,6 +2031,7 @@ function refreshCloud() {
   const status = !c.on ? (code ? 'Automatic backup is off.' : 'It’s off until you switch it on.')
     : cloudError === 'offline' ? 'Offline: it will back up when you’re connected again.'
     : cloudError ? 'The last backup didn’t go through. It will try again.'
+    : cloudAhead ? 'Another phone has saved a newer game under this code, so this one isn’t being sent. Restore gets the newer game. Back up now replaces it with this one.'
     : c.last ? `Last backed up ${ago(c.last)}.` : isFresh() ? 'It starts once you’ve played a shift.' : 'Backing up…';
   $('cloudInfo').textContent = code
     ? `Your cloud code is below. Keep it somewhere safe, like a note or a screenshot: it’s the only way to bring this save back on a new phone. ${status}`
@@ -2058,6 +2072,7 @@ $('cloudLoad').onclick = async () => {
     save = cloudFound.save;
     dropShift();
     save.cloud = { code: cloudFound.code, on: true, last: cloudFound.savedAt };
+    cloudAhead = false;
     hotelKey = save.hotel && save.hotels[save.hotel] ? save.hotel : 'starlite';
     audio.setEnabled(settings());
     applyComfort();
