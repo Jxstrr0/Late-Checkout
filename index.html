@@ -408,7 +408,7 @@ html.still .closing p { animation:none; }
 /* The brief card's "Checking in" row: a head per guest type, with a count */
 .checkin { margin:6px -14px 4px; }
 .checkin .lbl { margin:0 0 2px; font-size:12px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; opacity:0.6; }
-.checkin .heads { display:grid; grid-template-columns:repeat(7, 44px); gap:1px; justify-content:center; }
+.checkin .heads { display:flex; flex-wrap:wrap; gap:1px; justify-content:center; max-width:314px; margin:0 auto; } /* up to seven a row, centred */
 .checkin button.head { position:relative; margin:0; width:44px; min-height:48px; padding:2px 0 0; border-radius:12px; background:transparent; box-shadow:none; }
 .checkin button.head.on { background:#e2eeea; box-shadow:inset 0 0 0 2px var(--mustard); }
 .checkin button.head canvas { width:40px; height:40px; display:block; margin:0 auto; }
@@ -567,7 +567,7 @@ html.bigtext .startplay small, html.bigtext .startstats { font-size:15px; }
   .startfoot { gap:8px; }
   .startstudio #titleVer { display:none; } /* the version is in Settings too */
   .startfoot { padding-bottom:calc(env(safe-area-inset-bottom, 0px) + 10px); }
-  button.startnudge { min-height:38px; padding:6px 12px; }
+  button.startnudge { padding:6px 12px; }
   .startstats span { padding:3px 10px; }
 }
 #howCard .how { margin-bottom:8px; }
