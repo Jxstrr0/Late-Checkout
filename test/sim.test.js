@@ -1121,6 +1121,25 @@ test('a Sunburnt tourist asks for aloe almost as soon as they reach the room', (
   assert.equal(GUESTS.sunburnt.bags, 0);
 });
 
+test('only guests with no bags are said to ask almost at once', () => {
+  const quick = /almost at once|right away|as soon as|the moment/i;
+  const slow = GUEST_KEYS.filter((k) => GUESTS[k].firstRest != null && GUESTS[k].bags > 0);
+  assert.deepEqual(slow.sort(), ['canoeists', 'nightTrain', 'plungers']);
+  for (const g of GUEST_BOOK.filter((x) => slow.includes(x.type))) assert.doesNotMatch(`${g.quirk} ${g.note}`, quick, g.type);
+  assert.doesNotMatch(COACHES.find((c) => c.id === 'plungers').text, quick);
+  // What they really do: the usual rest after the bag, not firstRest.
+  const s = beach();
+  const p = guest(s, { type: 'plungers', bags: 1, requestsLeft: ['towel'], rest: 5, patience: 60 });
+  assert.ok(assignParty(s, p.id, '102'));
+  runUntil(s, () => p.state === 'awaitBags', 30);
+  assert.ok(queueJob(s, { kind: 'rack' }));
+  assert.ok(queueJob(s, { kind: 'room', id: '102' }));
+  runUntil(s, () => p.state === 'resting', 60);
+  const t0 = s.t;
+  runUntil(s, () => p.state === 'request', 30);
+  assert.ok(Math.abs(s.t - t0 - 5) < 0.1, `asked after ${s.t - t0}s`);
+});
+
 test('the Sandcastle family doubles the tip only if every ask came fast', () => {
   const tipFor = (late) => {
     const s = beach();

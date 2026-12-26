@@ -42,7 +42,9 @@ export const GUESTS = {
   // A long stay and two coffees carried up to the door.
   novelist:     { patience: 15, tip: 1.1, script: ['coffee', 'coffee', 'late'], bags: 1, stay: [26, 34], size: [1, 1], weight: 1.2 },
   // The boardwalk (Hotel 6). A Sunburnt tourist travels light and asks for
-  // aloe almost as soon as they reach the room (firstRest seconds). The
+  // aloe almost as soon as they reach the room (firstRest seconds). firstRest
+  // only counts for a party with no bags: once a bag has to come up, the first
+  // ask follows the usual rest after it (kept on purpose, design-doc.md). The
   // Sandcastle family asks for the beach shack's buckets and a towel in turn,
   // and doubles the tip if every one comes fast (allFast). Surfers leave
   // their room sandy (sandy): it needs the beach shack's broom before it can
@@ -81,13 +83,13 @@ export const GUESTS = {
   // lights come out. Dog sledders bring three bags (a sled's worth) and want
   // hot cocoa and room service. Polar plungers come in from the bay
   // freezing: they lose hearts twice as fast until their towel comes
-  // (plunge), ask for it almost at once, then want cocoa.
+  // (plunge), then they want cocoa.
   aurora:       { patience: 13, tip: 1.5, script: [{ item: 'throw', alt: 'pillow' }, 'wakeup'], bags: 1, stay: [18, 24], size: [2, 2], weight: 1.6, topFloor: true },
   sledders:     { patience: 12, tip: 1.3, script: [{ item: 'cocoa', alt: 'towel' }, { item: 'meal', alt: 'pillow' }], bags: 3, stay: [18, 24], size: [1, 2], weight: 1.8 },
   plungers:     { patience: 14, tip: 1.3, script: ['towel', { item: 'cocoa', alt: 'pillow' }], bags: 1, stay: [12, 18], size: [2, 2], weight: 2, plunge: true, firstRest: 1.5 },
   // Chapter 2, the River Road (December 2026). The Marigold Belle, a
   // paddle-wheel riverboat (Hotel 11): Canoe trippers want a life jacket
-  // from the deck locker almost at once, then room service. Showboat
+  // from the deck locker first, then room service. Showboat
   // players come as a troupe of three small parties at once, noisy like a
   // Tour group. Catfish anglers, always three, want a fishing rod, an early
   // wake-up call and room service.
@@ -111,7 +113,7 @@ export const GUESTS = {
   // The Turntable Roundhouse Inn (Hotel 14). Trainspotters want a timetable
   // from the signal box, a coffee and a wake-up call for the early train.
   // The Model railway club brings three bags of track. Night-train
-  // travellers come in late, want a signal lantern almost at once, and a
+  // travellers come in late, want a signal lantern first, and a
   // late checkout.
   trainspotters: { patience: 12, tip: 1.2, script: [{ item: 'timetable', alt: 'pillow' }, { item: 'coffee', alt: 'towel' }, { item: 'wakeup', alt: 'pillow' }], bags: 1, stay: [16, 22], size: [1, 2], weight: 2 },
   modelClub:    { patience: 11, tip: 1.3, script: [{ item: 'timetable', alt: 'towel' }, { item: 'meal', alt: 'towel' }], bags: 3, stay: [18, 24], size: [3, 4], weight: 1.4 },

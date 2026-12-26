@@ -379,7 +379,7 @@ COACHES.push({
   id: 'plungers',
   when: (s) => centreLift(s) && !!plunger(s),
   title: 'Polar plungers',
-  text: 'Straight out of the frozen bay. They lose hearts twice as fast until their towel comes, and they ask for it almost at once.',
+  text: 'Straight out of the frozen bay. They lose hearts twice as fast until their towel comes, so have one ready.',
   hint: () => null,
   done: (s) => s.parties.some((p) => p.type === 'plungers' && p.warm) || s.t > 240,
 });
