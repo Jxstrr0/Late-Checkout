@@ -26,12 +26,24 @@ export function startPwa() {
   const sw = navigator.serviceWorker;
   // First visit: the music starts loading before the worker is running, so
   // hand it the list and next time nothing is downloaded twice.
+  // (A sound still downloading at that moment is listed as it finishes.)
   if (!sw.controller) sw.addEventListener('controllerchange', () => {
-    const urls = performance.getEntriesByType('resource').map((r) => r.name).filter((n) => n.includes('/audio/'));
-    if (urls.length) sw.controller?.postMessage({ type: 'KEEP_SOUNDS', urls });
+    const took = performance.now();
+    const keep = (list) => {
+      const urls = list.filter((r) => r.startTime < took && r.name.includes('/audio/')).map((r) => r.name);
+      if (urls.length) sw.controller?.postMessage({ type: 'KEEP_SOUNDS', urls });
+    };
+    keep(performance.getEntriesByType('resource'));
+    try { new PerformanceObserver((l) => keep(l.getEntries())).observe({ type: 'resource' }); } catch (_) {}
   }, { once: true });
   sw.addEventListener('controllerchange', () => {
     if (reloading || !waiting) return;
+    // Reload was tapped in another tab while this one is in a shift: finish
+    // it, and the bar is up afterwards.
+    if (document.documentElement.classList.contains('inshift')) {
+      waiting = null;
+      return void bar.classList.add('on');
+    }
     reloading = true;
     location.reload();
   });

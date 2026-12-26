@@ -4017,6 +4017,14 @@ test('a cart full of things nobody asked for: the hand shows how to clear it fir
   assert.match(heroText(card.text, HEROES.milo), /and he drops/);
 });
 
+test('every loop for one special day belongs to a hotel that has that day', async () => {
+  const { LAYERS, LAYER_DAY } = await import('../js/audio.js');
+  for (const [k, l] of Object.entries(LAYERS)) for (const name of Object.keys(l)) {
+    if (k === 'larch') assert.equal(LAYER_DAY[name], undefined, 'the fire and the gondola are heard every day');
+    else assert.ok(Object.values(HOTELS[k].specials).includes(LAYER_DAY[name]), `${k} ${name}`);
+  }
+});
+
 // Keep this last: every test above has run (async ones too) before the count.
 await Promise.all(pending);
 console.log(`${passed} tests passed`);
