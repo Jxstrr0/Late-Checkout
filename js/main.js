@@ -2058,6 +2058,10 @@ $('cloudLoad').onclick = async () => {
     save = cloudFound.save;
     dropShift();
     save.cloud = { code: cloudFound.code, on: true, last: cloudFound.savedAt };
+    // This is the copy in the cloud, so there is nothing to send until she
+    // plays here. Without this, only opening the game sent it back again, over
+    // whatever the other device had saved since.
+    if (!cloudFound.old) save.cloud.sent = saveFingerprint(save);
     hotelKey = save.hotel && save.hotels[save.hotel] ? save.hotel : 'starlite';
     audio.setEnabled(settings());
     applyComfort();
