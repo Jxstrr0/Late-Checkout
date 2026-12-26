@@ -816,7 +816,9 @@ export const HOTELS = {
   // grand railway hotel. Two floors of concourse, then two towers with a
   // skybridge between their top floors, where the porter's stand (morning
   // papers, shoe shines) is. A zip line crosses the gap between the towers
-  // on floor 3, left to right, and the mail tube runs up from the lobby.
+  // on floor 3, left to right, and the mail tube runs up from the lobby. The
+  // left tower's floor 3 has no other way in, so a ladder comes down to it
+  // from floor 4.
   railway: {
     chapter: 2,
     goal: CH2_GOAL,
@@ -837,7 +839,10 @@ export const HOTELS = {
     porter: true,
     spans: { 3: [[16, 140], [190, 314]], 4: [[16, 140], [190, 314]] }, // a room in each tower
     gaps: { 3: [[140, 190]] }, // open air between the towers (the skybridge is floor 4)
-    links: [{ f0: 3, f1: 3, x: 132, x1: 198, time: 0.9, kind: 'zip', oneWay: true }], // the zip line across the gap
+    links: [
+      { f0: 3, f1: 3, x: 132, x1: 198, time: 0.9, kind: 'zip', oneWay: true }, // the zip line across the gap
+      { f0: 3, f1: 4, x: 128, time: 1.2, kind: 'ladder' }, // the way back up, beside 301
+    ],
     upstairs: { paper: { f: 4, x0: 143, row: 0 }, shine: { f: 4, x0: 143, row: 1 } }, // the porter's stand, on the skybridge
     tube: { x0: 151, time: 4 },
   },

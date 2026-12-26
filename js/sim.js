@@ -1035,8 +1035,9 @@ function updateOwner(s, dt) {
     o.walkingTo = job.id;
     const riding = o.lift && o.lift.phase !== 'call';
     if (!riding) o.lift = null;
-    // A ladder or passage trip already under way (Hotels 7 and 8) finishes first too.
-    const from = riding ? { f: o.lift.to, x: s.layout.shaftX } : o.climb ? { f: o.climb.to, x: o.x } : o;
+    // A ladder or passage trip already under way (Hotels 7 and 8) finishes
+    // first too, and a spout or zip line lets her off at its far end (x1).
+    const from = riding ? { f: o.lift.to, x: s.layout.shaftX } : o.climb ? { f: o.climb.to, x: o.climb.x1 ?? o.x } : o;
     const pre = riding || o.climb ? [o.path[0]] : [];
     o.path = [...pre, ...planPath(s.layout, from, targetPos(s, job.target), 'lift', s.rules)];
   }

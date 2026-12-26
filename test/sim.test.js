@@ -1755,6 +1755,46 @@ test('Kettle Creek: the zip line runs from the top terrace down to the bathhouse
   assert.ok(!planPath(s.layout, { f: 2, x: 30 }, { f: 4, x: 260 }, 'lift', s.rules).some((seg) => seg.via === 'zip'));
 });
 
+test('every room in every hotel can be walked to, by Maggie and by guests', () => {
+  // Where a path really ends, following each leg.
+  const endOf = (from, path) => path.reduce((at, seg) => ({
+    f: seg.k === 'walk' ? at.f : seg.to,
+    x: seg.k === 'walk' ? seg.x : seg.x1 ?? at.x,
+  }), from);
+  for (const k of ALL_HOTEL_KEYS) {
+    const { layout: L, rules } = river(k, 10);
+    const spots = [{ id: 'the front door', f: 0, x: L.entranceX }, ...L.rooms];
+    for (const a of spots) for (const b of spots) for (const how of ['lift', 'climb']) {
+      if (a === b) continue;
+      const end = endOf(a, planPath(L, a, b, how, rules));
+      assert.ok(end.f === b.f && Math.abs(end.x - b.x) < 0.1, `${k}: ${a.id} to ${b.id} by ${how} ends at floor ${end.f}, x ${end.x}`);
+    }
+  }
+});
+
+test('the Bellwether: Maggie reaches 301, and a new job halfway across the zip line still works', () => {
+  const s = river('railway');
+  const at = (id) => { const r = roomById(s, id); return s.owner.f === r.f && Math.abs(s.owner.x - r.x) < 3; };
+  roomById(s, '301').state = 'dirty';
+  queueJob(s, { kind: 'room', id: '301' });
+  runUntil(s, () => s.queue.length === 0, 40);
+  assert.ok(at('301') && roomById(s, '301').state === 'free');
+  // Off along the zip line to 302; while she hangs on it, 302 is called off
+  // and 301 wants her back.
+  for (const id of ['302', '301']) roomById(s, id).state = 'dirty';
+  queueJob(s, { kind: 'room', id: '302' });
+  runUntil(s, () => s.owner.climb?.via === 'zip', 10);
+  cancelJob(s, 0);
+  queueJob(s, { kind: 'room', id: '301' });
+  const [g0, g1] = s.layout.gaps[3][0];
+  runUntil(s, () => {
+    const o = s.owner;
+    assert.ok(o.f !== 3 || o.climb || o.x <= g0 || o.x >= g1, `she walks on air at x ${o.x}`);
+    return s.queue.length === 0;
+  }, 40);
+  assert.ok(at('301') && roomById(s, '301').state === 'free', `at floor ${s.owner.f}, x ${s.owner.x}`);
+});
+
 test('Turntable: the mail tube sends a carried item up to the guest who wants it', () => {
   const s = river('roundhouse', 2);
   assert.ok(s.tube && !s.chute);
