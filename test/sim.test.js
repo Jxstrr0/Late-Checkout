@@ -3865,6 +3865,50 @@ test('undo sends a guest back down for as long as they had climbed, half floors 
   assert.ok(Math.abs(runUntil(s, () => !p.climb, 10) - up) < 0.05);
 });
 
+test('rooming a guest and taking it back, over and over, doesn’t stop the wait', () => {
+  const wait = (undo) => {
+    const s = quiet('undo-park');
+    const p = guest(s, { type: 'tourist', patience: 30 });
+    const r = s.rooms.find((x) => x.f === 2);
+    for (let i = 0; i < 60 * 40 && s.parties.includes(p); i++) {
+      if (undo && p.state === 'lobby') assignParty(s, p.id, r.id);
+      if (undo && p.state === 'toRoom' && s.t - s.undo?.at > 2.5) assert.ok(undoLast(s));
+      step(s, DT);
+      s.events.length = 0;
+    }
+    return p.hearts;
+  };
+  const still = wait(false), parked = wait(true);
+  assert.ok(Math.abs(still - parked) < 0.2, `${parked.toFixed(2)} hearts left, ${still.toFixed(2)} by just waiting`);
+});
+
+test('a guest who runs out of hearts on the way back from an undo leaves from the lobby', () => {
+  const s = quiet('undo-late-heart');
+  const p = guest(s, { hearts: 0.2 });
+  assignParty(s, p.id, s.rooms.find((x) => x.f === 2).id);
+  runUntil(s, () => p.climb?.t > 1, 10);
+  assert.ok(undoLast(s));
+  run(s, 0.5);
+  assert.equal(s.stats.walkouts, 0, 'not on the stairs');
+  runUntil(s, () => s.stats.walkouts === 1, 10);
+  assert.equal(p.f, 0);
+  assert.equal(p.climb, null);
+  run(s, 5);
+  assert.equal(s.stats.walkouts, 1, 'they walk out once');
+});
+
+test('a match that is taken back leaves no Perfect match behind', () => {
+  const s = quiet('undo-match');
+  const r = s.rooms[0];
+  Object.assign(r, { colour: 'plum', mult: 3 });
+  s.stats.bestMult = 3;
+  const p = guest(s, { colour: 'plum' });
+  assignParty(s, p.id, r.id);
+  assert.equal(s.stats.bestMult, 4);
+  assert.ok(undoLast(s));
+  assert.equal(s.stats.bestMult, 3);
+});
+
 // Keep this last: every test above has run (async ones too) before the count.
 await Promise.all(pending);
 console.log(`${passed} tests passed`);

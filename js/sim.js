@@ -232,7 +232,7 @@ export function isNoisy(s, roomId) {
 // How fast a waiting party loses hearts, with noise from next door.
 export function drainRate(s, p) {
   let rate = 1 / p.patience;
-  if (p.state === 'lobby') rate *= s.rules.lobbyDrain;
+  if (p.state === 'lobby' || p.back) rate *= s.rules.lobbyDrain;
   else if (p.roomId) rate *= s.rules.roomDrain(p.roomId);
   if (p.roomId && p.state !== 'lobby' && s.neighbours[p.roomId].some((id) => isNoisy(s, id))) {
     rate *= guestOf(p).lightSleeper ? QUIRKS.lightSleeperDrain : QUIRKS.noiseDrain;
@@ -507,7 +507,8 @@ export function assignParty(s, partyId, roomId) {
     if (r.state === 'free' && bigParty(s, p) && !r.large) s.events.push({ kind: 'tooSmall', roomId: r.id, f: r.f, x: r.x });
     return false;
   }
-  s.undo = { kind: 'room', at: s.t, partyId: p.id, roomId: r.id, colour: r.colour, mult: r.mult };
+  s.undo = { kind: 'room', at: s.t, partyId: p.id, roomId: r.id, colour: r.colour, mult: r.mult, bestMult: s.stats.bestMult };
+  if (p.back) p.back = false;
   r.state = 'occupied';
   r.partyId = p.id;
   if (r.colour === p.colour) {
@@ -634,6 +635,7 @@ export function undoLast(s) {
   r.partyId = null;
   r.colour = u.colour;
   r.mult = u.mult;
+  s.stats.bestMult = u.bestMult ?? s.stats.bestMult; // a match taken back earns no trophy
   s.score -= POINTS.room;
   s.breakdown.service -= POINTS.room;
   if (u.basket) {
@@ -650,6 +652,11 @@ export function undoLast(s) {
   const climb = p.climb;
   p.state = 'arriving';
   p.slot = null;
+  // They were waiting all along: the time since the drop costs them the
+  // hearts it would have in the lobby, and so does the walk back (draining).
+  p.back = true;
+  p.hearts -= (s.t - u.at) * drainRate(s, p);
+  p.minHearts = Math.min(p.minHearts, p.hearts);
   if (climb) {
     p.climb = { from: climb.to, to: climb.from, t: climb.total - climb.t, total: climb.total, ...(climb.via ? { via: climb.via } : {}) };
     p.path = [{ k: 'climb', from: climb.to, to: climb.from, time: climb.total }]; // the walk to their place is added by reflowLobby
@@ -813,7 +820,7 @@ const IN_ROOM = new Set(['awaitBags', 'resting', 'request', 'checkout', 'laundry
 // pressed, except once the clock has run out, so a garment kept on the cart
 // can never hold the shift open.
 const draining = (s, p) =>
-  DRAINS.has(p.state) || (IN_ROOM.has(p.state) && !!roomById(s, p.roomId)?.broken) || (p.state === 'laundry' && !s.endless && s.clock <= 0 && arrivalsOver(s));
+  DRAINS.has(p.state) || (p.state === 'arriving' && !!p.back) || (IN_ROOM.has(p.state) && !!roomById(s, p.roomId)?.broken) || (p.state === 'laundry' && !s.endless && s.clock <= 0 && arrivalsOver(s));
 
 function updateParties(s, dt) {
   for (const p of s.parties) {
@@ -823,7 +830,7 @@ function updateParties(s, dt) {
     if (draining(s, p)) {
       p.hearts -= dt * drainRate(s, p);
       p.minHearts = Math.min(p.minHearts, p.hearts);
-      if (p.hearts <= 0) {
+      if (p.hearts <= 0 && !p.climb) { // (sent back by an undo: off the stairs first)
         walkout(s, p);
         continue;
       }
@@ -832,7 +839,10 @@ function updateParties(s, dt) {
 
     switch (p.state) {
       case 'arriving':
-        if (!p.path.length) p.state = 'lobby';
+        if (!p.path.length) {
+          p.state = 'lobby';
+          if (p.back) p.back = false;
+        }
         break;
       case 'toRoom':
         if (!p.path.length) {
