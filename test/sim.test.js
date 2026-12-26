@@ -4066,6 +4066,23 @@ test('today’s Daily stays at its hotel once it has been played', () => {
   for (const bad of ['x', { day }, { day: 5, hotel: 'starlite' }, { day, hotel: 'grand' }, { day, hotel: { toString: 1 } }]) assert.equal(tidySave({ dailyAt: bad }).dailyAt, undefined);
 });
 
+test('a guest roomed again while still on the stairs after an undo keeps the whole climb', () => {
+  const s = quiet('undo-again');
+  const r = s.rooms.find((x) => x.f === 2);
+  const p = guest(s);
+  assignParty(s, p.id, r.id);
+  const straight = runUntil(s, () => p.state !== 'toRoom', 30);
+  const s2 = quiet('undo-again');
+  const p2 = guest(s2);
+  assignParty(s2, p2.id, r.id);
+  runUntil(s2, () => p2.climb?.t > 0.4, 10);
+  assert.ok(undoLast(s2));
+  assert.ok(assignParty(s2, p2.id, r.id));
+  const again = runUntil(s2, () => p2.state !== 'toRoom', 30);
+  assert.ok(again > straight - 1.5, `${again.toFixed(1)} s, ${straight.toFixed(1)} s straight up`);
+  assert.equal(p2.f, r.f);
+});
+
 // Keep this last: every test above has run (async ones too) before the count.
 await Promise.all(pending);
 console.log(`${passed} tests passed`);

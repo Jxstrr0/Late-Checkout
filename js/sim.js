@@ -523,7 +523,7 @@ export function assignParty(s, partyId, roomId) {
   p.multAtRooming = r.mult;
   p.state = 'toRoom';
   p.slot = null;
-  p.path = planPath(s.layout, p, { f: r.f, x: r.x }, 'climb');
+  p.path = pathFrom(s, p, { f: r.f, x: r.x });
   for (let i = 0; i < p.bags; i++) {
     s.rack.push({ id: uid(), kind: 'bag', partyId: p.id, roomId: r.id, colour: p.colour });
   }
@@ -798,16 +798,19 @@ const inLobby = (p) => p.state === 'arriving' || p.state === 'lobby';
 const lobbyCount = (s) => s.parties.filter(inLobby).length;
 
 // Parties in the lobby fill slots front first, in arrival order.
+// A guest's way from where they are. After an undo that can be on the stairs:
+// they finish the climb under way, then go on from its far end.
+const pathFrom = (s, p, to) => (p.climb
+  ? [p.path[0], ...planPath(s.layout, { f: p.climb.to, x: p.x }, to, 'climb')]
+  : planPath(s.layout, p, to, 'climb'));
+
 function reflowLobby(s) {
   const lobby = s.parties.filter(inLobby);
   lobby.forEach((p, i) => {
     if (p.slot !== i) {
       p.slot = i;
       const spot = { f: 0, x: s.layout.lobbySlots[i] };
-      // After an undo a guest can still be on the stairs or upstairs when the
-      // line moves up: they finish the climb under way, then come down to it.
-      if (p.climb) p.path = [p.path[0], ...planPath(s.layout, { f: p.climb.to, x: p.x }, spot, 'climb')];
-      else p.path = p.f === 0 ? [{ k: 'walk', x: spot.x }] : planPath(s.layout, p, spot, 'climb');
+      p.path = !p.climb && p.f === 0 ? [{ k: 'walk', x: spot.x }] : pathFrom(s, p, spot);
     }
   });
 }
