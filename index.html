@@ -687,6 +687,18 @@ html.bigtext .shelf button.trophy { font-size:14px; }
   </div>
 </section>
 
+<!-- Shown once when the save couldn't be read (js/save.js puts its text aside) -->
+<section class="screen" id="unreadCard" hidden>
+  <div class="card">
+    <h2>Your save couldn’t be opened</h2>
+    <p class="sub">Something in it is damaged, so the game is starting fresh.</p>
+    <p class="small">If you have a backup code or a cloud code, restore it in Settings, under Saves.</p>
+    <p class="small" id="unreadKept">The damaged save is still on this phone. You can copy its text now, or later from the same place.</p>
+    <button id="unreadOk">OK</button>
+    <button id="unreadCopy" class="alt">Copy the damaged save</button>
+  </div>
+</section>
+
 <section class="screen mapscreen" id="map" hidden>
   <!-- The Coast Road (js/coastmap.js): the map fills the screen and scrolls;
        the hotels' buttons sit over their buildings (#mapPins). -->
@@ -919,6 +931,7 @@ html.bigtext .shelf button.trophy { font-size:14px; }
     <div class="group" id="phoneGroup">
       <h3>On this phone</h3>
       <p class="small" id="saveInfo"></p>
+      <button id="asideCopy" class="alt" hidden>Copy the damaged save</button>
     </div>
     <div class="group" id="backupGroup">
       <h3>Backup code</h3>

@@ -50,14 +50,39 @@ export function savedElsewhere(storage = deviceStorage()) {
 }
 
 export function loadSave(storage = deviceStorage()) {
+  let raw = null;
+  unread = null;
   try {
-    const raw = storage?.getItem(KEY);
-    lastRaw = raw ?? null;
+    raw = storage?.getItem(KEY) ?? null;
+    lastRaw = raw;
     if (!raw) return freshSave();
-    return tidySave(JSON.parse(raw));
+    const data = JSON.parse(raw);
+    if (isObj(data)) return tidySave(data);
+  } catch {}
+  if (raw) putAside(raw, storage);
+  return freshSave();
+}
+
+// A save that can't be read is put aside as it is, before a blank one takes
+// its place. Its text stays on this phone, under a key of its own: never in
+// the save, so never in a backup code or the cloud copy. An older one is
+// never lost to a newer one: the newer text goes under it.
+const ASIDE = 'late-checkout-save-unread';
+let unread = null; // the text the last load couldn't read, to tell the player
+export const unreadSave = () => unread;
+export function asideSave(storage = deviceStorage()) {
+  try {
+    return storage?.getItem(ASIDE) || null;
   } catch {
-    return freshSave();
+    return null;
   }
+}
+function putAside(raw, storage) {
+  if (!/[^\s\0]/.test(raw)) return; // nothing in it to keep
+  unread = raw;
+  const older = asideSave(storage);
+  if (older?.includes(raw)) return;
+  try { storage.setItem(ASIDE, older ? `${older}\n\n${raw}` : raw); } catch {} // no room: it can still be copied now
 }
 
 // A save can come from anyone (a hand-edited phone, a pasted copy), so every

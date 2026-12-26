@@ -11,7 +11,7 @@ import { STORY, storiesDue } from '../js/story.js';
 import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, COOLER, CUPBOARD, CANOPY, HUT, RIVAL, UPSTAIRS_ITEMS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
 import { emptyUpgrades, buy, nextPrice, effects } from '../js/upgrades.js';
-import { deviceStorage, freshSave, loadSave, writeSave, savedElsewhere, recordShift } from '../js/save.js';
+import { deviceStorage, freshSave, loadSave, unreadSave, asideSave, writeSave, savedElsewhere, recordShift } from '../js/save.js';
 import { startShift } from '../js/shift.js';
 import { HOTELS, UPGRADES, CURVES, SPECIALS, ENDLESS, HOLIDAY, SHIFT } from '../js/config.js';
 import { campaignPlan, dailyPlan, endlessPlan, unlockedGuests, unlockedStations, requestKinds, shiftLength, buildSchedule, endlessIntensity, holidayPlan, holidaySeason, makeArrival, scriptFor, scriptSteps } from '../js/generator.js';
@@ -753,6 +753,39 @@ test('a kept shift carries on exactly where it stopped', () => {
   };
   const plans = [dailyPlan(new Date(2026, 11, 5)), holidayPlan(), endlessPlan('starlite', undefined, 'kept', 'peak'), ...HOTEL_KEYS.map((k) => campaignPlan(k, 9))];
   for (const p of plans) assert.deepEqual(play(p, true), play(p, false), `${p.hotel} ${p.mode}`);
+});
+
+test('a save that can\u2019t be read is put aside, never lost', () => {
+  const KEY = 'late-checkout-save-v1', ASIDE = 'late-checkout-save-unread';
+  const store = (raw) => { const m = new Map([[KEY, raw]]); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
+  const cut = '{"cash":5000,"hotels":{"starl';
+  const st = store(cut);
+  assert.deepEqual(loadSave(st), freshSave());
+  assert.equal(asideSave(st), cut);
+  assert.equal(unreadSave(), cut, 'the player is told');
+  // The blank save takes its place, holds none of it, and there is nothing more to say.
+  const blank = freshSave();
+  writeSave(blank, st);
+  assert.ok(!st.m.get(KEY).includes(ASIDE) && !st.m.get(KEY).includes(cut));
+  loadSave(st);
+  assert.equal(unreadSave(), null);
+  assert.equal(st.m.get(ASIDE), cut);
+  // Opened twice before anything is saved: one copy. An empty save never replaces it, and another damaged one goes under it.
+  st.m.set(KEY, cut);
+  loadSave(st);
+  assert.equal(asideSave(st), cut);
+  st.m.set(KEY, ' \0 ');
+  loadSave(st);
+  assert.equal(asideSave(st), cut);
+  assert.equal(unreadSave(), null);
+  st.m.set(KEY, '[1,2]');
+  assert.deepEqual(loadSave(st), freshSave());
+  assert.equal(asideSave(st), `${cut}\n\n[1,2]`);
+  // A phone with no room, or no storage, still starts.
+  assert.deepEqual(loadSave({ getItem: (k) => (k === KEY ? cut : null), setItem() { throw new Error('full'); } }), freshSave());
+  assert.equal(unreadSave(), cut);
+  assert.deepEqual(loadSave({ getItem() { throw new Error('blocked'); } }), freshSave());
+  assert.equal(unreadSave(), null);
 });
 
 test('a kept shift is let go when it is unreadable or from another version', () => {

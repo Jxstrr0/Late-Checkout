@@ -260,7 +260,7 @@ The game plays in portrait with one thumb. The hotel is a cutaway building: lobb
 - **Icons only** during a shift: request bubbles over doors, hearts over parties, no text to read.
 - **Tap targets** are at least 44 px, so rooms are drawn as wide tiles.
 
-The art style is Crisp Gouache (board B1 on the art style canvas): a muted storybook palette, soft rounded shapes with no outlines, crisp edges, a faint paper grain and an original cast, drawn as vector art in code (SVG). Room colour tags are plum, terracotta, sage and dusty blue, with mustard kept for Maggie alone so she never blends into a door. Audio is three music tracks and three quiet ambience loops per hotel, taking turns (each can be switched off in Settings), plus sound effects, with no voices. The game is built in plain HTML, canvas and SVG with no game engine. Progress saves on the device.
+The art style is Crisp Gouache (board B1 on the art style canvas): a muted storybook palette, soft rounded shapes with no outlines, crisp edges, a faint paper grain and an original cast, drawn as vector art in code (SVG). Room colour tags are plum, terracotta, sage and dusty blue, with mustard kept for Maggie alone so she never blends into a door. Audio is three music tracks and three quiet ambience loops per hotel, taking turns (each can be switched off in Settings), plus sound effects, with no voices. The game is built in plain HTML, canvas and SVG with no game engine. Progress saves on the device. A save that can't be read is put aside, not lost: the game starts fresh, says so once, and its text can be copied out from there or from Settings, under Saves.
 
 ## Build stages
 

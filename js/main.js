@@ -9,7 +9,7 @@ import { botTick } from './bot.js';
 import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, endlessLevel, RIVAL_LINES, chapterOf, chapterKeys, FIXUPS, SHIFT, FEEL } from './config.js';
 import { themeColours } from './hotel-art-river.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
-import { loadSave, writeSave, savedElsewhere, recordShift, freshSave, modesUnlocked, recordDaily, dailyHotels, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackupCode, saveFromData, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest, rivalTotal } from './save.js';
+import { loadSave, unreadSave, asideSave, writeSave, savedElsewhere, recordShift, freshSave, modesUnlocked, recordDaily, dailyHotels, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackupCode, saveFromData, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest, rivalTotal } from './save.js';
 import { GUEST_BOOK, STAR_PAGE, BO_PAGE, firstHotel, guestFacts, guestScript, honourScript } from './guestbook.js';
 import { drawKeepsakeShelf } from './keepsakes.js';
 import { guestPreview } from './preview.js';
@@ -1711,6 +1711,7 @@ function refreshSettings() {
   $('saveInfo').textContent = isFresh()
     ? `Nothing saved yet. Progress saves on this device as you play. ${where}`
     : `${money(save.cash)} cash, ${keysText(keys)} earned, ${opened} of ${HOTEL_KEYS.length} hotels open. ${where} ${last}`;
+  $('asideCopy').hidden = !asideSave();
   $('backupBox').hidden = true;
   $('btnReset').dataset.armed = '';
   $('btnReset').textContent = 'Reset all progress';
@@ -2239,6 +2240,22 @@ $('mapTitle').onclick = () => setState('title');
 $('suiteBack').onclick = () => setState(suiteFrom);
 $('btnHow').onclick = () => { $('howCard').hidden = false; };
 $('howClose').onclick = () => { $('howCard').hidden = true; };
+// A save that couldn't be read: said once, over the start screen. OK writes
+// the blank save, so the next visit has nothing to say.
+$('unreadOk').onclick = () => {
+  $('unreadCard').hidden = true;
+  persist();
+};
+async function copyDamaged(b) {
+  try {
+    await navigator.clipboard.writeText(asideSave() || unreadSave());
+    b.textContent = 'Copied';
+  } catch {
+    b.textContent = 'Couldn’t copy';
+  }
+  setTimeout(() => (b.textContent = 'Copy the damaged save'), 1600);
+}
+for (const id of ['unreadCopy', 'asideCopy']) $(id).onclick = () => copyDamaged($(id));
 $('btnGo').onclick = () => {
   keepFixChoice();
   setState('playing');
@@ -2340,6 +2357,7 @@ new ResizeObserver(onResize).observe(canvas);
 onResize();
 if (!demo) startAnalytics(); // js/analytics.js: the $pageview, then notes as the game is played
 setState('title');
+if (!demo && unreadSave()) $('unreadCard').hidden = false;
 track('game_ready', { load_s: Math.round(performance.now() / 100) / 10 }); // the start screen is up, and how long the load took
 if (demo) begin(1, location.hash === '#demo-all' ? 'allGuests' : 'campaign');
 requestAnimationFrame(frame);
