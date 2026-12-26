@@ -238,6 +238,7 @@ function show(id) {
 
 function setState(next) {
   if (next !== 'renovate') shop.close();
+  if (state === 'coach' && next === 'playing') coachRead();
   state = next;
   redraw();
   document.documentElement.classList.toggle('inshift', ['countdown', 'playing', 'coach', 'paused', 'closing'].includes(next));
@@ -1082,6 +1083,22 @@ let coachStep = null;
 let coachSince = 0; // when the card on screen went up
 const tutorialSeen = () => ((save.seen ||= {}).tutorial ||= []);
 const tutorialOn = () => !demo && mode === 'campaign' && hotelKey === 'starlite' && shiftNo === 1 && !tutorialOver(tutorialSeen(), hotelSave().unlocked > 1);
+// A card counts as seen once it is put away, not when it goes up: if the game
+// closes under one, Continue shows it again.
+function coachRead() {
+  if (!coachStep) return; // skipped
+  if (!STEPS.includes(coachStep)) (save.seen ||= {})[`coach-${coachStep.id}`] = true;
+  else if (!tutorialSeen().includes(coachStep.id)) tutorialSeen().push(coachStep.id);
+  persist();
+}
+// The card sits high, over the top floors. When the hand points up there, it
+// goes to the foot of the hotel instead, so it never hides the door it means.
+const COACH_LOW = 400; // logical px: a hand above this would be under the card
+function coachUp() {
+  const at = ui.hint?.at;
+  $('coach').classList.toggle('low', !!at && at.y < COACH_LOW);
+  setState('coach');
+}
 function coachTick() {
   if (!shift) return void (ui.hint = null);
   if (!tutorialOn()) {
@@ -1089,14 +1106,12 @@ function coachTick() {
     // (a big party in a hotel with large rooms...).
     const c = !demo && mode !== 'allGuests' ? nextCoach(shift, save.seen || {}) : null;
     if (c) {
-      (save.seen ||= {})[`coach-${c.id}`] = true;
-      persist();
       coachStep = c;
       $('coachTitle').textContent = c.title;
       $('coachText').textContent = heroText(c.text, heroOf(save));
       $('coachSkip').hidden = true;
       ui.hint = hintFor(c, shift);
-      setState('coach');
+      coachUp();
       return;
     }
     if (STEPS.includes(coachStep)) coachStep = null; // the tutorial is over
@@ -1107,13 +1122,11 @@ function coachTick() {
   $('coachSkip').hidden = false;
   const st = nextStep(shift, tutorialSeen());
   if (st) {
-    tutorialSeen().push(st.id);
-    persist();
     coachStep = st;
     $('coachTitle').textContent = st.title;
     $('coachText').textContent = heroText(st.text, heroOf(save));
     ui.hint = hintFor(st, shift);
-    setState('coach');
+    coachUp();
     return;
   }
   coachStep = handStays(coachStep, shift);
