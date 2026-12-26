@@ -3923,6 +3923,22 @@ test('Maggie stops waiting at the press when its guests walk out', () => {
   assert.equal(s.owner.carry[0]?.kind, 'towel', 'on to the next job');
 });
 
+test('guests in a hurry ask soon after their bag comes, not only without one', () => {
+  for (const type of GUEST_KEYS.filter((k) => GUESTS[k].firstRest != null)) for (const by of ['Maggie', 'porter']) {
+    const s = createShift({ seed: `quick-${type}`, porter: by === 'porter', upgrades: { ...emptyUpgrades(), porter: by === 'porter' ? 1 : 0 } });
+    s.schedule = [];
+    const p = guest(s, { type, bags: 1, bagsLeft: 0, requestsLeft: ['towel'], rest: 9 });
+    const r = s.rooms.find((x) => x.f === 2 && canRoom(s, p, x));
+    assert.ok(assignParty(s, p.id, r.id));
+    if (by === 'Maggie') runUntil(s, () => p.state === 'awaitBags', 20);
+    if (by === 'Maggie') { queueJob(s, { kind: 'rack' }); queueJob(s, { kind: 'room', id: r.id }); }
+    runUntil(s, () => p.state === 'resting', 40);
+    assert.equal(p.state, 'resting', `${type}, ${by}`);
+    const wait = runUntil(s, () => p.state === 'request', 20);
+    assert.ok(wait <= GUESTS[type].firstRest + 0.05, `${type}, bag from ${by}: asked after ${wait.toFixed(1)} s`);
+  }
+});
+
 // Keep this last: every test above has run (async ones too) before the count.
 await Promise.all(pending);
 console.log(`${passed} tests passed`);
