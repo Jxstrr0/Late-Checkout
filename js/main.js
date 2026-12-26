@@ -27,6 +27,7 @@ import { campaignPlan, dailyPlan, endlessPlan, holidayPlan, holidaySeason, unloc
 import { startPwa } from './pwa.js';
 import { makeStamp, syncStamp, openStamp, passportSupported } from './passport.js';
 import { createShop } from './shop.js';
+import { calmSliders } from './slider.js';
 import { lookFor, optionOf, emptyStyle, setSupporter } from './style.js';
 import { supporter } from './supporter.js';
 import { HEROES, HERO_IDS, heroOf, heroText } from './hero.js';
@@ -1570,6 +1571,7 @@ $('titleSaves').onclick = () => {
   showSaves('phone');
 };
 
+calmSliders();
 function paintSlider(input) {
   input.style.setProperty('--p', `${input.value}%`);
   input.parentElement.querySelector('output').textContent = Number(input.value) === 0 ? 'Off' : `${input.value}`;
