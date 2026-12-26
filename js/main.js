@@ -154,8 +154,10 @@ function catchUp() {
     hotelKey = save.hotel;
     shift = null;
     setState('title');
-  } else if (state === 'renovate') enterRenovate(shiftNo);
-  else if (['title', 'map', 'endless', 'suite', 'book', 'trophies', 'settings'].includes(state)) setState(state);
+  } else if (state === 'renovate') {
+    enterRenovate(shiftNo);
+    shop.redraw();
+  } else if (['title', 'map', 'endless', 'suite', 'book', 'trophies', 'settings'].includes(state)) setState(state);
 }
 const BACKUP_NUDGE_DAYS = 14;
 // Never backed up: only once there is something to lose, not on a first evening's second shift.
