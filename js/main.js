@@ -67,7 +67,7 @@ let last = performance.now();
 // Behind these screens the hotel stands still under a card, so it is painted
 // once and left alone, which saves the phone's battery in menus. Any other
 // screen (a shift, the tutorial, renovating) is painted every frame.
-const STILL = ['title', 'map', 'suite', 'book', 'trophies', 'story', 'brief', 'paused', 'results', 'settings'];
+const STILL = ['title', 'hero', 'map', 'endless', 'suite', 'book', 'trophies', 'story', 'brief', 'paused', 'results', 'settings'];
 let stale = true; // the canvas needs painting
 const redraw = () => { stale = true; };
 
@@ -164,7 +164,7 @@ const BACKUP_NUDGE_DAYS = 14;
 // Never backed up: only once there is something to lose, not on a first evening's second shift.
 const BACKUP_FIRST_SHIFTS = 5;
 const backupDue = () => !isFresh() && (!save.lastBackup ? (save.stats?.shifts || 0) >= BACKUP_FIRST_SHIFTS || Object.keys(save.hotels).length > 1 : Date.now() - save.lastBackup > BACKUP_NUDGE_DAYS * 864e5);
-const inShift = () => shift && ['brief', 'countdown', 'playing', 'coach', 'paused', 'closing', 'results'].includes(state);
+const inShift = () => shift && (['brief', 'countdown', 'playing', 'coach', 'paused', 'closing', 'results'].includes(state) || (state === 'settings' && settingsFrom === 'paused'));
 // The hotel on screen, and its music: Gala night at the Grand and the Cup
 // Final at the Bellwether have their own.
 const sceneFor = () => (inShift() ? shift.plan?.hotel || 'grand' : hotelKey);
@@ -1054,6 +1054,8 @@ function fillHeroPick(box, current, onPick, own = false) {
 }
 // Before the opening story: pick, then go. A save that already picked skips it.
 let heroThen = null, heroChoice = 'maggie';
+// A new game: the innkeeper, the opening comic, then the first shift.
+const startFresh = () => pickHero(() => playStory('intro', () => begin(1, 'campaign', true)));
 function pickHero(then) {
   if (demo || save.hero) return then();
   heroThen = then;
@@ -1306,7 +1308,11 @@ function refreshEndless() {
     btn.innerHTML = `<svg class="hicon" viewBox="-16 -32 32 36" aria-hidden="true"></svg><span class="hinfo"><b>${HOTELS[k].name}</b><span class="small">${status}</span></span>`;
     btn.setAttribute('aria-pressed', String(k === board.hotel && ok));
     hotelIcon(btn.querySelector('svg'), k, 0, 0, 1, !ok);
-    btn.onclick = () => { board.hotel = k; refreshEndless(); };
+    btn.onclick = () => {
+      board.hotel = k;
+      refreshEndless();
+      $('endlessFor').scrollIntoView({ block: 'start', behavior: settings().motion ? 'smooth' : 'auto' }); // the seasons are under a long list
+    };
     li.appendChild(btn);
     list.appendChild(li);
   }
@@ -1374,7 +1380,7 @@ function refreshBook() {
     [n(st.fast), 'Fast deliveries'],
     [st.bestChain > 1 ? `x${st.bestChain}` : '–', 'Best chain'],
     [n(st.walkouts), 'Walkouts'],
-    [money(st.earned || 0), 'Cash earned'],
+    [st.earned >= 1e6 ? `$${(Math.floor(st.earned / 1e4) / 100).toLocaleString('en-CA')}M` : money(st.earned || 0), 'Cash earned'], // a full sum is too wide for its tile
     [hours ? `${hours}h ${mins}m` : `${mins}m`, 'On shift'],
     [n(dailyStreak(save, dailyPlan().day)), 'Daily streak'],
   ];
@@ -1452,10 +1458,17 @@ function awardTrophies() {
   setTimeout(showToast, 0);
 }
 let toastTimer = 0;
+let toastUp = null; // the trophy on it
 function showToast() {
   const el = $('toast');
-  if (!toasts.length || !el.hidden || ['countdown', 'playing', 'coach', 'paused', 'closing', 'results', 'story'].includes(state)) return;
-  const t = toasts.shift();
+  const busy = ['countdown', 'playing', 'coach', 'paused', 'closing', 'results', 'story'].includes(state);
+  if (busy && !el.hidden) { // a shift opened under it: it waits its turn again
+    clearTimeout(toastTimer);
+    el.hidden = true;
+    toasts.unshift(toastUp);
+  }
+  if (!toasts.length || !el.hidden || busy) return;
+  const t = (toastUp = toasts.shift());
   drawTrophy(el.querySelector('canvas'), t, 'earned');
   $('toastName').textContent = heroText(t.name, heroOf(save));
   el.hidden = false;
@@ -1962,6 +1975,7 @@ function refreshComics(inShift) {
 $('btnTutorialAgain').onclick = () => {
   (save.seen ||= {}).tutorial = [];
   coachStep = null;
+  if (isFresh()) return startFresh();
   hotelKey = 'starlite';
   save.hotel = 'starlite';
   persist();
@@ -2208,7 +2222,7 @@ $('btnStart').onclick = () => {
   const held = heldShift();
   noteStart(isFresh() && !held ? 'new' : 'continue');
   if (held) resumeShift(held);
-  else if (isFresh()) pickHero(() => playStory('intro', () => begin(1, 'campaign', true)));
+  else if (isFresh()) startFresh();
   else enterRenovate();
 };
 $('btnReno').onclick = () => enterMap();

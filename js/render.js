@@ -3766,7 +3766,10 @@ export function createRenderer(canvas) {
       const colour = p.colour || (p.star ? '#9a6a00' : p.pts < 0 ? U.heart : p.chain ? U.ink : p.fast ? '#4f86a0' : C.money);
       const lift = motion() && !p.hold ? p.age * 30 : 0;
       const pop = motion() && p.age < 0.15 ? 0.7 + 2 * p.age : 1;
-      ctx.translate(p.x, p.y - lift);
+      // A sentence near an edge moves in until all of it is on the screen.
+      ctx.font = `800 ${size}px ${FONT}`;
+      const half = Math.min(W / 2, ctx.measureText(p.icon ? '' : label).width / 2 + 6);
+      ctx.translate(Math.min(W - half, Math.max(half, p.x)), p.y - lift);
       ctx.scale(pop, pop);
       if (p.icon) {
         // An item sign (the broom a sandy room needs) on a cream disc.
