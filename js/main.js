@@ -66,7 +66,7 @@ let last = performance.now();
 // Behind these screens the hotel stands still under a card, so it is painted
 // once and left alone, which saves the phone's battery in menus. Any other
 // screen (a shift, the tutorial, renovating) is painted every frame.
-const STILL = ['title', 'map', 'suite', 'book', 'trophies', 'story', 'brief', 'paused', 'results', 'settings'];
+const STILL = ['title', 'map', 'endless', 'hero', 'suite', 'book', 'trophies', 'story', 'brief', 'paused', 'results', 'settings'];
 let stale = true; // the canvas needs painting
 const redraw = () => { stale = true; };
 
@@ -2125,8 +2125,8 @@ function paint(dt) {
 
 function frame(now) {
   requestAnimationFrame(frame); // first, so an error in one frame can't freeze the game for good
+  audio.setScene(sceneSound()); // before the music, which keeps the files of the hotel on screen and lets the rest go
   audio.setMusic(musicFor());
-  audio.setScene(sceneSound());
   const dt = evenPace(Math.min(0.1, (now - last) / 1000)) * speed;
   last = now;
   if (state === 'countdown') tickCount(dt / speed);
