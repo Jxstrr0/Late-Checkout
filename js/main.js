@@ -9,7 +9,7 @@ import { botTick } from './bot.js';
 import { GUEST_KEYS, HOTELS, HOTEL_KEYS, UPGRADES, CURVES, SPECIALS, EXTRA_STATIONS, SUITE, TRACKS, RULES, HOLIDAY, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, endlessLevel, RIVAL_LINES, chapterOf, chapterKeys, FIXUPS, SHIFT, FEEL } from './config.js';
 import { themeColours } from './hotel-art-river.js';
 import { nextPrice, tierOf, buy, emptyUpgrades, forSale } from './upgrades.js';
-import { loadSave, writeSave, savedElsewhere, recordShift, freshSave, modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackupCode, saveFromData, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest, rivalTotal } from './save.js';
+import { loadSave, writeSave, savedElsewhere, recordShift, freshSave, modesUnlocked, recordDaily, dailyHotels, recordEndless, recordHoliday, buySuiteItem, settingsOf, backupCode, readBackupCode, saveFromData, recordStats, dailyStreak, endlessOpen, endlessBoard, endlessBest, rivalTotal } from './save.js';
 import { GUEST_BOOK, STAR_PAGE, BO_PAGE, firstHotel, guestFacts, guestScript, honourScript } from './guestbook.js';
 import { drawKeepsakeShelf } from './keepsakes.js';
 import { guestPreview } from './preview.js';
@@ -267,8 +267,9 @@ function setState(next) {
 // Campaign shifts come from the generator: the hotel, the shift number and a
 // curve picked by the seed. The test hotel has three floors and every guest type.
 const curveLine = (k) => { const c = CURVES[k || 'steady']; return c.line || `${c.name} arrivals`; };
+const todaysDaily = () => dailyPlan(new Date(), dailyHotels(save, dailyPlan().day));
 function shiftPlan(n) {
-  if (mode === 'daily') return dailyPlan(new Date(), Object.keys(save.hotels));
+  if (mode === 'daily') return todaysDaily();
   if (mode === 'holiday') return holidayPlan();
   if (mode === 'endless') return endlessPlan(board.hotel, save.hotels[board.hotel]?.upgrades, undefined, board.level);
   if (mode === 'allGuests') return { mode: 'test', seed: `all-guests-${n}`, roomsPerFloor: [2, 2, 2], large: ['101', '201', '301'], mix: GUEST_KEYS, stations: EXTRA_STATIONS, pace: 1.5 };
@@ -579,7 +580,7 @@ function results() {
     }
     if (r.newHotel && hotelKey === 'starlite') note += ' So are the Daily Shift and endless mode.';
   } else if (mode === 'daily') {
-    const r = recordDaily(save, plan.day, s.score);
+    const r = recordDaily(save, plan.day, s.score, plan.hotel);
     save = r.save;
     note = r.newBest ? `Today's best: ${money(r.best)}` : `Today's best is still ${money(r.best)}`;
   } else if (mode === 'holiday') {
@@ -1259,7 +1260,7 @@ function refreshMap() {
   const waiting = open && dailyWaiting();
   $('mapDaily').classList.toggle('waiting', waiting);
   const streak = dailyStreak(save, dailyPlan().day);
-  const where = `Today’s Daily Shift: ${HOTELS[dailyPlan(new Date(), Object.keys(save.hotels)).hotel].name}`;
+  const where = `Today’s Daily Shift: ${HOTELS[todaysDaily().hotel].name}`;
   if (open && waiting) $('mapModes').textContent = streak > 1 ? `${where} · ${streak}-day streak` : where;
   else if (open && streak > 1) $('mapModes').textContent += `${bests.length ? ' · ' : ''}${streak}-day streak`;
 }

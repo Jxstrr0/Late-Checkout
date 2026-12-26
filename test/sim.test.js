@@ -19,7 +19,7 @@ import { forSale } from '../js/upgrades.js';
 import { makeRng } from '../js/rng.js';
 import { packShift, unpackShift, keepShift, keptShift, dropShift } from '../js/resume.js';
 import { estimateBest, botScore, goalShare, expertShare } from '../js/shift.js';
-import { modesUnlocked, recordDaily, recordEndless, recordHoliday, buySuiteItem, backupCode, backupCodeNow, readBackup, readBackupCode, checkLetters, saveFromData, settingsOf } from '../js/save.js';
+import { modesUnlocked, recordDaily, dailyHotels, recordEndless, recordHoliday, buySuiteItem, backupCode, backupCodeNow, readBackup, readBackupCode, checkLetters, saveFromData, settingsOf } from '../js/save.js';
 import { CAMPAIGN_SEEDS } from '../js/seeds.js';
 import { guestPreview } from '../js/preview.js';
 import { tidySave, recordStats, dailyStreak, STAT_KEYS, endlessBest, endlessTime, endlessBoard, endlessOpen } from '../js/save.js';
@@ -4052,6 +4052,18 @@ test('the brief card’s script holds only what a guest can ask for on that shif
     const plan = campaignPlan(k, n), kinds = requestKinds(plan.stations);
     for (const type of plan.mix) for (const { item } of guestScript(type, kinds).icons) assert.ok(kinds.includes(item), `${k} ${n}: ${type} can't ask for ${item}`);
   }
+});
+
+test('today’s Daily stays at its hotel once it has been played', () => {
+  let save = freshSave();
+  save.hotels.marlow = structuredClone(save.hotels.starlite);
+  const day = '2026-12-05';
+  assert.deepEqual(dailyHotels(save, day), ['starlite', 'marlow'], 'any open hotel before it is played');
+  save = tidySave(JSON.parse(JSON.stringify(recordDaily(save, day, 900, 'starlite').save)));
+  assert.deepEqual(save.dailyAt, { day, hotel: 'starlite' });
+  assert.deepEqual(dailyHotels(save, day), ['starlite'], 'opening another hotel doesn’t move it');
+  assert.deepEqual(dailyHotels(save, '2026-12-06'), ['starlite', 'marlow'], 'the next day it can be anywhere again');
+  for (const bad of ['x', { day }, { day: 5, hotel: 'starlite' }, { day, hotel: 'grand' }, { day, hotel: { toString: 1 } }]) assert.equal(tidySave({ dailyAt: bad }).dailyAt, undefined);
 });
 
 // Keep this last: every test above has run (async ones too) before the count.
