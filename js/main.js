@@ -1020,6 +1020,10 @@ function letterThen(then) {
 }
 function enterMap() {
   if (chapterKeys(2).length && save.seen?.['story-ending'] && !save.seen?.['story-letter'] && STORY.letter) return letterThen(() => setState('map'));
+  // A keepsake whose closing panel never showed, because the game was closed
+  // on the results card: it plays now, one a visit.
+  const missed = HOTEL_KEYS.find((k) => save.keepsakes?.[HONOURS[k]?.keepsake] && !save.seen?.[`story-honour-${k}`] && STORY[`honour-${k}`]);
+  if (missed) return playStory(`honour-${missed}`, () => setState('map'));
   setState('map');
 }
 
