@@ -35,6 +35,7 @@ function build(d) {
   const s = createShift(d.shift.plan);
   for (const [k, v] of Object.entries(s)) {
     if (REBUILT.includes(k) || kind(v) === 'none') continue;
+    if (d.shift.plan.endless && (k === 'goal' || k === 'expert') && d.shift[k] === null) continue; // an endless run has neither
     if (kind(d.shift[k]) !== kind(v)) throw new Error(`shift ${k}`);
     if (typeof v === 'number' && Number.isNaN(d.shift[k])) throw new Error(`shift ${k}`);
   }

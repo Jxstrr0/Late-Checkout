@@ -770,6 +770,15 @@ test('a kept shift is let go when it is unreadable or from another version', () 
   assert.equal(keptShift(st), null);
   dropShift(st);
   assert.equal(box.size, 0);
+  // Endless mode, set up the way the game does it: no goal, no expert line.
+  for (const level of ENDLESS_LEVELS) {
+    const run0 = startShift(endlessPlan('starlite', undefined, 'kept', level));
+    run(run0, 5);
+    assert.ok(run0.goal === null && run0.expert === null);
+    keepShift(run0, { mode: 'endless', hotel: 'starlite', shiftNo: 1 }, st);
+    const back = unpackShift(keptShift(st).text);
+    assert.ok(back.goal === null && back.t === run0.t, level);
+  }
   assert.doesNotThrow(() => keepShift(startShift(campaignPlan('starlite', 1)), {}, null), 'no storage: nothing kept, nothing broken');
 });
 
@@ -781,7 +790,7 @@ test('a bent kept shift is refused, so Continue can never freeze on it', () => {
     'no parties': (s) => { s.parties = null; }, 'a party of nothing': (s) => { s.parties = [null]; },
     'no rooms': (s) => { s.rooms = []; }, 'no schedule': (s) => { s.schedule = null; },
     'no innkeeper': (s) => { s.owner = null; }, 'an endless plan': (s) => { s.plan.length = 1e12; },
-    'a clock of text': (s) => { s.clock = 'x'; }, 'no plan': (s) => { delete s.plan; },
+    'a clock of text': (s) => { s.clock = 'x'; }, 'no plan': (s) => { delete s.plan; }, 'no goal': (s) => { s.goal = null; },
   })) assert.throws(() => unpackShift(bend(fn)), undefined, name);
 });
 
