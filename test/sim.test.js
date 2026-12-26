@@ -4058,22 +4058,6 @@ test('a match that is taken back leaves no Perfect match behind', () => {
   assert.equal(s.stats.bestMult, 3);
 });
 
-test('guests in a hurry ask soon after their bag comes, not only without one', () => {
-  for (const type of GUEST_KEYS.filter((k) => GUESTS[k].firstRest != null)) for (const by of ['Maggie', 'porter']) {
-    const s = createShift({ seed: `quick-${type}`, porter: by === 'porter', upgrades: { ...emptyUpgrades(), porter: by === 'porter' ? 1 : 0 } });
-    s.schedule = [];
-    const p = guest(s, { type, bags: 1, bagsLeft: 0, requestsLeft: ['towel'], rest: 9 });
-    const r = s.rooms.find((x) => x.f === 2 && canRoom(s, p, x));
-    assert.ok(assignParty(s, p.id, r.id));
-    if (by === 'Maggie') runUntil(s, () => p.state === 'awaitBags', 20);
-    if (by === 'Maggie') { queueJob(s, { kind: 'rack' }); queueJob(s, { kind: 'room', id: r.id }); }
-    runUntil(s, () => p.state === 'resting', 40);
-    assert.equal(p.state, 'resting', `${type}, ${by}`);
-    const wait = runUntil(s, () => p.state === 'request', 20);
-    assert.ok(wait <= GUESTS[type].firstRest + 0.05, `${type}, bag from ${by}: asked after ${wait.toFixed(1)} s`);
-  }
-});
-
 test('the same progress has the same cloud fingerprint before and after a reload', () => {
   let save = freshSave();
   settingsOf(save);
@@ -4208,6 +4192,12 @@ test('a guest roomed again while still on the stairs after an undo keeps the who
   const again = runUntil(s2, () => p2.state !== 'toRoom', 30);
   assert.ok(again > straight - 1.5, `${again.toFixed(1)} s, ${straight.toFixed(1)} s straight up`);
   assert.equal(p2.f, r.f);
+});
+
+test('a goal that the short first rest would move stays as the live game has it', () => {
+  // Kelbo, 26 December 2026: guests with a bag keep a full first rest for now,
+  // because shortening it moves campaign goals and some Bellwether Dailies.
+  assert.equal(startShift(campaignPlan('railway', 1)).goal, 1910);
 });
 
 // Keep this last: every test above has run (async ones too) before the count.

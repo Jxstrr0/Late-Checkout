@@ -852,8 +852,10 @@ function updateParties(s, dt) {
         break;
       case 'toRoom':
         if (!p.path.length) {
-          if (p.bagsLeft > 0) p.state = 'awaitBags';
-          else settleIn(p);
+          p.state = p.bagsLeft > 0 ? 'awaitBags' : 'resting';
+          // A Sunburnt tourist asks for the aloe almost at once.
+          const quick = guestOf(p).firstRest;
+          p.timer = quick != null && p.state === 'resting' ? Math.max(0, p.rest - quick) : 0;
         }
         break;
       case 'resting':
@@ -973,7 +975,10 @@ function updatePorter(s, dt) {
     if (p && p.roomId === r.id && p.bagsLeft > 0 && p.state !== 'leaving') {
       p.bagsLeft--;
       addScore(s, POINTS.luggage, 'service', { f: r.f, x: r.x });
-      if (p.bagsLeft === 0 && p.state === 'awaitBags') settleIn(p);
+      if (p.bagsLeft === 0 && p.state === 'awaitBags') {
+        p.state = 'resting';
+        p.timer = 0;
+      }
     }
     P.bag = null;
     P.state = 'back';
@@ -1021,14 +1026,6 @@ function leave(s, p) {
   // Parties only leave while standing still (lobby, room door), never mid-climb.
   p.path = planPath(s.layout, p, { f: 0, x: s.layout.entranceX }, 'climb');
   reflowLobby(s);
-}
-
-// In the room with every bag: the first rest starts. Some guests keep it short
-// (a Sunburnt tourist asks for the aloe almost at once).
-function settleIn(p) {
-  const quick = guestOf(p).firstRest;
-  p.state = 'resting';
-  p.timer = quick != null ? Math.max(0, p.rest - quick) : 0;
 }
 
 function updateOwner(s, dt) {
@@ -1297,7 +1294,10 @@ function finishAction(s, a) {
     p.bagsLeft--;
     addScore(s, POINTS.luggage, 'service', at);
     chainJob(s, 'luggage', at);
-    if (p.bagsLeft === 0 && p.state === 'awaitBags') settleIn(p);
+    if (p.bagsLeft === 0 && p.state === 'awaitBags') {
+      p.state = 'resting';
+      p.timer = 0;
+    }
   } else if (a.kind === 'serve') {
     const i = p && p.state === 'request' ? o.carry.findIndex((x) => x.kind === p.want) : -1;
     if (i < 0) return;
