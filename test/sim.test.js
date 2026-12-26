@@ -6,7 +6,7 @@ import cloudWorker from '../cloud/worker.js';
 const { MAX_BYTES, NEW_CODES_PER_DAY, RATE } = cloudWorker.limits;
 import { newCloudCode, showCode, cleanCode, saveFingerprint, copyIsAhead, cloudBody, cloudCopy, sharedCopy, CLOUD_URL, OLD_CLOUD_URL } from '../js/cloud.js';
 import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying, planPath, canWalk, canRoom, drainRate, chuteItem, tubeSend, rivalFinal, guestsLeft } from '../js/sim.js';
-import { buildLayout, roomIdsOf } from '../js/layout.js';
+import { buildLayout, roomIdsOf, cartSlots } from '../js/layout.js';
 import { STORY } from '../js/story.js';
 import { RULES, POINTS, GUESTS, GUEST_KEYS, QUIRKS, STARS, HONOURS, KEEPSAKES, ENDLESS_LEVELS, COOLER, CUPBOARD, CANOPY, HUT, RIVAL, UPSTAIRS_ITEMS } from '../js/config.js';
 import { botTick } from '../js/bot.js';
@@ -3990,6 +3990,31 @@ test('a phone that blocks storage still plays', () => {
     if (had) Object.defineProperty(globalThis, 'localStorage', had);
     else delete globalThis.localStorage;
   }
+});
+
+test('a cart full of things nobody asked for: the hand shows how to clear it first', () => {
+  const s = quiet('full-cart');
+  const p = guest(s);
+  assignParty(s, p.id, s.rooms[0].id);
+  const bags = STEPS.find((x) => x.id === 'bags'), card = STEPS.find((x) => x.id === 'full-cart');
+  const rack = hintFor(bags, s);
+  assert.ok(!card.when(s, ['room', 'bags']));
+  s.owner.carry.push({ id: 991, kind: 'towel' }, { id: 992, kind: 'pillow' });
+  const slot = cartSlots(s.rules.cartSlots)[0];
+  const on = (h) => h.kind === 'tap' && h.at.x > slot.x && h.at.x < slot.x + slot.size && h.at.y > slot.y && h.at.y < slot.y + slot.size;
+  assert.ok(on(hintFor(bags, s)), 'points at the cart, not the rack');
+  assert.equal(nextStep(s, ['room', 'bags'])?.id, 'full-cart');
+  assert.ok(!nextStep(s, ['room']) || nextStep(s, ['room']).id === 'bags', 'their luggage comes first');
+  queueJob(s, { kind: 'bin', itemId: 991 }); // what a tap on the cart does
+  assert.deepEqual(hintFor(bags, s), rack, 'back to the rack');
+  assert.deepEqual(hintFor(card, s), rack, 'and the new card’s hand goes on there too');
+  // A request the same way: the shelf waits until there is room, and what a guest asked for stays.
+  const s2 = quiet('full-cart-2');
+  occupy(s2, '101', { state: 'request', want: 'towel', wantSince: 0 });
+  occupy(s2, '102', { state: 'request', want: 'pillow', wantSince: 0 });
+  s2.owner.carry.push({ id: 993, kind: 'pillow' }, { id: 994, kind: 'pillow' });
+  assert.ok(!card.when(s2, ['request']), 'both could still be wanted');
+  assert.match(heroText(card.text, HEROES.milo), /and he drops/);
 });
 
 // Keep this last: every test above has run (async ones too) before the count.

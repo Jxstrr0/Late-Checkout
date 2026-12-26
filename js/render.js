@@ -2,7 +2,7 @@
 // storybook palette, soft rounded shapes with no outlines, crisp edges and a
 // faint paper grain, all drawn in code. Draws from sim state only.
 
-import { W, H, TOP_BAR, BOTTOM_BAR, BUILDING, SHAFT as RIGHT_SHAFT, levelOf, levelY } from './layout.js';
+import { W, H, TOP_BAR, BOTTOM_BAR, cartSlots, BUILDING, SHAFT as RIGHT_SHAFT, levelOf, levelY } from './layout.js';
 import { drawSpecialBack, drawSpecialFront } from './special-sky.js';
 import { COLOURS, RULES, endlessLevel, HOTELS, HONOURS, COOLER, CUPBOARD, CANOPY, HUT, UPSTAIRS_ITEMS, RIVAL } from './config.js';
 import { heartsShown, roomById, partyById, itemNeeded, canRoom, bigParty, guestOf, isNoisy, deskCallers, undoOffer, hurrying, guestsLeft } from './sim.js';
@@ -3591,13 +3591,6 @@ export function createRenderer(canvas) {
     ctx.stroke();
     ctx.fillRect(x, y - 0.9, 5.5, 1.8);
     ctx.fillRect(x + 3.5, y, 1.6, 3);
-  }
-
-  // Cart slots: two big tiles, or a 2 x 2 grid of 44 px tiles once upgraded.
-  function cartSlots(n) {
-    const y0 = H - BOTTOM_BAR;
-    if (n <= 2) return Array.from({ length: n }, (_, i) => ({ x: 16 + i * 70, y: y0 + 18, size: 62 }));
-    return Array.from({ length: n }, (_, i) => ({ x: 16 + (i % 2) * 50, y: y0 + 4 + Math.floor(i / 2) * 48, size: 44 }));
   }
 
   let lastSlots = 2;

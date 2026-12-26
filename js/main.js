@@ -1106,10 +1106,16 @@ function coachTick() {
     return;
   }
   $('coachSkip').hidden = false;
-  const st = nextStep(shift, tutorialSeen());
-  if (st) {
-    tutorialSeen().push(st.id);
+  // A card counts as seen once its thing is done (or another card takes its
+  // place), so leaving, restarting or closing the game first brings it back.
+  const seen = tutorialSeen();
+  const pending = STEPS.includes(coachStep) ? coachStep : null;
+  const st = nextStep(shift, pending ? [...seen, pending.id] : seen);
+  if (pending && (st || !handStays(pending, shift))) {
+    seen.push(pending.id);
     persist();
+  }
+  if (st) {
     coachStep = st;
     $('coachTitle').textContent = st.title;
     $('coachText').textContent = heroText(st.text, heroOf(save));
