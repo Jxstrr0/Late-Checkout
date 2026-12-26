@@ -230,7 +230,7 @@ Ten hotels of ten shifts each (the last five opened in December 2026: the Sandpi
 | 12 | The Prairie Rose Elevator Inn (grain elevator) | 4 | 8 | Pie safe | Grain spout (Maggie slides down) | Harvest crew, Curling team, Storm chasers |
 | 13 | Kettle Creek Hot Springs (hot springs) | 4 over terraced pools | 8 | Bathhouse | Zip line (Maggie rides down) | Spa weekenders, Trail hikers, Yoga retreat |
 | 14 | The Turntable Roundhouse Inn (roundhouse) | 3, rooms in train cars | 8 | Signal box | Mail tube (items up) | Trainspotters, Model railway club, Night-train travellers |
-| 15 | The Bellwether (railway hotel) | 4 | 10 | Porter's stand | Zip line across the gap on floor 3 | Commuters, Theatre-goers, Cup fans |
+| 15 | The Bellwether (railway hotel) | 4 | 10 | Porter's stand | Zip line across the gap on floor 3 (301, in the left tower, is reached by stairs from 401) | Commuters, Theatre-goers, Cup fans |
 
 A hotel still being built is hidden from players (HOTELS[k].hidden: off the map, out of saves and the next-hotel unlock) until its art and sounds are in; the balance tools play it with LC_SHOW_HIDDEN=1. The ending follows the last open hotel, its caption counting the hotels. When a new hotel opens, a save that has already cleared the hotel before it gets it at once.
 

@@ -437,7 +437,7 @@ COACHES.push({
   id: 'towers',
   when: (s) => { const z = linkOf(s, 'zip'); return !!z && z.f0 === z.f1 && s.t > 3; },
   title: 'Two towers',
-  text: 'Above the concourse the hotel splits into two towers. The skybridge joins them on the top floor, where the porter’s stand keeps papers and shoe shines. On floor 3 a zip line crosses from the left tower to the right, one way only.',
+  text: 'Above the concourse the hotel splits into two towers. The skybridge joins them on the top floor, where the porter’s stand keeps papers and shoe shines. Room 301 is down the stairs from 401. A zip line crosses from there to the right tower, one way only.',
   hint: () => null,
   done: (s) => s.owner.climb?.via === 'zip' || s.t > 60,
 });

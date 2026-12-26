@@ -2425,10 +2425,11 @@ export function createRenderer(canvas) {
       const lowToHigh = m.climb.from % 2 === 1; // odd half floors are the low halves, left of the steps
       return { x: m.x + (u - 0.5) * (b - a) * 0.5 * (lowToHigh ? 1 : -1), y: L.floorY[m.climb.from] + (L.floorY[m.climb.to] - L.floorY[m.climb.from]) * u, up };
     }
-    // A ladder (the treetop lodge) or an ice slide is in sight too: straight
+    // A ladder (the treetop lodge), a tower's stairs (the Bellwether) or an
+    // ice slide is in sight too: straight
     // up or down at the link's own x. A slide runs down the outside of the
     // wall, so she goes out to it at the start and back in at the foot.
-    if (m.climb?.via === 'ladder' || m.climb?.via === 'slide') {
+    if (['ladder', 'stairs', 'slide'].includes(m.climb?.via)) {
       const u = Math.min(1, m.climb.t / m.climb.total);
       let x = m.x;
       if (m.climb.via === 'slide') {
@@ -3168,7 +3169,7 @@ export function createRenderer(canvas) {
         circle(x, y - 75, 3.5);
         ctx.fill();
       }
-      drawMaggie(ctx, x, y, look, { facing: pos.facing ?? o.facing, bob: 0, step: pos.onLink === 'ladder' ? Math.sin(s.t * 12) * 1.5 : 0 });
+      drawMaggie(ctx, x, y, look, { facing: pos.facing ?? o.facing, bob: 0, step: pos.onLink === 'ladder' || pos.onLink === 'stairs' ? Math.sin(s.t * 12) * 1.5 : 0 });
       return;
     }
     const bob = walking ? Math.abs(Math.sin(s.t * 10)) * 1.5 : 0;

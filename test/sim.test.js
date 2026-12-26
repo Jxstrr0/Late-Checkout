@@ -1413,6 +1413,36 @@ test('Cedar Hollow: one trunk below, two crowns above, the rope bridge on floor 
   assert.ok(!HOTELS.treetop.hidden && HOTEL_KEYS[HOTEL_KEYS.indexOf('castle') + 1] === 'treetop');
 });
 
+test('every room in every hotel can be reached, by Maggie and by guests', () => {
+  for (const k of ALL_HOTEL_KEYS) {
+    const s = createShift(campaignPlan(k, 1, emptyUpgrades()));
+    const from = { f: 0, x: 140 };
+    for (const r of s.layout.rooms) for (const mode of ['lift', 'climb']) for (const back of [false, true]) {
+      const [a, b] = back ? [r, from] : [from, r];
+      const path = planPath(s.layout, a, b, mode, s.rules);
+      let f = a.f;
+      for (const seg of path) if (seg.k !== 'walk') f = seg.to;
+      assert.ok(f === b.f && path.at(-1).x === b.x, `${k} ${r.id} ${mode}${back ? ' back' : ''}: ends on floor ${f}`);
+    }
+  }
+});
+
+test('the Bellwether: 301 is over the skybridge and down the stairs from 401', () => {
+  const s = createShift(campaignPlan('railway', 1, { ...emptyUpgrades(), opened: ['301'] }));
+  s.schedule = [];
+  s.stats.arrivals = 0;
+  roomById(s, '301').state = 'dirty';
+  queueJob(s, { kind: 'room', id: '301' });
+  let stairs = false;
+  runUntil(s, () => {
+    if (s.owner.climb?.via === 'stairs') stairs = true;
+    return s.queue.length === 0;
+  }, 40);
+  assert.ok(stairs, 'she took the stairs');
+  assert.equal(s.owner.f, 3);
+  assert.equal(roomById(s, '301').state, 'free');
+});
+
 test('Cedar Hollow: the top of the left crown is over the bridge and up the ladder', () => {
   const s = tree();
   roomById(s, '401').state = 'dirty';
