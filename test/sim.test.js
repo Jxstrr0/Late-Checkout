@@ -2969,6 +2969,24 @@ test('critic: endless shows no verdict, since it never counts there; other modes
   }
 });
 
+test('the bin refuses a bag its guest is waiting for, and takes one nobody waits for', () => {
+  const s = quiet('bin-bag');
+  const p = occupy(s, '101', { state: 'awaitBags', bags: 1, bagsLeft: 1, hearts: 5 });
+  s.owner.carry.push({ id: 992, kind: 'bag', partyId: p.id });
+  s.events.length = 0;
+  assert.equal(queueJob(s, { kind: 'bin', itemId: 992 }), false);
+  assert.deepEqual(s.events.map((e) => e.kind), ['refuse'], 'the same sign as a garment');
+  queueJob(s, { kind: 'bin' });
+  runUntil(s, () => s.queue.length === 0, 10);
+  assert.deepEqual(s.owner.carry.map((i) => i.id), [992], 'a plain bin tap leaves it too');
+  // Its guest has walked out: it is dead weight.
+  p.bagsLeft = 0;
+  p.state = 'leaving';
+  assert.ok(queueJob(s, { kind: 'bin', itemId: 992 }));
+  runUntil(s, () => s.queue.length === 0, 10);
+  assert.equal(s.owner.carry.length, 0);
+});
+
 test('undo puts a binned item back on the cart', () => {
   const s = quiet('undo-bin');
   s.owner.carry.push({ id: 991, kind: 'towel' });

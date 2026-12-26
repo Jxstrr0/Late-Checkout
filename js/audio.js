@@ -702,7 +702,7 @@ export function createAudio() {
       else if (SFX[e.kind]) name = e.kind;
       else if (e.kind === 'served' || e.kind === 'garment') name = 'pop';
       else if (e.kind === 'undo') name = 'tap';
-      else if (e.kind === 'refuse') name = 'fizzle'; // the bin won't take a garment
+      else if (e.kind === 'refuse') name = 'fizzle'; // the bin won't take a guest's garment or bag
       if (name) {
         sfx(name, e);
         n++;

@@ -540,6 +540,10 @@ export function assignParty(s, partyId, roomId) {
   return true;
 }
 
+// What the bin refuses: a garment, or a bag while its guest is still waiting
+// for it. Binning either would leave them waiting until they walk out.
+const guestWaitsFor = (s, item) => item?.kind === 'garment' || (item?.kind === 'bag' && itemNeeded(s, item));
+
 // Add a job for a room or station. Returns true if it was queued.
 // Targets: { kind: 'room', id } | { kind: 'rack' } | { kind: 'linen', item }
 //        | { kind: 'bin', itemId? }
@@ -566,8 +570,7 @@ export function queueJob(s, target) {
       return false;
     }
   }
-  // The bin refuses a garment: it belongs to a guest who is waiting for it.
-  if (target.kind === 'bin' && target.itemId != null && s.owner.carry.find((i) => i.id === target.itemId)?.kind === 'garment') {
+  if (target.kind === 'bin' && target.itemId != null && guestWaitsFor(s, s.owner.carry.find((i) => i.id === target.itemId))) {
     s.events.push({ kind: 'refuse', itemId: target.itemId });
     return false;
   }
@@ -1163,7 +1166,7 @@ export const deskCallers = (s) =>
 // The bin takes the item named by the job, else the first item nobody
 // needs, else the oldest item on the cart.
 function pickDiscard(s, itemId) {
-  const c = s.owner.carry.filter((i) => i.kind !== 'garment'); // the bin refuses garments
+  const c = s.owner.carry.filter((i) => !guestWaitsFor(s, i));
   if (itemId != null) return c.find((i) => i.id === itemId) || null;
   return c.find((i) => !itemNeeded(s, i)) || c[0] || null;
 }

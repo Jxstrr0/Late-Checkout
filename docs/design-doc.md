@@ -28,7 +28,7 @@ Arrivals stop when the clock runs out, and the shift ends when the last party le
 Three rules create the pressure:
 
 - **Queue.** Every tap adds a job to a queue of up to six. The owner walks them in order, so route planning is the skill. A tap on a clean, empty room is turned away, since there is nothing to do there.
-- **Cart.** The cart carries two items at first. A wrong pickup costs a trip to the discard bin.
+- **Cart.** The cart carries two items at first. A wrong pickup costs a trip to the discard bin. The bin refuses a guest's bag while they are still waiting for it.
 - **Floors.** The elevator takes time, so grouping jobs by floor beats bouncing between them.
 
 ## Guests
