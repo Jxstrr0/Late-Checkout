@@ -650,12 +650,11 @@ export function undoLast(s) {
   const climb = p.climb;
   p.state = 'arriving';
   p.slot = null;
-  reflowLobby(s);
-  const slotX = s.layout.lobbySlots[p.slot];
   if (climb) {
     p.climb = { from: climb.to, to: climb.from, t: climb.total - climb.t, total: climb.total, ...(climb.via ? { via: climb.via } : {}) };
-    p.path = [{ k: 'climb', from: climb.to, to: climb.from }, ...planPath(s.layout, { f: climb.from, x: p.x }, { f: 0, x: slotX }, 'climb')];
-  } else if (p.f !== 0) p.path = planPath(s.layout, p, { f: 0, x: slotX }, 'climb');
+    p.path = [{ k: 'climb', from: climb.to, to: climb.from, time: climb.total }]; // the walk to their place is added by reflowLobby
+  }
+  reflowLobby(s);
   s.events.push({ kind: 'undo', f: r.f, x: r.x });
   return true;
 }
@@ -797,7 +796,11 @@ function reflowLobby(s) {
   lobby.forEach((p, i) => {
     if (p.slot !== i) {
       p.slot = i;
-      p.path = [{ k: 'walk', x: s.layout.lobbySlots[i] }];
+      const spot = { f: 0, x: s.layout.lobbySlots[i] };
+      // After an undo a guest can still be on the stairs or upstairs when the
+      // line moves up: they finish the climb under way, then come down to it.
+      if (p.climb) p.path = [p.path[0], ...planPath(s.layout, { f: p.climb.to, x: p.x }, spot, 'climb')];
+      else p.path = p.f === 0 ? [{ k: 'walk', x: spot.x }] : planPath(s.layout, p, spot, 'climb');
     }
   });
 }

@@ -3833,6 +3833,38 @@ test('Chapter 2 coach cards: each River Road shortcut, station and Rook trick ge
   assert.ok(cards(race).includes('rook-cold'));
 });
 
+test('an undone guest on the stairs still gets back when the line moves up', () => {
+  for (const hotel of ['starlite', 'canyon', 'railway']) {
+    const s = createShift({ ...campaignPlan(hotel, 2), stars: false });
+    s.schedule = [];
+    s.stats.arrivals = 0;
+    const front = guest(s, { slot: 0 }), p = guest(s, { slot: 1 });
+    const r = s.rooms.filter((x) => x.f > 0 && canRoom(s, p, x)).at(-1);
+    assert.ok(assignParty(s, p.id, r.id));
+    runUntil(s, () => p.climb?.t > 0.3, 10);
+    assert.ok(undoLast(s));
+    run(s, 0.1);
+    assert.ok(p.climb, 'still on the stairs');
+    assert.ok(assignParty(s, front.id, r.id)); // the guest in front goes: the line moves up
+    runUntil(s, () => p.state === 'lobby', 20);
+    assert.equal(p.climb, null, `${hotel}: off the stairs`);
+    assert.equal(p.f, 0);
+    assert.equal(p.x, s.layout.lobbySlots[0]);
+  }
+});
+
+test('undo sends a guest back down for as long as they had climbed, half floors too', () => {
+  const s = createShift(campaignPlan('canyon', 2));
+  s.schedule = [];
+  s.parties = [];
+  const p = guest(s);
+  assert.ok(assignParty(s, p.id, s.rooms.filter((x) => x.f > 0 && canRoom(s, p, x)).at(-1).id));
+  runUntil(s, () => p.climb?.t > 0.6, 10);
+  const up = p.climb.t;
+  assert.ok(undoLast(s));
+  assert.ok(Math.abs(runUntil(s, () => !p.climb, 10) - up) < 0.05);
+});
+
 // Keep this last: every test above has run (async ones too) before the count.
 await Promise.all(pending);
 console.log(`${passed} tests passed`);
