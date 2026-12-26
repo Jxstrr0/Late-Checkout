@@ -4045,6 +4045,15 @@ test('the closing comics are owed by the save until they are seen', () => {
   assert.deepEqual(storiesDue(save), ['cup', 'ending-2']);
 });
 
+test('the brief card’s script holds only what a guest can ask for on that shift', () => {
+  assert.equal(guestScript('business', requestKinds([])).words, 'A pillow.');
+  assert.equal(guestScript('business', requestKinds(['desk'])).words, guestScript('business').words);
+  for (const k of HOTEL_KEYS) for (let n = 1; n <= HOTELS[k].shifts; n++) {
+    const plan = campaignPlan(k, n), kinds = requestKinds(plan.stations);
+    for (const type of plan.mix) for (const { item } of guestScript(type, kinds).icons) assert.ok(kinds.includes(item), `${k} ${n}: ${type} can't ask for ${item}`);
+  }
+});
+
 // Keep this last: every test above has run (async ones too) before the count.
 await Promise.all(pending);
 console.log(`${passed} tests passed`);

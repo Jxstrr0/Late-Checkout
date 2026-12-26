@@ -23,7 +23,7 @@ import { STORY, storiesDue, drawPanel, drawTitleArt, drawMaggieBadge } from './s
 import { createAudio } from './audio.js';
 import { gondolaAt, GONDOLA } from './hotel-art.js';
 import { nextStep, tutorialOver, hintFor, STEPS, nextCoach, handStays } from './tutorial.js';
-import { campaignPlan, dailyPlan, endlessPlan, holidayPlan, holidaySeason, unlockedStations } from './generator.js';
+import { campaignPlan, dailyPlan, endlessPlan, holidayPlan, holidaySeason, unlockedStations, requestKinds } from './generator.js';
 import { startPwa } from './pwa.js';
 import { makeStamp, syncStamp, openStamp, passportSupported } from './passport.js';
 import { createShop } from './shop.js';
@@ -479,13 +479,13 @@ function pickBriefGuest(type) {
   if (briefPick.startsWith('honour:')) {
     const key = briefPick.slice(7);
     const H = HONOURS[key];
-    const rule = H.size[0] >= RULES.bigParty ? ' A party of three, so a large room.' : H.lightSleeper ? ' A light sleeper, so a quiet room.' : H.topFloor ? ' Top floor only, and their review counts double.' : H.high ? ' A room on the high half only, for the view.' : H.low ? ' A room in the crypt only.' : '';
+    const rule = H.size[0] >= RULES.bigParty ? ' A party of three, so a large room.' : H.lightSleeper ? ' A light sleeper, so a quiet room.' : H.topFloor ? (H.criticMul > 1 ? ' Top floor only, and their review counts double.' : ' Top floor only.') : H.high ? ' A room on the high half only, for the view.' : H.low ? ' A room in the crypt only.' : '';
     el.innerHTML = `<h3>${H.name}</h3>${scriptRow(briefPick)}<p class="small">Guest of honour: ${heroText(H.who, heroOf(save))}. Tips double.${rule} Four hearts or more earns ${KEEPSAKES[H.keepsake].name.toLowerCase()}.</p>`;
     fillIcons(el);
     return;
   }
   const page = GUEST_BOOK.find((x) => x.type === briefPick);
-  el.innerHTML = `<h3>${page.name}</h3>${scriptRow(briefPick)}<p class="small">${page.quirk}</p>`;
+  el.innerHTML = `<h3>${page.name}</h3>${scriptRow(briefPick, requestKinds(plan.stations))}<p class="small">${page.quirk}</p>`;
   fillIcons(el);
 }
 
@@ -1428,8 +1428,8 @@ function refreshBook() {
 // A guest's script as a row of item pictures with the words beside them
 // (the guest book page and the brief card's guest sheet). The canvases are
 // drawn by fillIcons once the row is on the page.
-function scriptRow(type) {
-  const { icons, words } = type.startsWith('honour:') ? honourScript(type.slice(7)) : guestScript(type);
+function scriptRow(type, kinds) {
+  const { icons, words } = type.startsWith('honour:') ? honourScript(type.slice(7)) : guestScript(type, kinds);
   const pics = icons.map((st) => `<canvas width="80" height="80" data-icon="${st.item}"${st.maybe ? ' data-maybe="1"' : ''} aria-hidden="true"></canvas>`).join('');
   return `<div class="script"><span class="pics">${pics}</span><span class="words"><b>Asks for</b> ${words}</span></div>`;
 }
