@@ -1938,6 +1938,8 @@ $('btnReset').onclick = () => {
   save = freshSave();
   dropShift();
   save.settings = keep;
+  cloudLooked = cloudAhead = false; // what was seen online belonged to the old cloud code
+  cloudAt = null;
   hotelKey = 'starlite';
   persist();
   settingsFrom = 'title';
