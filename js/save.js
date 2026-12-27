@@ -265,6 +265,8 @@ export function tidySave(data) {
     };
     // Fingerprint of the last copy sent, so an unchanged save isn't sent again.
     if (typeof data.cloud.sent === 'string' && /^[0-9a-f]{32}$/.test(data.cloud.sent)) out.cloud.sent = data.cloud.sent;
+    // The saves service's own time on that copy (js/cloud.js), so it is known again.
+    if (Number.isSafeInteger(data.cloud.at) && data.cloud.at > 0 && data.cloud.at <= 8.64e15) out.cloud.at = data.cloud.at;
   }
   return out;
 }

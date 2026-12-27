@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import cloudWorker from '../cloud/worker.js';
 const { MAX_BYTES, NEW_CODES_PER_DAY, RATE } = cloudWorker.limits;
-import { newCloudCode, showCode, cleanCode, saveFingerprint, sentAsItStands, copyIsAhead, cloudBody, cloudCopy, sharedCopy, CLOUD_URL, OLD_CLOUD_URL } from '../js/cloud.js';
+import { newCloudCode, showCode, cleanCode, saveFingerprint, sentAsItStands, copyIsAhead, cloudBody, cloudCopy, cloudSave, cloudSend, cloudLoad, sharedLoad, sharedCopy, CLOUD_URL, OLD_CLOUD_URL } from '../js/cloud.js';
 import { createShift, step, assignParty, queueJob, cancelJob, roomById, undoOffer, undoLast, hurrying, planPath, canWalk, canRoom, drainRate, chuteItem, tubeSend, rivalFinal, guestsLeft } from '../js/sim.js';
 import { buildLayout, roomIdsOf, cartSlots } from '../js/layout.js';
 import { STORY, storiesDue } from '../js/story.js';
@@ -4104,6 +4104,101 @@ test('a cloud copy another phone has played on with is never sent over', () => {
   assert.equal(copyIsAhead(copy(2000, { shifts: 2, served: 12 }), mine), false, 'this phone’s own copy, sent as the page closed');
   assert.equal(copyIsAhead(copy(1000, { shifts: 8, served: 60 }), mine), false, 'the copy this phone last sent or restored');
   assert.equal(copyIsAhead(null, mine), false, 'no copy yet');
+});
+
+// A small stand-in for the shared saves service: one copy, and the `over` rule.
+// These tests run side by side and share one fetch, so they take turns.
+let savesTurn = Promise.resolve();
+const withSaves = (fn) => (savesTurn = savesTurn.then(() => savesStandIn(fn)));
+async function savesStandIn(fn) {
+  const real = globalThis.fetch;
+  const svc = { copy: null, now: 5000, log: [], beforePut: null, stamp: true };
+  const answer = (status, data) => new Response(JSON.stringify(data), { status });
+  const stamped = (data, at) => (svc.stamp ? { ...data, receivedAt: at } : data);
+  globalThis.fetch = async (url, { method = 'GET', body } = {}) => {
+    if (!String(url).startsWith(CLOUD_URL)) return answer(404, {});
+    svc.log.push(method);
+    if (method === 'GET') return svc.copy ? answer(200, stamped({ savedAt: svc.copy.savedAt, code: svc.copy.code }, svc.copy.at)) : answer(404, {});
+    const cut = svc.beforePut;
+    svc.beforePut = null;
+    await cut?.();
+    const { savedAt, code, over } = JSON.parse(body);
+    if (svc.copy?.code === code) return answer(200, stamped({ ok: true, unchanged: true }, svc.copy.at));
+    const there = svc.copy ? svc.copy.at : 0;
+    if (over !== undefined && over !== there) return answer(409, { error: 'another copy is there', receivedAt: there });
+    svc.copy = { savedAt, code, at: ++svc.now };
+    return answer(200, stamped({ ok: true }, svc.now));
+  };
+  try { await fn(svc); } finally { globalThis.fetch = real; }
+}
+const phone = (shifts, cloud = {}) => ({ ...freshSave(), stats: { shifts, served: shifts * 6 }, cloud: { code: 'K7QF2MXP9WCDHT4R', on: true, last: 0, ...cloud } });
+const shiftsUp = async (svc) => (await sharedCopy(svc.copy)).save.stats.shifts;
+
+test('two phones saving in the same second: the second is told, and nothing is replaced', () => withSaves(async (svc) => {
+  const K = CODE_A;
+  const { copy, at } = await sharedLoad(K);
+  assert.deepEqual([copy, at], [null, 0], 'none there yet');
+  svc.beforePut = () => cloudSave(K, phone(8), 0); // the other phone, between our look and our send
+  const done = await cloudSend(K, () => phone(3), at);
+  assert.deepEqual(done, { ahead: true, at: svc.copy.at });
+  assert.equal(await shiftsUp(svc), 8);
+  assert.deepEqual(svc.log, ['GET', 'PUT', 'PUT', 'GET'], 'one more look, no second try');
+  // Back up now replaces the copy the player was told about, and no later one.
+  svc.beforePut = () => cloudSave(K, phone(9), svc.copy.at);
+  assert.equal((await cloudSend(K, () => phone(3), done.at)).ahead, true);
+  assert.equal(await shiftsUp(svc), 9);
+  assert.equal((await cloudSend(K, () => phone(3), svc.copy.at)).at, svc.copy.at);
+  assert.equal(await shiftsUp(svc), 3);
+}));
+
+test('this phone’s own copy is never taken for another phone’s', () => withSaves(async (svc) => {
+  const K = CODE_A;
+  // Stored, but the answer was lost; then a little more play. The old mark is refused, one look, and it goes.
+  await cloudSave(K, phone(3), 0);
+  assert.equal((await cloudSend(K, () => phone(4), 0)).at, svc.copy.at);
+  assert.equal(await shiftsUp(svc), 4);
+  // Sent twice: taken as it is.
+  assert.equal((await cloudSave(K, phone(4), 0)).at, svc.copy.at);
+  // As the page closes: refused, not looked at, nothing replaced.
+  svc.log.length = 0;
+  await assert.rejects(cloudSend(K, () => phone(5), 1, { leaving: true }), (e) => e.status === 409);
+  assert.deepEqual(svc.log, ['PUT']);
+  assert.equal(await shiftsUp(svc), 4);
+  // Refused every time: it gives up after one more try.
+  svc.log.length = 0;
+  svc.beforePut = async () => { svc.copy.at = ++svc.now; svc.beforePut = async () => { svc.copy.at = ++svc.now; }; };
+  await assert.rejects(cloudSend(K, () => phone(5), svc.copy.at), (e) => e.status === 409);
+  assert.deepEqual(svc.log, ['PUT', 'GET', 'PUT']);
+}));
+
+test('an answer without the service’s own time sends as before', () => withSaves(async (svc) => {
+  svc.stamp = false;
+  await cloudSave(CODE_A, phone(2));
+  const { copy, at } = await sharedLoad(CODE_A);
+  assert.equal(copy.save.stats.shifts, 2);
+  assert.equal(at, null);
+  assert.equal(JSON.parse(cloudBody('x', 1, at)).over, undefined);
+  assert.equal(JSON.parse(cloudBody('x', 1, 0)).over, 0);
+  assert.equal((await cloudSend(CODE_A, () => phone(3), at)).at, null);
+  assert.equal(await shiftsUp(svc), 3);
+  for (const t of ['5', -1, 1.5, 0, null, 1e300]) assert.equal((await sharedCopy({ savedAt: 1, receivedAt: t, code: await backupCode(phone(1)) })).at, null);
+}));
+
+test('whose copy it is goes by the service’s clock, and that mark stays on the phone', async () => {
+  const mine = phone(3, { last: 9000, at: 50 });
+  const copy = (at, shifts) => ({ savedAt: 2000, at, save: phone(shifts) });
+  assert.equal(copyIsAhead(copy(60, 8), mine), true, 'the other phone’s clock is slow');
+  assert.equal(copyIsAhead(copy(60, 2), mine), false);
+  assert.equal(copyIsAhead(copy(50, 8), mine), false, 'the copy this phone last sent or restored');
+  assert.equal(tidySave(mine).cloud.at, 50);
+  for (const at of ['50', -1, 1.5, 1e300, NaN]) assert.equal('at' in tidySave(phone(3, { at })).cloud, false);
+  assert.equal('at' in tidySave(phone(3)).cloud, false, 'an older save has none');
+  assert.equal('at' in (await readBackup(await backupCode(mine))).cloud, false, 'never in a backup code or a copy');
+  assert.equal(saveFingerprint(mine), saveFingerprint(phone(3)));
+  await withSaves(async (svc) => {
+    await cloudSave(CODE_A, phone(6), 0);
+    assert.equal((await cloudLoad(CODE_A)).at, svc.copy.at, 'Restore keeps it too');
+  });
 });
 
 test('a cart full of things nobody asked for: the hand shows how to clear it first', () => {
