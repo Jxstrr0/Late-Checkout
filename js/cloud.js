@@ -72,16 +72,20 @@ function fingerprint({ cloud, ...rest }) {
 // A backup code never carries the cloud code (only "backup is on"), and the
 // cloud code is the only key to the copy, so it stays on the device (the
 // server files copies under a hash).
-export function cloudBody(backup, savedAt) {
-  return JSON.stringify({ savedAt, code: backup });
+export function cloudBody(backup, savedAt, over = null) {
+  return JSON.stringify(over === null ? { savedAt, code: backup } : { savedAt, code: backup, over });
 }
 
 // A copy sent as the page is put away has to start at once, so it uses the
 // backup code's plain form, which needs no await (still well under the
 // service's 64 KB).
-export async function cloudSave(code, save, { keepalive = false } = {}) {
+// `over` says which copy this one may replace: the service's own time on it
+// (receivedAt), 0 for "there was none", or null when that isn't known. If
+// another copy is there by then, the service writes nothing and answers 409.
+// Resolves to when it was made and the service's time on it.
+export async function cloudSave(code, save, over = null, { keepalive = false } = {}) {
   const savedAt = Date.now();
-  const body = cloudBody(keepalive ? backupCodeNow(save) : await backupCode(save), savedAt);
+  const body = cloudBody(keepalive ? backupCodeNow(save) : await backupCode(save), savedAt, over);
   const r = await fetch(CLOUD_URL + code, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -89,45 +93,68 @@ export async function cloudSave(code, save, { keepalive = false } = {}) {
     keepalive,
     cache: 'no-store',
   });
-  if (!r.ok) throw new Error(`cloud ${r.status}`);
-  return savedAt;
+  if (!r.ok) throw Object.assign(new Error(`cloud ${r.status}`), { status: r.status });
+  return { savedAt, at: serviceTime(await r.json()) };
+}
+
+// Send a copy over the one last seen (`over`, as above). When another copy
+// got there first, look once more: a newer game from another phone is left
+// alone ({ ahead: true, at }), anything else is replaced, that one copy only.
+// A copy sent as the page closes can't wait for that: the next look sorts it.
+// `mine` gives the save as it is now, because play goes on during a send.
+export async function cloudSend(code, mine, over, { leaving = false } = {}) {
+  try {
+    return await cloudSave(code, mine(), over, { keepalive: leaving });
+  } catch (e) {
+    if (e.status !== 409 || leaving) throw e;
+  }
+  const { copy, at } = await sharedLoad(code);
+  return copyIsAhead(copy, mine()) ? { ahead: true, at } : cloudSave(code, mine(), at);
 }
 
 // Does the copy online hold play this phone doesn't have? Then another phone
 // with the same cloud code has played on, and sending would wipe it. A newer
 // time alone isn't enough: a copy sent as this page closed can be one too.
+// This phone's own last copy is known by the service's time on it (cloud.at),
+// because two phones' clocks can disagree. Without that, by when it was made.
 export function copyIsAhead(copy, save) {
-  if (!copy || copy.savedAt <= (save.cloud?.last || 0)) return false;
+  if (!copy) return false;
+  const { at, last } = save.cloud || {};
+  if (at && copy.at ? copy.at === at : copy.savedAt <= (last || 0)) return false;
   return STAT_KEYS.some((k) => (copy.save.stats?.[k] || 0) > (save.stats?.[k] || 0));
 }
 
-// The copy on the shared service, or null when it has none.
+// The copy on the shared service (null when it has none, or one that can't be
+// read) and what to send `over` it: 0 when there is none.
 export async function sharedLoad(code) {
   const r = await fetch(CLOUD_URL + code, { cache: 'no-store' });
-  if (r.ok) return sharedCopy(await r.json());
-  if (r.status !== 404) throw new Error(`cloud ${r.status}`);
-  return null;
+  if (r.status === 404) return { copy: null, at: 0 };
+  if (!r.ok) throw new Error(`cloud ${r.status}`);
+  const data = await r.json();
+  return { copy: await sharedCopy(data), at: serviceTime(data) };
 }
-// Resolves to { savedAt, save, old } or null when the code has no copy
+// Resolves to { savedAt, at, save, old } or null when the code has no copy
 // anywhere. The shared service is asked first; only when it has no copy is
 // the older Worker asked (old: true). The copy is someone else's data until
 // it checks out: savedAt comes back as a real time or 0, and the save still
 // has to pass saveFromData (js/save.js).
 export async function cloudLoad(code) {
-  const shared = await sharedLoad(code);
+  const { copy: shared, at } = await sharedLoad(code);
   if (shared) return shared;
   const o = await fetch(OLD_CLOUD_URL + code, { cache: 'no-store' });
   if (o.status === 404) return null;
   if (!o.ok) throw new Error(`cloud ${o.status}`);
   const copy = cloudCopy(await o.json());
-  return copy && { ...copy, old: true };
+  return copy && { ...copy, at, old: true };
 }
 const cleanTime = (t) => (typeof t === 'number' && Number.isFinite(t) && t > 0 && t <= 8.64e15 ? t : 0);
+// The service's own time on a copy, or null when an answer has none to use.
+const serviceTime = (data) => (Number.isSafeInteger(data?.receivedAt) && cleanTime(data.receivedAt)) || null;
 // A copy from the shared service: { savedAt, code } with the backup code.
 export async function sharedCopy(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data) || typeof data.code !== 'string') return null;
   const read = await readBackupCode(data.code);
-  return read.save ? { savedAt: cleanTime(data.savedAt), save: read.save, old: false } : null;
+  return read.save ? { savedAt: cleanTime(data.savedAt), at: serviceTime(data), save: read.save, old: false } : null;
 }
 // A copy from the older Worker: { savedAt, save }.
 export function cloudCopy(data) {

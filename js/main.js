@@ -15,7 +15,7 @@ import { drawKeepsakeShelf } from './keepsakes.js';
 import { guestPreview } from './preview.js';
 import { VERSION } from './version.js';
 import { keepShift, keptShift, dropShift, unpackShift } from './resume.js';
-import { newCloudCode, showCode, cleanCode, cloudSave, cloudLoad, sharedLoad, copyIsAhead, saveFingerprint, sentAsItStands } from './cloud.js';
+import { newCloudCode, showCode, cleanCode, cloudSend, cloudLoad, sharedLoad, copyIsAhead, saveFingerprint, sentAsItStands } from './cloud.js';
 import { drawSuite, hotelIcon } from './scenes.js';
 import { drawCoastRoad } from './coastmap.js';
 import { roadTrip, travelling } from './travel.js';
@@ -1917,7 +1917,7 @@ $('backupLoad').onclick = async () => {
   const myCloud = save.cloud;
   save = data;
   dropShift(); // the shift under way belonged to the progress just replaced
-  if (myCloud?.code) save.cloud = { code: myCloud.code, on: myCloud.on, last: myCloud.last };
+  if (myCloud?.code) save.cloud = { code: myCloud.code, on: myCloud.on, last: myCloud.last, ...(myCloud.at && { at: myCloud.at }) };
   hotelKey = save.hotel && save.hotels[save.hotel] ? save.hotel : 'starlite';
   audio.setEnabled(settings());
   applyComfort();
@@ -2014,6 +2014,7 @@ let cloudError = '';
 let cloudForce = false; // "Back up now" sends even an unchanged save
 let cloudLooked = false; // seen the copy online this visit
 let cloudAhead = false; // another phone has played on under this code: nothing is sent over its copy
+let cloudAt = null; // the service's time on the copy last seen or sent: a copy may only replace that one (0: none there, null: not known)
 function cloudSoon() {
   if (!cloudReady || demo || isFresh() || !cloud().on) return;
   if (!cloud().code) cloud().code = newCloudCode();
@@ -2034,23 +2035,41 @@ async function cloudFlush(leaving) {
     const sent = saveFingerprint(save);
     const changed = sent !== cloud().sent || cloudForce;
     // Look before sending, and once a visit: another phone on the same code
-    // may have a newer copy up. "Back up now" is the player's say to replace it.
-    if (!leaving && !cloudForce && (changed || !cloudLooked)) {
+    // may have a newer copy up. "Back up now" is the player's say to replace
+    // it, but only the copy they had been told about.
+    const keep = cloudForce && cloudAhead;
+    if (!leaving && (!cloudLooked || (changed && !cloudForce))) {
       try {
-        cloudAhead = copyIsAhead(await sharedLoad(cloud().code), save);
+        const { copy, at } = await sharedLoad(cloud().code);
+        const ahead = copyIsAhead(copy, save);
+        if (ahead && (!cloudAhead || at !== cloudAt)) cloudForce = false; // tapped before this one was seen
+        cloudAhead = ahead;
+        cloudAt = at;
         cloudLooked = true;
       } catch (e) {
         if (changed) throw e;
       }
     }
-    if (!changed || (cloudAhead && !cloudForce)) return void (cloudError = '');
-    cloud().last = await cloudSave(cloud().code, save, { keepalive: leaving });
+    if (!changed || (cloudAhead && !keep)) return void (cloudError = '');
+    const done = await cloudSend(cloud().code, () => save, cloudAt, { leaving });
+    cloudAt = done.at;
+    if (done.ahead) { // another phone's copy landed since the look
+      cloudAhead = true;
+      cloudForce = false;
+      return void (cloudError = '');
+    }
+    cloud().last = done.savedAt;
+    cloud().at = done.at || undefined;
     cloud().sent = sent;
     cloudError = '';
     cloudForce = cloudAhead = false;
     writeSave(save);
-  } catch {
+  } catch (e) {
     cloudDirty = true;
+    if (leaving && e.status === 409) { // another copy was there: nothing was written, so look again
+      clearTimeout(cloudTimer);
+      return void (cloudTimer = setTimeout(() => cloudFlush(false), 4000));
+    }
     cloudError = navigator.onLine === false ? 'offline' : 'failed';
     if (!leaving) cloudTimer = setTimeout(() => cloudFlush(false), 30000);
   } finally {
@@ -2128,8 +2147,9 @@ $('cloudLoad').onclick = async () => {
     if (!sure(b)) return;
     save = cloudFound.save;
     dropShift();
-    save.cloud = { code: cloudFound.code, on: true, last: cloudFound.savedAt };
+    save.cloud = { code: cloudFound.code, on: true, last: cloudFound.savedAt, ...(!cloudFound.old && cloudFound.at && { at: cloudFound.at }) };
     cloudAhead = false;
+    cloudAt = cloudFound.at;
     // This is the copy in the cloud, so there is nothing to send until she
     // plays here. Without this, only opening the game sent it back again, over
     // whatever the other device had saved since.
@@ -2163,7 +2183,7 @@ $('cloudLoad').onclick = async () => {
       b.textContent = 'Find my save';
       return;
     }
-    cloudFound = { code, save: data, savedAt: found.savedAt, old: !!found.old };
+    cloudFound = { code, save: data, savedAt: found.savedAt, at: found.at, old: !!found.old };
     sure(b, 'Tap to load this save');
     $('cloudHelp').textContent = `Found a save${found.savedAt ? ` from ${ago(found.savedAt)}` : ''}: ${money(data.cash)} cash, ${Object.keys(data.hotels).length} hotels open. Loading it replaces the progress on this device.`;
   } catch {
