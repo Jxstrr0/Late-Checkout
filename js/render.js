@@ -365,7 +365,10 @@ export function createRenderer(canvas) {
     }
     drawBo(s);
     drawBadges(s);
+    const mark = ui.mark; // worked out on each read
+    if (mark) drawMark(mark);
     drawRival(s);
+    drawRings(dt);
     drawPops(dt);
     drawSparks(dt);
     drawFloaters(dt);
@@ -3641,6 +3644,37 @@ export function createRenderer(canvas) {
   }
   const undoAt = (p) => undoShown && (p.x - UNDO.x) ** 2 + (p.y - UNDO.y) ** 2 <= (UNDO.r + 4) ** 2;
 
+  // What the mouse is over or the arrow keys are on (js/input.js): a yellow
+  // outline round it, firmer for the keys.
+  function drawMark({ x0, y0, x1, y1, keys }) {
+    rr(x0 - 4, y0 - 4, x1 - x0 + 8, y1 - y0 + 8, 9);
+    if (keys) {
+      ctx.strokeStyle = U.ink;
+      ctx.lineWidth = 6;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = U.mustard;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+  // A small ring where a tap sent her off on a job, so every tap that
+  // counts is seen to land.
+  const rings = [];
+  const RING = 0.35; // seconds
+  function drawRings(dt) {
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const r = rings[i];
+      const u = (r.age += dt) / RING;
+      if (u >= 1) { rings.splice(i, 1); continue; }
+      ctx.globalAlpha = 1 - u;
+      ctx.strokeStyle = U.cream;
+      ctx.lineWidth = 5 * (1 - u) + 1;
+      circle(r.x, r.y, 10 + 22 * (1 - (1 - u) ** 2));
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+
   function drawBottomBar(s, dt) {
     const y0 = H - BOTTOM_BAR;
     ctx.fillStyle = U.bar;
@@ -4647,6 +4681,7 @@ export function createRenderer(canvas) {
     portrait, itemIcon,
     resize, draw, takeEvents, shake, toLogical, badgeSpots, chipSpots, cartSlotAt, undoAt, posOf, view, TOP_BAR, eggAt, eggPop,
     baseView: base, focus, renoSpots,
+    tapRing(x, y) { if (motion()) rings.push({ x, y, age: 0 }); },
     // Styles: fn(hotelKey) -> look (js/style.js lookFor). Call again whenever
     // the look changes; lookVersion counts the calls.
     setLook(fn) { lookOf = fn || (() => DEFAULT_LOOK); lookVersion++; },

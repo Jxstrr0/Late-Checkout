@@ -1,7 +1,10 @@
-// Touch and mouse input. Tap a room or station to queue a job, tap a badge to
-// cancel it, drag a waiting party onto a room (or tap the party, then the room).
+// Touch, mouse and arrow-key input. Tap a room or station to queue a job, tap
+// a badge to cancel it, drag a waiting party onto a room (or tap the party,
+// then the room). With a mouse, whatever a click would act on is outlined; the
+// arrow keys move the same outline (js/keys.js has the keys themselves).
 
 import { assignParty, queueJob, cancelJob, partyById, undoLast } from './sim.js';
+import { nearest } from './nearest.js';
 import { SHACK, COOLER, CUPBOARD, CANOPY, HUT, UPSTAIRS_ITEMS } from './config.js';
 
 const DRAG_START = 8; // logical px before a press becomes a drag
@@ -94,12 +97,13 @@ export function attachInput(canvas, renderer, game) {
     return inRect(p, R.x0, R.y0, R.x1, R.y1);
   }
 
+  // Waiting in the lobby, and not still on the way back down after an undo.
+  const inLine = (g) => (g.state === 'lobby' || g.state === 'arriving') && g.f === 0 && !g.climb;
   function partyAt(s, p) {
     const y = s.layout.floorY[0];
     let best = null;
     for (const g of s.parties) {
-      if (g.state !== 'lobby' && g.state !== 'arriving') continue;
-      if (g.f !== 0 || g.climb) continue; // still on the way back down after an undo
+      if (!inLine(g)) continue;
       if (Math.abs(g.x - p.x) < 22 && p.y > y - 72 && p.y < y + 8) {
         if (!best || Math.abs(g.x - p.x) < Math.abs(best.x - p.x)) best = g;
       }
@@ -107,7 +111,131 @@ export function attachInput(canvas, renderer, game) {
     return best;
   }
 
+  // A job tapped in: a ring where it landed and a soft note, one step higher
+  // for each job already waiting, so a run of taps climbs.
+  function job(s, target, p) {
+    if (!queueJob(s, target)) return;
+    renderer.tapRing(p.x, p.y);
+    game.cue('queued', { n: s.queue.length });
+  }
+  function actRoom(s, room, p) {
+    if (ui.selected && assignParty(s, ui.selected, room.id)) return void (ui.selected = null);
+    ui.selected = null;
+    job(s, { kind: 'room', id: room.id }, p);
+  }
+  // With a coffee on the cart (or on its way), a tap on a waiting party
+  // pours it for them; otherwise a tap selects the party for rooming.
+  function actParty(s, id, p) {
+    const cup = s.owner.carry.some((i) => i.kind === 'coffee') || s.queue.some((j) => j.target.kind === 'coffee');
+    const pouring = s.queue.some((j) => j.target.kind === 'party' && j.target.id === id);
+    if (cup && !pouring) return job(s, { kind: 'party', id }, p);
+    ui.selected = ui.selected === id ? null : id;
+    if (ui.selected) game.cue('pickUp');
+  }
+
+  // ---------------------------------------------- the outline (mouse and keys)
+
+  // Everything on screen that can be acted on, each with the box to outline:
+  // { kind, id or item, x0, y0, x1, y1, x, y }.
+  function targets(s) {
+    const box = (t, R) => ({ ...t, x0: R.x0, y0: R.y0, x1: R.x1, y1: R.y1, x: (R.x0 + R.x1) / 2, y: (R.y0 + R.y1) / 2, w: R.x1 - R.x0, h: R.y1 - R.y0 });
+    const out = [];
+    for (const lr of s.layout.rooms) if (s.rooms.find((r) => r.id === lr.id).state !== 'boarded') out.push(box({ kind: 'room', id: lr.id }, lr.door));
+    for (const S of Object.values(s.layout.stations)) {
+      if (!S?.rect) continue;
+      const R = S.rect, t = stationAt(s, { x: (R.x0 + R.x1) / 2, y: (R.y0 + R.y1) / 2 });
+      if (t && s.layout.stations[t.item || t.kind] === S) out.push(box(t, R));
+    }
+    const y = s.layout.floorY[0];
+    for (const g of s.parties) if (inLine(g)) out.push(box({ kind: 'party', id: g.id }, { x0: g.x - 20, x1: g.x + 20, y0: y - 70, y1: y + 2 }));
+    return out;
+  }
+  const same = (a, b) => a.kind === b.kind && a.id === b.id && a.item === b.item;
+  const spots = (s) => renderer.renoSpots(s).map((p) => ({ ...p, x0: p.x - 11, y0: p.y - 11, x1: p.x + 11, y1: p.y + 11, kind: 'shop', id: `${p.target.kind}${p.target.id || ''}` }));
+  const onScreen = () => {
+    if (game.renovating()) { const s = game.preview(); return s && !game.sheetOpen?.() ? spots(s) : []; }
+    const s = game.shift();
+    return s && game.playing() ? targets(s) : [];
+  };
+  let keyAt = null; // what the arrow keys are on
+  let mouse = null; // where the mouse is, in game pixels
+  // What a click here would act on, among targets(s).
+  function under(s, p) {
+    const g = partyAt(s, p);
+    if (g) return { kind: 'party', id: g.id };
+    const room = roomAt(s, p);
+    if (!room) return stationAt(s, p);
+    // An empty, clean room only answers to a guest picked up first.
+    const r = s.rooms.find((x) => x.id === room.id);
+    return r.state === 'free' && !r.broken && !ui.selected ? null : { kind: 'room', id: room.id };
+  }
+  function hoverMark(list) {
+    if (!mouse || ui.drag || !list.length) return null;
+    if (game.renovating()) return list.find((t) => near(t, mouse, 22)) || null;
+    const t = under(game.shift(), mouse);
+    return (t && list.find((x) => same(x, t))) || null;
+  }
+  // Read by the renderer each frame: the box to outline, or null.
+  Object.defineProperty(ui, 'mark', { get() {
+    if (!keyAt && !mouse) return null;
+    const list = onScreen();
+    if (keyAt) {
+      const t = list.find((x) => same(x, keyAt));
+      if (t) return { ...t, keys: true };
+      if (list.length && !game.renovating()) keyAt = null; // that guest has gone up
+      return null;
+    }
+    return hoverMark(list);
+  } });
+  // An arrow key: on to the nearest thing that way. dir is [1, 0], [0, -1]...
+  ui.move = (dir) => {
+    const list = onScreen();
+    if (!list.length) return false;
+    const s = game.renovating() ? game.preview() : game.shift();
+    const at = keyAt && list.find((x) => same(x, keyAt));
+    const from = at || { x: s.owner.x, y: s.layout.floorY[s.owner.f] - 40 };
+    keyAt = nearest(from, list.filter((t) => t !== at), dir) || at || nearest(from, list, null);
+    mouse = null;
+    return true;
+  };
+  // Enter or Space: what a tap there would do. False when nothing is picked.
+  ui.act = () => {
+    const t = keyAt && onScreen().find((x) => same(x, keyAt));
+    if (!t) return false;
+    if (t.kind === 'shop') return game.shop(t.target), true;
+    const s = game.shift();
+    if (t.kind === 'room') actRoom(s, t, t);
+    else if (t.kind === 'party') actParty(s, t.id, t);
+    else job(s, t.item ? { kind: t.kind, item: t.item } : { kind: t.kind }, t);
+    return true;
+  };
+  ui.undo = () => { ui.selected = null; return undoLast(game.shift()); };
+  ui.cancelLast = () => { const s = game.shift(); return s.queue.length > 0 && cancelJob(s, s.queue.length - 1); };
+  ui.dropKeys = () => { const had = !!keyAt; keyAt = null; return had; };
+
+  // The mouse pointer says what can be clicked.
+  function pointerAt(p) {
+    if (ui.drag) return 'grabbing';
+    if (game.renovating()) return inRect(p, 10, 8, 380, 56) || hoverMark(onScreen()) ? 'pointer' : '';
+    const s = game.shift();
+    if (!s || !game.playing()) return '';
+    if (partyAt(s, p)) return 'grab';
+    if (inRect(p, 4, 6, 150, 58) || renderer.undoAt(p) || renderer.eggAt(s, p) || [...renderer.chipSpots(), ...renderer.badgeSpots(s)].some((c) => near(c, p, 19))) return 'pointer';
+    const slot = renderer.cartSlotAt(p);
+    return (slot != null && s.owner.carry[slot]) || under(s, p) ? 'pointer' : '';
+  }
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    mouse = point(e);
+    if (e.movementX || e.movementY) keyAt = null;
+    canvas.style.cursor = pointerAt(mouse);
+  });
+  canvas.addEventListener('pointerleave', () => { mouse = null; });
+
   canvas.addEventListener('pointerdown', (e) => {
+    keyAt = null;
+    if (e.pointerType !== 'mouse') mouse = null;
+    if (e.button > 0) return; // the left button only
     if (game.renovating()) return renovateTap(point(e));
     const s = game.shift();
     if (!s || !(game.playing() || game.coachPass(point(e)))) return;
@@ -128,7 +256,7 @@ export function attachInput(canvas, renderer, game) {
     if (slot != null) {
       const it = s.owner.carry[slot];
       if (it && !s.queue.some((j) => j.target.kind === 'bin' && j.target.itemId === it.id)) {
-        queueJob(s, { kind: 'bin', itemId: it.id });
+        job(s, { kind: 'bin', itemId: it.id }, p);
       }
       return;
     }
@@ -146,18 +274,13 @@ export function attachInput(canvas, renderer, game) {
 
     const room = roomAt(s, p);
     if (room) {
-      if (ui.selected && assignParty(s, ui.selected, room.id)) {
-        ui.selected = null;
-        return;
-      }
-      ui.selected = null;
-      queueJob(s, { kind: 'room', id: room.id });
+      actRoom(s, room, p);
       return;
     }
 
     const st = stationAt(s, p);
     if (st) {
-      queueJob(s, st);
+      job(s, st, p);
       return;
     }
     ui.selected = null;
@@ -169,6 +292,7 @@ export function attachInput(canvas, renderer, game) {
     if (!ui.drag && Math.hypot(p.x - press.sx, p.y - press.sy) > DRAG_START) {
       ui.drag = { partyId: press.partyId, active: true, x: p.x, y: p.y };
       ui.selected = null;
+      game.cue('pickUp');
     }
     if (ui.drag) {
       ui.drag.x = p.x;
@@ -186,12 +310,7 @@ export function attachInput(canvas, renderer, game) {
       // A room that can't take them says so: the door shakes (js/render.js).
       if (room && !took && s.rooms.find((r) => r.id === room.id).state !== 'free') s.events.push({ kind: 'roomTaken', roomId: room.id });
     } else {
-      // With a coffee on the cart (or on its way), a tap on a waiting party
-      // pours it for them; otherwise a tap selects the party for rooming.
-      const cup = s.owner.carry.some((i) => i.kind === 'coffee') || s.queue.some((j) => j.target.kind === 'coffee');
-      const pouring = s.queue.some((j) => j.target.kind === 'party' && j.target.id === press.partyId);
-      if (cup && !pouring) queueJob(s, { kind: 'party', id: press.partyId });
-      else ui.selected = ui.selected === press.partyId ? null : press.partyId;
+      actParty(s, press.partyId, point(e));
     }
     ui.drag = null;
     press = null;
@@ -218,6 +337,7 @@ export function attachInput(canvas, renderer, game) {
     press = null;
   };
   ui.reset = () => {
+    keyAt = null;
     ui.letGo();
     ui.selected = null;
   };

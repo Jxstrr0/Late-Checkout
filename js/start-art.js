@@ -94,21 +94,7 @@ export function drawStartArt(svg, hotelKey = 'starlite', { motion = true, tint =
   const ground = feet - 96; // the hotel's front step
   const defs = el('defs', {}, svg);
   const g = el('g', {}, svg);
-
-  // Sky: dusk, deepening upward.
-  const sky = L.sky || ['#0f3d4c', '#2c7f86', '#f2b98a'];
-  const sg = el('linearGradient', { id: 'stSky', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-  [[0, sky[0]], [0.5, sky[1]], [0.86, sky[2]], [1, '#ffdca3']].forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, sg));
-  const glow = el('radialGradient', { id: 'stGlow' }, defs);
-  el('stop', { offset: 0, 'stop-color': '#fbe3a6', 'stop-opacity': 0.85 }, glow);
-  el('stop', { offset: 1, 'stop-color': '#fbe3a6', 'stop-opacity': 0 }, glow);
-  el('rect', { x: 0, y: 0, width: vw, height: ground + 10, fill: 'url(#stSky)' }, g);
-  // Stars scattered over the whole sky (a fixed pattern, so it never jumps).
-  for (let i = 0; i < Math.round(vw / 18); i++) {
-    const x = (i * 97.3) % vw, y = 18 + ((i * 53.7) % Math.max(60, ground * 0.55));
-    const st = el('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: 0.8 + (i % 3) * 0.35, fill: '#fbf6ea' }, g);
-    if (motion) el('animate', { attributeName: 'opacity', values: '1;0.25;1', dur: `${2.3 + (i % 5) * 0.45}s`, repeatCount: 'indefinite' }, st);
-  }
+  dusk(defs, g, L, vw, ground, motion);
 
   // The hotel's size: as big as fits between the logo and the ground.
   const bodyH = { 2: 196, 3: 236, 4: 270 }[L.floors];
@@ -141,13 +127,7 @@ export function drawStartArt(svg, hotelKey = 'starlite', { motion = true, tint =
     neon.textContent = 'VACANCY';
     if (motion) el('animate', { attributeName: 'opacity', values: '1;1;0.35;1;1;0.5;1', keyTimes: '0;0.7;0.72;0.75;0.9;0.92;1', dur: '4s', repeatCount: 'indefinite' }, neon);
   } else {
-    const lx = ox + 30, ly = ground - 96;
-    el('circle', { cx: lx, cy: ly, r: 34, fill: 'url(#stGlow)' }, g);
-    el('rect', { x: lx - 2.5, y: ly, width: 5, height: 104, fill: '#3e302a' }, g);
-    el('rect', { x: lx - 7, y: ly + 98, width: 14, height: 6, rx: 2, fill: '#3e302a' }, g);
-    el('path', { d: `M${lx - 9} ${ly - 4} L${lx + 9} ${ly - 4} L${lx + 6} ${ly - 22} L${lx - 6} ${ly - 22} Z`, fill: '#f7dc9a' }, g);
-    el('path', { d: `M${lx - 11} ${ly - 22} L${lx + 11} ${ly - 22} L${lx} ${ly - 32} Z`, fill: '#3e302a' }, g);
-    el('rect', { x: lx - 10, y: ly - 5, width: 20, height: 4, rx: 1.5, fill: '#3e302a' }, g);
+    lampPost(g, ox + 30, ground);
   }
 
   // The innkeeper waving a room key, and Bo.
@@ -171,6 +151,62 @@ export function drawStartArt(svg, hotelKey = 'starlite', { motion = true, tint =
   el('stop', { offset: 0, 'stop-color': '#0b2b36', 'stop-opacity': 0.45 }, tf);
   el('stop', { offset: 1, 'stop-color': '#0b2b36', 'stop-opacity': 0 }, tf);
   el('rect', { x: 0, y: 0, width: vw, height: toScene(top) + 30, fill: 'url(#stTop)' }, g);
+}
+
+// The dusk sky and its stars, down to the ground.
+function dusk(defs, g, L, vw, ground, motion) {
+  // Sky: dusk, deepening upward.
+  const sky = L.sky || ['#0f3d4c', '#2c7f86', '#f2b98a'];
+  const sg = el('linearGradient', { id: 'stSky', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  [[0, sky[0]], [0.5, sky[1]], [0.86, sky[2]], [1, '#ffdca3']].forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, sg));
+  const glow = el('radialGradient', { id: 'stGlow' }, defs);
+  el('stop', { offset: 0, 'stop-color': '#fbe3a6', 'stop-opacity': 0.85 }, glow);
+  el('stop', { offset: 1, 'stop-color': '#fbe3a6', 'stop-opacity': 0 }, glow);
+  el('rect', { x: 0, y: 0, width: vw, height: ground + 10, fill: 'url(#stSky)' }, g);
+  // Stars scattered over the whole sky (a fixed pattern, so it never jumps).
+  for (let i = 0; i < Math.round(vw / 18); i++) {
+    const x = (i * 97.3) % vw, y = 18 + ((i * 53.7) % Math.max(60, ground * 0.55));
+    const st = el('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: 0.8 + (i % 3) * 0.35, fill: '#fbf6ea' }, g);
+    if (motion) el('animate', { attributeName: 'opacity', values: '1;0.25;1', dur: `${2.3 + (i % 5) * 0.45}s`, repeatCount: 'indefinite' }, st);
+  }
+}
+
+function lampPost(g, lx, ground) {
+  const ly = ground - 96;
+  el('circle', { cx: lx, cy: ly, r: 34, fill: 'url(#stGlow)' }, g);
+  el('rect', { x: lx - 2.5, y: ly, width: 5, height: 104, fill: '#3e302a' }, g);
+  el('rect', { x: lx - 7, y: ly + 98, width: 14, height: 6, rx: 2, fill: '#3e302a' }, g);
+  el('path', { d: `M${lx - 9} ${ly - 4} L${lx + 9} ${ly - 4} L${lx + 6} ${ly - 22} L${lx - 6} ${ly - 22} Z`, fill: '#f7dc9a' }, g);
+  el('path', { d: `M${lx - 11} ${ly - 22} L${lx + 11} ${ly - 22} L${lx} ${ly - 32} Z`, fill: '#3e302a' }, g);
+  el('rect', { x: lx - 10, y: ly - 5, width: 20, height: 4, rx: 1.5, fill: '#3e302a' }, g);
+}
+
+// The same road without the hotel: the scenery either side of the game on a
+// window wider than it is (js/stage.js). One still picture, as SVG text.
+// street: how far down the picture the hotel's front step is, 0 to 1.
+export function sceneryPicture(hotelKey, w, h, street) {
+  const L = lookOf(hotelKey);
+  const { vw, vh } = sceneSize(w, h);
+  const ox = (vw - 390) / 2, ground = vh * street;
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('xmlns', NS);
+  svg.setAttribute('viewBox', `0 0 ${vw.toFixed(1)} ${vh.toFixed(1)}`);
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  svg.setAttribute('width', w);
+  svg.setAttribute('height', h);
+  const defs = el('defs', {}, svg);
+  const g = el('g', {}, svg);
+  dusk(defs, g, L, vw, ground, false);
+  const mx = Math.min(vw - 60, ox + 390 + (vw - ox - 390) * 0.55); // the moon, over the right-hand side
+  el('path', { d: `M${mx} 92 a22 22 0 1 0 18 36 a18 18 0 1 1 -18 -36 Z`, fill: '#f6e7c4' }, g);
+  // The lighthouse, water tower and so on are drawn to one side of the phone's
+  // scene: moved over, so they stand clear of the hotel on its right.
+  const landmark = L.back === 'prairie' ? 30 : 300;
+  backdrop(g, L, vw, ground, ox + 390 - landmark + Math.max(0, Math.min(100, ox - 90)));
+  el('rect', { x: 0, y: ground - 6, width: vw, height: vh - ground + 6, fill: L.ground[0] }, g);
+  el('rect', { x: 0, y: ground - 6, width: vw, height: 7, fill: '#00000022' }, g);
+  for (const x of [ox - 46, ox + 436]) lampPost(g, x, ground + 4);
+  return new XMLSerializer().serializeToString(svg);
 }
 
 // The scenery between the sky and the ground.
