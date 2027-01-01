@@ -20,6 +20,8 @@ Plain HTML, canvas and ES modules, with no engine and no build step. Live at htt
 | `js/layout.js` | Positions on the 390 x 844 portrait screen |
 | `js/render.js` | Canvas drawing |
 | `js/input.js` | Tap to queue, drag to room, tap a badge to cancel |
+| `js/keys.js`, `js/nearest.js` | The keyboard: arrows or WASD move, Enter does it, X cancels the last job, Z undoes, P pauses, M sound, F full screen, Esc goes back |
+| `js/stage.js` | The hotel's road at dusk either side of the game on a wide window |
 | `js/bot.js` | A greedy player for tests and goal estimates |
 | `js/generator.js` | Builds each shift's plan: seed, guest mix, arrival curve, length, special shift; Daily Shift and endless mode |
 | `js/shift.js` | Starts a shift; goal and expert are shares of the bot's best score on the same seed (the shares are in `SHIFT`, `js/config.js`) |

@@ -17,7 +17,7 @@ export function createFeel({ audio, renderer, settings, buzz = (p) => globalThis
     if (f.duck) audio.duck(f.duck);
     if (!settings().motion) return; // Motion off: no shake, no buzz
     if (f.shake) renderer.shake(f.shake);
-    if (f.buzz && settings().sfxVol > 0) buzz(f.buzz);
+    if (f.buzz && settings().sfxVol > 0 && !settings().muted) buzz(f.buzz);
   }
   return {
     moment,

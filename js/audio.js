@@ -616,6 +616,13 @@ export function createAudio() {
     tick: () => tone(sfxBus, { f: 1046, dur: 0.05, type: 'triangle', vol: 0.1 }), // the last seconds
     roomTaken: () => SFX.fizzle(), // a guest dropped on a room that can't take them
     tap: () => tone(sfxBus, { f: 1200, dur: 0.04, type: 'sine', vol: 0.05 }),
+    // Menus: a room key's jingle on a card's main button, a low note going back.
+    go: () => [2349, 3136, 2794].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.045, dur: 0.22, type: 'triangle', vol: 0.05 })),
+    back: () => tone(sfxBus, { f: 620, dur: 0.07, type: 'sine', vol: 0.07, slide: 0.8 }),
+    // A job tapped in: a soft note, one step up a scale for each job already
+    // waiting. And a guest lifted out of the lobby line.
+    queued: (e) => tone(sfxBus, { f: [523, 587, 659, 784, 880, 1047][Math.min(5, (e.n || 1) - 1)], dur: 0.09, type: 'triangle', vol: 0.09 }),
+    pickUp: () => tone(sfxBus, { f: 440, dur: 0.08, type: 'sine', vol: 0.09, slide: 1.4 }),
     // Bo Berry, the hotel dog, when he is patted: two small rising yips.
     bo: () => [740, 932].forEach((f, i) => tone(sfxBus, { f, t: ctx.currentTime + i * 0.12, dur: 0.09, type: 'triangle', vol: 0.13, slide: 1.35 })),
     // A star guest's big tip: a bright little run of chimes on top of the coins.
@@ -708,6 +715,7 @@ export function createAudio() {
 
   function setEnabled(next) {
     Object.assign(on, next);
+    if (on.muted) Object.assign(on, { musicVol: 0, ambVol: 0, sfxVol: 0 }); // all sound off; the sliders keep their places in the save
     if (!ctx) return;
     // A version was switched on or off for the hotel playing: start it again
     // with the new set (it fades over, so turning off the one playing works).

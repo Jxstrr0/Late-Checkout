@@ -30,6 +30,7 @@ import { stampFields, STAMP_KEY } from '../js/passport.js';
 import { clean, eventName, onItch, playCountsOn, playCountsPref, setPlayCounts, track, LIVE_HOST, PLAY_COUNTS_KEY } from '../js/analytics.js';
 import { nextStep, hintFor, STEPS, nextCoach, COACHES, handStays, tutorialOver } from '../js/tutorial.js';
 import { createFeel } from '../js/feel.js';
+import { nearest } from '../js/nearest.js';
 import { makeHuman } from '../tools/human-bot.js';
 import { SUITE, HOTEL_KEYS, TRACKS, FIXUPS, FIXUP_STEPS } from '../js/config.js';
 import { fixupOf, emptyStyle, HIDDEN_STYLES } from '../js/style.js';
@@ -2659,6 +2660,9 @@ test('big moments: the goal and expert once each, ticks at the end, nothing felt
   assert.deepEqual(log.splice(0), ['tick', 'tick']);
   set.sfxVol = 0; feel.events([{ kind: 'walkout' }]);
   assert.deepEqual(log.splice(0), ['duck', 'shake'], 'muted: no buzz');
+  Object.assign(set, { sfxVol: 1, muted: true }); feel.events([{ kind: 'walkout' }]);
+  assert.deepEqual(log.splice(0), ['duck', 'shake'], 'all sound off: no buzz either');
+  set.muted = false;
   set.motion = false; feel.events([{ kind: 'walkout' }, { kind: 'tap' }]);
   assert.deepEqual(log.splice(0), ['duck']);
   feel.reset(s); feel.tick(s);
@@ -2761,6 +2765,36 @@ test('old music and sound switches become volumes', () => {
   assert.equal(fresh.shapes, false);
   assert.equal(fresh.hard, false, 'Hard mode starts off');
   assert.equal(tidySave({ settings: { hard: 'yes' } }).settings.hard, undefined, 'only a real true or false comes through');
+});
+
+test('all sound off is kept in the save, and the volumes stay where they were', () => {
+  assert.equal(settingsOf({}).muted, false, 'sound starts on');
+  assert.deepEqual(tidySave({ settings: { muted: true, musicVol: 0.4 } }).settings, { muted: true, musicVol: 0.4 });
+  assert.equal(tidySave({ settings: { muted: 1 } }).settings.muted, undefined);
+});
+
+test('the arrow keys reach every room and station in every hotel, and always find the way back', () => {
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (const k of ALL_HOTEL_KEYS) {
+    const L = createShift(campaignPlan(k, 10)).layout;
+    const box = (id, R) => ({ id, x: (R.x0 + R.x1) / 2, y: (R.y0 + R.y1) / 2, w: R.x1 - R.x0, h: R.y1 - R.y0 });
+    const all = [...L.rooms.map((r) => box(r.id, r.door)), ...Object.entries(L.stations).filter(([, S]) => S?.rect).map(([id, S]) => box(id, S.rect))];
+    for (const start of [all[0], all.at(-1)]) {
+      const seen = new Set([start]), todo = [start];
+      while (todo.length) {
+        const at = todo.pop();
+        for (const d of dirs) {
+          const to = nearest(at, all.filter((x) => x !== at), d);
+          if (to && !seen.has(to)) { seen.add(to); todo.push(to); }
+        }
+      }
+      assert.deepEqual(all.filter((x) => !seen.has(x)).map((x) => x.id), [], `${k} from ${start.id}`);
+    }
+  }
+  assert.equal(nearest({ x: 0, y: 0 }, [{ x: -5, y: 0 }], [1, 0]), null, 'nothing that way');
+  // Straight ahead and lined up beats nearer but off to the side.
+  const on = { x: 0, y: 60, w: 20, h: 20 }, off = { x: 60, y: 40, w: 20, h: 20 };
+  assert.equal(nearest({ x: 0, y: 0, w: 20, h: 20 }, [off, on], [0, 1]), on);
 });
 
 test('switched-off songs and sounds survive the save check, and nothing else does', () => {

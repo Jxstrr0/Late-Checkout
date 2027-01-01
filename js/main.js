@@ -28,6 +28,8 @@ import { startPwa } from './pwa.js';
 import { makeStamp, syncStamp, openStamp, passportSupported } from './passport.js';
 import { createShop } from './shop.js';
 import { calmSliders } from './slider.js';
+import { createStage } from './stage.js';
+import { attachKeys } from './keys.js';
 import { lookFor, optionOf, emptyStyle, setSupporter } from './style.js';
 import { supporter } from './supporter.js';
 import { HEROES, HERO_IDS, heroOf, heroText } from './hero.js';
@@ -103,6 +105,8 @@ const audio = createAudio();
 if (!demo && !('motion' in (save.settings || {})) && matchMedia('(prefers-reduced-motion: reduce)').matches) (save.settings ||= {}).motion = false;
 const settings = () => settingsOf(save);
 const feel = createFeel({ audio, renderer, settings });
+// The scenery beside the game on a wide window (js/stage.js).
+const stage = createStage($('stage'), renderer);
 audio.setEnabled(settings());
 window.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 
@@ -201,6 +205,7 @@ const game = {
   },
   renovating: () => state === 'renovate',
   pause: () => setState('paused'),
+  cue: (name, e) => audio.sfx(name, e), // a tap that counted (js/input.js)
   shop: (target) => shop.show(target),
   sheetOpen: () => shop.open,
   porterForSale: () => forSale('porter', hotelKey),
@@ -229,7 +234,9 @@ function patBo(s) {
   audio.sfx('bo', {});
 }
 
+let shownAt = 0; // when the card on screen came up
 function show(id) {
+  shownAt = performance.now();
   for (const el of document.querySelectorAll('.screen')) {
     // A card that opens starts at its top: the results card is the same
     // element every shift, and kept the last one's scroll (Retry is near
@@ -542,6 +549,17 @@ function bestLine() {
   return '';
 }
 
+// The line under the score: a best just beaten, and how close the next mark
+// was. Expert is only named when it was within reach.
+const NEARLY = 0.8; // of the expert line
+function nearLine(s, was) {
+  const bits = [];
+  if (was != null && s.score > was) bits.push(`<span class="best">New best, up ${money(s.score - was)}</span>`);
+  if (s.goal != null && s.score < s.goal) bits.push(`<span>${money(s.goal - s.score)} short of the goal</span>`);
+  else if (s.expert != null && s.score < s.expert && s.score >= s.expert * NEARLY) bits.push(`<span>${money(s.expert - s.score)} short of Expert</span>`);
+  return bits.join('');
+}
+
 let nextNo = 1; // the shift the results card's Renovate opens on
 // Results: the total split into the doc's five parts, set against goal and expert.
 const PARTS = [
@@ -557,6 +575,7 @@ function results() {
   const s = shift;
   const b = s.breakdown;
   const met0 = s.goal != null && s.score >= s.goal;
+  const was = mode === 'campaign' ? hotelSave().best[shiftNo] : mode === 'daily' ? save.daily[plan.day] : null; // the best before this one
   let met = met0;
   let rivalResult = null;
   const expert = s.expert != null && s.score >= s.expert;
@@ -613,7 +632,7 @@ function results() {
     updateBadge();
   }
   $('resTitle').textContent = title;
-  $('resKicker').textContent = mode === 'campaign' ? `${HOTELS[hotelKey].name} · Shift ${shiftNo}` : mode === 'allGuests' ? 'Test hotel' : mode === 'endless' ? `${HOTELS[plan.hotel].name} · ${endlessLevel(plan.level).name}` : mode === 'daily' ? `${HOTELS[plan.hotel].name} · ${LABELS.daily}` : LABELS[mode];
+  $('resKicker').textContent = mode === 'campaign' ? `${HOTELS[hotelKey].name} · Shift\u00a0${shiftNo}` : mode === 'allGuests' ? 'Test hotel' : mode === 'endless' ? `${HOTELS[plan.hotel].name} · ${endlessLevel(plan.level).name}` : mode === 'daily' ? `${HOTELS[plan.hotel].name} · ${LABELS.daily}` : LABELS[mode];
   drawMaggieBadge($('resMaggie'), expert ? 'wow' : met || (mode === 'endless' && title !== 'Shift over') ? 'happy' : mode === 'daily' || mode === 'endless' ? 'calm' : 'tired', maggieTint());
   $('resKey').hidden = true;
   $('resCash').textContent = note;
@@ -638,6 +657,7 @@ function results() {
   const chain = s.stats.bestChain > 1 ? ` · best chain x${s.stats.bestChain}` : '';
   const star = s.stats.stars ? ` · ★ a star guest stayed` : '';
   $('resGuests').textContent = `${s.stats.served} of ${s.stats.arrivals} guests checked out · ${s.stats.walkouts} walked out${chain}${star}`;
+  $('resNear').innerHTML = nearLine(s, was);
   // A missed goal says what the walkouts did to it.
   const lost = s.stats.walkouts;
   $('resWhy').hidden = endless || s.goal == null || met0 || !lost;
@@ -716,7 +736,9 @@ function playResults(s, { met, expert, newKey, party }) {
   const meter = $('resMeter');
   const medals = [[$('medGoal'), s.goal, met], [$('medExpert'), s.expert, expert]];
   for (const [m] of medals) m.classList.remove('on');
+  $('resNear').classList.remove('on');
   const finish = () => {
+    $('resNear').classList.add('on');
     $('resScore').textContent = money(s.score);
     meter.style.clipPath = '';
     for (const [m, , on] of medals) m.classList.toggle('on', on);
@@ -1253,6 +1275,7 @@ function refreshMap() {
     b.style.top = `${((p.y - 96) / mapLayout.H) * 100}%`;
     b.style.height = `${(176 / mapLayout.H) * 100}%`;
     b.disabled = !h.open;
+    b.className = h.here ? 'here' : '';
     b.setAttribute('aria-label', `${first + i + 1}. ${h.name}, ${h.status}${h.here ? ', you are here' : ''}`);
     b.onclick = () => pickHotel(h.key);
     pins.appendChild(b);
@@ -1608,6 +1631,7 @@ function paintSlider(input) {
 for (const input of document.querySelectorAll('[data-vol]')) {
   input.oninput = () => {
     settings()[input.dataset.vol] = Number(input.value) / 100;
+    if (settings().muted) setMuted(false); // moving a slider is asking to hear it
     audio.setEnabled(settings());
     paintSlider(input);
   };
@@ -1714,6 +1738,7 @@ function refreshSettings() {
     paintSlider(input);
   }
   for (const input of document.querySelectorAll('[data-set]')) input.checked = !!settings()[input.dataset.set];
+  showSound();
   $('badgeGroup').hidden = !badgeSupported() || settingsFrom === 'paused';
   $('dailyBadge').checked = !!settings().dailyBadge;
   const opened = Object.keys(save.hotels).length;
@@ -1787,7 +1812,7 @@ function drawMenu() {
   const st = settings();
   const pct = (k) => Math.round((st[k] ?? 0) * 100);
   const sums = {
-    sound: `music ${pct('musicVol')} · hotel ${pct('ambVol')} · effects ${pct('sfxVol')}`,
+    sound: st.muted ? 'off' : `music ${pct('musicVol')} · hotel ${pct('ambVol')} · effects ${pct('sfxVol')}`,
     display: `motion ${onOff(st.motion)} · larger text ${onOff(st.bigText)} · shapes ${onOff(st.shapes)}`,
     game: `hard mode ${onOff(st.hard)} · ${heroOf(save).name}`,
     help: onItch(location.hostname) ? 'comics, tutorial, version' : `comics, tutorial, play counts ${onOff(playCountsPref() !== 'off')}`,
@@ -2219,6 +2244,7 @@ function frame(now) {
   requestAnimationFrame(frame); // first, so an error in one frame can't freeze the game for good
   audio.setScene(sceneSound()); // before the music, which keeps the files of the hotel on screen and lets the rest go
   audio.setMusic(musicFor());
+  stage.show(sceneFor());
   const dt = evenPace(Math.min(0.1, (now - last) / 1000)) * speed;
   last = now;
   if (state === 'countdown') tickCount(dt / speed);
@@ -2377,17 +2403,93 @@ sideways.addEventListener?.('change', onTurn);
 onTurn();
 window.addEventListener('pagehide', autoPause);
 audio.onInterrupt = autoPause;
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' || e.key === 'p') {
+
+// Every button answers with a small sound: the jingle of a room key for a
+// card's main button, a lower note for the way back, a soft tap for the rest.
+// The shop sheet makes its own.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('button, summary, .switch');
+  if (!b || b.disabled || e.target.matches('.switch input') || b.closest('#sheet, .countdown')) return;
+  audio.sfx(b === mainButton() ? 'go' : b === backButton() ? 'back' : 'tap');
+}, { capture: true });
+
+// Sound off and on in one tap: the pause card, Settings, the M key and the
+// corner of a wide window. The three sliders keep their places.
+function setMuted(yes) {
+  settings().muted = yes;
+  audio.setEnabled(settings());
+  persist();
+  showSound();
+}
+function showSound() {
+  const off = !!settings().muted;
+  for (const b of document.querySelectorAll('[data-mute]')) {
+    b.setAttribute('aria-pressed', String(off));
+    b.setAttribute('aria-label', off ? 'Turn sound on' : 'Turn sound off');
+  }
+  $('soundOn').checked = !off;
+  drawMenu();
+}
+for (const b of document.querySelectorAll('[data-mute]')) b.onclick = () => setMuted(!settings().muted);
+$('soundOn').onchange = () => setMuted(!$('soundOn').checked);
+
+// Full screen, where the browser has it (not on an iPhone) and the game isn't
+// an app of its own already.
+const canFill = !!document.fullscreenEnabled && !standalone();
+const fillScreen = () => {
+  if (!canFill) return;
+  (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+};
+for (const el of document.querySelectorAll('[data-fill]')) el.hidden = !canFill;
+$('btnFill').onclick = fillScreen;
+$('fillOn').onchange = fillScreen;
+document.addEventListener('fullscreenchange', () => {
+  $('fillOn').checked = !!document.fullscreenElement;
+  $('btnFill').setAttribute('aria-pressed', String(!!document.fullscreenElement));
+});
+
+// The keyboard (js/keys.js): each screen's main button, and its way back.
+const MAIN = { title: 'btnStart', brief: 'btnGo', story: 'storyNext', hero: 'heroGo', coach: 'coachGo', paused: 'btnResume', renovate: 'renoGo' };
+const BACK = { map: 'mapTitle', endless: 'endlessBack', suite: 'suiteBack', book: 'bookBack', trophies: 'trophyBack', settings: 'settingsBack', brief: 'btnBriefBack', story: 'storySkip', results: 'btnMenu', renovate: 'renoTitle' };
+const notice = () => [['howCard', 'howClose'], ['unreadCard', 'unreadOk']].find(([id]) => !$(id).hidden); // the two cards that open over the start screen
+function mainButton() {
+  const over = notice();
+  if (over) return $(over[1]);
+  if (shop.open) return null;
+  if (state === 'results') return $('resLead').querySelector('button:not([hidden])') || $('btnRetry');
+  if (state === 'map') return $('mapPins').querySelector('.here');
+  return $(MAIN[state]);
+}
+function backButton() {
+  const over = notice();
+  if (over) return $(over[1]);
+  if (state === 'settings' && !$('setSaves').hidden) return $('savesBackBtn');
+  return shop.open ? null : $(BACK[state]); // the shop closes itself on Esc (js/shop.js)
+}
+attachKeys({
+  ui,
+  screen: () => (notice() ? $(notice()[0]) : shop.open ? $('sheet') : state === 'renovate' ? $('renoBar') : document.querySelector('.screen:not([hidden])')),
+  main: mainButton,
+  back: backButton,
+  since: () => shownAt,
+  live: () => !notice() && (state === 'playing' || (state === 'renovate' && !shop.open)),
+  undo: () => ui.undo(),
+  mute: () => setMuted(!settings().muted),
+  fullScreen: fillScreen,
+  pause: () => {
     if (state === 'playing' || state === 'countdown') setState('paused');
     else if (state === 'paused') countIn();
-  }
+    else return false;
+    return true;
+  },
 });
+showSound();
 
 // A resize wipes the canvas, so it is painted again straight away (not on the
 // next frame) and the screen never flashes empty.
 const onResize = () => {
   renderer.resize();
+  stage.show(sceneFor());
   if (state === 'title') drawStart();
   placeRenoBar();
   shop.place();
@@ -2399,6 +2501,7 @@ new ResizeObserver(onResize).observe(canvas);
 onResize();
 if (!demo) startAnalytics(); // js/analytics.js: the $pageview, then notes as the game is played
 setState('title');
+$('boot').remove(); // the opening screen (index.html) hands over to the real one
 if (!demo && unreadSave()) $('unreadCard').hidden = false;
 track('game_ready', { load_s: Math.round(performance.now() / 100) / 10 }); // the start screen is up, and how long the load took
 if (demo) begin(1, location.hash === '#demo-all' ? 'allGuests' : 'campaign');
