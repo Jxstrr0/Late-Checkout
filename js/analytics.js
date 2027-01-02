@@ -12,7 +12,7 @@
 //
 // What a note may carry: its name, the game version, seconds played, the
 // kind of device and a few plain facts about what just happened (the mode,
-// the hotel, the shift, goal met). clean() lets through numbers, true or
+// the hotel, the shift, goal met, how smoothly it ran). clean() lets through numbers, true or
 // false and short plain words only. Never a save, a backup or cloud code,
 // the player's name or anything typed, and never an id.
 //
@@ -22,7 +22,15 @@
 // this phone, holding "off" only while it is off: it is not part of the save,
 // so it is never in a backup code or the cloud copy.
 //
-//   startAnalytics()      once at start (not in #demo): listeners, then $pageview
+// How smoothly it ran (1.53.1.0, Kelbo, 2 January 2027): shift_finished and
+// $pageleave also carry fps, one word: "smooth", "okay" or "slow". createPace()
+// works it out from the pictures the game painted anyway during a shift,
+// against the 60 a second it means to paint. Only the word leaves the phone:
+// no frame count, no rate, nothing about the device.
+//
+//   startAnalytics(leave) once at start (not in #demo): listeners, then $pageview;
+//                         leave() gives the facts for $pageleave
+//   createPace()          counts painted pictures a second, and says the word
 //   track(name, props)    queue a note (sent 1.5 s later, several at once)
 //   playCountsOn() / playCountsPref() / setPlayCounts(on)   the Settings switch
 //
@@ -132,8 +140,55 @@ export function track(name, props) {
   } catch (e) { /* a note is never worth an error */ }
 }
 
-/** Once, at start: a tap on a Support Longlight link, sending as the game is put away, and the $pageview. */
-export function startAnalytics() {
+// ---- how smoothly it ran
+
+/** The word for a rate as a share of what the game meant to paint: 85% and up is smooth, 55% and up okay, less is slow. */
+export const paceWord = (share) => (share >= 0.85 ? 'smooth' : share >= 0.55 ? 'okay' : 'slow');
+const PACE_MIN = 5; // fewer one-second samples than this say nothing
+const tally = () => ({ bins: new Uint32Array(101), n: 0 }); // how many seconds ran at each per cent of the target
+
+// The middle (median) second of a tally, as a word; nothing when there were too few.
+function tallyWord(t) {
+  if (t.n < PACE_MIN) return undefined;
+  let seen = 0;
+  for (let pc = 0; pc <= 100; pc++) if ((seen += t.bins[pc]) * 2 >= t.n) return paceWord(pc / 100);
+}
+
+/**
+ * Counts the pictures main.js paints during a shift, one second at a time.
+ * It has no clock or timer of its own: it only hears about pictures the game
+ * painted anyway, so it costs a few sums and never keeps a resting screen awake.
+ *   frame(now, target)  a picture was painted at `now` ms, when the game meant to
+ *                       paint `target` a second; gives that second's rate when one ends, else 0
+ *   rest()              play stopped (a pause, a card, a menu): the second under way is dropped
+ *   newLap()            a shift starts: word(true) counts from here
+ *   word(lap)           "smooth", "okay" or "slow" for the visit (or the lap); undefined under five seconds
+ */
+export function createPace() {
+  const visit = tally();
+  let lap = tally();
+  let from = 0, at = -Infinity, frames = 0;
+  return {
+    frame(now, target) {
+      let rate = 0;
+      if (!(now - at <= 1000)) { from = now; frames = 0; } // the first picture, or the first after a rest or a long stall
+      else if (++frames && now - from >= 1000) {
+        rate = (frames * 1000) / (now - from);
+        const pc = Math.max(0, Math.min(100, Math.floor((100 * rate) / target)));
+        visit.bins[pc]++; visit.n++; lap.bins[pc]++; lap.n++;
+        from = now; frames = 0;
+      }
+      at = now;
+      return rate;
+    },
+    rest() { at = -Infinity; },
+    newLap() { lap = tally(); },
+    word(ofLap) { return tallyWord(ofLap ? lap : visit); },
+  };
+}
+
+/** Once, at start: a tap on a Support Longlight link, sending as the game is put away, and the $pageview. leave() gives $pageleave its facts. */
+export function startAnalytics(leave) {
   if (started || typeof document === 'undefined') return;
   started = true;
   document.addEventListener('click', (e) => {
@@ -142,6 +197,11 @@ export function startAnalytics() {
   }, true);
   // A phone often never says goodbye: send what is waiting whenever the game is put away.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') send(true); });
-  window.addEventListener('pagehide', () => { track('$pageleave'); send(true); });
+  window.addEventListener('pagehide', () => {
+    let facts;
+    try { facts = leave && leave(); } catch (e) { /* the note goes without them */ }
+    track('$pageleave', facts);
+    send(true);
+  });
   track('$pageview', {});
 }
