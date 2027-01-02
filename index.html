@@ -33,6 +33,58 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/yellowtail.woff2" as="font" type="font/woff2" crossorigin>
+<!-- scripts: written by tools/make-sw.cjs, so the phone asks for every file at once -->
+<link rel="modulepreload" href="js/analytics.js">
+<link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/bo.js">
+<link rel="modulepreload" href="js/bot.js">
+<link rel="modulepreload" href="js/cloud.js">
+<link rel="modulepreload" href="js/coastmap.js">
+<link rel="modulepreload" href="js/config.js">
+<link rel="modulepreload" href="js/feel.js">
+<link rel="modulepreload" href="js/generator.js">
+<link rel="modulepreload" href="js/guest-looks-river.js">
+<link rel="modulepreload" href="js/guest-looks.js">
+<link rel="modulepreload" href="js/guestbook.js">
+<link rel="modulepreload" href="js/hero.js">
+<link rel="modulepreload" href="js/hotel-art-ice.js">
+<link rel="modulepreload" href="js/hotel-art-inland.js">
+<link rel="modulepreload" href="js/hotel-art-north.js">
+<link rel="modulepreload" href="js/hotel-art-river.js">
+<link rel="modulepreload" href="js/hotel-art.js">
+<link rel="modulepreload" href="js/input.js">
+<link rel="modulepreload" href="js/keepsakes.js">
+<link rel="modulepreload" href="js/keys.js">
+<link rel="modulepreload" href="js/layout.js">
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/nearest.js">
+<link rel="modulepreload" href="js/passport.js">
+<link rel="modulepreload" href="js/preview.js">
+<link rel="modulepreload" href="js/pwa.js">
+<link rel="modulepreload" href="js/render.js">
+<link rel="modulepreload" href="js/resume.js">
+<link rel="modulepreload" href="js/rng.js">
+<link rel="modulepreload" href="js/save.js">
+<link rel="modulepreload" href="js/scenes.js">
+<link rel="modulepreload" href="js/seeds.js">
+<link rel="modulepreload" href="js/shift.js">
+<link rel="modulepreload" href="js/shop.js">
+<link rel="modulepreload" href="js/sim.js">
+<link rel="modulepreload" href="js/slider.js">
+<link rel="modulepreload" href="js/special-sky.js">
+<link rel="modulepreload" href="js/stage.js">
+<link rel="modulepreload" href="js/start-art.js">
+<link rel="modulepreload" href="js/story.js">
+<link rel="modulepreload" href="js/style-draw.js">
+<link rel="modulepreload" href="js/style.js">
+<link rel="modulepreload" href="js/supporter.js">
+<link rel="modulepreload" href="js/travel.js">
+<link rel="modulepreload" href="js/trophies.js">
+<link rel="modulepreload" href="js/trophy-art.js">
+<link rel="modulepreload" href="js/tutorial.js">
+<link rel="modulepreload" href="js/upgrades.js">
+<link rel="modulepreload" href="js/version.js">
+<!-- /scripts -->
 <style>
 @font-face { font-family:Jost; src:url(fonts/jost.woff2) format("woff2"); font-weight:400 800; font-display:swap; }
 @font-face { font-family:Yellowtail; src:url(fonts/yellowtail.woff2) format("woff2"); font-display:swap; }
@@ -93,7 +145,7 @@ table { width:100%; border-collapse:collapse; font-size:15px; margin-bottom:8px;
 td { padding:5px 2px; text-align:left; }
 td:last-child { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; font-weight:700; }
 tr.line td { border-top:1px solid #d5e4e0; }
-.small { font-size:13px; opacity:0.7; margin:4px 0 6px; }
+.small { font-size:13px; opacity:0.8; margin:4px 0 6px; }
 .settings .small a { color:inherit; }
 .meter { position:relative; height:22px; border-radius:11px; background:#dbe9e5; margin:0 0 30px; display:flex; overflow:visible; }
 .meter .seg { height:100%; min-width:0; }
@@ -113,8 +165,8 @@ tr.line td { border-top:1px solid #d5e4e0; }
 .sheetHead { display:flex; align-items:center; gap:10px; padding:14px 14px 6px 20px; position:relative; }
 .sheetHead::before { content:""; position:absolute; top:6px; left:50%; width:40px; height:4px; margin-left:-20px; border-radius:2px; background:#c6dad5; }
 .sheetName { flex:1; text-align:left; white-space:nowrap; overflow:hidden; }
-.sheetName h2 { overflow:hidden; text-overflow:ellipsis; }
-.sheetName .kicker { margin:4px 0 0; font-size:11px; }
+.sheetName h2, .sheetName .kicker { overflow:hidden; text-overflow:ellipsis; }
+.sheetName .kicker { margin:4px 0 0; font-size:12px; }
 .sheetName h2 { font-size:24px; margin:0; }
 .wallet { display:flex; gap:6px; font-weight:800; font-variant-numeric:tabular-nums; font-size:15px; }
 .wallet span { background:#e2eeea; border-radius:99px; padding:5px 11px; }
@@ -129,7 +181,7 @@ button.close svg { width:100%; height:100%; display:block; }
 .chip { width:auto; flex:none; min-height:44px; margin:0; padding:0 11px; border-radius:99px; font-size:14px; background:#e2eeea; color:var(--ink); }
 .chip.on { background:var(--bar); color:var(--cream); }
 .sheetBody { flex:1; overflow-y:auto; overscroll-behavior:contain; padding:0 16px 16px; text-align:left; -webkit-overflow-scrolling:touch; }
-.sheetBody h3 { font-size:14px; margin:14px 0 6px; letter-spacing:0.04em; text-transform:uppercase; opacity:0.65; }
+.sheetBody h3 { font-size:14px; margin:14px 0 6px; letter-spacing:0.04em; text-transform:uppercase; opacity:0.8; }
 .sheetHint { margin:2px 0 4px; }
 .uprow { display:flex; gap:12px; align-items:center; padding:9px 0; border-top:1px solid #d5e4e0; }
 .uprow:first-child { border-top:0; }
@@ -148,7 +200,7 @@ button.buy { width:auto; min-width:88px; margin:0; padding:0 14px; flex:none; fo
 .roomcard { margin:0; min-height:64px; padding:6px 4px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; background:#e2eeea; color:var(--ink); border-radius:14px; font-size:13px; line-height:1.2; }
 .roomcard b { font-size:15px; }
 .roomcard .stars { color:#9a6a00; letter-spacing:1px; font-size:12px; }
-.roomcard.boarded .stars { color:var(--ink); opacity:0.6; letter-spacing:0; }
+.roomcard.boarded .stars { color:var(--ink); opacity:0.8; letter-spacing:0; }
 .roomcard .price { font-weight:800; font-variant-numeric:tabular-nums; }
 .roomcard.on { box-shadow:inset 0 0 0 3px var(--mustard); background:#ffeebf; }
 .tiles { display:flex; gap:8px; overflow-x:auto; padding:2px 2px 8px; margin:0 -16px; padding-left:16px; padding-right:16px; scroll-snap-type:x proximity; scrollbar-width:none; }
@@ -180,10 +232,10 @@ button:disabled { opacity:0.45; cursor:default; }
 .row2 > button[hidden] { display:none; }
 .special { margin:4px 0 8px; padding:10px 12px; border-radius:12px; background:#fff0c4; font-size:15px; }
 .special b { display:block; font-size:17px; }
-button.link { background:transparent; color:var(--ink); font-size:14px; min-height:44px; text-decoration:underline; opacity:0.7; }
+button.link { background:transparent; color:var(--ink); font-size:14px; min-height:44px; text-decoration:underline; opacity:0.85; }
 /* The quiet "Support Longlight" link on the pause and results cards. It opens
    the studio's tip page in a new tab; nothing in the game depends on it. */
-a.supportlink { display:flex; align-items:center; justify-content:center; min-height:44px; margin-top:4px; font-size:14px; color:var(--ink); opacity:0.7; text-decoration:underline; }
+a.supportlink { display:flex; align-items:center; justify-content:center; min-height:44px; margin-top:4px; font-size:14px; color:var(--ink); opacity:0.85; text-decoration:underline; }
 html.bigtext a.supportlink { font-size:17px; }
 /* The opening screen: the logo where the start screen puts it, so nothing
    jumps when the picture arrives. The line only shows on a slow load. */
@@ -320,13 +372,13 @@ html.travelling .maptop, html.travelling .mapfoot { opacity:0; }
 .mapmodes { width:auto !important; max-width:340px; padding:5px 12px; border-radius:99px; background:rgba(255,253,244,0.94); font-size:12.5px; text-align:center; box-shadow:0 2px 8px rgba(8,38,48,0.15); }
 .mapmodes:empty { display:none; }
 .mapdock { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:2px; padding:6px 4px; border-radius:22px; background:var(--bar); box-shadow:0 6px 18px rgba(8,38,48,0.3); }
-.mapdock button { position:relative; display:flex; flex-direction:column; align-items:center; gap:3px; min-height:56px; margin:0; padding:4px 0 2px; background:transparent; color:var(--cream); font-size:11.5px; border-radius:14px; }
+.mapdock button { position:relative; display:flex; flex-direction:column; align-items:center; gap:3px; min-height:56px; margin:0; padding:4px 0 2px; background:transparent; color:var(--cream); font-size:12px; border-radius:14px; }
 .mapdock i { width:34px; height:34px; border-radius:12px; background:#2b6570; display:grid; place-items:center; }
 .mapdock i svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .mapdock i canvas { width:30px; height:30px; }
 .mapdock button.waiting i { background:var(--mustard); color:var(--ink); }
 .mapdock button.waiting::after { content:''; position:absolute; top:3px; right:calc(50% - 21px); width:10px; height:10px; border-radius:50%; background:var(--terra); box-shadow:0 0 0 2px var(--bar); }
-.mapdock small { position:absolute; top:2px; right:calc(50% - 26px); min-width:18px; padding:0 4px; border-radius:9px; background:var(--cream); color:var(--ink); font-size:10px; line-height:16px; font-weight:800; }
+.mapdock small { position:absolute; top:2px; right:calc(50% - 26px); min-width:18px; padding:0 4px; border-radius:9px; background:var(--cream); color:var(--ink); font-size:11px; line-height:16px; font-weight:800; }
 .mapdock small:empty { display:none; }
 #travel { position:fixed; inset:0; z-index:60; cursor:pointer; }
 #travel svg { position:absolute; inset:0; width:100%; height:100%; }
@@ -346,7 +398,7 @@ html.travelling .maptop, html.travelling .mapfoot { opacity:0; }
 #renoBar .ghost { background:transparent; color:var(--cream); box-shadow:inset 0 0 0 2px #5f98a1; padding:0 0.8em; }
 #renoBar .pick { flex:1; display:flex; align-items:center; justify-content:center; gap:0.4em; color:var(--cream); text-align:center; line-height:1.2; }
 #renoBar .pick b { display:block; }
-#renoBar .pick span { font-size:0.75em; opacity:0.8; }
+#renoBar .pick span { font-size:max(0.75em, 12px); opacity:0.85; }
 .tag { display:inline-block; font-size:13px; background:#dbe9e5; border-radius:99px; padding:3px 10px; margin-bottom:12px; }
 /* The "New version ready" bar (js/pwa.js), kept off the screen during a shift. */
 #pwaBar { position:fixed; left:50%; top:calc(12px + env(safe-area-inset-top, 0px)); z-index:50; width:max-content; max-width:calc(100% - 24px);
@@ -359,18 +411,18 @@ html.inshift #pwaBar { display:none; }
 #pwaBar .pwalater { background:transparent; color:#cfe6e0; font-weight:500; min-width:44px; padding:0 10px; }
 @media (prefers-reduced-motion: reduce) { #pwaBar { transition:none; } }
 /* Pause menu and settings */
-.kicker { margin:0 0 2px; font-size:13px; letter-spacing:0.08em; text-transform:uppercase; opacity:0.6; font-weight:700; }
+.kicker { margin:0 0 2px; font-size:13px; letter-spacing:0.08em; text-transform:uppercase; opacity:0.8; font-weight:700; }
 .pausestats { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:6px 0 8px; }
 .pausestats div { background:#e2eeea; border-radius:14px; padding:8px 4px; }
 .pausestats b { display:block; font-size:18px; font-variant-numeric:tabular-nums; }
-.pausestats span { font-size:12px; opacity:0.7; }
+.pausestats span { font-size:12px; opacity:0.8; }
 .settings { text-align:left; }
 .settings h2 { text-align:center; margin-bottom:10px; }
 .settings h3 { font-size:16px; margin:0 0 2px; }
 .settings .group { border-top:1px solid #d5e4e0; padding:10px 0; }
 .settings .group:first-of-type { border-top:0; }
 .slider { display:grid; grid-template-columns:116px 1fr 40px; align-items:center; gap:10px; min-height:44px; font-weight:700; font-size:15px; }
-.slider output { text-align:right; font-size:13px; opacity:0.7; font-variant-numeric:tabular-nums; }
+.slider output { text-align:right; font-size:13px; opacity:0.8; font-variant-numeric:tabular-nums; }
 input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:44px; background:transparent; margin:0; touch-action:pan-y; } /* js/slider.js */
 input[type=range]::-webkit-slider-runnable-track { height:8px; border-radius:4px; background:linear-gradient(90deg, var(--sage) var(--p,50%), #d5e4e0 var(--p,50%)); }
 input[type=range]::-moz-range-track { height:8px; border-radius:4px; background:#d5e4e0; }
@@ -378,7 +430,7 @@ input[type=range]::-moz-range-progress { height:8px; border-radius:4px; backgrou
 input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:26px; height:26px; margin-top:-9px; border-radius:50%; background:var(--bar); box-shadow:0 2px 6px rgba(8,38,48,0.3); }
 input[type=range]::-moz-range-thumb { width:26px; height:26px; border:0; border-radius:50%; background:var(--bar); }
 .switch { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:52px; font-weight:700; font-size:15px; cursor:pointer; }
-.switch small { display:block; font-weight:500; font-size:12px; opacity:0.65; }
+.switch small { display:block; font-weight:500; font-size:12px; opacity:0.8; }
 .switch input { position:absolute; opacity:0; pointer-events:none; }
 .switch i { flex:none; width:52px; height:32px; border-radius:16px; background:#c6dad5; position:relative; transition:background .2s; }
 .switch i::after { content:""; position:absolute; top:3px; left:3px; width:26px; height:26px; border-radius:50%; background:#ffffff; box-shadow:0 1px 4px rgba(8,38,48,0.3); transition:transform .2s; }
@@ -416,36 +468,36 @@ html.still .closing p { animation:none; }
 .chips button.chip { width:auto; margin:0; min-height:44px; padding:0 14px; font-size:14px; border-radius:22px; background:#e2eeea; color:var(--ink); }
 /* Settings: songs and sounds per hotel */
 .chips button.chip[aria-pressed="true"] { background:var(--bar); color:var(--cream); }
-.tracklabel { font-size:13px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; opacity:0.6; margin:8px 0 0; }
+.tracklabel { font-size:13px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; opacity:0.8; margin:8px 0 0; }
 .switch small.now { color:#1f7468; opacity:1; font-weight:700; }
 /* Guest book: stats tiles, then a grid of guests; tap one for its page */
 .bookstats { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:4px 0 12px; }
 .bookstats div { background:#e2eeea; border-radius:14px; padding:8px 4px; }
 .bookstats b { display:block; font-size:17px; font-variant-numeric:tabular-nums; line-height:1.2; }
-.bookstats span { font-size:11px; opacity:0.7; line-height:1.2; display:block; }
+.bookstats span { font-size:12px; opacity:0.8; line-height:1.2; display:block; }
 .bookguests { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
 .bookguests button.guest { margin:0; min-height:44px; padding:6px 8px; display:flex; align-items:center; gap:8px; text-align:left;
   background:#e5f0ec; color:var(--ink); border-radius:14px; font-size:14px; line-height:1.2; }
 .bookguests button.guest.open { box-shadow:inset 0 0 0 2px var(--mustard); }
 .bookguests canvas { width:48px; height:44px; flex:none; }
 .bookguests b { display:block; }
-.bookguests small { display:block; font-weight:500; font-size:12px; opacity:0.7; }
+.bookguests small { display:block; font-weight:500; font-size:12px; opacity:0.8; }
 .bookpage { text-align:left; margin:10px 0 0; padding:12px 14px; border-radius:14px; background:#fff0c4; }
 .bookpage h3 { margin:0 0 4px; font-size:18px; }
 .bookpage p { margin:0 0 6px; font-size:15px; }
 .bookpage .small { margin:0 0 2px; }
 /* The brief card's "Checking in" row: a head per guest type, with a count */
 .checkin { margin:6px -14px 4px; }
-.checkin .lbl { margin:0 0 2px; font-size:12px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; opacity:0.6; }
+.checkin .lbl { margin:0 0 2px; font-size:12px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; opacity:0.8; }
 .checkin .heads { display:flex; flex-wrap:wrap; gap:1px; justify-content:center; max-width:314px; margin:0 auto; } /* up to seven a row, centred */
 .checkin button.head { position:relative; margin:0; width:44px; min-height:48px; padding:2px 0 0; border-radius:12px; background:transparent; box-shadow:none; }
 .checkin button.head.on { background:#e2eeea; box-shadow:inset 0 0 0 2px var(--mustard); }
 .checkin button.head canvas { width:40px; height:40px; display:block; margin:0 auto; }
 .checkin .count { position:absolute; right:1px; bottom:1px; min-width:17px; height:17px; padding:0 3px; border-radius:9px; background:var(--bar); color:var(--cream);
-  font-size:11px; font-weight:800; line-height:17px; font-variant-numeric:tabular-nums; }
-.checkin .new { position:absolute; left:0; top:0; padding:0 4px; border-radius:7px; background:var(--mustard); color:var(--ink); font-size:9px; font-weight:800; line-height:14px; }
-.checkin .big { position:absolute; right:0; top:0; padding:0 3px; border-radius:6px; background:var(--cream); color:var(--ink); box-shadow:inset 0 0 0 1.2px var(--ink);
-  font-size:9px; font-weight:800; line-height:13px; }
+  font-size:12px; font-weight:800; line-height:17px; font-variant-numeric:tabular-nums; }
+.checkin .new { position:absolute; left:0; top:-4px; padding:0 4px; border-radius:7px; background:var(--mustard); color:var(--ink); font-size:11px; font-weight:800; line-height:15px; }
+.checkin .big { position:absolute; right:-1px; top:12px; padding:0 3px; border-radius:6px; background:var(--cream); color:var(--ink); box-shadow:inset 0 0 0 1.2px var(--ink);
+  font-size:11px; font-weight:800; line-height:14px; }
 .checkin button.head.honour { background:#ffeebf; }
 .checkin .rosette { position:absolute; left:2px; top:2px; width:14px; height:14px; border-radius:50%; background:var(--mustard); box-shadow:0 0 0 2px #fff6da, 0 4px 0 -1px #d9342b; }
 .resHonour { font-weight:700; }
@@ -454,11 +506,11 @@ html.still .closing p { animation:none; }
 .checkin .guestsheet h3 { margin:0 0 4px; font-size:16px; }
 .checkin .guestsheet .small { margin:0; }
 html.bigtext .checkin .count { font-size:13px; height:19px; line-height:19px; min-width:19px; }
-html.bigtext .checkin .new, html.bigtext .checkin .big { font-size:11px; line-height:16px; }
+html.bigtext .checkin .new, html.bigtext .checkin .big { font-size:12px; line-height:16px; }
 html.bigtext .checkin .lbl { font-size:14px; }
 /* A Chapter 2 inn's first night: pick the look its fix-up restores. */
 .fixpick { margin:6px 0 4px; }
-.fixpick .lbl { margin:0 0 4px; font-size:12px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; opacity:0.6; }
+.fixpick .lbl { margin:0 0 4px; font-size:12px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; opacity:0.8; }
 .fixopts { display:flex; gap:8px; justify-content:center; }
 .fixopt { flex:1; min-height:44px; margin:0; padding:6px 8px; display:flex; align-items:center; gap:8px; font-size:14px; background:var(--cream, #fffdf4); color:inherit; border:2px solid transparent; border-radius:12px; box-shadow:none; }
 .fixopt[aria-pressed="true"] { border-color:#e0a012; background:#fff0c4; }
@@ -469,7 +521,7 @@ html.bigtext .fixpick .lbl { font-size:14px; }
 .script .pics { display:flex; flex-wrap:wrap; gap:3px; flex:none; max-width:60%; }
 .script canvas { width:32px; height:32px; }
 .script .words { font-size:14px; line-height:1.25; }
-.script .words b { display:block; font-size:12px; opacity:0.7; }
+.script .words b { display:block; font-size:12px; opacity:0.8; }
 html.bigtext .script .words { font-size:16px; }
 html.bigtext .script canvas { width:38px; height:38px; }
 html.bigtext .bookstats span, html.bigtext .bookguests small { font-size:13px; }
@@ -490,11 +542,12 @@ html.bigtext .suiteList button { font-size:16px; }
 .card > .stickyfoot { position:sticky; bottom:-22px; z-index:1; margin:14px -24px -22px; padding:16px 24px 22px;
   background:linear-gradient(rgba(255,253,244,0), var(--cream) 18px); border-radius:0 0 14px 14px; }
 .stickyfoot > button { margin-top:0; }
+.stickyfoot > button + button { margin-top:10px; }
 /* Folding groups in Settings: a whole-row summary with a chevron */
 details.fold > summary { list-style:none; display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:52px; cursor:pointer; }
 details.fold > summary::-webkit-details-marker { display:none; }
 details.fold > summary b { display:block; font-size:16px; }
-details.fold > summary small { display:block; font-size:12px; font-weight:500; opacity:0.65; }
+details.fold > summary small { display:block; font-size:12px; font-weight:500; opacity:0.8; }
 details.fold > summary:focus-visible { outline:3px solid var(--mustard); outline-offset:2px; border-radius:12px; }
 .chev { flex:none; width:32px; height:32px; border-radius:50%; background:#e2eeea; position:relative; }
 .chev::after { content:""; position:absolute; left:11.5px; top:9px; width:7px; height:7px; border-right:2.5px solid var(--ink); border-bottom:2.5px solid var(--ink); transform:rotate(45deg); transition:transform .2s; }
@@ -560,7 +613,7 @@ button.startplay:not(:disabled):active { transform:translateY(3px); box-shadow:i
 .startplay i svg { width:22px; height:22px; margin-left:3px; }
 .startplay span { min-width:0; }
 .startplay b { display:block; font-size:21px; line-height:1.15; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.startplay small { display:block; font-size:13px; font-weight:500; opacity:0.92; line-height:1.3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.startplay small { display:block; font-size:13px; font-weight:500; line-height:1.3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .startrow { display:grid; grid-template-columns:repeat(auto-fit, minmax(0, 1fr)); gap:8px; }
 .startrow button { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:58px; margin:0; padding:4px 0; border-radius:14px 14px 26px 26px;
   background:var(--cream); color:var(--ink); font-size:12px; box-shadow:0 4px 0 #9cc4bf; }
@@ -620,11 +673,11 @@ html.bigtext .startplay small, html.bigtext .startstats { font-size:15px; }
 .results .stickyfoot .row2 > button { margin-top:10px; }
 .results #resLead > button, .results #resLead:empty + .row2 > button { margin-top:0; }
 .medals { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 12px; }
-.medal { display:grid; grid-template-columns:28px 1fr; grid-template-rows:auto auto; column-gap:8px; align-items:center; text-align:left; padding:8px 10px; border-radius:14px; background:#e2eeea; color:#6d868c; transition:background .3s, color .3s, transform .3s; }
+.medal { display:grid; grid-template-columns:28px 1fr; grid-template-rows:auto auto; column-gap:8px; align-items:center; text-align:left; padding:8px 10px; border-radius:14px; background:#e2eeea; color:#4f6a71; transition:background .3s, color .3s, transform .3s; }
 .medal svg { grid-row:span 2; width:26px; height:26px; }
 .medal span { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; }
-.medal b { font-size:15px; color:var(--ink); opacity:0.6; font-variant-numeric:tabular-nums; }
-.medal.on { background:var(--sage); color:var(--cream); transform:scale(1.04); }
+.medal b { font-size:15px; color:var(--ink); opacity:0.8; font-variant-numeric:tabular-nums; }
+.medal.on { background:#226f65; color:var(--cream); transform:scale(1.04); }
 .medal.on b { color:var(--cream); opacity:1; }
 .medal.gold.on { background:var(--mustard); color:var(--ink); }
 .medal.gold.on b { color:var(--ink); }
@@ -643,12 +696,12 @@ html.bigtext .startplay small, html.bigtext .startstats { font-size:15px; }
 /* Trophies: the shelf (from the map), the results card's note and a toast */
 button.trophybtn { display:flex; align-items:center; justify-content:center; gap:8px; }
 button.trophybtn canvas { width:34px; height:34px; flex:none; margin:-6px 0; }
-button.trophybtn small { font-weight:600; opacity:0.7; font-size:13px; }
+button.trophybtn small { font-weight:600; opacity:0.8; font-size:13px; }
 .shelf { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:10px 8px 12px; border-radius:18px;
   background:#e5f0ec; }
 .shelf button.trophy { margin:0; min-height:44px; padding:6px 2px 4px; display:flex; flex-direction:column; align-items:center; gap:2px;
   background:transparent; color:var(--ink); font-size:12px; line-height:1.15; font-weight:700; border-bottom:4px solid #b9d1cc; border-radius:14px 14px 4px 4px; }
-.shelf button.trophy.locked { color:#55727a; font-weight:600; }
+.shelf button.trophy.locked { color:#4a6670; font-weight:600; }
 .shelf button.trophy.open { background:#fffdf4; box-shadow:inset 0 0 0 2px var(--mustard); }
 .shelf canvas { width:58px; height:58px; }
 .bookpage .trophydate { color:#7a5200; }
@@ -666,7 +719,11 @@ button.trophybtn small { font-weight:600; opacity:0.7; font-size:13px; }
 .toast.pop { animation:toastIn .4s cubic-bezier(.2,.9,.3,1.2); }
 @keyframes toastIn { from { opacity:0; transform:translate(-50%, -16px); } }
 @media (prefers-reduced-motion: reduce) { .trophyprize.pop, .toast.pop { animation:none; } }
-html.bigtext .shelf button.trophy { font-size:14px; }
+html.bigtext .shelf button.trophy, html.bigtext .tile, html.bigtext .tile .ttag, html.bigtext .roomcard .stars, html.bigtext .heropick .heroopt small, html.bigtext .mapdock button, html.bigtext .mapfoot .holidaybtn .small,
+html.bigtext .studio p, html.bigtext .startstudio, html.bigtext .mbadge, html.bigtext .medal span, html.bigtext .results .kicker, html.bigtext #renoBar .pick span { font-size:14px; }
+html.bigtext .kicker, html.bigtext .tracklabel, html.bigtext .script .words b { font-size:15px; }
+html.bigtext .sheetName .kicker { font-size:12px; } /* one line beside the cash */
+html.bigtext .medal b { font-size:18px; }
 </style>
 </head>
 <body>
@@ -859,8 +916,10 @@ html.bigtext .shelf button.trophy { font-size:14px; }
       <tr><td>Expert <span class="small">(earns a gold key)</span></td><td id="briefExpert">$0</td></tr>
     </tbody></table>
     <p class="small" id="briefBest"></p>
-    <button id="btnGo">Open the doors</button>
-    <button id="btnBriefBack" class="alt">Title</button>
+    <div class="stickyfoot">
+      <button id="btnGo">Open the doors</button>
+      <button id="btnBriefBack" class="alt">Title</button>
+    </div>
   </div>
 </section>
 
@@ -869,6 +928,7 @@ html.bigtext .shelf button.trophy { font-size:14px; }
     <h2 id="coachTitle">A guest!</h2>
     <p id="coachText"></p>
     <button id="coachGo">Got it</button>
+    <button id="coachShapes" class="link" hidden>Colours look alike? Add shapes</button>
   </div>
   <button id="coachSkip">Skip the tutorial</button>
 </section>
@@ -952,7 +1012,7 @@ html.bigtext .shelf button.trophy { font-size:14px; }
       <div class="foldbody">
         <label class="switch"><span>Motion<small>Score pops, bounces and pulsing hints</small></span><input type="checkbox" data-set="motion"><i></i></label>
         <label class="switch"><span>Larger text<small>Bigger labels in the hotel and on the cards</small></span><input type="checkbox" data-set="bigText"><i></i></label>
-        <label class="switch"><span>Colour shapes<small>Each guest colour gets a shape too: ◆ ▲ ● ■</small></span><input type="checkbox" data-set="shapes"><i></i></label>
+        <label class="switch"><span>Colour shapes<small>If the colours are hard to tell apart: each one gets a shape too, ◆ ▲ ● ■</small></span><input type="checkbox" data-set="shapes"><i></i></label>
         <label class="switch" data-fill hidden><span>Full screen<small>Just the game, edge to edge</small></span><input type="checkbox" id="fillOn"><i></i></label>
       </div>
     </details>

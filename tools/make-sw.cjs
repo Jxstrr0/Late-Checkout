@@ -5,6 +5,9 @@
 //   node tools/make-sw.cjs           write sw.js
 //   node tools/make-sw.cjs --check   exit 1 if sw.js is out of date
 //
+// It also keeps the list of scripts at the top of index.html, which lets a
+// phone ask for them all at once instead of finding them one layer at a time.
+//
 // The cache name carries a hash of every file the worker precaches, so any
 // change to the game's files changes sw.js, and browsers install it as an
 // update. test/sim.test.js runs the check, so CI fails if this was not run.
@@ -16,6 +19,14 @@ const crypto = require('crypto');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'sw.js');
+
+// index.html with its modulepreload list in step with js/. passport-stamp.js
+// is the studio kit's classic script, not a module, so it stays out.
+const PAGE = path.join(ROOT, 'index.html');
+function page() {
+  const links = fs.readdirSync(path.join(ROOT, 'js')).filter((n) => n.endsWith('.js') && n !== 'passport-stamp.js').sort().map((n) => `<link rel="modulepreload" href="js/${n}">`);
+  return fs.readFileSync(PAGE, 'utf8').replace(/(<!-- scripts:[^\n]*\n)[^]*?(<!-- \/scripts -->)/, (_, a, b) => a + links.join('\n') + '\n' + b);
+}
 
 function precacheList() {
   const js = fs.readdirSync(path.join(ROOT, 'js')).filter((n) => n.endsWith('.js')).sort().map((n) => 'js/' + n);
@@ -146,6 +157,12 @@ self.addEventListener('fetch', (e) => {
 });
 `;
 
+const html = page();
+if (html !== fs.readFileSync(PAGE, 'utf8')) {
+  if (process.argv.includes('--check')) { console.error('index.html\'s script list is out of date: run node tools/make-sw.cjs'); process.exit(1); }
+  fs.writeFileSync(PAGE, html);
+  console.log('wrote the script list in index.html');
+}
 const src = source();
 const current = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
 if (process.argv.includes('--check')) {

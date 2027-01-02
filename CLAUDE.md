@@ -20,7 +20,8 @@
 - **Sound on every press** (1.52.0.0): each button makes a small sound through one listener in `main.js`, and a job tapped in makes a note that climbs with the queue (`game.cue`). `settings.muted` turns all sound off and leaves the sliders alone.
 - **How big moments feel** (1.50.0.0): `js/feel.js`, numbers in `FEEL` (`js/config.js`): a chime, small shake, phone buzz and music dip on the goal, expert, stars and walkouts, a tick for each of the last ten seconds, a door that shakes when a guest is dropped on a room in use. Looks and sound only, the rules never read it; no shake or buzz with Motion off, no buzz with effects muted. The new sounds are made in code. A shift ends on a short "Shift over!" (state `closing`) after `results()` has already saved everything.
 - **Sounds are kept between releases** (1.50.0.0): `sw.js` files each one in `lc-sounds` under a hash of its contents, so a release only downloads sounds that really changed. No renaming needed.
-- After changing any game file, run `node tools/make-sw.cjs` so `sw.js` gets a new cache name and installed copies show "New version ready". The sim test fails if you forget.
+- **Easy to read, light to run** (1.53.0.0, January 2027): small text on cards is at least 12 px and 4.5:1 (an `opacity` under 0.75 on ink fails it); new small text needs a line in the `html.bigtext` rules; a card that can outgrow a short phone keeps its buttons in `.stickyfoot`. A fade painted every frame goes through `drawFade` (`js/style-draw.js`), never a fresh gradient. The loop paints at most 60 times a second. The first guest's coach card offers Colour shapes.
+- After changing any game file, run `node tools/make-sw.cjs` so `sw.js` gets a new cache name, `index.html` lists every script for the phone to fetch at once, and installed copies show "New version ready". The sim test fails if you forget.
 
 ## Longlight studio setup (added 5 December 2026)
 

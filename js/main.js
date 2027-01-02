@@ -1129,7 +1129,7 @@ function coachTick() {
       coachStep = c;
       $('coachTitle').textContent = c.title;
       $('coachText').textContent = heroText(c.text, heroOf(save));
-      $('coachSkip').hidden = true;
+      $('coachSkip').hidden = $('coachShapes').hidden = true;
       ui.hint = hintFor(c, shift);
       coachUp();
       return;
@@ -1153,6 +1153,7 @@ function coachTick() {
     coachStep = st;
     $('coachTitle').textContent = st.title;
     $('coachText').textContent = heroText(st.text, heroOf(save));
+    $('coachShapes').hidden = st.id !== 'room' || settings().shapes; // offered where colours first matter
     ui.hint = hintFor(st, shift);
     coachUp();
     return;
@@ -1161,6 +1162,14 @@ function coachTick() {
   ui.hint = hintFor(coachStep, shift);
 }
 $('coachGo').onclick = () => setState('playing');
+// Settings › Display › Colour shapes, one tap away for whoever needs it.
+$('coachShapes').onclick = () => {
+  settings().shapes = true;
+  persist();
+  applyComfort();
+  $('coachShapes').hidden = true;
+  $('coachText').textContent = 'Done: every colour has a shape now, on the guests and on the doors. Settings can change it back.';
+};
 $('coachSkip').onclick = () => {
   save.seen.tutorial = STEPS.map((x) => x.id);
   persist();
@@ -2231,6 +2240,8 @@ function evenPace(dt) {
   return dt;
 }
 
+let due = 0, since = 0; // time towards the next picture, and since the last one
+
 // Paint the canvas: the renovation preview, the shift, or the title's hotel.
 function paint(dt) {
   if (state === 'renovate' && preview) renderer.draw(preview, ui, 0);
@@ -2272,7 +2283,15 @@ function frame(now) {
     coachTick();
     if (shift.phase === 'ended') results();
   }
-  if (stale || !STILL.includes(state)) paint(dt);
+  // At most 60 pictures a second, like the sim's steps: a 120 a second screen
+  // would only get each one twice, for twice the battery.
+  due += dt / speed;
+  since += dt;
+  if (stale || (!STILL.includes(state) && due > STEP - 0.003)) {
+    paint(since);
+    due = Math.max(0, Math.min(due - STEP, STEP));
+    since = 0;
+  }
 }
 
 // A frozen shift drawn behind the title screen.
