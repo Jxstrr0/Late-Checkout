@@ -36,7 +36,7 @@ import { HEROES, HERO_IDS, heroOf, heroText } from './hero.js';
 import { TROPHIES, earnTrophies, trophiesEarned } from './trophies.js';
 import { drawTrophy } from './trophy-art.js';
 import { drawStartArt } from './start-art.js';
-import { startAnalytics, track, onItch, playCountsPref, setPlayCounts } from './analytics.js';
+import { startAnalytics, track, onItch, playCountsPref, setPlayCounts, createPace } from './analytics.js';
 
 // Open with #demo to watch the bot play (#demo-all for the all-guests hotel).
 // #all-modes opens the Daily Shift and endless mode without clearing the Starlite.
@@ -72,6 +72,17 @@ let last = performance.now();
 // screen (a shift, the tutorial, renovating) is painted every frame.
 const STILL = ['title', 'map', 'endless', 'hero', 'suite', 'book', 'trophies', 'story', 'brief', 'paused', 'results', 'settings'];
 let stale = true; // the canvas needs painting
+// How smoothly a shift runs (js/analytics.js): counted from the pictures painted
+// in frame() below, for the play counts' one word. Opening the game with ?fps=1
+// also shows the number in the corner, for a screenshot; without it no box is made.
+const pace = createPace();
+const PAINT_HZ = 60; // what frame() means to paint a second
+let fpsBox = null, fpsPace = null;
+if (new URLSearchParams(location.search).get('fps') === '1') {
+  fpsBox = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fpsBox', textContent: 'fps' }));
+  fpsBox.setAttribute('aria-hidden', 'true');
+  fpsPace = createPace();
+}
 const redraw = () => { stale = true; };
 
 const hotelSave = () => save.hotels[hotelKey];
@@ -336,6 +347,7 @@ function readyShift() {
   renderer.setLook(lookFn); // the Holiday Shift dresses the hotel for the season
   ui.reset();
   feel.reset(shift);
+  pace.newLap();
   acc = 0;
   $('shiftLabel').textContent = modeLabel(mode, shiftNo);
 }
@@ -619,7 +631,8 @@ function results() {
     note = r.newBest ? `Lasted ${clockText(s.t)}` : `Lasted ${clockText(s.t)} · best ${money(r.best)}`;
   }
   // Play counts (js/analytics.js): plain facts about the shift, nothing typed.
-  track('shift_finished', { mode, hotel: plan.hotel || hotelKey, shift: mode === 'campaign' ? shiftNo : 0, met: !!met, expert: !!expert });
+  // fps is one word for how smoothly this shift ran, left out after a very short one.
+  track('shift_finished', { mode, hotel: plan.hotel || hotelKey, shift: mode === 'campaign' ? shiftNo : 0, met: !!met, expert: !!expert, fps: pace.word(true) });
   let trophies = [];
   if (mode !== 'allGuests') {
     save = recordStats(save, s, dailyPlan().day);
@@ -2287,11 +2300,30 @@ function frame(now) {
   // would only get each one twice, for twice the battery.
   due += dt / speed;
   since += dt;
-  if (stale || (!STILL.includes(state) && due > STEP - 0.003)) {
+  const painted = stale || (!STILL.includes(state) && due > STEP - 0.003);
+  if (painted) {
     paint(since);
     due = Math.max(0, Math.min(due - STEP, STEP));
     since = 0;
   }
+  // How smoothly it ran: only pictures painted while a shift is being played count.
+  if (!(shift && state === 'playing')) pace.rest();
+  else if (painted) pace.frame(now, PAINT_HZ);
+  if (fpsBox) showFps(now, painted);
+}
+
+// ?fps=1 only: the corner number, from the pictures painted anyway. Behind a
+// card or a menu nothing is painted, and it says so instead of waking the canvas.
+function showFps(now, painted) {
+  let text = '';
+  if (painted) {
+    const rate = fpsPace.frame(now, PAINT_HZ);
+    if (rate) text = `${Math.round(rate)} fps`;
+  } else if (STILL.includes(state)) {
+    fpsPace.rest();
+    text = 'resting';
+  }
+  if (text && fpsBox.textContent !== text) fpsBox.textContent = text;
 }
 
 // A frozen shift drawn behind the title screen.
@@ -2518,7 +2550,7 @@ const onResize = () => {
 window.addEventListener('resize', onResize);
 new ResizeObserver(onResize).observe(canvas);
 onResize();
-if (!demo) startAnalytics(); // js/analytics.js: the $pageview, then notes as the game is played
+if (!demo) startAnalytics(() => ({ fps: pace.word() })); // js/analytics.js: the $pageview, then notes as the game is played; on leaving, how smoothly the visit ran
 setState('title');
 $('boot').remove(); // the opening screen (index.html) hands over to the real one
 if (!demo && unreadSave()) $('unreadCard').hidden = false;

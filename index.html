@@ -106,6 +106,8 @@ html, body { margin:0; height:100%; background:var(--sky); overflow:hidden; over
    backup code boxes opt back in so codes can still be copied and typed. */
 *, *::before, *::after { touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 input, textarea { -webkit-touch-callout:default; }
+/* ?fps=1 only (js/main.js): the frame-rate number for a screenshot, in the bottom right corner under the queue (and, on a wide window, just under the full-screen button). Taps pass through it. */
+#fpsBox { position:fixed; right:max(6px, env(safe-area-inset-right)); bottom:0; z-index:80; padding:0 6px; border-radius:4px 4px 0 0; background:rgba(11,43,54,0.8); color:#fff; font:600 12px/1.4 ui-monospace, monospace; pointer-events:none; }
 #game { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none;
 }
 .screen { position:fixed; inset:0; display:grid; place-items:center; padding:24px max(16px, env(safe-area-inset-left));
@@ -1041,7 +1043,7 @@ html.bigtext .medal b { font-size:18px; }
       <!-- Play counts (js/analytics.js): anonymous, cookieless notes to PostHog; hidden on itch.io -->
       <div class="group" id="playGroup">
         <label class="switch"><span>Play counts<small>Anonymous, no cookies</small></span><input type="checkbox" id="playCounts" checked><i></i></label>
-        <p class="small">Counts which parts of the game get played. No cookies, nothing that says who you are, and never your save, your codes or anything you type. <a href="https://longlight.games/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
+        <p class="small">Counts which parts of the game get played and how smoothly it ran (one word: smooth, okay or slow). No cookies, nothing that says who you are, and never your save, your codes or anything you type. <a href="https://longlight.games/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
       </div>
     </details>
     </div>

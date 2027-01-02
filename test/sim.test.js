@@ -27,7 +27,7 @@ import { GUEST_BOOK, BO_PAGE, guestFacts, guestScript, firstHotel } from '../js/
 import { createBo, drawBoPortrait, drawBoSvg, BO_NAME, BO_SPOT, BED_OF } from '../js/bo.js';
 import { VERSION as GAME_VERSION } from '../js/version.js';
 import { stampFields, STAMP_KEY } from '../js/passport.js';
-import { clean, eventName, onItch, playCountsOn, playCountsPref, setPlayCounts, track, LIVE_HOST, PLAY_COUNTS_KEY } from '../js/analytics.js';
+import { clean, eventName, onItch, playCountsOn, playCountsPref, setPlayCounts, track, createPace, paceWord, LIVE_HOST, PLAY_COUNTS_KEY } from '../js/analytics.js';
 import { nextStep, hintFor, STEPS, nextCoach, COACHES, handStays, tutorialOver } from '../js/tutorial.js';
 import { createFeel } from '../js/feel.js';
 import { nearest } from '../js/nearest.js';
@@ -3368,6 +3368,66 @@ test('the version has four numbers and a restored code goes through the save che
   assert.equal(back.extra, undefined);
   assert.deepEqual(back.hotels.starlite.best, {});
   assert.equal(back.settings.musicVol, 1);
+});
+
+test('how smoothly it ran is one plain word, from the middle second of real play', () => {
+  // The word: 85% of what the game meant to paint and up is smooth, 55% and up okay, less is slow.
+  assert.equal(paceWord(1), 'smooth');
+  assert.equal(paceWord(0.85), 'smooth');
+  assert.equal(paceWord(0.84), 'okay');
+  assert.equal(paceWord(0.55), 'okay');
+  assert.equal(paceWord(0.54), 'slow');
+  assert.equal(paceWord(0), 'slow');
+  // run(): paint `hz` pictures a second for `secs` seconds, starting at `t` ms; gives the time it ended.
+  const run = (p, hz, secs, t = 0, target = 60) => {
+    const n = Math.round(hz * secs);
+    for (let i = 0; i <= n; i++) p.frame(t + (i * 1000) / hz, target);
+    return t + secs * 1000;
+  };
+  // Fewer than five seconds say nothing, and nothing is what clean() sends.
+  let p = createPace();
+  assert.equal(p.word(), undefined);
+  run(p, 60, 4.5);
+  assert.equal(p.word(), undefined, 'four seconds are too few');
+  assert.deepEqual(clean({ met: true, fps: p.word() }), { met: true });
+  // Full rate, a middling phone and a struggling one.
+  p = createPace(); run(p, 60, 8); assert.equal(p.word(), 'smooth');
+  p = createPace(); run(p, 40, 8); assert.equal(p.word(), 'okay');
+  p = createPace(); run(p, 20, 8); assert.equal(p.word(), 'slow');
+  // Judged against what the game meant to paint: 30 a second against a cap of 30 is smooth.
+  p = createPace(); run(p, 30, 8, 0, 30); assert.equal(p.word(), 'smooth');
+  // The middle second decides: a few bad seconds in a good shift don't make it slow.
+  p = createPace();
+  let t = run(p, 60, 10);
+  p.rest();
+  run(p, 15, 3, t + 50);
+  assert.equal(p.word(), 'smooth');
+  // A rest (a pause, a card, a menu) or a long stall drops the second under way: it is never a slow second.
+  p = createPace();
+  t = 0;
+  for (let i = 0; i < 8; i++) { t = run(p, 60, 1.5, t); p.rest(); t += 400; }
+  assert.equal(p.word(), 'smooth', 'short pauses between stretches of play');
+  p = createPace();
+  t = run(p, 60, 3);
+  t = run(p, 60, 3, t + 30000); // the phone was put away for half a minute
+  assert.equal(p.word(), 'smooth');
+  assert.equal(p.frame(t + 5000, 60), 0, 'a picture after a long gap starts a new second');
+  // frame() hands back the rate once a second, for the ?fps=1 number.
+  p = createPace();
+  const rates = [];
+  for (let i = 0; i <= 120; i++) { const r = p.frame((i * 1000) / 60, 60); if (r) rates.push(Math.round(r)); }
+  assert.deepEqual(rates, [60, 60]);
+  // A lap is one shift: a slow shift, then a smooth one.
+  p = createPace();
+  t = run(p, 20, 6);
+  assert.equal(p.word(true), 'slow');
+  p.newLap();
+  assert.equal(p.word(true), undefined);
+  run(p, 60, 12, t + 2000);
+  assert.equal(p.word(true), 'smooth');
+  assert.equal(p.word(), 'smooth', 'the visit: twelve smooth seconds and six slow');
+  // The word passes the filter for what may be sent, and nothing rides with it.
+  assert.deepEqual(clean({ fps: p.word() }), { fps: 'smooth' });
 });
 
 test('play counts send plain facts only, from the live address, never from itch or once switched off', async () => {
