@@ -800,7 +800,7 @@ test('a kept shift is let go when it is unreadable or from another version', () 
   assert.ok(unpackShift(keptShift(st).text).goal > 0);
   box.set(key, box.get(key).replace(/"v":"[^"]*"/, '"v":"0.0.0.0"'));
   assert.equal(keptShift(st), null);
-  // One left by 1.51.2.0 plays on: nothing in a shift under way has changed since.
+  // One left by 1.51.2.0 (or 1.51.3.2, or 1.52.0.0) plays on: nothing in a shift under way has changed since.
   box.set(key, box.get(key).replace('"v":"0.0.0.0"', '"v":"1.51.2.0"'));
   assert.equal(keptShift(st).hotel, 'marlow');
   box.set(key, 'not json');
@@ -844,7 +844,16 @@ test('a bent kept shift is refused, so Continue can never freeze on it', () => {
     'no rooms': (s) => { s.rooms = []; }, 'no schedule': (s) => { s.schedule = null; },
     'no innkeeper': (s) => { s.owner = null; }, 'an endless plan': (s) => { s.plan.length = 1e12; },
     'a clock of text': (s) => { s.clock = 'x'; }, 'no plan': (s) => { delete s.plan; }, 'no goal': (s) => { s.goal = null; },
+    'a pace of nothing': (s) => { s.plan.pace = 0.001; }, 'a pace that runs backwards': (s) => { s.plan.pace = -1; },
   })) assert.throws(() => unpackShift(bend(fn)), undefined, name);
+  // The same for an endless run, which goes on drawing guests as it is played.
+  const endless = packShift(startShift(endlessPlan('starlite', undefined, 'bent', 'high')));
+  assert.ok(unpackShift(endless));
+  for (const [k, v] of [['nextT', ''], ['nextT', -1e9], ['nextT', null], ['lives', 'x'], ['walkouts', {}]]) {
+    const d = JSON.parse(endless);
+    d.shift.endless[k] = v;
+    assert.throws(() => unpackShift(JSON.stringify(d)), /shift endless/, `${k} ${v}`);
+  }
 });
 
 test('Experts in a row are counted, and a lesser shift starts the count again', () => {
