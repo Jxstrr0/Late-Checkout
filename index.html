@@ -106,8 +106,8 @@ html, body { margin:0; height:100%; background:var(--sky); overflow:hidden; over
    backup code boxes opt back in so codes can still be copied and typed. */
 *, *::before, *::after { touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 input, textarea { -webkit-touch-callout:default; }
-/* ?fps=1 only (js/main.js): the frame-rate number for a screenshot. Taps pass through it. */
-#fpsBox { position:fixed; left:max(6px, env(safe-area-inset-left)); bottom:max(6px, env(safe-area-inset-bottom)); z-index:80; padding:2px 6px; border-radius:4px; background:rgba(11,43,54,0.8); color:#fff; font:600 12px/1.4 ui-monospace, monospace; pointer-events:none; }
+/* ?fps=1 only (js/main.js): the frame-rate number for a screenshot, in the bottom right corner under the queue. Taps pass through it. */
+#fpsBox { position:fixed; right:max(6px, env(safe-area-inset-right)); bottom:2px; z-index:80; padding:2px 6px; border-radius:4px; background:rgba(11,43,54,0.8); color:#fff; font:600 12px/1.4 ui-monospace, monospace; pointer-events:none; }
 #game { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none;
 }
 .screen { position:fixed; inset:0; display:grid; place-items:center; padding:24px max(16px, env(safe-area-inset-left));
