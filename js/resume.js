@@ -29,10 +29,13 @@ export function packShift(s) {
 const kind = (v) => (v === null || v === undefined ? 'none' : Array.isArray(v) ? 'list' : typeof v);
 const LISTS_OF_THINGS = ['rooms', 'parties', 'schedule', 'rack'];
 const MAX_LENGTH = 3600; // seconds, far past the longest shift
+const MIN_PACE = 0.1; // far below any hotel's
 
 function build(d) {
-  const { length } = d.shift.plan;
+  const { length, pace = 1 } = d.shift.plan;
   if (length !== undefined && !(Number.isFinite(length) && length >= 0 && length <= MAX_LENGTH)) throw new Error('shift length');
+  // Guests are drawn a step of this size at a time: none, or backwards, and the drawing never ends.
+  if (!(pace >= MIN_PACE && Number.isFinite(pace))) throw new Error('shift pace');
   const s = createShift(d.shift.plan);
   for (const [k, v] of Object.entries(s)) {
     if (REBUILT.includes(k) || kind(v) === 'none') continue;
@@ -40,6 +43,8 @@ function build(d) {
     if (kind(d.shift[k]) !== kind(v)) throw new Error(`shift ${k}`);
     if (typeof v === 'number' && Number.isNaN(d.shift[k])) throw new Error(`shift ${k}`);
   }
+  // An endless run draws its next guests from this time on.
+  if (s.endless && !['nextT', 'walkouts', 'lives'].every((k) => d.shift.endless[k] >= 0 && Number.isFinite(d.shift.endless[k]))) throw new Error('shift endless');
   if (d.shift.rooms.length !== s.rooms.length) throw new Error('shift rooms');
   for (const k of LISTS_OF_THINGS) if (d.shift[k].some((x) => kind(x) !== 'object')) throw new Error(`shift ${k}`);
   Object.assign(s, d.shift);
@@ -64,7 +69,7 @@ export function unpackShift(text) {
 // changed, so an older version's shift is let go, unless it is listed here:
 // these rules play its shifts on as they are. Empty the list when a release
 // changes a building or what a shift holds.
-const PLAYS_ON = ['1.51.2.0'];
+const PLAYS_ON = ['1.51.2.0', '1.51.3.2', '1.52.0.0'];
 export function keepShift(s, about, storage = deviceStorage()) {
   try {
     storage.setItem(KEY, JSON.stringify({ v: VERSION, ...about, left: s.clock, text: packShift(s) }));
