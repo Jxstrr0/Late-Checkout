@@ -1753,3 +1753,27 @@ export function drawCartBody(ctx, cart, x, y, w, h) {
     ctx.fillRect(x + 2, y + 1, w - 4, 1);
   }
 }
+
+// A top-to-bottom fade for anything painted every frame: kept as a thin
+// picture and stretched over the box, which costs several times less than a
+// fresh gradient. Unsmoothed on purpose: smoothing a big stretch is slow, and
+// 256 rows are finer than the eye can see. stops: [[at, colour], ...], one
+// constant list per fade (the list itself is the key).
+const fades = new Map();
+export function drawFade(ctx, stops, x, y, w, h) {
+  let c = fades.get(stops);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = 4;
+    c.height = 256;
+    const g = c.getContext('2d');
+    const fade = g.createLinearGradient(0, 0, 0, c.height);
+    for (const [at, colour] of stops) fade.addColorStop(at, colour);
+    g.fillStyle = fade;
+    g.fillRect(0, 0, c.width, c.height);
+    fades.set(stops, c);
+  }
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(c, x, y, w, h);
+  ctx.imageSmoothingEnabled = true;
+}

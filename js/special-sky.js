@@ -8,8 +8,15 @@
 // The sky shows above the roof (y about 50 to 110, under the top bar) and
 // in the narrow strips down each side of the building.
 
+import { drawFade } from './style-draw.js';
+
 const TAU = Math.PI * 2;
 const W = 390;
+// Fades painted every frame (drawFade): the dawn, and the northern lights'
+// two colours, whose curtains are 309 little strips of one.
+const DAWN = [[0, 'rgba(246,196,160,0)'], [0.3, 'rgba(246,196,160,0.5)'], [1, 'rgba(246,196,160,0.15)']];
+const glowOf = (c) => [[0, `rgba(${c},0)`], [0.75, `rgba(${c},0.55)`], [1, `rgba(${c},0)`]];
+const GREEN = glowOf('120,214,170'), VIOLET = glowOf('170,150,220');
 // A steady pseudo-random number in [0, 1) for item i of a kind.
 const rnd = (i, k = 0) => {
   const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
@@ -323,12 +330,7 @@ const BACK = {
   },
   // A rosy dawn and little flocks of songbirds for the dawn chorus.
   dawnChorus(ctx, t) {
-    const g = ctx.createLinearGradient(0, 50, 0, 340);
-    g.addColorStop(0, 'rgba(246,196,160,0)');
-    g.addColorStop(0.3, 'rgba(246,196,160,0.5)');
-    g.addColorStop(1, 'rgba(246,196,160,0.15)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 50, W, 290);
+    drawFade(ctx, DAWN, 0, 50, W, 290);
     ctx.strokeStyle = '#4f5961';
     ctx.lineWidth = 1.3;
     ctx.lineCap = 'round';
@@ -373,16 +375,11 @@ const BACK = {
     ctx.fillStyle = 'rgba(36,44,78,0.6)';
     ctx.fillRect(0, 0, W, 844);
     for (let i = 0; i < 16; i++) disc(ctx, rnd(i, 31) * W, 54 + rnd(i, 32) * 60, rnd(i, 33) > 0.7 ? 1 : 0.6, 'rgba(255,250,235,0.8)');
-    for (const [k, c, y0, amp] of [[0, '120,214,170', 60, 10], [1, '170,150,220', 78, 8], [2, '120,214,170', 96, 6]]) {
+    for (const [k, glow, y0, amp] of [[0, GREEN, 60, 10], [1, VIOLET, 78, 8], [2, GREEN, 96, 6]]) {
       for (let x = -10; x < W + 10; x += 4) {
         const y = y0 + Math.sin(x / 46 + t * 0.6 + k * 1.7) * amp + Math.sin(x / 19 + t * 0.9 + k) * 3;
         const h = 22 + Math.sin(x / 31 + t * 0.8 + k * 2.3) * 10;
-        const g = ctx.createLinearGradient(0, y - h, 0, y + 4);
-        g.addColorStop(0, `rgba(${c},0)`);
-        g.addColorStop(0.75, `rgba(${c},0.55)`);
-        g.addColorStop(1, `rgba(${c},0)`);
-        ctx.fillStyle = g;
-        ctx.fillRect(x, y - h, 4.5, h + 4);
+        drawFade(ctx, glow, x, y - h, 4.5, h + 4);
       }
     }
   },

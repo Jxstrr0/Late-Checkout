@@ -24,7 +24,7 @@
 // lighthouse beam, the lift lamps and dial) are
 // drawn each frame.
 
-import { shade, mix } from './style-draw.js';
+import { shade, mix, drawFade } from './style-draw.js';
 import { W, BUILDING, SHAFT, BOTTOM_BAR, H } from './layout.js';
 import * as inland from './hotel-art-inland.js';
 import * as north from './hotel-art-north.js';
@@ -53,6 +53,7 @@ const TRIM = '#fbf7ee';
 const ROPE = '#c8a878';
 const IRON = '#4f5961'; // the lighthouse's gallery and lantern frame
 const HORIZON = TOP + 16; // the sea's far edge behind the Sandpiper's deck
+const SEA = [[0, '#a3cdcb'], [0.3, '#8bbfc0'], [1, '#6fa5ad']]; // the Sandpiper's, horizon to shore
 const LANTERN = { x: SHAFT.cx, y: TOP - 24 }; // the lamp in its lighthouse
 
 // Which hotels have house art, and the few numbers the renderer needs from
@@ -513,11 +514,7 @@ export function houseSky(ctx, key, t = 0) {
     // (one wheels low over the deck).
     oval(ctx, 82, HORIZON, 30, 5, '#b2c8b8');
     oval(ctx, 104, HORIZON, 14, 7.5, '#a5bfae');
-    const sea = ctx.createLinearGradient(0, HORIZON, 0, GROUND);
-    sea.addColorStop(0, '#a3cdcb');
-    sea.addColorStop(0.3, '#8bbfc0');
-    sea.addColorStop(1, '#6fa5ad');
-    box(ctx, 0, HORIZON, W, GROUND - HORIZON, sea);
+    drawFade(ctx, SEA, 0, HORIZON, W, GROUND - HORIZON);
     box(ctx, 0, HORIZON, W, 1.3, 'rgba(255,255,255,0.6)');
     ctx.fillStyle = 'rgba(240,250,248,0.62)';
     for (let i = 0; i < 70; i++) {
